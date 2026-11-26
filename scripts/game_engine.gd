@@ -237,6 +237,13 @@ var _harpoon_busy:= false
 var _clock_plays:= 0
 ## R810 缺陷时钟：第 12 张牌已打完 → 等**这一张彻底结算完**再换回合（见 `_clock_maybe_switch`）。
 var _clock_pending:= false
+## R887 残像：手牌里**发生过几次变形换实例**（每次真正替换 `state.hand[i]` +1）。
+## 为什么要给界面一个显式计数：界面 `_hand_sync` 按**手牌 id 序列**做差分，
+## 「9290 变成 9122」在它眼里是「9290 离手了」→ 会误播一次「残像飞向弃牌堆」，
+## 而实际上那张牌还在手里、只是换了身份。界面读这个计数变化 → 静默同步快照，
+## 变形演出交给它自己的淡紫闪光（`battle_scene._ai_flash`）。
+## 纯计数、不参与任何结算；每个新 GameEngine 归零。
+var afterimage_morph_seq := 0
 var _wild_totem_atk:= 0   # R745 野性图腾：本场已用出的那份力量加成（0 = 还没用；引擎每场重建 → 自动复位）
 ## R752：**选卡型工具**（万能牌 7009 / 神秘牌 7011）的待选状态。
 ## 与 `wish_pending` 那批并列，但触发口在**工具栏**而不是手牌（`begin_tool_pick`）。
@@ -1623,6 +1630,17 @@ const FINISHER_ID:= 9104
 const FINISHER_DMG:= 6
 const FINISHER_LAST_DMG:= 22
 
+# 残像（9290 技能，R887 店长口径）：1 费**稀有**暗影刺客技能。
+#   **在手牌里**变成「你上一张使用的技能卡」—— 本体是 id 9290 的空壳（`unplayable`），
+#   一旦它进入手牌之后有技能卡被打出（`afterimage_armed`），引擎就把手牌里这张实例
+#   整个换成那张技能卡的**独立副本**（`afterimage = true`）。费用 / 卡面 / 效果 /
+#   两段式入口 / X 费 / 次元去向全部按真卡走 —— 所以结算层**不需要**任何残像分支。
+#   ⚠️ 「上一张」只算**我方**技能卡（`_note_card_played` 的 SIDE_SELF 分支）；敌方技能卡
+#      不参与。本场战斗内一直跟随，回合结束不清；每场新战斗新建 FieldState → 自然归零。
+#   ⚠️ 判据是「这张卡**进入手牌之后**有没有技能卡被打出」，不是「本场有没有打过」——
+#      否则抽到手当场就能白嫖上一张，店长口径明确否掉了这种读法。
+const AFTERIMAGE_ID:= 9290
+
 # ================= 场地卡 =================
 # 场地卡（CardData.is_field()）**不是单位** —— 不占位、不能被攻击、不挡路、不进 AI 行动队列。
 # 它钉在**一个格子**上（FieldState.field_effects，唯一写入口 set_field，每格最多 1 个）。
@@ -2820,6 +2838,8 @@ func _begin_turn(side: String) -> void :
 		state.self_card_plays = 0
 		# R541：本回合各类卡的张数（普罗诺亚之影读它）—— 与 self_card_plays 同一条生命周期。
 		state.self_turn_kinds.clear()
+		# R887 残像：回合开始时对齐一次（开局手牌 / 上回合结束时手牌保留的残像）。
+		_afterimage_sync()
 		state.self_energy_spent = 0   # 暗影之刃 9111：X = 本回合已花掉的费用，每回合重新记
 		_aether_used = false
 		_aether_left = 0
@@ -4220,6 +4240,9 @@ func _draw_many_cards(n: int) -> Array[CardData]:
 		action.emit("card_gained", {"card": gc, "how": "draw"})
 	if got + burned > 0:
 		_assemble_tick(SIDE_SELF, "after_draw")
+	# R887 残像：刚抽到手的残像要先对齐状态（未激活 → 打上 unplayable）。
+	# 放在 `card_gained` 之后、返回之前：界面拿到的新卡对象与手牌里的是同一个。
+	_afterimage_sync()
 	return gained
 
 
@@ -4325,6 +4348,8 @@ func _grant_to_hand(card: CardData, source: String) -> bool:
 	state.hand.append(card)
 	# R396：与 `_draw_many` 同一口径 —— 「进手牌」这件事由引擎报，界面不靠 id 序列猜
 	action.emit("card_gained", {"card": card, "how": source})
+	# R887 残像：新进手的残像立刻对齐（未激活 → unplayable，已激活 → 换成上一张技能卡形态）。
+	_afterimage_sync()
 	return true
 
 func apply_battle_start_relics(repo: CardRepo) -> void :
@@ -10024,6 +10049,12 @@ func _use_spell_body(hand_index: int, target = null, free_cast := false) -> Stri
 	if hand_index >= 0 and hand_index < state.hand.size() \
 			and state.hand[hand_index] != null and state.hand[hand_index].unplayable:
 		return "%s：这张卡不能打出" % state.hand[hand_index].card_name
+	# R887 残像：未激活（进手牌后没见过技能卡）—— 给一句说人话的提示，
+	# 别让玩家读到「不能打出」却不知道为什么（界面点击路径走同一句口径）。
+	if hand_index >= 0 and hand_index < state.hand.size() \
+			and state.hand[hand_index] != null and state.hand[hand_index].afterimage \
+			and not state.hand[hand_index].afterimage_armed:
+		return "残像：它进入手牌后你还没有使用过技能卡，暂时不能打出"
 	# 选牌 pending 期间**不许再出别的牌** —— 否则玩家可以在选牌过程中把目标那张
 	# 顺手打掉，下标就失效了。界面本身会拦点击（选卡页是模态的），这里是给联机 /
 	# 回放路径兜底。（R209：`sys_upgrade_pending` 已删，手牌目标改由选卡页驱动。）
@@ -10291,6 +10322,11 @@ func _note_card_played(side: String, played: CardData = null) -> void:
 	##   4) 潜影者（8009）：每用一张牌 → 它力量 +1（攻击 / 离场后重置）；
 	##   5) 不眠（9101 效果）：结算收尾时手里没牌 → 抽 1 张（0 费卡本回合 +1 费）。
 	if side == SIDE_SELF:
+		# R887 残像：我方技能卡打出 → 手牌里的残像立刻跟随变化。
+		# ⚠️ 必须排在本函数**所有抽牌之前**（末尾还有附魔「抽牌 +1」）——
+		#    否则刚抽到的残像会被这张卡顺手激活，等于「进入手牌后没见过技能卡」也能变形。
+		_afterimage_tick(played)
+	if side == SIDE_SELF:
 		state.self_card_plays += 1
 		# R541 普罗诺亚之影（9242）：形态判定读「本回合各类卡各打了几张」。
 		# 累加口只在这里（play_from_hand / use_spell / use_effect / remote_* 全走本函数）；
@@ -10367,6 +10403,94 @@ func _note_card_played(side: String, played: CardData = null) -> void:
 			if _clock_plays == DEFECT_CLOCK_AT:
 				_clock_pending = true
 				_log("缺陷时钟：本场已打出第 %d 张牌，本卡结算完后结束回合" % DEFECT_CLOCK_AT)
+
+# ── R887 残像（9290）：手卡变化 ────────────────────────────────────────
+# 设计要点（别改成「打出时再解析身份」）：残像变形时是**把那张手牌实例整个换掉**，
+# 换成目标技能卡的独立副本。这样费用 / 文字 / 美术 / needs_target / 两段式入口
+# （cast_sys_upgrade / cast_merge …）/ X 费 / 次元去向 / 留手 / 回响回手…全都天然正确，
+# 界面也不需要学「这张牌其实是什么」——它拿到的 CardData 本来就是那张卡。
+
+func afterimage_shown(card: CardData) -> CardData:
+	## 这张卡**此刻该被当成什么**：残像 → 上一张技能卡；其余卡 → 它自己。
+	## 目前手牌里已经换过实例了，所以这个口只给「还没换实例的场合」兜底
+	## （读档 / 联机重放 / 测试直接塞一张本体进手牌），别在结算里依赖它。
+	if card == null or not card.afterimage:
+		return card
+	if not card.afterimage_armed or state.last_skill_card == null:
+		return card
+	return state.last_skill_card
+
+
+func _afterimage_form(proto: CardData) -> CardData:
+	## 造一张「残像的变形形态」= 目标技能卡的独立副本 + 残像标记。
+	## `own_copy` 由 `_new_own_card` 打上 → 洗回牌库再抽出来不会重复复制。
+	var g := _new_own_card(proto)
+	if g == null:
+		return null
+	g.afterimage = true
+	g.afterimage_armed = true
+	g.unplayable = false
+	return g
+
+
+func _afterimage_tick(played: CardData) -> void:
+	## 我方**打出一张技能卡**之后的唯一收尾（从 `_note_card_played` 的 SIDE_SELF 分支进来）：
+	##   1) 记下「上一张技能卡」的干净副本；
+	##   2) 手牌里所有残像**激活**并换成它的形态。
+	## ⚠️ 必须排在 `_note_card_played` **开头** —— 那个函数末尾还有「附魔抽牌 +1」等抽牌，
+	##    若先抽牌再 tick，刚抽到的残像会被这张卡激活，等于「进入手牌后没见过技能卡」
+	##    也能变形（店长口径明确否掉了这种读法）。
+	## ⚠️ 只动「手牌」：牌库 / 弃牌区里的残像保持原样，抽到手上时由 `_afterimage_sync()` 对齐。
+	if played == null or played.kind != "技能":
+		return
+	if played.id == AFTERIMAGE_ID:
+		return   # 本体打不出去；防御一下，别让「上一张」记成空壳自己
+	var proto := CardData.from_dict(played.to_dict())
+	proto.afterimage = false
+	proto.afterimage_armed = false
+	proto.unplayable = false
+	proto.own_copy = false
+	state.last_skill_card = proto
+	var n := 0
+	for i in state.hand.size():
+		var c: CardData = state.hand[i]
+		if c == null or not c.afterimage:
+			continue
+		if c.id == proto.id and c.afterimage_armed and not c.unplayable:
+			continue   # 已经是这个形态：不换对象，免得打断界面对这张卡的引用（拖拽 / 飞入）
+		state.hand[i] = _afterimage_form(proto)
+		n += 1
+	if n > 0:
+		afterimage_morph_seq += 1
+		_log("残像：%d 张手卡变为「%s」" % [n, proto.card_name])
+		action.emit("afterimage_morph", {"card": proto, "count": n})
+
+
+func _afterimage_sync() -> void:
+	## 手牌里残像的**状态对齐**（抽牌后 / 回合开始 / 加卡后都调一次）：
+	##   * 未激活 → 保持本体形态，`unplayable = true`（费用位画 ×、点它只给一句提示）；
+	##   * 已激活 → 形态若与「上一张技能卡」不一致，就地换成那个形态。
+	## 判据只看 `afterimage` 标记，不按卡名 / id 硬编码（除本体的 AFTERIMAGE_ID 防御）。
+	if state.hand.is_empty():
+		return
+	var proto := state.last_skill_card
+	var n := 0
+	for i in state.hand.size():
+		var c: CardData = state.hand[i]
+		if c == null or not c.afterimage:
+			continue
+		if not c.afterimage_armed:
+			c.unplayable = true
+			continue
+		if proto == null or proto.id == AFTERIMAGE_ID:
+			continue
+		if c.id == proto.id and not c.unplayable:
+			continue
+		state.hand[i] = _afterimage_form(proto)
+		n += 1
+	if n > 0:
+		afterimage_morph_seq += 1
+
 
 func _raid_dmg(side: String) -> int:
 	## 突袭的伤害基数 = RAID_BASE_DMG + X（X = 本回合该方已使用的卡牌数）。
@@ -11138,6 +11262,11 @@ func can_use_card(card: CardData, side:= SIDE_SELF) -> bool:
 	# R373：**不能打出的卡**（诅咒「麻痹」9185）—— 判据只认 `CardData.unplayable`，
 	# UI 置灰与引擎三个出牌入口读的是同一个字段。
 	if card != null and card.unplayable:
+		return false
+	# R887 残像（9290）：**进入手牌之后还没出现过技能卡** → 不能打出。
+	# 这条是双保险：`_afterimage_sync()` 平时会把这种卡设成 unplayable，但抽牌 / 读档 /
+	# 联机重放几条路径不一定都跑过 sync，判定口必须自己也认这个判据。
+	if card != null and card.afterimage and not card.afterimage_armed:
 		return false
 	# R317 身法（9173）：本回合用了身法 → 盟友 / 工事卡不可使用（UI 置灰同一判据）。
 	# ⚠️ 只锁这两类：场地卡（`is_field()`）不是单位，技能 / 效果卡也不受影响。

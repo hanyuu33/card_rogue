@@ -309,6 +309,19 @@ var no_demo: bool = false
 ## 判据只认本字段 —— 界面置灰 / 引擎三个出牌入口（play_from_hand / use_spell /
 ## use_curse）全部读它，不许按 id 硬编码。
 var unplayable: bool = false
+## R887 残像（9290）：**这张卡是「残像」** —— 本体（id=9290，卡库里那条）与它的所有
+## 变形形态（id = 被模仿的那张技能卡）都带这个标记。
+## ⚠️ 它是**纯外观 + 变化资格**标记，不参与任何伤害 / 费用结算：变形形态的 id / cost /
+##    effect_text 全都是真家伙，所以打法、两段式入口、X 费、次元去向都照常走原逻辑，
+##    引擎里**不需要**为残像单独开一条结算分支。
+## 进 to_dict 的原因：`from_dict(to_dict())` 是复制 / 离场还原 / 联机重放的统一通道，
+## 漏了它 → 变形卡洗回牌库再抽出来就退化成普通卡（不再跟随变化、也不再画虚影）。
+var afterimage: bool = false
+## R887：**它进入手牌之后，是否已经出现过「技能卡被打出」**（= 有资格变形）。
+## 店长口径是「如果这张卡在手卡时没有打出过技能卡，则不能打出」—— 所以判据不能是
+## 「本场战斗有没有打过技能卡」：那样抽到手就能白嫖上一张。未激活时 `unplayable = true`
+## （费用徽章显示 ×），一旦激活就一直跟随变化（回合结束不清）。
+var afterimage_armed: bool = false
 ## R393：**击杀成长**（赏金猎人 9204 / 秃鹰 9206）—— 每场战斗**首次**击杀敌人时，
 ## 本局永久增加的数值。0 = 不带这条机制。
 ## ⚠️ 这里只写「每次加多少」；本局已经累计了多少由 `RunState.card_growth` 存，
@@ -451,6 +464,9 @@ static func from_dict(d: Dictionary) -> CardData:
 	c.no_remove = bool(d.get("no_remove", false))
 	# R373：不能打出的诅咒（麻痹 9185）；缺省 false → 老数据一行都不用改
 	c.unplayable = bool(d.get("unplayable", false))
+	# R887 残像：标记 + 激活状态（缺省 false → 老卡一行都不用改）
+	c.afterimage = bool(d.get("afterimage", false))
+	c.afterimage_armed = bool(d.get("afterimage_armed", false))
 	# R393：击杀成长 / 战斗结束金币（缺省 0 → 老卡一行都不用改）
 	c.first_kill_power = maxi(0, int(d.get("first_kill_power", 0)))
 	c.first_kill_health = maxi(0, int(d.get("first_kill_health", 0)))
@@ -574,6 +590,9 @@ func to_dict() -> Dictionary:
 		# R351：不可删除标记同样随复制通道走（复制出来的月亮 / 硬币也不许删）。
 		"no_remove": no_remove,
 		"unplayable": unplayable,
+		# R887 残像：标记必须随复制 / 离场还原 / 联机通道走，否则变形卡一洗回牌库就退化。
+		"afterimage": afterimage,
+		"afterimage_armed": afterimage_armed,
 		# R393：成长字段必须随复制 / 离场还原 / 联机通道走，漏了它 = 击杀成长静默失效。
 		"first_kill_power": first_kill_power,
 		"first_kill_health": first_kill_health,

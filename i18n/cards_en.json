@@ -2,7 +2,7 @@
  "version": 1,
  "lang": "en",
  "source": "i18n/zh_canonical.json",
- "count": 350,
+ "count": 351,
  "cards": {
   "1011": {
    "name": "Ironwall Guard",
@@ -1405,6 +1405,10 @@
   "9289": {
    "name": "Sow",
    "effect_text": "At the start of your next turn, gain 2 Cost and draw 1 card."
+  },
+  "9290": {
+   "name": "Afterimage",
+   "effect_text": "While this card is in your hand, it becomes the last Skill card you played (its cost, art and effect change with it). If you have not played a Skill card since it entered your hand, it cannot be played."
   }
  }
 }

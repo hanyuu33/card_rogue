@@ -2,7 +2,7 @@
  "version": 1,
  "lang": "es",
  "source": "i18n/zh_canonical.json",
- "count": 350,
+ "count": 351,
  "cards": {
   "1011": {
    "name": "Guardia de la Muralla de Hierro",
@@ -1405,6 +1405,10 @@
   "9289": {
    "name": "Siembra",
    "effect_text": "Al inicio de tu próximo turno, obtén 2 de Coste y roba 1 carta."
+  },
+  "9290": {
+   "name": "Imagen residual",
+   "effect_text": "Mientras esta carta esté en tu mano, se convierte en la última carta de Habilidad que jugaste (el coste, el arte y el efecto cambian con ella). Si no has jugado ninguna carta de Habilidad desde que entró en tu mano, no se puede jugar."
   }
  }
 }

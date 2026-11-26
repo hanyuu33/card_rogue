@@ -98,11 +98,20 @@ def main():
         #    「SMOKE === 结束：64 通过 / 1 失败 ===」**，正文里没有符号。
         #    早先这里只数符号，于是 smoke 永远显示 `0✓ / 0✗`，看着像没跑（实际跑了 64 条）。
         #    所以优先认中文汇总行，认不到再退回符号计数。
+        #    ⚠️（R887 修）**只数行首符号**，不能 `d.count()` 全文数。
+        #    engine 套件里有几处「源码回显」用例会把被测脚本的原文打出来
+        #    （形如 `\t\t\t\t"✓ 先死亡演出、后结算" if ok else "✗ 仍然是结算抢在演出前"])`），
+        #    全文计数会把这些**字符串字面量**当成断言 —— 实测虚增 6 个 ✓、1 个 ✗，
+        #    于是「7410 全通过」被报成「7416✓ / 1✗」并让整道门禁挂红（假阳性）。
+        #    真实断言一律是「缩进 + 符号 + 空格 + 文案」，行首剥离后必以符号开头，
+        #    所以按行首统计既准确又不误伤。
         _cn = re.search(r"(\d+)\s*通过\s*/\s*(\d+)\s*失败", d)
         if _cn:
             good, bad = int(_cn.group(1)), int(_cn.group(2))
         else:
-            good, bad = d.count(OK), d.count(BAD)
+            _ls = [l.strip() for l in d.splitlines()]
+            good = sum(1 for l in _ls if l.startswith(OK))
+            bad = sum(1 for l in _ls if l.startswith(BAD))
         lines = d.strip().splitlines()
         # ⚠️ 退出噪音：headless 下**播过音**（bgm 套件、smoke 实例化场景）再退出时，
         #    引擎会打这两行「ObjectDB instances leaked / N resources still in use」。
@@ -128,9 +137,16 @@ def main():
         smoke_errors = [l.strip() for l in lines
                         if name == "smoke" and l.startswith("ERROR:")
                         and "resources still in use" not in l]
-        broken = "Parse Error" in d or "SCRIPT ERROR" in d or bool(smoke_errors)
-        parse_lines = [l.strip() for l in lines
-                       if "Parse Error" in l or "SCRIPT ERROR" in l] + smoke_errors
+        #    ⚠️（R887 修）同样不能**全文**搜关键字：engine 的源码回显用例把
+        #    「# 以前会每帧 SCRIPT ERROR（R326 发现…）」这样的**注释原文**打了出来，
+        #    于是 `broken` 被置真、整道门禁假红（而实际 7410 条断言全过）。
+        #    Godot 的报错行一律**顶格**（`SCRIPT ERROR: …` / `ERROR: Parse Error: …`），
+        #    源码回显一律带制表符缩进 —— 按「行首无缩进」判即可精确区分。
+        _err_lines = [l.strip() for l in lines
+                      if not l[:1].isspace()
+                      and ("Parse Error" in l or "SCRIPT ERROR" in l)]
+        broken = bool(_err_lines) or bool(smoke_errors)
+        parse_lines = _err_lines + smoke_errors
         smoke_ok = name != "smoke" or "0 失败" in d
         print("%-7s exit=%d  %d%s / %d%s" % (name, rc, good, OK, bad, BAD))
         print("        " + tail)

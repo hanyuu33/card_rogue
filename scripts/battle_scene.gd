@@ -848,6 +848,12 @@ var _screen_flash := {}      # {start, dur}       P1-18：全屏黑白闪（仅 
 var _pow_fx: Array = []      # {cell, start, dur} P2-13：力量成长跳动 + 扩散环
 var _heal_fx: Array = []     # {pos, start, dur, seed} P2-14：治疗上升光点
 var _shake_card := {}        # {idx, start, dur}  P2-15：被拒的手牌回弹抖动
+## R887 残像（9290）：手牌「变形瞬间」的闪光 + 上一帧每格手牌的 id（用来发现「这张刚变过」）。
+## 两个都是纯界面状态：引擎里的变形是**同步**完成的，这里只是补一段 320ms 的紫光扫过，
+## 让玩家看见「刚才那一下它变了」。不进引擎、不碰 RNG（相位全取 `_now()`）。
+var _ai_flash := {}          # 手牌序号 -> 变形开始时刻（ms）
+var _ai_seen := {}           # 手牌序号 -> 上一帧那张卡的 id
+var _ai_morph_seq := 0       # 已消费的「引擎变形序号」（见 GameEngine.afterimage_morph_seq）
 var _reject_flash := {}      # {"energy"?/"cell"?: {cell?, start, dur}} P2-15：目标红闪
 var _hp_pending: Dictionary = {} # 尚未在「命中演出」中体现的待扣生命：
 								 #   单位卡面 / HP 横幅 把显示数字冻结在「实际值 + 未演出伤害之和」，
@@ -5874,7 +5880,11 @@ func _use_hand_card(i: int) -> void:
 	# R373：**不能打出**的诅咒（麻痹 9185）—— 拦在所有分支之前，任何点击路径都只给说明。
 	# 引擎侧三个入口（play_from_hand / use_spell / use_curse）另有兜底。
 	if card.unplayable:
-		_say("「%s」不能打出 —— 回合结束还留在手牌就会消失" % card.card_name)
+		# R887 残像：同样是「不能打出」，但原因不是快消失了 —— 说清楚它缺什么。
+		if card.afterimage:
+			_say("「残像」还不能打出 —— 它进入手牌后你还没有使用过技能卡")
+		else:
+			_say("「%s」不能打出 —— 回合结束还留在手牌就会消失" % card.card_name)
 		_clear_selection()
 		queue_redraw()
 		return
@@ -11848,6 +11858,22 @@ func _hand_sync() -> void:
 		# R396：**id 序列一样 ≠ 没有抽牌** —— 打出一张 9145 又抽到另一张 9145 时，
 		# 序列一个字节都没变，diff 什么都看不出来。此时靠引擎报的 `_drawn_pending` 补播。
 		_play_hand_flyin(_take_drawn_pending([]))
+		return
+	# R887 残像：引擎刚把手牌里那张 9290 **换成了目标卡实例** —— 这一帧的 diff 会把
+	# 「9290 变成 9122」读成「9290 离手了」，从而画一张根本不存在的残像飞向弃牌堆
+	#（实测就是这样：手牌只有 2 张，画面里却多出一个半透明的「残像」卡影）。
+	# 对策：整帧只静默对齐快照、不播任何飞入 / 飞出；变形演出交给 `_ai_flash` 的紫闪。
+	# 代价：触发变形的那一张技能卡这一帧没有「飞向弃牌堆」的动画（其余卡不受影响）。
+	if engine.afterimage_morph_seq != _ai_morph_seq:
+		_ai_morph_seq = engine.afterimage_morph_seq
+		_hand_known = cur
+		_flyout_skip.clear()
+		_flyin_skip.clear()
+		_flyout_skip_all = false
+		_void_known = engine.state.void_count
+		_discard_known = engine.state.discard.size()
+		_gained_from_discard = false
+		_drawn_pending.clear()
 		return
 	var old_n := _hand_known.size()
 	# R157：diff 走 LCS 纯函数（重复 id 不错配；回归可直接调 _hand_diff 验证）
@@ -18664,12 +18690,19 @@ func _draw_hand() -> void:
 	for i in n:
 		if _is_hand_selected(i) and i != _hover_hand:
 			order.append(i)
+	var ai_now := {}   # R887：本帧每格手牌的 id（帧末整体替换 `_ai_seen`，避免手牌左移后误判）
 	for i in order:
 		if _hand_fly_in_slot(i):
 			continue  # R151 P0-1：这张还在从抽牌堆飞过来，由 _draw_hand_fly 画卡背
 		var card := engine.state.hand[i]
+		# R887 残像：同一格里那张卡「换了人」→ 记一次变形闪光（引擎已同步换好实例，这里只补演出）
+		var ai_prev := int(_ai_seen.get(i, -1))
+		if card.afterimage and ai_prev >= 0 and ai_prev != card.id:
+			_ai_flash[i] = _now()
+		ai_now[i] = card.id
 		var sel: bool = selection != null and selection[0] == "hand" and selection[1] == i
 		_draw_hand_card(i, card, sel, HAND_FAN_HOVER_LIFT if i == _hover_hand else 0.0)
+	_ai_seen = ai_now
 
 
 func _draw_hand_card(i: int, card: CardData, selected: bool, lift: float) -> void:
@@ -18699,8 +18732,11 @@ func _draw_hand_card(i: int, card: CardData, selected: bool, lift: float) -> voi
 	# 一半探到卡外，画在之后再亮的环会横穿它们，把数字盖住（店长口径「框把数字挡住了」）。
 	if bonus:
 		_draw_hand_bonus_mark(Rect2(r.position - pivot, r.size))
-	_draw_card_face(card, Rect2(r.position - pivot, r.size), card.health, selected, false,
-			engine.cost_of(card))
+	var fr := Rect2(r.position - pivot, r.size)
+	_draw_card_face(card, fr, card.health, selected, false, engine.cost_of(card))
+	# R887 残像：淡紫虚影（画在卡面之上、回合暗罩之下 —— 暗罩是「回合归属」，语义不同）
+	if card.afterimage:
+		_draw_afterimage_fx(fr, i, card)
 	# R151 P1-7：敌方回合的暗罩（自绘卡面没法整体降饱和，罩子是唯一便宜的等效）
 	if _turn_dim > 0.01:
 		draw_rect(Rect2(r.position - pivot, r.size), Color(0.102, 0.110, 0.133, _turn_dim), true)
@@ -18710,6 +18746,56 @@ func _draw_hand_card(i: int, card: CardData, selected: bool, lift: float) -> voi
 	# 选卡页**后，选卡期间手牌根本点不到（`_on_left_click` 被 `_pick` 拦下），
 	# 那两块高亮成了死代码，一并删掉（选卡页里每张候选都是可选的，不需要再标）。
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+const AI_VEIL := Color(0.62, 0.44, 0.98)   # R887 残像虚影主色（淡紫）
+const AI_EDGE := Color(0.80, 0.63, 1.00)   # R887 虚影边缘 / 光点（更亮一档）
+
+
+func _draw_afterimage_fx(fr: Rect2, i: int, card: CardData) -> void:
+	## R887 残像（9290）：给「会变化的卡」罩一层**淡紫虚影**。
+	## 参考炉石复制类卡的淡蓝虚影，店长指定换成淡紫。卡面本身仍是目标卡（玩家要认得出
+	## 打出去是什么），这一层只负责说「它是假的、正在跟随上一张技能卡」。
+	## ⚠️ 纯视觉：相位一律取 `_now()`，**不调 RNG** —— 回放 / 联机确定性不受影响。
+	## ⚠️ 坐标是**卡牌局部**（调用点已经 `draw_set_transform(pivot, angle, scale)`），
+	##    这里直接拿卡面矩形画，不要再转世界坐标。
+	var n := _now()
+	var ph := fmod(float(n) * 0.0009 + float(i) * 0.31, 1.0)
+	# ① 变形瞬间（320ms）：整张紫闪 + 一道自下而上扫过的光带（「刚才那一下它变了」）
+	var ft := float(n - int(_ai_flash.get(i, -999999))) / 320.0
+	if ft >= 0.0 and ft < 1.0:
+		draw_rect(fr, Color(0.88, 0.78, 1.0, (1.0 - ft) * 0.34), true)
+		draw_rect(Rect2(fr.position.x, fr.position.y + fr.size.y * ft, fr.size.x,
+				maxf(3.0, fr.size.y * 0.10)), Color(0.95, 0.89, 1.0, (1.0 - ft) * 0.55), true)
+	# ② 常驻双雾：先一层白（「褪色」= 虚影的半透明感），再一层淡紫（染色）。
+	# ⚠️ 暗影刺客的卡面纸底本身就偏紫（`CardFace.paper_tint` 是职业色 lerp 白）——
+	#    只叠紫雾的话和「普通暗影卡」几乎分不出来，所以**白雾必须在前面**垫出褪色感。
+	draw_rect(fr, Color(1.0, 0.97, 1.0, 0.15 + 0.04 * sin(ph * TAU)), true)
+	draw_rect(fr, Color(AI_VEIL.r, AI_VEIL.g, AI_VEIL.b, 0.18 + 0.05 * sin(ph * TAU + 1.4)), true)
+	# ③ 呼吸紫边：外发光 + 内实线（三层，外扩 3px 那层负责「辉光」）
+	var breathe := 0.55 + 0.30 * sin(ph * TAU)
+	draw_rect(fr.grow(3.0), Color(AI_EDGE.r, AI_EDGE.g, AI_EDGE.b, breathe * 0.22), false, 3.0)
+	draw_rect(fr.grow(1.0), Color(AI_EDGE.r, AI_EDGE.g, AI_EDGE.b, breathe * 0.55), false, 2.0)
+	draw_rect(fr, Color(0.92, 0.84, 1.0, minf(1.0, breathe + 0.25)), false, 1.2)
+	# ④ 自下而上飘的紫色光点（4 颗错相位，到顶淡出）—— 「虚影在流动」的主要动感
+	var lanes: Array[float] = [0.20, 0.42, 0.63, 0.84]
+	for k in 4:
+		var t := fmod(ph + float(k) * 0.25, 1.0)
+		var px := fr.position.x + fr.size.x * lanes[k]
+		var py := fr.position.y + fr.size.y * (0.94 - 0.86 * t)
+		var a := sin(t * PI)
+		draw_circle(Vector2(px, py), 2.6 + 1.4 * a,
+				Color(0.94, 0.87, 1.0, a * 0.45))
+		draw_circle(Vector2(px, py), 1.5 + 0.9 * a,
+				Color(AI_EDGE.r, AI_EDGE.g, AI_EDGE.b, a * 0.85))
+	# ⑤ 小标：让人一眼看出「这张不是真卡，是残像变的」。
+	# ⚠️ 位置在**卡图区上部**，不是卡底 —— 手牌卡底比窗口下沿低 HAND_CROP_BOTTOM(12px)，
+	#    写在卡底正中会被视口直接裁掉（第一版就是这样，截图里根本看不到）。
+	# ⚠️ 只在**变形形态**上画：本体（9290）的卡名本来就是「残像」，再标一次是自我重复。
+	if card.id != GameEngine.AFTERIMAGE_ID:
+		_draw_string_center(_font_bold, 12, "残像",
+				Vector2(fr.position.x + fr.size.x * 0.5, fr.position.y + fr.size.y * 0.30),
+				Color(0.66, 0.44, 0.98, 0.95), 1, Color(0.98, 0.95, 1.0))
 
 
 func _draw_turn_owner_fx() -> void:
