@@ -83070,6 +83070,104 @@ func _test_r887() -> void :
 	check(r887_rt.afterimage and r887_rt.afterimage_armed,
 			"R887 通道：afterimage / afterimage_armed 随 to_dict → from_dict 保留")
 
+	# ⑨ 复制回响（9102）：「费用最低 1」这层保护必须随残像一起带过去 ——
+	#    回响每次结算完都**回手**，没有下限就是 0 费无限回手（`ECHO_MIN_COST` 存在的唯一理由）。
+	#    ⚠️ 只测「费用下限」这一件事。变形形态打出后回手**仍带残像标记**是**设计如此**
+	#       （店长口径：回手变回残像是对的，它会继续跟随下一张技能卡），不要改成「消耗标记」。
+	var r887_echo: CardData = r887_repo.get_card(9102)
+	var r887_e5 := _new_engine([], 40, 40)
+	r887_e5.state.hand.clear()
+	r887_e5.state.hand.append(CardData.from_dict(r887_proto.to_dict()))
+	r887_e5.state.hand.append(CardData.from_dict(r887_echo.to_dict()))
+	r887_e5.state.energy = 10
+	r887_e5.use_spell(1)      # 打出真回响 → 它自己会回手，所以手牌仍是 2 张
+	check(r887_e5.state.hand.size() == 2 and r887_e5.state.hand[0].id == 9102
+			and r887_e5.state.hand[0].afterimage,
+			"R887 回响①：残像变成回响（id 9102、仍带残像标记；手牌 %d 张）"
+					% r887_e5.state.hand.size())
+	var r887_ec: CardData = r887_e5.state.hand[0]   # 变成的那张（下面逐条减费都拿它试）
+	check(r887_e5.cost_of(r887_ec) == 1,
+			"R887 回响②：变成的回响原价 1 费（实际 %d）" % r887_e5.cost_of(r887_ec))
+
+	# ③ **逐条**走所有会把费用压到 0 的通道 —— 每一条都必须被下限拉回 1。
+	#    只测「账面 cost = 0」是不够的：`cost_of` 里有三条直接 `return 0` 的短路
+	#    （夜行 turn_all_free / 本回合 0 费 turn_free / 在手牌期间免费 hand_free），
+	#    它们各自都过了 `_cost_floor`，但将来谁新加一条忘了过，这里才抓得住。
+	r887_ec.cost = 0
+	check(r887_e5.cost_of(r887_ec) == 1,
+			"R887 回响③a：账面 cost = 0（如「费用 -1」附魔烤值）→ 仍 1（实际 %d）"
+					% r887_e5.cost_of(r887_ec))
+	r887_ec.cost = 1
+	r887_e5.state.card_discount[r887_ec] = 99
+	check(r887_e5.cost_of(r887_ec) == 1,
+			"R887 回响③b：card_discount 减 99 → 仍 1（实际 %d）" % r887_e5.cost_of(r887_ec))
+	r887_e5.state.card_discount.erase(r887_ec)
+	r887_e5.state.turn_card_discount[r887_ec] = 99
+	check(r887_e5.cost_of(r887_ec) == 1,
+			"R887 回响③c：turn_card_discount 减 99 → 仍 1（实际 %d）" % r887_e5.cost_of(r887_ec))
+	r887_e5.state.turn_card_discount.erase(r887_ec)
+	r887_e5.state.turn_free[r887_ec] = true
+	check(r887_e5.cost_of(r887_ec) == 1,
+			"R887 回响③d：本回合 0 费（复制术 / 乌鸦那条通道）→ 仍 1（实际 %d）"
+					% r887_e5.cost_of(r887_ec))
+	r887_e5.state.turn_free.clear()
+	r887_e5.state.hand_free[r887_ec] = true
+	check(r887_e5.cost_of(r887_ec) == 1,
+			"R887 回响③e：在手牌期间免费（无限装甲供能那条通道）→ 仍 1（实际 %d）"
+					% r887_e5.cost_of(r887_ec))
+	r887_e5.state.hand_free.clear()
+	r887_e5.state.turn_all_free = true
+	check(r887_e5.cost_of(r887_ec) == 1,
+			"R887 回响③f：夜行回合（我方全部卡 0 费）→ 仍 1（实际 %d）"
+					% r887_e5.cost_of(r887_ec))
+	r887_e5.state.turn_all_free = false
+
+	# ④ 实扣也只扣 1：显示 / 判定 / 实扣三处都读 `cost_of`，这里确认真的没漏一处。
+	var r887_energy_before := r887_e5.state.energy
+	r887_e5.use_spell(0)
+	check(r887_e5.state.energy == r887_energy_before - 1,
+			"R887 回响④：打出只扣 1 费（%d → %d，没有变成 0 费无限回手）"
+					% [r887_energy_before, r887_e5.state.energy])
+	check(r887_e5.state.hand.size() == 2 and r887_e5.state.hand[1] == r887_ec
+			and r887_ec.afterimage and r887_ec.afterimage_armed,
+			"R887 回响⑤：回手那张**仍是残像**（会继续跟随下一张技能卡）—— 这是设计口径，不是缺陷")
+
+	# ⑩ 复制带附魔的卡：附魔标记与已烤进数值的收益都要跟着走（与 R638「复制就是完整复制」同口径）
+	var r887_dmg := _card(9304, "附魔技能", "技能", 2, 8, 0, 0, 0)
+	r887_dmg.enchant = "damage"
+	r887_dmg.enchant_label = CardData.enchant_name("damage")
+	r887_dmg.effect_text += "
+【附魔】伤害 +8"
+	var r887_e6 := _new_engine([], 40, 40)
+	r887_e6.state.hand.clear()
+	r887_e6.state.hand.append(CardData.from_dict(r887_proto.to_dict()))
+	r887_e6.state.hand.append(CardData.from_dict(r887_dmg.to_dict()))
+	r887_e6.state.energy = 10
+	r887_e6.use_spell(1)
+	var r887_ef: CardData = r887_e6.state.hand[0]
+	check(r887_ef.id == 9304 and r887_ef.enchant == "damage" and r887_ef.power == 8,
+			"R887 附魔①：残像变成带附魔的卡时，附魔 id 与烤好的数值一起过来（enchant=%s / 力量 %d）"
+					% [r887_ef.enchant, r887_ef.power])
+	check(CardData.enchant_title(r887_ef).contains("伤害 +8"),
+			"R887 附魔②：卡面附魔标记读得到名字（%s）" % CardData.enchant_title(r887_ef))
+	check(r887_ef.effect_text.contains("【附魔】"),
+			"R887 附魔③：详情条的「【附魔】…」标注没丢")
+	# 附魔「费用 -1」这条要单独验：它会把 cost 烤成 0，而下限必须仍然把它拉回 1
+	var r887_cd := _card(9305, "减费回响", "技能", 1, 0, 0, 0, 0)
+	r887_cd.cost = 0                       # 模拟「费用 -1」附魔已烤进账面
+	r887_cd.enchant = "costdown"
+	r887_cd.enchant_label = CardData.enchant_name("costdown")
+	var r887_e7 := _new_engine([], 40, 40)
+	r887_e7.state.hand.clear()
+	r887_e7.state.hand.append(CardData.from_dict(r887_proto.to_dict()))
+	r887_e7.state.hand.append(CardData.from_dict(r887_cd.to_dict()))
+	r887_e7.state.energy = 10
+	r887_e7.use_spell(1)
+	check(r887_e7.state.hand[0].id == 9305 and r887_e7.state.hand[0].enchant == "costdown",
+			"R887 附魔④：带「费用 -1」附魔的技能卡也能被复制，附魔标记跟着走")
+	check(r887_e7.cost_of(r887_e7.state.hand[0]) == 0,
+			"R887 附魔⑤（对照）：非回响的 0 费卡就该是 0 费 —— 下限只压 9102，不是把所有卡都抬到 1")
+
 	# ⑧ 源码锁：唯一口（记在 _note_card_played、对齐口挂在抽牌 / 回合开始 / 加卡三处）
 	var r887_f := FileAccess.open("res://scripts/game_engine.gd", FileAccess.READ)
 	var r887_src := r887_f.get_as_text() if r887_f != null else ""
