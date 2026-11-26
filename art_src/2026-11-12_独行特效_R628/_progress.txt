@@ -1,3 +1,0 @@
-19:48:27	column	OK
-19:49:30	maw	OK
-19:50:26	ring	OK
