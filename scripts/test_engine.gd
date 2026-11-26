@@ -75951,8 +75951,40 @@ func _test_r592b() -> void:
 	# 可发动是「你现在能按它」（邀请）。改走卡框上沿正中的动态图标。
 	check_src(not bfs.contains("\"glyph\": \"activate\"")
 			and bfs.contains("func _draw_activate_callout(")
-			and bfs.contains("_draw_activate_callout(center, w, h, selected, cell)"),
+			and bfs.contains("_draw_activate_callout(center, BOARD_CARD_W, BOARD_CARD_H, sel, cell)"),
 			"R658：可发动不进槽位，改由 _draw_activate_callout 画在卡框上沿正中")
+
+	# R884d（店长口径「全修复」）：嘲讽 / 冰封 / 眩晕 / 沉睡 / 铸造 / 屏障 / 承伤 / 可发动
+	# 八种环统一改成**贴卡椭圆**，并从 `_draw_board_unit()` 挪到 `_draw_board_state_auras()`。
+	# 三条硬约束一次钉死：① 椭圆半径不越格；② 总入口排在格底数值条之后；③ 卡层不再画环。
+	var r884d_bs := load("res://scripts/battle_scene.gd")
+	var r884d_k: Dictionary = r884d_bs.get_script_constant_map()
+	var r884d_rx := float(r884d_k["AURA_RX"])
+	var r884d_ry := float(r884d_k["AURA_RY"])
+	var r884d_cw := float(r884d_k["CELL_W"])
+	var r884d_ch := float(r884d_k["CELL"])
+	check_src(r884d_rx < r884d_cw * 0.5 and r884d_ry < r884d_ch * 0.5,
+			"R884d：状态环椭圆落在格子内（rx=%.1f<%.1f，ry=%.1f<%.1f）" % [
+					r884d_rx, r884d_cw * 0.5, r884d_ry, r884d_ch * 0.5])
+	var r884d_p_stats := bfs.find("\t_draw_board_stats()")
+	var r884d_p_aura := bfs.find("\t_draw_board_state_auras()", r884d_p_stats + 1)
+	check_src(r884d_p_stats > 0 and r884d_p_aura > r884d_p_stats,
+			"R884d：状态环排在格底数值条之后（读数永远看得见）")
+	# 只取 `_draw_board_unit()` **这一个函数体**：后面那些 `_draw_*_aura()` 的**定义**
+	# 当然含函数名，拿固定窗口长度会把它们一起圈进来（首版就这么误报过）。
+	var r884d_unit_i := bfs.find("func _draw_board_unit(")
+	var r884d_unit_j := bfs.find("\nfunc ", r884d_unit_i + 1) if r884d_unit_i > 0 else -1
+	var r884d_unit := bfs.substr(r884d_unit_i, r884d_unit_j - r884d_unit_i) \
+			if r884d_unit_i > 0 and r884d_unit_j > r884d_unit_i else ""
+	check_src(r884d_unit_i > 0
+			and not r884d_unit.contains("_draw_taunt_aura(")
+			and not r884d_unit.contains("_draw_frozen_aura(")
+			and not r884d_unit.contains("_draw_stun_aura(")
+			and not r884d_unit.contains("_draw_sleep_aura(")
+			and not r884d_unit.contains("_draw_fuse_aura(")
+			and not r884d_unit.contains("_draw_activatable_aura(")
+			and not r884d_unit.contains("_draw_activate_callout("),
+			"R884d：八种环不再从 _draw_board_unit 画（不被后续数值条 / 特效切断）")
 
 	# 源码锁：弹入归位只能在**选区归位口**，不能在绘制里 else 归位 ——
 	# 同一帧里别的可发动单位会以 selected=false 走进来，把记录清成 (-1,-1)，

@@ -96,6 +96,13 @@ const BOARD_TAP_W := TAP_W * BOARD_SCALE
 const BOARD_TAP_H := TAP_H * BOARD_SCALE
 ## 格底数值条高度（与 `CardFace.cell_stats_rect()` 的默认值同源）。
 const CELL_STATS_H := 12.0
+## R884d：战场**状态环**的统一椭圆半径（嘲讽 / 冰封 / 眩晕 / 沉睡 / 铸造 / 屏障 / 承伤 /
+## 可发动）。与就绪环同一口径：横向包住卡（66/2=33）再留 13px 光晕，纵向贴到格子内沿。
+## ⚠️ 两个数都必须 < 格子半宽 62 / 半高 44 —— 只有这样整环才落在格内：不溢出到邻格、
+##    不被战场边框切、不与同列上下相邻的环互咬。正圆（取卡对角线一半 ≈52）在这格子里
+##    **没有解**：直径 110+ 必然纵向溢出，缩到不溢出又会切掉卡的四角。
+const AURA_RX := BOARD_CARD_W * 0.5 + 13.0
+const AURA_RY := CELL * 0.5 - 1.0
 const GRID_SCROLL_STEP := 56.0      # 滚轮一步
 ## R137：棋盘边框（日漫西幻风）。四只角花来自 AI 生成素材 assets/ui/grid_frame.png
 ## （2x 分辨率）；四条直边用程序画的「暗石底 + 双金线」衔接 —— AI 原框接近方形，
@@ -10060,6 +10067,7 @@ func _draw() -> void:
 	_begin_board_transform(_shake_cur)
 	_draw_board_stats()
 	_draw_board_ready_auras()
+	_draw_board_state_auras()   # R884d：状态环压在就绪环之上（状态比「还能动」更紧急）
 	draw_set_transform(_shake_cur, 0.0, Vector2.ONE)
 	_draw_grid_caption()
 	_draw_speech_bubbles()   # R386：对话气泡 —— 压在卡牌之上、面板与手牌之下
@@ -10928,6 +10936,64 @@ func _draw_board_ready_auras() -> void:
 				BOARD_CARD_W * 0.5 + 13.0, CELL * 0.5 - 1.0)
 
 
+func _draw_board_state_auras() -> void:
+	## R884d（店长口径「全修复」）：嘲讽 / 冰封 / 眩晕 / 沉睡 / 铸造 / 屏障 / 承伤 / 可发动
+	## 八种环的统一出口 —— 与就绪环同一层，排在 `_draw_board_stats()` 之后，
+	## 任何战场特效、遮罩、边框、黑底数值条都盖不住。
+	## ⚠️ 一律是**贴卡椭圆**（`AURA_RX` / `AURA_RY`），整环落在格内：不溢出到邻格、
+	##    不被战场边框切、同列上下相邻两张不会互咬。正圆在这格子里无解。
+	## ⚠️ 位置沿用 `_display_center`（滑动 / 突进 / 击退的位移动画），眩晕的整卡摇晃
+	##    偏移也在这里补回来 —— 不补的话环会脱开正在发抖的卡。
+	## ⚠️ 判据全部走引擎（`absorbs_for_hp` / `unit_has_taunt` / `can_activate`）与 Placement
+	##    字段，不在这里另算一套。
+	for pair: Array in engine.state.iter_board():
+		var cell: Vector2i = pair[0]
+		var p: Placement = pair[1]
+		if p == null:
+			continue
+		var center := _display_center(p, cell)
+		if p.stun_left > 0:
+			var sw_t := float(_now()) / 1000.0
+			center += Vector2(sin(sw_t * 11.0) * 1.6, cos(sw_t * 8.3) * 0.7)
+		if engine.absorbs_for_hp(p):
+			_draw_guard_aura(center)
+		if engine.unit_has_taunt(p):
+			_draw_taunt_aura(center)
+		if p.frozen:
+			_draw_frozen_aura(center, BOARD_CARD_W, BOARD_CARD_H)
+		if p.stun_left > 0:
+			_draw_stun_aura(center, BOARD_CARD_W, BOARD_CARD_H)
+		if p.sleep_left > 0:
+			_draw_sleep_aura(center, BOARD_CARD_W, BOARD_CARD_H)
+		if p.fuse_left > 0:
+			_draw_fuse_aura(center)
+		if p.first_hit_shield:
+			_draw_shield_aura(center)
+		if p.owner == GameEngine.SIDE_SELF and engine.can_activate(cell, GameEngine.SIDE_SELF):
+			_draw_activatable_aura(center, BOARD_CARD_W, BOARD_CARD_H)
+			var sel: bool = selection != null and selection[0] == "board" \
+					and selection[1] == cell
+			_draw_activate_callout(center, BOARD_CARD_W, BOARD_CARD_H, sel, cell)
+
+
+func _draw_guard_aura(center: Vector2) -> void:
+	## 替己方 HP 承伤（森林守护 9037 / 大树守卫 9067 / 铁栅栏 9072 / 宠物鸭 / 共享护盾）：
+	## 判定直接问引擎 `absorbs_for_hp()`，「同一机制 = 同一特效」。
+	## R884d：正圆 → 贴卡椭圆（原来是 `Vector2(w,h).length()*0.5` ≈52，纵向溢出格子）。
+	var pulse := (sin(float(_now()) / 1000.0 * 2.2) + 1.0) * 0.5
+	_ellipse_ring(center, AURA_RX + pulse * 1.2, AURA_RY + pulse * 0.8, 2.4, COL_GUARD)
+
+
+func _draw_shield_aura(center: Vector2) -> void:
+	## 能量屏障（8033，R87）：**首次受伤免掉**的一次性护盾 —— 卡面不写、图标看不出，
+	## 只有这圈呼吸青环说明「还剩一次」。R884d：正圆 → 贴卡椭圆。
+	var sh_t := float(_now()) / 1000.0
+	var sh_pulse := (sin(sh_t * 3.0) + 1.0) * 0.5
+	_ellipse_ring(center, AURA_RX + 1.0 + sh_pulse * 2.0,
+			AURA_RY + 1.0 + sh_pulse * 1.2, 2.0,
+			Color(0.50, 0.84, 0.94, 0.40 + sh_pulse * 0.30))
+
+
 func _draw_board_unit(cell: Vector2i, p: Placement) -> void:
 	var center := _display_center(p, cell)
 	var selected: bool = selection != null and selection[0] == "board" and selection[1] == cell
@@ -10972,58 +11038,14 @@ func _draw_board_unit(cell: Vector2i, p: Placement) -> void:
 	# ⚠️ R884（店长口径：「蓝色光圈会被战场边缘和黑色数值条压住」）：**不在这一层画**。
 	#    环原来跟着卡一起画，随后绘制的格底数值条与战场边框会把它切成一段一段；
 	#    现在统一由 `_draw_board_ready_auras()` 在所有战场特效之后补画（见 `_draw()`）。
-	if engine.absorbs_for_hp(p):
-		# 替己方 HP 承伤的统一表现（森林守护 9037 / 大树守卫 9067 / 铁栅栏 9072）：
-		# 判定直接问引擎 absorbs_for_hp()，保证「同一机制 = 同一特效」，不再各写各的。
-		draw_arc(center, Vector2(w, h).length() * 0.5, 0, TAU, 30, COL_GUARD, 2.5)
-	if engine.unit_has_taunt(p):
-		# 嘲讽（铁壁卫兵 1011 / 骷髅兵 1055）：脉冲橙环 ——
-		# 让「射程内有它就必须打它」这件事在战场上一眼可见。
-		# R656：文字徽标取缔，图标由 `_state_slots()` 送进卡面圆槽（卡面自带嘲讽字段时那边已画）。
-		_draw_taunt_aura(center, w, h)
-	if p.frozen:
-		# 冰封（R68：寒冰箭 9011 / 冰冻术士战吼 / 冻结陷阱 8013）：
-		# 「下回合不能行动」是**看卡面看不出来**的隐藏状态 → 必须常驻可见。
-		_draw_frozen_aura(center, w, h)
-	if p.stun_left > 0:
-		# 眩晕（R654：惊奇盒子 9179 / 摇篮曲 / 组合）：与冰封同属「下回合不能行动」的
-		# **看卡面看不出来** 的隐藏状态 —— 除了虚线环 + 绕头星，R656 起整张卡还会轻微摇晃。
-		_draw_stun_aura(center, w, h)
-	if p.sleep_left > 0:
-		# 沉睡（R63/R72 补特效；R76 改口径）：恶魔鸭 9116 初始沉睡 2，
-		# 每挨一下 -1、**归零立刻恢复行动**。槽位数字写「还差几下」而不是「几回合」。
-		_draw_sleep_aura(center, w, h)
-	if p.fuse_left > 0:
-		# 铸造倒计时（量产型赫卡同克瑞斯 9133，R149）：**还剩几个我方回合就会变成钢铁要塞**
-		# 是看卡面看不出来的隐藏状态 → 必须常驻可见，槽位角标写出**数字**：光有沙漏图标
-		# 等于把「还能拖几回合 / 要不要现在就拆」这个决策藏起来（与「沉睡 N」同一套路）。
-		_draw_fuse_aura(center, w, h)
+	# R884d（店长口径「全修复」）：嘲讽 / 冰封 / 眩晕 / 沉睡 / 铸造 / 屏障 / 承伤 /
+	# 可发动这八种环**不在这里画**了。它们原来跟着卡面画，之后绘制的格底数值条与战场
+	# 边框会把环切成一段一段、外圈还会溢出格子与相邻卡互咬（与 R884b 修就绪环前同一个病）。
+	# 现在统一交给 `_draw_board_state_auras()`：同层、椭圆、在所有战场特效与读数之上。
+	# ⚠️ 免伤力场（`damage_cap_left(p) == 0`）仍留在这里 —— 它贴的是**卡框素材**、
+	#    不是环，尺寸跟着卡走。
 	if engine.damage_cap_left(p) == 0:
-		# R780b 赫尔墨斯 9140 / 量产型赫尔墨斯 9188：本回合 20 点伤害额度已经吃满，
-		# 接下来谁打它都进不去。这是**看卡面看不出来**的隐藏状态 ——
-		# 卡面只写「每回合最多受到 20 点伤害」，不写「这一刻已经满了」，
-		# 而玩家恰恰要靠这个决定「还要不要继续砸它」。
-		# 图标由 `_state_slots()` 送进右上角圆槽，环与薄金罩在这里画。
 		_draw_damage_cap_aura(center, w, h)
-	if p.first_hit_shield:
-		# 能量屏障（8033，R87）：**首次受伤免掉**的一次性护盾。
-		# 徽标同样交给字段系统（字段「护盾」），这里只留**呼吸青环**提示「还剩一次」——
-		# 护盾是**隐藏状态**（卡面不写、图标上看不出来），必须有常驻可见提示。
-		var sh_t := float(_now()) / 1000.0
-		var sh_pulse := (sin(sh_t * 3.0) + 1.0) * 0.5
-		var sh_r := Vector2(w, h).length() * 0.5 + 2.0 + sh_pulse * 2.5
-		draw_arc(center, sh_r, 0.0, TAU, 40,
-				Color(0.50, 0.84, 0.94, 0.40 + sh_pulse * 0.30), 2.0)
-	# R142：**可以主动发动**的我方单位（熊 8004「回春」）—— 原来的提示只有
-	# 「选中它之后状态栏写一句」，没选中就等于看不见。这里加一层**常驻**的
-	# 亮黄绿脉动环 + 四向指向卡面的内箭头（R656 起文字徽标取缔）。
-	# R658（店长口径）：图标**不跟状态标志挤一个槽位**，也不做静态 —— 单独走
-	# `_draw_activate_callout()`：卡框上沿正中会呼吸，选中后放大到卡心。
-	# ⚠️ 判据走引擎的 `can_activate`（与「再点一次」/ 按 F 完全同源），不在这里重判 traits；
-	#    **只标我方**：敌人也可能能发动，但玩家点不动它，标成「按 F」是误导。
-	if p.owner == GameEngine.SIDE_SELF and engine.can_activate(cell, GameEngine.SIDE_SELF):
-		_draw_activatable_aura(center, w, h)
-		_draw_activate_callout(center, w, h, selected, cell)
 	# R863：**格底数值条** —— 画在格子上（`_cell_rect`），不跟卡的位移动画走：
 	# 单位被打飞 / 落下时卡会位移，数字却应该钉在格位上（挪动的数字读起来像掉血）。
 	# 数值取**生效值**（effective_*），染色对比卡库原型 —— 与 R387 同一口径。
@@ -11093,6 +11115,12 @@ func _draw_damage_cap_aura(center: Vector2, w: float, h: float) -> void:
 		var ext := (CAP_AURA_GAP + CAP_AURA_BAND + CAP_AURA_PAD_PX) * 2.0 * (1.0 + 0.008 * cp)
 		var dw := w + ext
 		var dh := h + ext
+		# R884d：纵向**必须**压进格子 —— 格子高 88、卡高 80，只剩 8px；素材按 4x 画布等比
+		# 外扩时是 121px，上下各溢出 16px，会盖到上一格（乃至上一行）的黑底数值条。
+		# 横向有余量（格宽 124、卡宽 66），保持原比例；纵向非等比压到 CELL-2，
+		# 环带上下会细约 3 成，但仍是「贴卡一圈」的读法，且不再压任何读数。
+		if dh > CELL - 2.0:
+			dh = CELL - 2.0
 		draw_texture_rect(_cap_aura_tex,
 				Rect2(center - Vector2(dw, dh) * 0.5, Vector2(dw, dh)), false,
 				Color(1.0, 1.0, 1.0, 0.86 + cp * 0.14))
@@ -11143,8 +11171,9 @@ func _draw_stun_aura(center: Vector2, w: float, h: float) -> void:
 	##    代价是浅色背景上两层环会叠在一起，所以虚线要「暗底 + 亮金」双描才立得住。
 	## R656：文字徽标取缔（「眩晕」二字改成右上角槽位里的三星图标）。
 	var t := float(_now()) / 1000.0
-	var base := Vector2(w, h).length() * 0.5
-	var r := base + 3.0
+	# R884d：虚线环与星点都改成**椭圆**（正圆半径取对角线一半 ≈55 + 6 的星点会溢到邻格）
+	var rx := AURA_RX + 0.5
+	var ry := AURA_RY + 0.5
 	# 12 段短划逆时针转：转动本身就是在说「它在晕」
 	var spin := -fposmod(t * 1.1, 1.0) * TAU
 	for i in 12:
@@ -11153,12 +11182,13 @@ func _draw_stun_aura(center: Vector2, w: float, h: float) -> void:
 		var da := 0.70 + 0.30 * (sin(t * 3.0 + float(i) * 0.7) + 1.0) * 0.5
 		# 只压亮金、不铺暗底：暗底断块在浅色木纹 / 水面上会变成「脏点」。
 		# 半径与就绪光环同圈 —— 虚线直接「切」在青环上，读作「这条环被金线打断」。
-		draw_arc(center, r, a0, a1, 6, Color(COL_STUN.r, COL_STUN.g, COL_STUN.b, da), 2.8)
+		_ellipse_arc(center, rx, ry, a0, a1, 5, 2.6,
+				Color(COL_STUN.r, COL_STUN.g, COL_STUN.b, da))
 	# 三颗星骑在环外侧（相位差 120°），比虚线更亮一档
 	for i in 3:
 		var a := spin + float(i) * TAU / 3.0
-		var pos := center + Vector2(cos(a), sin(a)) * (r + 6.0)
-		_draw_sparkle(pos, 5.2, Color(1.0, 0.96, 0.72))
+		var pos := _ellipse_point(center, rx + 4.0, ry + 1.0, a)
+		_draw_sparkle(pos, 5.0, Color(1.0, 0.96, 0.72))
 
 
 func _draw_sparkle(pos: Vector2, r: float, col: Color) -> void:
@@ -11183,16 +11213,14 @@ func _draw_frozen_aura(center: Vector2, w: float, h: float) -> void:
 	## R656：文字徽标取缔（「冰封」二字改成右上角槽位里的六角冰晶图标）。
 	var t := float(_now()) / 1000.0
 	var pulse := (sin(t * 2.6) + 1.0) * 0.5                 # 0..1 呼吸（比嘲讽慢）
-	var base := Vector2(w, h).length() * 0.5
 	# 卡面寒霜：半透明白蓝薄纱（tapped 时更明显，因为那时它真的动不了）
 	draw_rect(Rect2(center - Vector2(w, h) / 2.0, Vector2(w, h)),
 			Color(0.62, 0.84, 1.0, 0.16 + pulse * 0.10), true)
-	# 双环：内环贴卡、外环外扩，冷蓝 → 近白
-	var r1 := base + 1.0 + pulse * 2.0
-	draw_arc(center, r1, 0.0, TAU, 44,
-			Color(COL_FROZEN.r, COL_FROZEN.g, COL_FROZEN.b, 0.55 + pulse * 0.35), 2.5)
-	draw_arc(center, r1 + 4.0, 0.0, TAU, 44,
-			Color(0.85, 0.95, 1.0, 0.22 + pulse * 0.22), 1.5)
+	# 双环：内环贴卡、外环外扩，冷蓝 → 近白（R884d：椭圆，口径同 `AURA_RX/RY`）
+	_ellipse_ring(center, AURA_RX + pulse * 1.8, AURA_RY + pulse * 1.2, 2.4,
+			Color(COL_FROZEN.r, COL_FROZEN.g, COL_FROZEN.b, 0.55 + pulse * 0.35))
+	_ellipse_ring(center, AURA_RX + 2.0, AURA_RY + 1.0, 1.4,
+			Color(0.85, 0.95, 1.0, 0.22 + pulse * 0.22))
 	# 四角冰晶：短斜线，随呼吸伸缩
 	var arm := 5.0 + pulse * 3.0
 	for sx in [-1.0, 1.0]:
@@ -11214,14 +11242,13 @@ func _draw_sleep_aura(center: Vector2, w: float, h: float) -> void:
 	## R656：文字徽标取缔（「沉睡 N」改成「月亮图标 + 数字角标」）。
 	var t := float(_now()) / 1000.0
 	var pulse := (sin(t * 1.7) + 1.0) * 0.5                # 0..1 呼吸（比冰封更慢 = 睡得更沉）
-	var base := Vector2(w, h).length() * 0.5
 	draw_rect(Rect2(center - Vector2(w, h) / 2.0, Vector2(w, h)),
 			Color(0.42, 0.24, 0.70, 0.18 + pulse * 0.10), true)
-	var r1 := base + 2.0 + pulse * 2.5
-	draw_arc(center, r1, 0.0, TAU, 44,
-			Color(COL_SLEEP.r, COL_SLEEP.g, COL_SLEEP.b, 0.50 + pulse * 0.35), 2.5)
-	draw_arc(center, r1 + 5.0, 0.0, TAU, 44,
-			Color(0.86, 0.76, 1.0, 0.20 + pulse * 0.20), 1.5)
+	# R884d：正圆 → 贴卡椭圆（口径同 `AURA_RX/RY`）
+	_ellipse_ring(center, AURA_RX + pulse * 2.0, AURA_RY + pulse * 1.2, 2.4,
+			Color(COL_SLEEP.r, COL_SLEEP.g, COL_SLEEP.b, 0.50 + pulse * 0.35))
+	_ellipse_ring(center, AURA_RX + 2.0, AURA_RY + 1.0, 1.4,
+			Color(0.86, 0.76, 1.0, 0.20 + pulse * 0.20))
 	# 「Zzz」：三个字母依次向上飘并淡出（相位错开），卡在右上角内侧。
 	for i in 3:
 		var ph := fposmod(t * 0.55 - float(i) * 0.33, 1.0)
@@ -11233,16 +11260,16 @@ func _draw_sleep_aura(center: Vector2, w: float, h: float) -> void:
 				Color(0.90, 0.82, 1.0, za), 2, Color(0.20, 0.10, 0.34, za * 0.8))
 
 
-func _draw_fuse_aura(center: Vector2, w: float, h: float) -> void:
+func _draw_fuse_aura(center: Vector2) -> void:
 	## 铸造倒计时（`Placement.fuse_left` 的唯一表现口）：橙红脉冲环。
 	## 剩余回合数由槽位角标给出（不是文字底板）：玩家要靠它判断「先拆它还是先处理别的」。
 	## ⚠️ 颜色刻意与嘲讽（STATE_TAUNT 橙 ff8f00）拉开：钢铁要塞身上两个状态会同时出现。
 	## R656：文字徽标取缔（「倒数 N」改成「沙漏图标 + 数字角标」）。
 	var t := float(_now()) / 1000.0
 	var pulse := (sin(t * 4.0) + 1.0) * 0.5                # 0..1（比沉睡快 = 更「催」）
-	var base := Vector2(w, h).length() * 0.5
-	draw_arc(center, base + 2.0 + pulse * 2.5, 0.0, TAU, 40,
-			Color(COL_FUSE.r, COL_FUSE.g, COL_FUSE.b, 0.45 + pulse * 0.40), 2.5)
+	# R884d：正圆 → 贴卡椭圆（口径同 `AURA_RX/RY`）
+	_ellipse_ring(center, AURA_RX + pulse * 2.0, AURA_RY + pulse * 1.2, 2.4,
+			Color(COL_FUSE.r, COL_FUSE.g, COL_FUSE.b, 0.45 + pulse * 0.40))
 
 
 ## R656：`_draw_state_badge()`（卡上沿的「底板 + 文字」状态芯片）**已整体删除**。
@@ -11252,17 +11279,18 @@ func _draw_fuse_aura(center: Vector2, w: float, h: float) -> void:
 ## ② 在 `_state_slots()` 追加一条；③ 需要「还剩几次」就填 `count`。**别再往卡上写字。**
 
 
-func _draw_taunt_aura(center: Vector2, w: float, h: float) -> void:
+func _draw_taunt_aura(center: Vector2) -> void:
 	## 嘲讽特效：外圈脉冲光环 —— 敌方单位射程内有它就必须打它。
 	## R656：文字徽标取缔（图标由 `_state_slots()` 送进卡面圆槽；卡面自带嘲讽字段时那边已画）。
 	var t := float(_now()) / 1000.0
 	var pulse := (sin(t * 3.4) + 1.0) * 0.5                  # 0..1 呼吸
-	var base := Vector2(w, h).length() * 0.5
-	var r := base + 3.0 + pulse * 5.0
 	var a := 0.50 + pulse * 0.45
-	draw_arc(center, r, 0.0, TAU, 48, Color(COL_TAUNT.r, COL_TAUNT.g, COL_TAUNT.b, a), 3.5)
-	draw_arc(center, r + 5.0, 0.0, TAU, 48,
-			Color(1.0, 0.78, 0.35, a * 0.40), 1.5)
+	## R884d：正圆 → 贴卡椭圆（`AURA_RX` / `AURA_RY`）。外圈横向最多 +1.6、纵向 +1.0，
+	## 合计仍落在格子内（62 / 44），不会压到邻格、也不会被战场边框切。
+	_ellipse_ring(center, AURA_RX + pulse * 2.2, AURA_RY + pulse * 1.2, 3.2,
+			Color(COL_TAUNT.r, COL_TAUNT.g, COL_TAUNT.b, a))
+	_ellipse_ring(center, AURA_RX + 1.6, AURA_RY + 1.0, 1.4,
+			Color(1.0, 0.78, 0.35, a * 0.40))
 
 
 func _draw_activatable_aura(center: Vector2, w: float, h: float) -> void:
@@ -11275,16 +11303,17 @@ func _draw_activatable_aura(center: Vector2, w: float, h: float) -> void:
 	##       `_draw_activate_callout()` 画在卡框上沿正中 + 选中放大到卡心。这里只管环与箭头。
 	var t := float(_now()) / 1000.0
 	var pulse := (sin(t * 5.0) + 1.0) * 0.5                # 0..1（比嘲讽 3.4 更快 = 更「催」）
-	var base := Vector2(w, h).length() * 0.5
-	var r1 := base + 1.0 + pulse * 3.0
-	draw_arc(center, r1, 0.0, TAU, 48,
-			Color(COL_ACTIVATABLE.r, COL_ACTIVATABLE.g, COL_ACTIVATABLE.b, 0.55 + pulse * 0.40), 3.0)
+	# R884d：正圆 → 贴卡椭圆（口径同 `AURA_RX/RY`），外圈四段短弧也跟着走椭圆
+	var rx := AURA_RX + pulse * 2.0
+	var ry := AURA_RY + pulse * 1.2
+	_ellipse_ring(center, rx, ry, 2.8,
+			Color(COL_ACTIVATABLE.r, COL_ACTIVATABLE.g, COL_ACTIVATABLE.b, 0.55 + pulse * 0.40))
 	# 外环：四段短弧随时间绕着转（相位错开 = 「在等你操作」的转动感，不引入新素材）
 	var spin := fposmod(t * 0.9, 1.0) * TAU
 	for i in 4:
 		var a0 := spin + float(i) * TAU / 4.0
-		draw_arc(center, r1 + 5.0, a0, a0 + 0.55, 8,
-				Color(0.96, 1.0, 0.72, 0.30 + pulse * 0.35), 2.0)
+		_ellipse_arc(center, rx + 2.0, ry + 1.0, a0, a0 + 0.55, 5, 2.0,
+				Color(0.96, 1.0, 0.72, 0.30 + pulse * 0.35))
 	# 四向内箭头：箭尖朝卡心 = 「对它做点什么」
 	# ⚠️ 必须落在**卡框内侧**：R142 原来摆在 `base + 7.0`，
 	#    正好和上面那圈旋转短弧（`r1 + 5.0` ≈ `base + 6..9`）
@@ -11393,6 +11422,23 @@ func _ellipse_ring(c: Vector2, rx: float, ry: float, width: float, col: Color) -
 		var a := TAU * float(i) / float(n)
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
 	draw_polyline(pts, col, width, true)
+
+
+func _ellipse_arc(c: Vector2, rx: float, ry: float, a0: float, a1: float,
+		seg: int, width: float, col: Color) -> void:
+	## 椭圆**弧段**（`draw_arc` 只有正圆）—— 眩晕虚线环、可发动外圈短弧都靠它。
+	## 与 `_ellipse_ring()` 同一口径：不给 `draw_set_transform` 缩放正圆，
+	## 否则线宽会被压成椭圆宽（竖粗横细），一眼看出不匀。
+	var pts := PackedVector2Array()
+	for i in seg + 1:
+		var a := lerpf(a0, a1, float(i) / float(seg))
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_polyline(pts, col, width, true)
+
+
+func _ellipse_point(c: Vector2, rx: float, ry: float, a: float) -> Vector2:
+	## 椭圆上一点（眩晕那三颗星要骑在环外侧，不能按正圆算）。
+	return c + Vector2(cos(a) * rx, sin(a) * ry)
 
 
 func _board_has_activatable() -> bool:
