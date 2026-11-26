@@ -54,21 +54,27 @@ const CARD_H_DESIGN := 70.0   # 缩放基准高（battle 版小卡高）
 ## bbox 统一为 `[x0, y0, x1, y1]`，相对整卡 rect 的 0..1。
 ##   · `FRAME_PLATE`：卡名框内的**纸面区**（写卡名 + 染稀有度色的地方，已留出边框安全内距）；
 ##   · `FRAME_ART`：卡图窗（图铺满这里，框自带内沿描边）。
+## R882：整套 6 类外框重做（图生图只「补缺口、不换样式」→ 728×878 整张等比落位）。
+## 变化：牌匾全部放大到卡高的 14%~20%（forest 从 341×77 涨到 379×137，详情页卡名
+## 从 11px 回到 17px 档），卡图窗上沿一律是**一条笔直横线**（月牙金线下方那两处缺口
+## 在图生图里补成了实心底色）。
+## ⚠️ 左右两列都按**卡面中轴严格对称**填：素材里纸面中心比框中心偏 5~9px（生成图自带），
+##    直接写实测值会让费用/状态徽章的镜像断言差几个像素（R880 栽过一次）。
 const FRAME_PLATE := {
-	"bard": [0.1607, 0.0080, 0.8475, 0.2642],
-	"enemy": [0.1703, 0.0000, 0.8283, 0.2563],
-	"forest": [0.1882, 0.0114, 0.8324, 0.2221],
-	"mech": [0.1854, 0.0080, 0.8214, 0.2301],
-	"common": [0.1690, 0.0080, 0.8379, 0.2301],
-	"shadow": [0.1607, 0.0068, 0.8475, 0.2733],
+	"bard": [0.2310, 0.0381, 0.7690, 0.1992],
+	"enemy": [0.2232, 0.0771, 0.7768, 0.2324],
+	"forest": [0.2373, 0.0488, 0.7627, 0.2051],
+	"mech": [0.2222, 0.0459, 0.7778, 0.2197],
+	"common": [0.1890, 0.0469, 0.8110, 0.2041],
+	"shadow": [0.1851, 0.0430, 0.8149, 0.2305],
 }
 const FRAME_ART := {
-	"bard": [0.0508, 0.2642, 0.9574, 0.9362],
-	"enemy": [0.0714, 0.2563, 0.9258, 0.9100],
-	"forest": [0.0673, 0.2221, 0.9519, 0.9431],
-	"mech": [0.0632, 0.2301, 0.9464, 0.9180],
-	"common": [0.0618, 0.2301, 0.9464, 0.9237],
-	"shadow": [0.0714, 0.2733, 0.9368, 0.9305],
+	"bard": [0.0488, 0.2080, 0.9492, 0.9531],
+	"enemy": [0.0596, 0.2568, 0.9385, 0.9424],
+	"forest": [0.0645, 0.2295, 0.9336, 0.9365],
+	"mech": [0.0518, 0.2363, 0.9463, 0.9385],
+	"common": [0.0508, 0.2246, 0.9473, 0.9365],
+	"shadow": [0.0508, 0.2520, 0.9473, 0.9473],
 }
 ## 稀有度色上纸面时**向白混多少**。纸面是浅色印刷底，纯色（尤其史诗紫 / 怪物深红）
 ## 压上去会把纸压成色块、卡名的浅字也跟着糊 → 统一提亮，只留色相。
@@ -451,24 +457,30 @@ static func stat_cell_rect(rect: Rect2, index: int, count: int) -> Rect2:
 	return Rect2(bar.position + Vector2(w * float(index), 0.0), Vector2(w, bar.size.y))
 
 
-static func cost_badge_center(rect: Rect2) -> Vector2:
-	## 左上费用数值的圆心 = **卡片的左上角**（圆心压在框线上，一半露在框外）。
-	## R115 起「力量」的圆心在**左下角**，与这个点同一条竖线 —— 两者左右对齐。
-	## battle_scene 的「动态减费」要在同位置重画绿色数字，所以这里对外暴露 ——
-	## 它是费用徽章位置的**唯一口**。
-	## R843i-2：店长口径——费用依然压在**左上角框线上**（圆心=卡片左上角，
-	## 一半露在框外），和缩略图同一手感；背后的角部宝石放大后会从徽章边缘露出。
-	return rect.position
+static func cost_badge_center(rect: Rect2, kind := "") -> Vector2:
+	## 费用数值的圆心（R880 版），`kind` = `art_frame_kind(card)`（决定查哪一档框几何）。
+	##
+	## R880：店长口径——「卡名左边的区域放费用（将费用标记略微往右下）」。
+	## 圆心落在**卡名纸面 bbox 的左沿中点**：相对 R843i 的「卡左上角 (0,0)」，
+	## 它天然就是往右、往下各让出一段 —— 落在牌匾左侧那条深绿边带上，
+	## 一半压在纸面、一半压在边带/金框，与 `affix_badge_center()`（右沿中点）
+	## 关于卡面竖直中轴**严格镜像**。
+	## ⚠️ 圆心在纸面边界上 → 徽章**压入纸面正好一个半径**，所以 `name_box()` 必须
+	##   同步往内缩（两处成对改，单改一处会让卡名压在徽章上）。
+	## ⚠️ 旧口径（圆心 = 卡片左上角、一半露在框外）见 git 历史 R843i / R592e，
+	##    battle_scene 的「动态减费」也走这里 —— 它是费用位置的**唯一口**。
+	var p := plate_rect(rect, kind)
+	return Vector2(p.position.x, p.position.y + p.size.y * 0.5)
 
 
-static func enchant_badge_center(rect: Rect2) -> Vector2:
+static func enchant_badge_center(rect: Rect2, kind := "") -> Vector2:
 	## **附魔标记的圆心**（R214）= 费用徽章**正下方** —— 用户口径「标记应在卡片费用正下方」。
-	## 同一竖线（x 与费用圆心相同 = 卡框左沿），纵向间距与底部那排数值徽章**完全一致**
+	## 同一竖线（x 与费用圆心相同 = 卡名纸面左沿），纵向间距与底部那排数值徽章**完全一致**
 	## （圆心距 = 2R + `CARD_BADGE_GAP`，默认 gap=0 → 两枚徽章相切），
-	## 于是「费用 · 附魔 · 力量」在卡框左侧排成一条**等距竖列**，眼睛只需要记一次间距。
+	## 于是「费用 · 附魔」在卡名左侧排成一条**等距竖列**，眼睛只需要记一次间距。
 	## ⚠️ 半径一律走 `badge_radius()`（带 `CARD_BADGE_SCALE_CAP` 封顶）——
 	##    `_draw_badges()` 里也是这么算的，两处不同步就会错位。
-	return cost_badge_center(rect) + Vector2(0.0,
+	return cost_badge_center(rect, kind) + Vector2(0.0,
 			2.0 * badge_radius(rect) + UiTheme.CARD_BADGE_GAP * ui_scale_of(rect))
 
 
@@ -695,7 +707,7 @@ static func _draw_enchant_mark(canvas: CanvasItem, card: CardData, rect: Rect2,
 	if card == null or not card.has_enchant():
 		return
 	var r: float = badge_radius(rect)
-	var c := enchant_badge_center(rect)
+	var c := enchant_badge_center(rect, art_frame_kind(card))
 	if r < 3.0:
 		return
 	var col: Color = CardData.enchant_color(card.enchant)
@@ -715,10 +727,10 @@ static func _draw_enchant_mark(canvas: CanvasItem, card: CardData, rect: Rect2,
 				CardData.enchant_title(card).substr(0, 1), c, col)
 
 
-static func combine_badge_center(rect: Rect2, enchanted: bool) -> Vector2:
+static func combine_badge_center(rect: Rect2, enchanted: bool, kind := "") -> Vector2:
 	## R565：组合印记的圆心 = 附魔标记那条竖列的下一位。
 	## 这张卡同时带商店附魔时自动让开一格（两张印记不叠）。
-	var c := enchant_badge_center(rect)
+	var c := enchant_badge_center(rect, kind)
 	if enchanted:
 		c.y += 2.0 * badge_radius(rect) + UiTheme.CARD_BADGE_GAP * ui_scale_of(rect)
 	return c
@@ -740,7 +752,7 @@ static func _draw_combine_mark(canvas: CanvasItem, card: CardData, rect: Rect2) 
 	var r: float = badge_radius(rect)
 	if r < 3.0:
 		return
-	var c := combine_badge_center(rect, card.has_enchant())
+	var c := combine_badge_center(rect, card.has_enchant(), art_frame_kind(card))
 	var col: Color = UiTheme.ACCENT_GOLD
 	var disc: Color = col.darkened(0.78)
 	disc.a = 0.95
@@ -778,11 +790,18 @@ static func name_box(rect: Rect2, kind: String) -> Rect2:
 	## 为什么还要缩：`FRAME_PLATE` 是「纸面外沿」的 bbox，金边、雕花与纸面的撕裂边
 	## 会吃掉边上几个像素 —— 直接把文字画到 bbox 边上，小卡上会压到金线。
 	## 内距按纸面高度取比例（不是按卡高）：卡名框越高的框，字也越大，留白同步放大。
+	##
+	## R880：纸面左右两端各坐着一枚徽章（费用 / 状态），**圆心就在纸面边界上**
+	## → 压入深度 = 一个半径。卡名得按这个让出去，否则第一个字会被徽章盖掉。
+	## ⚠️ 让出量封顶在纸面宽的 19%：手牌 99 宽时每边约 13px，再让卡名就挤没了；
+	##    超出的那一点点宁可让徽章边缘（深色描边）压住字的极边缘，比缩成蚂蚁字强。
+	## ⚠️ 与 `cost_badge_center()` / `affix_badge_center()` 是**同一组常量**，三处一起改。
 	var plate := plate_rect(rect, kind)
 	var ix: float = plate.size.x * 0.06
 	var iy: float = plate.size.y * 0.10
-	return Rect2(plate.position + Vector2(ix, iy),
-			Vector2(maxf(0.0, plate.size.x - ix * 2.0), maxf(0.0, plate.size.y - iy * 2.0)))
+	var keep: float = maxf(ix, minf(badge_radius(rect), plate.size.x * 0.19))
+	return Rect2(plate.position + Vector2(keep, iy),
+			Vector2(maxf(0.0, plate.size.x - keep * 2.0), maxf(0.0, plate.size.y - iy * 2.0)))
 
 
 static func _draw_plate(canvas: CanvasItem, card: CardData, rect: Rect2) -> void:
@@ -954,24 +973,27 @@ static func affix_badge_queue(card: CardData, on_board := false) -> Array[String
 	return out
 
 
-static func affix_badge_center(rect: Rect2) -> Vector2:
-	## **字段标志的圆心**（R592e）= 卡片的**右上角**。
-	## 与 `cost_badge_center()`（左上角）关于卡面竖直中轴对称 —— 店长口径
-	## 「放到和费用对应的位置」：左上读费用、右上读字段，视线只用记住一对角。
-	## 圆心压在框线上（一半露在卡外），与费用徽章完全一样的手感。
-	## R843i-2：费用回到左上角后，字段标志随之镜像回右上角。
-	return Vector2(rect.end.x, rect.position.y)
+static func affix_badge_center(rect: Rect2, kind := "") -> Vector2:
+	## **字段 / 状态标志的圆心** —— R880 起 = **卡名纸面 bbox 的右沿中点**。
+	## 与 `cost_badge_center()`（左沿中点）关于卡面竖直中轴对称 —— 店长口径
+	## 「右边的区域放状态标记，与费用位置左右对称」：左边读费用、右边读状态，
+	## 两块都贴在卡名两端的边带上，中间留给卡名。
+	## ⚠️ R592e 时代它是「卡片右上角」、必然压住稀有度缎带；R880 移到纸面右沿后
+	##    只压到缎带的下段，遮挡明显减少（店长原本就接受「略微遮挡旗子」）。
+	var p := plate_rect(rect, kind)
+	return Vector2(p.end.x, p.position.y + p.size.y * 0.5)
 
 
 static func affix_badge_rect(card: CardData, rect: Rect2, on_board := false) -> Rect2:
 	## **圆形槽位的唯一口**（绘制与回归共用，别各算一遍）。
 	## 没有字段 → 空 Rect2（`size == Vector2.ZERO`）。
-	## R592e：圆心 = `affix_badge_center()`（卡框右上角），半径 = `badge_radius()`
-	## —— 与费用徽章**同尺寸、同「挂在框上」的位置关系**，允许压住稀有度缎带。
+	## R880：圆心 = `affix_badge_center()`（卡名纸面右沿中点），半径 = `badge_radius()`
+	## —— 与费用徽章**同尺寸、同「压在卡名纸面边界上」的位置关系**。
+	## ⚠️ `kind` 必须从卡自己推（`art_frame_kind`），否则查错框几何就会偏到别的框上。
 	if card == null or affix_badge_queue(card, on_board).is_empty():
 		return Rect2()
 	var r: float = badge_radius(rect)
-	var c := affix_badge_center(rect)
+	var c := affix_badge_center(rect, art_frame_kind(card))
 	return Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
 
 
@@ -1043,12 +1065,12 @@ static func badge_slot_state(n: int, now_ms: int) -> Dictionary:
 	return {"count": n, "index": idx, "next": nxt, "fade": clampf(fade, 0.0, 1.0)}
 
 
-static func badge_slot_rect(has_any: bool, rect: Rect2) -> Rect2:
+static func badge_slot_rect(has_any: bool, rect: Rect2, kind := "") -> Rect2:
 	## 圆槽**唯一口**（与 `affix_badge_rect()` 同一圆心半径，只是不关心队列来源）。
 	if not has_any:
 		return Rect2()
 	var r: float = badge_radius(rect)
-	var c := affix_badge_center(rect)
+	var c := affix_badge_center(rect, kind)
 	return Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
 
 
@@ -1085,7 +1107,7 @@ static func _draw_affix_badges(canvas: CanvasItem, card: CardData, rect: Rect2,
 	var slots := badge_slots(card, on_board, states)
 	if slots.is_empty():
 		return
-	var box := badge_slot_rect(true, rect)
+	var box := badge_slot_rect(true, rect, art_frame_kind(card))
 	if box.size.x <= 0.0 or box.size.y <= 0.0:
 		return
 	var st := badge_slot_state(slots.size(),
@@ -1588,8 +1610,8 @@ static func _draw_badges(canvas: CanvasItem, font_bold: Font, card: CardData, re
 	var cost_txt := "X" if card.x_cost else str(card.cost)
 	if card.unplayable:
 		cost_txt = "×"
-	draw_badge(canvas, font_bold, cost_badge_center(rect), r, fs, "cost",
-			cost_txt, UiTheme.BADGE_COST)
+	draw_badge(canvas, font_bold, cost_badge_center(rect, art_frame_kind(card)), r, fs,
+			"cost", cost_txt, UiTheme.BADGE_COST)
 	# ⚠️ R863：**这个函数只剩费用徽章**。
 	#   店长口径「盟友和工事的下方数值不再绑在卡图下，而是在用到格子上后，
 	#   在格子底部显示」→ 卡面一律不画 力 / 程 / 速 / 生，也不再有底部深色属性条

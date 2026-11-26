@@ -4236,13 +4236,13 @@ func _check_enchant_mark(scene: Variant) -> void:
 	## 钉三件事：① 几何（费用正下方 = 同 x、圆心距 2R）；② 卡面带着附魔种类 id；
 	## ③ 展示层的卡组聚合不会把附魔卡并进原卡（并了就根本没机会画标记）。
 	var repo := CardRepo.load_json()
-	# ① 几何：费用圆心在卡左上角 → 标记圆心必须与它同一条竖线、距离正好 2R（相切）。
-	#    三种典型尺寸都过一遍：小卡 58×70 / 手牌 99×119 / 奖励大卡 150×190（徽章已封顶）。
+	# ① 几何：费用圆心在**卡名纸面左沿**（R880）→ 标记圆心必须与它同一条竖线、
+	#    距离正好 2R（相切）。三种典型尺寸都过一遍：小卡 58×70 / 手牌 99×119 / 奖励大卡 150×190。
 	var geo_bad := ""
 	for sz: Vector2 in [Vector2(58, 70), Vector2(99, 119), Vector2(150, 190)]:
 		var rr := Rect2(Vector2(40, 60), sz)
-		var cost_c := CardFace.cost_badge_center(rr)
-		var ench_c := CardFace.enchant_badge_center(rr)
+		var cost_c := CardFace.cost_badge_center(rr, "forest")
+		var ench_c := CardFace.enchant_badge_center(rr, "forest")
 		# R843i：半径必须走 badge_radius() 唯一口（含 78% 缩放），别再自己复算旧公式。
 		var r: float = CardFace.badge_radius(rr)
 		if absf(ench_c.x - cost_c.x) > 0.01 or absf(ench_c.y - cost_c.y - 2.0 * r) > 0.01:

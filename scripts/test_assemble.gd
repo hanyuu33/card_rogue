@@ -341,8 +341,8 @@ func _test_r565_fidelity() -> void:
 	check(cf.count("_draw_combine_mark(canvas, card, rect)") == 2
 			and cf.find("func _draw_combine_mark") >= 0,
 			"R565 源码锁：卡面 draw / draw_pick 都画组合印记")
-	check(cf.find("combine_badge_center(rect, card.has_enchant())") >= 0,
-			"R565 源码锁：印记与附魔标记同竖列、自动让位")
+	check(cf.find("combine_badge_center(rect, card.has_enchant(), art_frame_kind(card))") >= 0,
+			"R565 源码锁：印记与附魔标记同竖列、自动让位（R880 起带框 kind）")
 	var gsrc := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
 	check(gsrc.find("result.combine_mark = true") >= 0 and gsrc.find("add_affix(\"组合\")") < 0,
 			"R565 源码锁：产物只打专属印记，不挂「组合」字段")

@@ -1279,7 +1279,7 @@ func _draw_enchant() -> void:
 			continue
 		var u := clampf(dt / float(ENCH_STAMP), 0.0, 1.0)
 		var ev := 1.0 - pow(1.0 - u, 3.0)          # ease-out cubic
-		var center := CardFace.enchant_badge_center(rr)
+		var center := CardFace.enchant_badge_center(rr, CardFace.art_frame_kind(card))
 		var r: float = CardFace.badge_radius(rr) * ENCH_BADGE_K
 		var drop := center + Vector2(0, -ENCH_DROP * (1.0 - ev))
 		var a := clampf(u * 3.0, 0.0, 1.0)

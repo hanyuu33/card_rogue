@@ -21167,7 +21167,7 @@ func _init() -> void:
 
 	# R845：本能 9176 由技能改效果卡 → 技能 118 → 117，伤害判据不变。
 	# R846：回转 9089 从「只抽牌」改成「对一个目标造成 X 伤 + 抽 X 张」→ 伤害判据 +1（48 → 49）；
-	#       闪躲 9103 从「全员嘲讽」改成「对敌方降力」，仍然不含「造成」二字 → 技能数不变。
+	#       闪躲 9103 从「全员嘲讽」改成「对敌方降力」，仍然不含「造成」二字 → 技能数不变。
 	# R872：邂逅 9286 / 即兴演奏 9287 都是技能、都不直接造成伤害 → 技能 117 → 119，伤害判据不变。
 	# 判据唯一口 `CardData.is_damage_spell()`：103 张玩家技能卡里恰好 42 张能直接造成伤害（R721 击退新增条件伤害 +1）（R582 +2 技能 / +1 伤害判据；R580 +2 技能 / +1 伤害判据）
 
@@ -48430,12 +48430,14 @@ func _init() -> void:
 	check(absf(r843_name_ink_center - r843_name_zone_center) <= 0.6
 			and bool((r843_detail["ninfo"] as Dictionary)["fits"]),
 			"R843h 详情：卡名按真实墨迹在整个名称区纵向居中且不溢出")
-	var r843_old_preferred: int = maxi(9, roundi(UiTheme.CARD_FS_TEXT
-			* minf(r843_detail_rect.size.y / CardFace.CARD_H_DESIGN,
-			UiTheme.CARD_TEXT_SCALE_CAP) * 1.28))
-	check(int(r843_detail["name_sz"]) > r843_old_preferred,
-			"R843h 详情：回收正文空间后短卡名确实放大（%d > %d）"
-			% [int(r843_detail["name_sz"]), r843_old_preferred])
+	# R881：卡名高度从此由**卡名框纸面**硬性封顶（R863 新框：牌匾只占卡高 8.8%），
+	# R843h 那套「回收正文空间 → 1.28 倍放大」的旧口径（对照值 18）不再适用 ——
+	# 旧口径量的是缎带版式，新框里卡名根本长不到那个字号。
+	# 改成守一条有意义的底线：字号至少用到纸面高的一半，不缩成蚂蚁字。
+	var r843_plate_h: float = CardFace.plate_rect(r843_detail_rect, "forest").size.y
+	check(int(r843_detail["name_sz"]) >= roundi(r843_plate_h * 0.5),
+			"R881 详情：卡名字号至少用到卡名框纸面高的一半（%d >= %d，纸面高 %.1f）"
+			% [int(r843_detail["name_sz"]), roundi(r843_plate_h * 0.5), r843_plate_h])
 	for r843_kind in ["forest", "shadow", "mech", "bard", "common", "enemy"]:
 		for r843_compact in [false, true]:
 			var r843_tex := UiAssets.art_rarity_frame(r843_kind, r843_compact)
@@ -75705,31 +75707,36 @@ func _test_r592b() -> void:
 
 			% [str(slot.size), want_d])
 
-	# 位置：与费用圆心（卡左上角）关于卡面竖直中轴镜像 → 卡右上角
+	# 位置（R880）：费用圆心已挪到**卡名纸面左沿中点**，槽位必须与它关于卡面竖直中轴镜像
+	# —— 落在纸面右沿中点。R592e 的「卡右上角」口径随店长「右边区域放状态标记」一并作废。
 
-	var cost_c := CardFace.cost_badge_center(box_rect)
+	var fk := CardFace.art_frame_kind(two_c)
+
+	var cost_c := CardFace.cost_badge_center(box_rect, fk)
 
 	var want_c := Vector2(box_rect.end.x - (cost_c.x - box_rect.position.x), cost_c.y)
 
 	check(slot.get_center().distance_to(want_c) < 0.01,
 
-			"R592e：槽位圆心 = 费用圆心的镜像（实际 %s / 期望 %s）"
+			"R880：槽位圆心 = 费用圆心的镜像（实际 %s / 期望 %s）"
 
 			% [str(slot.get_center()), str(want_c)])
 
-	check(is_equal_approx(slot.get_center().x, box_rect.end.x)
+	var plate := CardFace.plate_rect(box_rect, fk)
 
-			and is_equal_approx(slot.get_center().y, box_rect.position.y),
+	check(is_equal_approx(slot.get_center().x, plate.end.x)
 
-			"R592e：槽位圆心压在卡框右上角（实际 %s）" % str(slot.get_center()))
+			and is_equal_approx(slot.get_center().y, plate.position.y + plate.size.y * 0.5),
 
-	# 圆心压框线 → 一半探出卡外，与费用徽章同一手感（探出量 ≤ 一个半径）
+			"R880：槽位圆心压在卡名纸面右沿中点（实际 %s / 纸面 %s）"
 
-	check(slot.end.x - box_rect.end.x <= CardFace.badge_radius(box_rect) + 0.01
+			% [str(slot.get_center()), str(plate)])
 
-			and box_rect.position.y - slot.position.y <= CardFace.badge_radius(box_rect) + 0.01,
+	# 圆心已退到卡内 → 整枚徽章都不该探出卡框（R592e 的「只探出一个半径」随之作废）
 
-			"R592e：槽位只探出一个半径（实际 %s）" % str(slot))
+	check(slot.end.x <= box_rect.end.x + 0.01 and slot.position.y >= box_rect.position.y - 0.01,
+
+			"R880：槽位整枚落在卡面内（实际 %s）" % str(slot))
 
 	# R592d：允许压在稀有度缎带上（店长口径「略微遮挡旗子也无所谓」）
 

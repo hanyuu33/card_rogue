@@ -10168,7 +10168,8 @@ func _draw_card_face(card: CardData, rect: Rect2, hp: int, selected: bool, is_ta
 		# 「水晶图标 + 数字」之后，那一圈圆盘会把图标整个盖掉，于是「降费后
 		# 宝石图标不再能正确显示」（用户实测反馈）。改调公开口之后，
 		# 图标照旧、只有**数字**变绿，减费的信号一点没丢。
-		CardFace.draw_badge(self, _font_bold, CardFace.cost_badge_center(rect),
+		CardFace.draw_badge(self, _font_bold,
+				CardFace.cost_badge_center(rect, CardFace.art_frame_kind(card)),
 				CardFace.badge_radius(rect), CardFace.badge_font(rect), "cost",
 				str(cost_override), COL_COST_LOW_BG, COL_COST_LOW_FG)
 
