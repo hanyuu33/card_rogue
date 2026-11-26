@@ -76,6 +76,20 @@ const FRAME_ART := {
 	"common": [0.0508, 0.2246, 0.9473, 0.9365],
 	"shadow": [0.0508, 0.2520, 0.9473, 0.9473],
 }
+## 各类外框素材**左右两侧的透明内缩**（占卡宽，`alpha > 16` 的首个不透明像素实测）。
+## 用途只有一个：把费用 / 状态徽章的圆心从「卡片 rect 边」推进到「**看得见的框沿**」——
+## 外框素材边缘本身是透明的（forest 左右各 23/24px），徽章若按 rect 边定位，
+## 就会有小半个圆悬在卡外的透明区里，看起来像飘着（R883 截图确认过）。
+## 左右统一取 max(左,右)：不对称的话费用与状态就不再严格镜像。
+## 未知 kind 回退 0（公用框本来就是铺满画布的，透明内缩为 0）。
+const FRAME_EDGE_X := {
+	"bard": 0.0165,
+	"enemy": 0.0247,
+	"forest": 0.0343,
+	"mech": 0.0220,
+	"common": 0.0000,
+	"shadow": 0.0206,
+}
 ## 稀有度色上纸面时**向白混多少**。纸面是浅色印刷底，纯色（尤其史诗紫 / 怪物深红）
 ## 压上去会把纸压成色块、卡名的浅字也跟着糊 → 统一提亮，只留色相。
 const PLATE_WHITEN := 0.30
@@ -413,6 +427,14 @@ static func frame_box(kind: String, for_art := false) -> Array:
 	return tbl["common"]
 
 
+static func frame_edge_x(kind: String) -> float:
+	## 该类框**左右两侧的透明内缩**（占卡宽，见 `FRAME_EDGE_X`）。
+	## 徽章定位要用它把圆心从 rect 边推进到看得见的框沿上；未知 kind 回退 0。
+	if FRAME_EDGE_X.has(kind):
+		return float(FRAME_EDGE_X[kind])
+	return 0.0
+
+
 static func _bbox_rect(rect: Rect2, box: Array) -> Rect2:
 	## bbox（0..1 归一化）→ 屏幕矩形。
 	return Rect2(rect.position + Vector2(rect.size.x * float(box[0]),
@@ -458,19 +480,20 @@ static func stat_cell_rect(rect: Rect2, index: int, count: int) -> Rect2:
 
 
 static func cost_badge_center(rect: Rect2, kind := "") -> Vector2:
-	## 费用数值的圆心（R880 版），`kind` = `art_frame_kind(card)`（决定查哪一档框几何）。
+	## 费用数值的圆心，`kind` = `art_frame_kind(card)`（决定查哪一档框几何）。
 	##
-	## R880：店长口径——「卡名左边的区域放费用（将费用标记略微往右下）」。
-	## 圆心落在**卡名纸面 bbox 的左沿中点**：相对 R843i 的「卡左上角 (0,0)」，
-	## 它天然就是往右、往下各让出一段 —— 落在牌匾左侧那条深绿边带上，
-	## 一半压在纸面、一半压在边带/金框，与 `affix_badge_center()`（右沿中点）
-	## 关于卡面竖直中轴**严格镜像**。
-	## ⚠️ 圆心在纸面边界上 → 徽章**压入纸面正好一个半径**，所以 `name_box()` 必须
-	##   同步往内缩（两处成对改，单改一处会让卡名压在徽章上）。
-	## ⚠️ 旧口径（圆心 = 卡片左上角、一半露在框外）见 git 历史 R843i / R592e，
-	##    battle_scene 的「动态减费」也走这里 —— 它是费用位置的**唯一口**。
+	## R883 店长口径：「费用可以再往左一些，左侧与卡框最左边同线」——
+	## 圆心 x = **卡面左沿 + 一个半径**，即徽章的外切左沿与卡片最左边**共线**；
+	## y 仍是卡名纸面 bbox 的竖直中点（R880 的「略微往右下」保留纵向口径）。
+	## 与 `affix_badge_center()`（右沿 - 一个半径）关于卡面竖直中轴**严格镜像**。
+	## ⚠️ 旧口径（R880 起）= 纸面左沿中点，徽章有一半压在卡名纸面上；现在整枚落在
+	##    牌匾外侧的深绿边带里 —— 边带宽度刚好 ≈ 2R（forest 728 口径 173px vs 2R≈170），
+	##    所以右沿仍紧贴纸面、不压字，`name_box()` 的让位量同步收窄（两处成对改）。
+	## ⚠️ battle_scene 的「动态减费」也走这里 —— 它是费用位置的**唯一口**。
 	var p := plate_rect(rect, kind)
-	return Vector2(p.position.x, p.position.y + p.size.y * 0.5)
+	var r: float = badge_radius(rect)
+	return Vector2(rect.position.x + rect.size.x * frame_edge_x(kind) + r,
+			p.position.y + p.size.y * 0.5)
 
 
 static func enchant_badge_center(rect: Rect2, kind := "") -> Vector2:
@@ -513,10 +536,8 @@ static func draw(canvas: CanvasItem, card: CardData, rect: Rect2, hp: int,
 	# 不再额外套一层战斗仪表面板；双重边框正是旧手牌显得拥挤的来源之一。
 	var paper: Texture2D = UiAssets.card_paper()
 	var tint := paper_tint(card)
-	if paper != null:
-		canvas.draw_texture_rect(UiAssets.filtered(paper, ceili(maxf(rect.size.x, rect.size.y) * maxf(1.5, canvas.get_viewport_transform().get_scale().x))), rect, false, tint)
-	else:
-		canvas.draw_rect(rect, tint if tint != Color.WHITE else UiTheme.SURFACE)
+	# R883：纸底改走 `_draw_paper()`（只铺外框之内，去掉卡边那圈假外框）
+	_draw_paper(canvas, rect, tint)
 	# ② 选中态：**外发光**，不占用任何语义色（缎带是稀有度的通道，见 UI设计规范 §规则 5）
 	if selected:
 		for gi in 3:
@@ -626,12 +647,9 @@ static func draw_pick(canvas: CanvasItem, card: CardData, rect: Rect2,
 	var kc: float = minf(k, UiTheme.CARD_BADGE_SCALE_CAP)
 	var kt: float = minf(k, UiTheme.CARD_TEXT_SCALE_CAP)
 	var pad: float = UiTheme.CARD_PAD * k
-	var paper: Texture2D = UiAssets.card_paper()
 	var tint := paper_tint(card)   # R267：职业色只涂在纸底上，卡图本身不动
-	if paper != null:
-		canvas.draw_texture_rect(UiAssets.filtered(paper, ceili(maxf(rect.size.x, rect.size.y) * maxf(1.5, canvas.get_viewport_transform().get_scale().x))), rect, false, tint)
-	else:
-		canvas.draw_rect(rect, tint if tint != Color.WHITE else UiTheme.SURFACE)
+	# R883：纸底改走 `_draw_paper()`（只铺外框之内，去掉卡边那圈假外框）
+	_draw_paper(canvas, rect, tint)
 	if selected:
 		for gi in 3:
 			var glow := UiTheme.SELECT_RING
@@ -791,17 +809,52 @@ static func name_box(rect: Rect2, kind: String) -> Rect2:
 	## 会吃掉边上几个像素 —— 直接把文字画到 bbox 边上，小卡上会压到金线。
 	## 内距按纸面高度取比例（不是按卡高）：卡名框越高的框，字也越大，留白同步放大。
 	##
-	## R880：纸面左右两端各坐着一枚徽章（费用 / 状态），**圆心就在纸面边界上**
-	## → 压入深度 = 一个半径。卡名得按这个让出去，否则第一个字会被徽章盖掉。
-	## ⚠️ 让出量封顶在纸面宽的 19%：手牌 99 宽时每边约 13px，再让卡名就挤没了；
-	##    超出的那一点点宁可让徽章边缘（深色描边）压住字的极边缘，比缩成蚂蚁字强。
+	## R883：徽章移到「卡片左/右沿 + 一个半径」，压进纸面的量变成**可正可零**：
+	## 只有边带比 2R 还窄的框（或大卡上徽章封顶放大）才会压到纸面边界。
+	## 让位量按实际压入深度算，不再无条件让一个半径 —— 卡名可用宽度因此变宽，
+	## 但排版仍居中、字号仍由纸面高封顶，观感是「卡名两侧各多出一点呼吸」。
+	## ⚠️ 让出量封顶在纸面宽的 19%：手牌 99 宽时每边约 13px，再让卡名就挤没了。
 	## ⚠️ 与 `cost_badge_center()` / `affix_badge_center()` 是**同一组常量**，三处一起改。
 	var plate := plate_rect(rect, kind)
 	var ix: float = plate.size.x * 0.06
 	var iy: float = plate.size.y * 0.10
-	var keep: float = maxf(ix, minf(badge_radius(rect), plate.size.x * 0.19))
+	var press: float = maxf(0.0,
+			rect.position.x + rect.size.x * frame_edge_x(kind) + 2.0 * badge_radius(rect)
+			- plate.position.x)
+	var keep: float = maxf(ix, minf(press, plate.size.x * 0.19))
 	return Rect2(plate.position + Vector2(keep, iy),
 			Vector2(maxf(0.0, plate.size.x - keep * 2.0), maxf(0.0, plate.size.y - iy * 2.0)))
+
+
+static func _draw_paper(canvas: CanvasItem, rect: Rect2, tint: Color) -> void:
+	## 卡面纸底（R113）。**只铺「外框之内」的中心区**（R883 店长口径：不需要卡框外面那圈外框）。
+	##
+	## 卡牌最外沿原本会露出一道「假外框」，两个来源同时存在、必须一起堵：
+	##   ① 纸底素材自带**深棕细线 + 内侧米色窄带**（640×772 里约 20px）—— 铺满整卡时，
+	##      它就是卡牌最外那圈深色边框；
+	##   ② 外框素材边缘**本身是透明的**（各类透明 12~24px，见 `FRAME_PLATE` 同源测量）——
+	##      纸底若铺到卡边，就从这圈透明边缘透出来，等于又描了一圈稀有度色的边。
+	## 做法：源侧跳过纸底深边（内缩 `SRC`）、目标侧内缩到外框不透明区以内（`PAD`）。
+	## 两者都做，卡牌外沿只剩外框素材自己的雕花边。
+	## ⚠️ 内缩量取六类框里**最大**的那一档（forest 左 23 / 右 24 / 下 21，728×878 口径），
+	##    否则某类框仍会从缝里透出纸色。纸底可见的部分本来就被牌匾 / 卡图 / 外框盖着，
+	##    多缩几像素不产生任何观感损失。
+	var paper: Texture2D = UiAssets.card_paper()
+	if paper == null:
+		canvas.draw_rect(rect, tint if tint != Color.WHITE else UiTheme.SURFACE)
+		return
+	const PAD_X := 0.036
+	const PAD_Y := 0.028
+	const SRC := 0.045
+	var dst := Rect2(rect.position + Vector2(rect.size.x * PAD_X, rect.size.y * PAD_Y),
+			Vector2(rect.size.x * (1.0 - PAD_X * 2.0), rect.size.y * (1.0 - PAD_Y * 2.0)))
+	var tw := float(paper.get_width())
+	var th := float(paper.get_height())
+	var src := Rect2(Vector2(tw * SRC, th * SRC),
+			Vector2(tw * (1.0 - SRC * 2.0), th * (1.0 - SRC * 2.0)))
+	canvas.draw_texture_rect_region(UiAssets.filtered(paper,
+			ceili(maxf(rect.size.x, rect.size.y) * maxf(1.5,
+			canvas.get_viewport_transform().get_scale().x))), dst, src, tint)
 
 
 static func _draw_plate(canvas: CanvasItem, card: CardData, rect: Rect2) -> void:
@@ -974,14 +1027,15 @@ static func affix_badge_queue(card: CardData, on_board := false) -> Array[String
 
 
 static func affix_badge_center(rect: Rect2, kind := "") -> Vector2:
-	## **字段 / 状态标志的圆心** —— R880 起 = **卡名纸面 bbox 的右沿中点**。
-	## 与 `cost_badge_center()`（左沿中点）关于卡面竖直中轴对称 —— 店长口径
+	## **字段 / 状态标志的圆心** —— R883 起 = **卡面右沿 - 一个半径**。
+	## 与 `cost_badge_center()`（左沿 + 一个半径）关于卡面竖直中轴对称 —— 店长口径
 	## 「右边的区域放状态标记，与费用位置左右对称」：左边读费用、右边读状态，
-	## 两块都贴在卡名两端的边带上，中间留给卡名。
-	## ⚠️ R592e 时代它是「卡片右上角」、必然压住稀有度缎带；R880 移到纸面右沿后
-	##    只压到缎带的下段，遮挡明显减少（店长原本就接受「略微遮挡旗子」）。
+	## 两块都贴在自己那一侧的边框上，中间**整条卡名纸面**都留给卡名。
+	## ⚠️ 旧口径见 R880（纸面右沿中点，一半压纸面）与 R592e（卡片右上角）。
 	var p := plate_rect(rect, kind)
-	return Vector2(p.end.x, p.position.y + p.size.y * 0.5)
+	var r: float = badge_radius(rect)
+	return Vector2(rect.end.x - rect.size.x * frame_edge_x(kind) - r,
+			p.position.y + p.size.y * 0.5)
 
 
 static func affix_badge_rect(card: CardData, rect: Rect2, on_board := false) -> Rect2:

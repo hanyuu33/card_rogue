@@ -75707,8 +75707,9 @@ func _test_r592b() -> void:
 
 			% [str(slot.size), want_d])
 
-	# 位置（R880）：费用圆心已挪到**卡名纸面左沿中点**，槽位必须与它关于卡面竖直中轴镜像
-	# —— 落在纸面右沿中点。R592e 的「卡右上角」口径随店长「右边区域放状态标记」一并作废。
+	# 位置（R883）：费用圆心 = **卡面左沿 + 一个半径**（徽章左沿与卡边共线），
+	# 槽位必须与它关于卡面竖直中轴镜像 —— 落在卡面右沿 - 一个半径。
+	# R880（纸面左/右沿中点）与 R592e（卡右上角）两套口径均已作废。
 
 	var fk := CardFace.art_frame_kind(two_c)
 
@@ -75724,13 +75725,17 @@ func _test_r592b() -> void:
 
 	var plate := CardFace.plate_rect(box_rect, fk)
 
-	check(is_equal_approx(slot.get_center().x, plate.end.x)
+	var want_r := CardFace.badge_radius(box_rect)
+
+	var want_ex := box_rect.size.x * CardFace.frame_edge_x(fk)
+
+	check(is_equal_approx(slot.get_center().x, box_rect.end.x - want_ex - want_r)
 
 			and is_equal_approx(slot.get_center().y, plate.position.y + plate.size.y * 0.5),
 
-			"R880：槽位圆心压在卡名纸面右沿中点（实际 %s / 纸面 %s）"
+			"R883：槽位圆心 = 可见框沿右沿 - 一个半径（实际 %s / 期望 x %.2f）"
 
-			% [str(slot.get_center()), str(plate)])
+			% [str(slot.get_center()), box_rect.end.x - want_ex - want_r])
 
 	# 圆心已退到卡内 → 整枚徽章都不该探出卡框（R592e 的「只探出一个半径」随之作废）
 
