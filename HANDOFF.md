@@ -3771,3 +3771,5 @@ R883 只清了「贴着透明区的 3 层近白羽化」（`_bleed_frame_edges.p
 - 硬约束：`No sealed armour suit / no full-body plating / no helmet / no visor / no mecha head`，头部完全裸露；骨架在尾根留干净空隙（尾巴自由）；她的衣服必须从骨架缝隙里可见。
 - 结果：一次通过（283s）。1254² → 448×404 入 `assets/pics/9132.png`，旧图备份 `art_src/2026-11-26_应用备份_r893/`。
 - 可复用点：这套「素体 + 骨架外挂」的部件清单（Backbone / Shoulders / Hips / Legs / Left arm / Tail gap / Detail rule）可直接搬到同族其他卡。
+
+- 归档说明：本批 12 个文件（批次目录 + 应用备份_r893 + assets/pics/9132.png + 本段 HANDOFF）实际落在提交 `dfd21fbe`（信息写的是「R892 偷袭去掉抓帘的手」）—— 并行会话执行 `git commit` 时把当时暂存区里本批的文件一起带走了。内容完整无误，仅提交信息不对应。未 amend，保留原历史。
