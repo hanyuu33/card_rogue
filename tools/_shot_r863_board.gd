@@ -62,6 +62,9 @@ func _m() -> void:
 	_sc._ee_popup = false
 	_sc._tutorial = []
 	_sc._tutorial_finished = true
+	# R884：清空教程队列不够 —— `_tut_bar` 面板本身还挂在画面上（截图被"卷卷"挡住整张图）
+	if _sc._tut_bar != null:
+		_sc._tut_bar.visible = false
 	_sc._show_scroll_hint = false
 	_sc.status_text = ""
 	var repo: CardRepo = CardRepo.load_json()
@@ -89,6 +92,17 @@ func _m() -> void:
 	var hurt: Placement = _sc.engine.state.unit_at(Vector2i(4, 1))
 	if hurt != null:
 		hurt.health = maxi(1, hurt.health - 3)
+	# R884：`--flames` → 往棋盘上塞几团火（验证「燃烧不盖格底数值条」）。
+	#   `start` 故意倒推 900ms：火焰的 t≈0.35 正好是「张开完成、开始淡出」那一帧，
+	#   此时火团最大、最容易糊住下面那条黑底数字。
+	if "--flames" in OS.get_cmdline_user_args():
+		var t0 := Time.get_ticks_msec()
+		for fc: Vector2i in [Vector2i(1, 0), Vector2i(2, 1), Vector2i(4, 0), Vector2i(4, 1)]:
+			_sc._flames.append({"pos": _sc._cell_center(fc), "start": t0 - 900,
+					"dur": 4000, "size": 120.0, "seed": fc.x * 31 + fc.y,
+					"sc": _sc._grid_scroll})
+		_sc.queue_redraw()
+		await _wait(4)
 	_sc.queue_redraw()
 	await _wait(10)
 	print("[r863] CELL=%.1f CELL_W=%.1f scrollable=%s scroll=%.1f content_h=%.1f" % [

@@ -10055,6 +10055,12 @@ func _draw() -> void:
 	_draw_flames()           # R434：火焰（灰烬龙战吼 / 清场落点）
 	_draw_breaths()          # R645：龙息喷流（压在火焰之上，火舌才盖得住目标格）
 	_draw_shield_fx()        # R434：电磁屏障被击中（护盾球 + 电弧）
+	# R884：战场读数层 —— 数值条与就绪光环**最后画**，任何特效、任何边框都盖不住。
+	#   坐标回放一次棋盘变换（震动 + 开场缩放），画完复位回当前的屏幕空间（只留震动）。
+	_begin_board_transform(_shake_cur)
+	_draw_board_stats()
+	_draw_board_ready_auras()
+	draw_set_transform(_shake_cur, 0.0, Vector2.ONE)
 	_draw_grid_caption()
 	_draw_speech_bubbles()   # R386：对话气泡 —— 压在卡牌之上、面板与手牌之下
 	_draw_floaters()
@@ -10885,6 +10891,43 @@ func _draw_board_cards() -> void:
 		_draw_board_unit(pair2[0], pair2[1])
 
 
+func _draw_board_stats() -> void:
+	## R884：格底数值条**统一最后一趟画**（店长口径：「场地的燃烧等等效果不要影响到
+	## 看黑色数值部分的数值」）。
+	## 原来这条和卡面一起画在 `_draw_board_unit()` 里 —— 之后任何战场特效
+	## （燃烧 `_draw_flames` / 转阶段 `_draw_rev_fx` / 光带 `_draw_cues` / 龙息 `_draw_breaths`）
+	## 都会盖上来，半透明火舌一过，黑底上的数字就糊掉。数值是**读数**、不是装饰，
+	## 顺序上它排在**卡面与所有战场特效之上**（读数永远看得见）。
+	## 数值取生效值（`effective_*`），染色对比卡库原型 —— 与 R387 同一口径。
+	for pair: Array in engine.state.iter_board():
+		var cell: Vector2i = pair[0]
+		var p: Placement = pair[1]
+		if p == null:
+			continue   # 空格子（`iter_board` 不过滤空值，与 `_draw_board_cards` 同一层）
+		CardFace.draw_cell_stats(self, p.card, _cell_rect(cell), _font_bold,
+				_show_hp(p, p.health), p.effective_power(), p.effective_speed(),
+				p.effective_range(), p.armor,
+				COL_OWN_FRAME if p.owner == GameEngine.SIDE_SELF else COL_ENEMY_FRAME,
+				CELL_STATS_H)
+
+
+func _draw_board_ready_auras() -> void:
+	## R884：青色就绪光环（「还能动」）—— 压在战场边框 / 格底数值条 / 所有战场特效之上。
+	## ⚠️ 必须排在 `_draw_board_stats()` **之后**：环是 4px 细弧，压过黑条只遮住一点点，
+	##    反过来（环在下）会被黑条切成一段一段，看着像环断了。
+	## ⚠️ 平移动画（滑动 / 攻击突进 / 击退 / 眩晕摇晃）沿用 `_display_center`，
+	##    与卡面、徽标同一口 —— 用 `_cell_center` 环会脱离卡牌。
+	for pair: Array in engine.state.iter_board():
+		var p: Placement = pair[1]
+		if p == null or p.tapped:
+			continue
+		# 椭圆半径：横向包住卡（66/2=33）再多留 13px 光晕空间，纵向贴到格子内沿
+		# （88/2 - 1 = 43，卡高 80/2 = 40 → 环在卡上下各露 3px）。
+		# 两个数都小于格子半宽/半高，整环落在格内 —— 不与邻格相咬、不被边框压。
+		_draw_ready_aura(_display_center(p, pair[0]),
+				BOARD_CARD_W * 0.5 + 13.0, CELL * 0.5 - 1.0)
+
+
 func _draw_board_unit(cell: Vector2i, p: Placement) -> void:
 	var center := _display_center(p, cell)
 	var selected: bool = selection != null and selection[0] == "board" and selection[1] == cell
@@ -10925,10 +10968,10 @@ func _draw_board_unit(cell: Vector2i, p: Placement) -> void:
 			p.effective_power(), true,
 			p.sleep_left > 0, _rev_art_phase(p), p.effective_speed(), p.effective_range(),
 			_slots, p.armor)
-	# R165：移除「横置」视觉——不再把卡转横。改用青色**就绪光环**标明「可行动」：
-	# 凡本回合还有行动权（未横置）的单位都亮脉动环（敌我同标），以此区分不能动的卡。
-	if not p.tapped:
-		_draw_ready_aura(center, w, h)
+	# R165：青色**就绪光环**（「还能动」）—— 敌我同标，取代被移除的「横置」表现。
+	# ⚠️ R884（店长口径：「蓝色光圈会被战场边缘和黑色数值条压住」）：**不在这一层画**。
+	#    环原来跟着卡一起画，随后绘制的格底数值条与战场边框会把它切成一段一段；
+	#    现在统一由 `_draw_board_ready_auras()` 在所有战场特效之后补画（见 `_draw()`）。
 	if engine.absorbs_for_hp(p):
 		# 替己方 HP 承伤的统一表现（森林守护 9037 / 大树守卫 9067 / 铁栅栏 9072）：
 		# 判定直接问引擎 absorbs_for_hp()，保证「同一机制 = 同一特效」，不再各写各的。
@@ -10984,11 +11027,9 @@ func _draw_board_unit(cell: Vector2i, p: Placement) -> void:
 	# R863：**格底数值条** —— 画在格子上（`_cell_rect`），不跟卡的位移动画走：
 	# 单位被打飞 / 落下时卡会位移，数字却应该钉在格位上（挪动的数字读起来像掉血）。
 	# 数值取**生效值**（effective_*），染色对比卡库原型 —— 与 R387 同一口径。
-	CardFace.draw_cell_stats(self, p.card, _cell_rect(cell), _font_bold,
-			_show_hp(p, p.health), p.effective_power(), p.effective_speed(),
-			p.effective_range(), p.armor,
-			COL_OWN_FRAME if p.owner == GameEngine.SIDE_SELF else COL_ENEMY_FRAME,
-			CELL_STATS_H)
+	# ⚠️ R884：格底数值条**不在这里画**了 —— 见 `_draw_board_stats()`。
+	#    这一层之上还有燃烧 / 转阶段 / 光带 / 龙息等战场特效，半透明火舌一过，
+	#    黑条上的数字就糊掉（店长口径：「场地的燃烧等等效果不要影响到看黑色数值部分的数值」）。
 	# ⚠️ R613b（店长口径）：战场单位卡**不再叠文字徽标条**。
 	#   · 字段（次元 / 护盾 / 疾行 …）已由卡面右上角 glyph 承载（CardFace._draw_affix_badges，on_board 过滤），
 	#     早年那版同名文字条在此重复绘制，已删（次元回归 glyph）。
@@ -11322,22 +11363,36 @@ func _draw_activate_callout(center: Vector2, w: float, h: float,
 			self, c, r * 0.62, "activate", Color(0.96, 1.0, 0.82))
 
 
-func _draw_ready_aura(center: Vector2, w: float, h: float) -> void:
+func _draw_ready_aura(center: Vector2, rx: float, ry: float) -> void:
 	## R165：「可行动」就绪光环（敌我同标）—— 取代被移除的「横置」表现。
-	## 亮青脉动双环 + 光晕，和黄绿「可发动 F」主动技环区分开（「还能动」≠「能发动技能」）。
-	## 画在其它状态环之前 → 在最底层。要**明显**（用户口径）：亮、粗、带光晕，
-	## 在绿色战场底上也一眼能认出「这张还能动」。
+	## 亮青脉动环 + 内侧亮线，和黄黄绿「可发动 F」主动技环区分开（「还能动」≠「能发动技能」）。
+	##
+	## ⚠️ R884（店长口径：「蓝色光圈会被战场边缘和黑色数值条压住」）：原来是**正圆**，
+	##    半径取卡的对角线一半（`Vector2(w,h).length()*0.5` ≈ 52）再逐圈外扩 ——
+	##    直径 110+ 已经超过格子高 88，纵向必然溢出：最上/最下排被战场边框切，
+	##    同一列相邻两张的环互相咬成一片。
+	##    正圆在这个格子里**没有解**（缩到不溢出就会切掉卡的四角），所以改**椭圆**：
+	##    `rx`/`ry` 由 `_draw_board_ready_auras()` 按「包住卡 + 落在格子内」推出来，
+	##    整环不越界、不与邻格相咬；体量仍是环绕卡面的一圈，读法不变。
+	##    线宽靠 `draw_polyline` 自己给 —— `draw_arc` 只能画正圆。
 	var t := float(_now()) / 1000.0
 	var pulse := (sin(t * 3.2) + 1.0) * 0.5
-	var base := Vector2(w, h).length() * 0.5
-	var r1 := base + 3.0 + pulse * 3.0
-	draw_arc(center, r1, 0.0, TAU, 48,
-			Color(COL_READY.r, COL_READY.g, COL_READY.b, 0.46 + pulse * 0.44), 4.0)
-	var r2 := r1 + 5.5 + pulse * 2.5
-	draw_arc(center, r2, 0.0, TAU, 48,
-			Color(COL_READY.r, COL_READY.g, COL_READY.b, 0.16 + pulse * 0.20), 2.5)
-	draw_arc(center, base + 1.5, 0.0, TAU, 48,
-			Color(0.85, 0.97, 1.0, 0.20 + pulse * 0.30), 1.5)
+	_ellipse_ring(center, rx + 0.8 + pulse * 1.6, ry + 0.8 + pulse * 1.6, 4.0,
+			Color(COL_READY.r, COL_READY.g, COL_READY.b, 0.46 + pulse * 0.44))
+	_ellipse_ring(center, rx - 2.2, ry - 2.2, 1.5,
+			Color(0.85, 0.97, 1.0, 0.20 + pulse * 0.30))
+
+
+func _ellipse_ring(c: Vector2, rx: float, ry: float, width: float, col: Color) -> void:
+	## 自绘椭圆环（`draw_arc` 只有正圆）。56 段在 66×80 的卡上已看不出折线。
+	## ⚠️ 不能用 `draw_set_transform` 缩放一个正圆：线宽会跟着被压成椭圆宽
+	##    （竖线 4px、横线 2.2px），一眼看出粗细不匀。
+	var pts := PackedVector2Array()
+	var n := 56
+	for i in n + 1:
+		var a := TAU * float(i) / float(n)
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_polyline(pts, col, width, true)
 
 
 func _board_has_activatable() -> bool:
