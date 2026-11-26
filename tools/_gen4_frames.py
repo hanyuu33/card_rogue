@@ -173,11 +173,21 @@ def build(kind, path, preview=True):
 
     alpha = np.full((h, w), 255, np.uint8)
     alpha[d["win_mask"]] = 0
-    # 框外的白 → 透明（含角落抗锯齿残留）
-    outside = np.ones((h, w), bool)
-    outside[fb[1]:fb[3] + 1, fb[0]:fb[2] + 1] = False
-    alpha[outside & np.all(a >= 244, axis=2)] = 0
-    alpha[outside & (a.max(axis=2) < 244)] = 255  # 框外的深色阴影/描边保留
+    # R884：框外背景**一律透明**，不再靠「够不够白」猜。
+    # 旧写法只清 `all(RGB) >= 244` 的纯白，其余框外像素强制 255 —— 生成图白底里
+    # 灰白 (238,231,231) / 浅粉白 / 渐变阴影全被当成「框外深色描边」留下来，
+    # 卡牌四周就多出一圈白色矩形底板（R884 前的线上资产就是这个状态）。
+    # 新判据：从画布四边做「低饱和亮色」连通域 = 外部背景。卡框本体是米黄（S≈0.21）
+    # 或金/银/珐琅色，都不在判据内；框内的银色高光虽低饱和，但被描边围住、与四边
+    # 不连通，不会被误清。清完仍建议跑一遍 `_bleed_frame_edges.py` 收尾化。
+    ai = a.astype(np.int16)
+    _mx = ai.max(axis=2).astype(np.float32)
+    _mn = ai.min(axis=2).astype(np.float32)
+    _sat = (_mx - _mn) / np.maximum(_mx, 1.0)
+    _cand = (_mn >= 225) & (_sat <= 0.12)
+    _seeds = [(0, x) for x in range(w)] + [(h - 1, x) for x in range(w)]
+    _seeds += [(y, 0) for y in range(h)] + [(y, w - 1) for y in range(h)]
+    alpha[_flood(_cand, _seeds)] = 0
 
     rgba = np.dstack([a, alpha])
     frame = Image.fromarray(rgba, "RGBA").resize((TW, TH), Image.LANCZOS)
