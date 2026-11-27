@@ -3896,6 +3896,13 @@ func _check_r863_board(scene: Variant) -> void:
 		_smoke_fail("R863 免滚动：最后一行下沿 %.1f 越出棋盘下沿 %.1f"
 				% [last_rect.end.y, scene.GRID_Y + scene.GRID_H])
 		return
+	# 下面两条是源码文本断言，包里读不到 .gd 源文本 → 按 _src_guard_skip 的规矩跳过，
+	# 几何断言已经先跑完，不受影响。
+	if _src_guard_skip("R863 格底数值 / 方向标记"):
+		print("SMOKE OK R863：格子 %.0f×%.0f / 6 行 %d <= %.0f 一屏装下 / 战场卡 %.1f×%.1f"
+				% [scene.CELL_W, float(cmap.get("CELL", 0.0)), roundi(content_h), scene.GRID_H,
+						card_w, card_h])
+		return
 	var src := FileAccess.get_file_as_string("res://scripts/battle_scene.gd")
 	if src.find("CardFace.draw_cell_stats(") < 0:
 		_smoke_fail("R863 格底数值：_draw_board_unit 没有接 draw_cell_stats")
