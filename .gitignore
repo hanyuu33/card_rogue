@@ -58,22 +58,13 @@ screenshot*.import
 __pycache__/
 *.pyc
 
-# 出图过程档案 art_src/ —— **有意入库**（含所有被弃用的候选图）。
+# 出图过程档案 art_src/ —— **不入库**（R940 起改口径）。
+#   旧口径是「有意入库、含所有弃用候选图」，实测堆积 7202 个文件 / 127MB，
+#   pack 体积与推送中断都跟它有关。R940 起：只推**正式采用**的素材，
+#   成品走 assets/pics/ 与 assets/ui/；过程稿 / 候选图 / 参考图一律留在本地工作区。
+#   已入库的那批用 `git rm -r --cached art_src` 移出版本库（文件不删）。
 #   靠 art_src/.gdignore 让 Godot 忽略它（不导入、不进发布包）。
-#   ⚠️ 别把它写进任何忽略规则。
-
-# R368 例外：启示者阶段 1/3 的探索稿（8 个目录 ≈17MB）。
-#   失败原因已逐条写进 art_src/2026-10-24_启示者卡图/README.md「五个坑」，
-#   重跑提示词即可复现；定稿来源 raw3 / raw6 / raw9 照常入库。
-/art_src/2026-10-24_启示者卡图/raw2/
-/art_src/2026-10-24_启示者卡图/raw4/
-/art_src/2026-10-24_启示者卡图/raw5/
-/art_src/2026-10-24_启示者卡图/raw7/
-/art_src/2026-10-24_启示者卡图/raw8/
-
-# R376 例外：机械之心这批的 raw 原图（31 张 ≈45MB）。定稿都裁成了 448×403 的
-#   `裁切_*.png` 并已落进 assets/pics/，重跑提示词即可再生。
-/art_src/2026-10-25_机械之心卡图/raw/
+/art_src/
 
 # BGM 候选曲暂存（~485MB，可由 _download.py / _download_opentracks.js 幂等重下）
 # 选曲后只有成品进 assets/audio/bgm/（.ogg，届时入库）
@@ -86,14 +77,8 @@ __pycache__/
 # 这里只是「从哪来的」证据，可由 ../_grab_zip_member.py 重新抓。
 /assets/audio/_audition/*/loop/
 
-# R439：网上搜集的第三方参考图（版权素材）—— 只作内部风格参考，绝不入库、绝不进发布包。
-#   抓取脚本 tools/ref_fetch.py 可幂等重下；这里只留 README 记录「学什么/不学什么」。
-/art_src/_ref/*/
-!/art_src/_ref/README.md
-/art_src/_ref/_sheet_*.png
-
-# 历史验证截图归档（.gdignore 已挡在 res:// 之外，这里再挡 git）
-art_src/_shots/
+# R439：网上搜集的第三方参考图（版权素材）—— 只作内部风格参考，绝不进发布包。
+#   抓取脚本 tools/ref_fetch.py 可幂等重下。整目录已在上面被 /art_src/ 挡住，无需单列规则。
 
 # R413：AI 试玩桥的运行时产物（pid / 日志 / 存档备份），一律不入库
 /.ai_bridge.pid
