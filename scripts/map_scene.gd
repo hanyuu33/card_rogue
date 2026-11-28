@@ -513,6 +513,16 @@ func _ready() -> void:
 			get_tree().quit())
 		add_child(t)
 		t.start()
+	# R945（用户报「新手教程加载特别慢、打开直接黑屏」）：
+	# 病根不在教程弹层，在**进战斗那一跳**。`battle_scene.gd` 有 21003 行，冷编译实测
+	# 1322ms；而全工程没有任何一处在进战斗前预热 `battle.tscn` —— `SceneFx` 擦出只用掉
+	# 220ms，撞上 `WARM_WAIT_MS` 的等待上限后只能退回 `change_scene_to_file` 同步加载
+	# （该上限 R945 已由 900 提到 1600），于是那 1.3s 全砸在主线程上：
+	# 玩家看到的是「点进战斗 → 长时间全黑 → 画面突然蹦出来」。
+	# 初次体验的第一场战斗正好就是教程战，所以体感「一打开教程就黑屏」。
+	# 地图页是战斗的**直接前站**，玩家要在地图上点格子才进得去，这段缓冲足够后台读完
+	# （实测后台读 1334ms，主线程取成品 0.01ms、实例化 2.81ms，见 tools/_probe_warm_proof.gd）。
+	SceneWarm.warm("res://scenes/battle.tscn")
 	# R744：新手教程（绑「初次体验」，不绑关卡）——延迟一帧，等舞台与地图都排好版，
 	# 否则高亮框会按还没定位的坐标算。
 	_tutorial_maybe.call_deferred()

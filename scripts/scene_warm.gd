@@ -77,6 +77,12 @@ static func _ensure() -> void:
 	# 自建实例挂在 root 上，切场景不会把它一起销毁。
 	_inst = load("res://scripts/scene_warm.gd").new()
 	_inst.name = "SceneWarm"
+	# R945：**必须**是 ALWAYS。新手教程弹层一出现就 `get_tree().paused = true`
+	# （见 tutorial_overlay.gd），而预热是靠本节点 `_process` 驱动的 ——
+	# 默认 PAUSABLE 会让队列在教程期间整个冻住：恰好是「新档第一次进地图、玩家看教程」
+	# 这段最该读盘的时间被浪费掉，等他点进战斗才开始读，等于没预热。
+	# 预热只做资源加载、不碰游戏状态，暂停时跑它不会影响任何判定。
+	_inst.process_mode = Node.PROCESS_MODE_ALWAYS
 	tree.root.add_child(_inst)
 
 

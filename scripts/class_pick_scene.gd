@@ -74,6 +74,10 @@ func _ready() -> void:
 		"res://scenes/map.tscn",
 		"res://assets/ui/class_cg_rogue.png",
 		"res://assets/ui/class_cg_mech.png",
+		# R945：battle_scene.gd 冷编译 1322ms，玩家在这页挑角色通常十几秒 ——
+		# 排最后，前面几项更要紧；读到了就一直留到进战斗（take 取走）。地图页也会再 warm 一次，
+		# 两条路幂等，谁先读到算谁的。
+		"res://scenes/battle.tscn",
 	])
 	# -- --screenshot：自动截图退出（视觉验证用）
 	if "--screenshot" in OS.get_cmdline_user_args():
