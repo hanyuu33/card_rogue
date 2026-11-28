@@ -4627,7 +4627,7 @@
       "name": "赫尔墨斯",
       "kind": "盟友",
       "cost": 8,
-      "power": 9,
+      "power": 7,
       "health": 80,
       "attack_range": 1,
       "move_speed": 1,

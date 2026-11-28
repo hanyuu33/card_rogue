@@ -13016,7 +13016,7 @@ func _init() -> void:
 
 	var lvls := GameLevels.builtin_levels()
 
-	check(lvls.size() == 41, "内置关卡共 41 关（R856 鸭蛋投手进一层普通困难 +1；8 普简 + 10 普难 + 7 精英简单 + 8 精英困难 + 7 Boss；R778 龙族巢穴→一层精英简单、阿斯克勒庇厄斯→普通困难、计量工坊→精英困难；R758 计量工坊进第二层普通困难；R541 普罗诺亚之影进第二层精英简单；R525 叛逃机械进第二层 Boss；R502 执法者的审判进第二层精英简单；R451 母舰空袭进第二层精英池、**R506 母舰空袭 ↔ 阿斯克勒庇厄斯的试炼互换档位**；R356 第三层启示者进 Boss；R340 永夜鸭群进第一层精英困难；"
+	check(lvls.size() == 41, "内置关卡共 41 关（R856 鸭蛋投手进一层普通困难 +1；8 普简 + 10 普难 + 6 精英简单 + 9 精英困难 + 7 Boss（R934 赫尔墨斯的试炼上调）；R778 龙族巢穴→一层精英简单、阿斯克勒庇厄斯→普通困难、计量工坊→精英困难；R758 计量工坊进第二层普通困难；R541 普罗诺亚之影进第二层精英简单；R525 叛逃机械进第二层 Boss；R502 执法者的审判进第二层精英简单；R451 母舰空袭进第二层精英池、**R506 母舰空袭 ↔ 阿斯克勒庇厄斯的试炼互换档位**；R356 第三层启示者进 Boss；R340 永夜鸭群进第一层精英困难；"
 
 			+ "R135 太阳熔炉进第二层普通困难 / R149 钢铁要塞进第二层精英困难（R162 阿斯克勒庇厄斯 R506 下调精英简单） / R150 赫菲斯托斯工坊进第二层 Boss"
 
@@ -14148,7 +14148,7 @@ func _init() -> void:
 
 	check(GameLevels.elite_pool(GameLayers.LAYER_TWO).size() == 9,
 
-			"第二层精英池 9 关（专属：精英简单 4 + 精英困难 5；R856 太阳熔炉从普通困难上调 +1；R778 龙族巢穴移到第一层 −1、阿斯克勒庇厄斯的试炼降为普通困难 −1、计量工坊升为精英困难 +1；R722 巨炮防线上调到精英困难；R541 普罗诺亚之影（精英简单）；R502 执法者的审判（精英简单）；R149 钢铁要塞 / R161 赫尔墨斯的试炼；R449 哈气骑士团已下调到第一层）")
+			"第二层精英池 9 关（专属：精英简单 3 + 精英困难 6（R934 赫尔墨斯的试炼由简单上调）；R856 太阳熔炉从普通困难上调 +1；R778 龙族巢穴移到第一层 −1、阿斯克勒庇厄斯的试炼降为普通困难 −1、计量工坊升为精英困难 +1；R722 巨炮防线上调到精英困难；R541 普罗诺亚之影（精英简单）；R502 执法者的审判（精英简单）；R149 钢铁要塞 / R161 赫尔墨斯的试炼；R449 哈气骑士团已下调到第一层）")
 
 	var l2_battle_pool: Array[Dictionary] = []
 
@@ -36991,19 +36991,19 @@ func _init() -> void:
 
 	check(r161_hermes != null and r161_hermes.card_name == "赫尔墨斯"
 
-			and r161_hermes.kind == "盟友" and r161_hermes.power == 9 and r161_hermes.health == 80
+			and r161_hermes.kind == "盟友" and r161_hermes.power == 7 and r161_hermes.health == 80
 
 			and r161_hermes.attack_range == 1 and r161_hermes.move_speed == 1
 
 			and r161_hermes.actions == 2 and r161_hermes.traits.has(GameEngine.ACTION_GROWTH_TRAIT),
 
-			"R161 赫尔墨斯卡面：9/80，程 1 速 1，actions=2，带行动力成长 trait（R175 由 10 攻下调）")
+			"R161 赫尔墨斯卡面：7/80，程 1 速 1，actions=2，带行动力成长 trait（R175 由 10 攻下调；R934 再 9 → 7）")
 
 	var r161_lvl := _level_named("赫尔墨斯的试炼")
 
 	check(str(r161_lvl["name"]) == "赫尔墨斯的试炼"
 
-			and int(r161_lvl["tier"]) == GameLevels.TIER_ELITE_EASY
+			and int(r161_lvl["tier"]) == GameLevels.TIER_ELITE_HARD
 
 			and GameLevels.layer_of(r161_lvl) == GameLayers.LAYER_TWO
 
@@ -37021,7 +37021,7 @@ func _init() -> void:
 
 			and Vector2i(r161_lvl["enemy_units"][2][6]) == Vector2i(0, 2),
 
-			"R397 赫尔墨斯的试炼：精英简单，赫尔墨斯 (2,1) + 后排左 (0,0) / 右 (0,2) 各一只量产型赫尔墨斯")
+			"R397 赫尔墨斯的试炼：精英困难（R934 由精英简单上调），赫尔墨斯 7 攻 (2,1) + 后排左 (0,0) / 右 (0,2) 各一只量产型赫尔墨斯")
 
 
 
@@ -65133,9 +65133,9 @@ func _init() -> void:
 
 	var r506b_pool: Array[Dictionary] = GameLevels.third_elite_pool()
 
-	check(r506b_pool.size() == 5,
+	check(r506b_pool.size() == 6,
 
-		"R506b 三层精英抽关池 = 第二层精英困难 5 关（R722 巨炮防线 + R778 计量工坊；实际 %d）" % r506b_pool.size())
+		"R506b 三层精英抽关池 = 第二层精英困难 6 关（R722 巨炮防线 + R778 计量工坊 + R934 赫尔墨斯的试炼；实际 %d）" % r506b_pool.size())
 
 	var r506b_ok := true
 

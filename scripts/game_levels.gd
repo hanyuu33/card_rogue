@@ -1067,8 +1067,8 @@ static func _breath_charge() -> Dictionary:
 
 
 static func _hermes() -> Dictionary:
-	## 第二层·精英敌人-简单（R161；R397 后排加两只量产型赫尔墨斯）：1 只赫尔墨斯
-	## （9/80，程 1 速 1）站在**前排中央** (2,1)。
+	## 第二层·精英敌人-困难（R161；R397 后排加两只量产型赫尔墨斯；**R934 由精英敌人-简单上调，
+	## 同轮赫尔墨斯力量 9 → 7**）：1 只赫尔墨斯（**7**/80，程 1 速 1）站在**前排中央** (2,1)。
 	## 自带「行动力成长」——每过 3 个敌方回合，行动次数 +1，越拖越强。
 	## R397（用户口径「后排左方右方新增一个量产型赫尔墨斯」）：(0,0) / (0,2) 各一只
 	## **量产型赫尔墨斯**（9188，装甲运输车 5/55 程1 速1）—— 没有「行动力成长」、
@@ -1076,7 +1076,7 @@ static func _hermes() -> Dictionary:
 	return {
 		"name": "赫尔墨斯的试炼",
 		"key": "hermes",
-		"tier": TIER_ELITE_EASY,
+		"tier": TIER_ELITE_HARD,
 		"layer": GameLayers.LAYER_TWO,
 		"deck_key": "starter",
 		"player_hp": 20,
@@ -1086,7 +1086,7 @@ static func _hermes() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9140, "赫尔墨斯", 9, 80, 1, 1, Vector2i(2, 1)],
+			[9140, "赫尔墨斯", 7, 80, 1, 1, Vector2i(2, 1)],
 			[9188, "量产型赫尔墨斯", 5, 55, 1, 1, Vector2i(0, 0)],
 			[9188, "量产型赫尔墨斯", 5, 55, 1, 1, Vector2i(0, 2)],
 		],
