@@ -516,6 +516,21 @@ const HAMMER_GUARD_TRAIT:= "重锤"  # 只做标记，无数值
 const HAMMER_ATK_LOSS:= 1          # 每次攻击后力量 -1（累计进 Placement.hammer_loss）
 const HAMMER_HURT_SPEED:= 1        # 生命低于一半时移速 +1（effective_speed 出口）
 
+# ---- R937：喷气机甲「喷气」（第二层精英简单「喷气突袭」）----
+# 9296（盟友 18/99 程1 速1，敌方）：两条机制都挂在**唯一出口**上 ——
+#   ① 「移动 1 格后可以再向同一方向移动 1 格」→ `_move_bfs()` 里步数 +1，且**只准走直线**
+#      （不是「两格随便拐弯」）；可达绿格 / AI 选点 / `move_path` 全读这一个 BFS，自动一致。
+#   ② 「攻击单位时：先击退 1 格（若可能）→ 造成伤害 → 眩晕 1 回合 → 此卡力量 -1」→
+#      `attack()` 里三段依次落地（击退在 `_hit_unit` 之前，眩晕在之后，力量损失在 `_tap` 之前）。
+#      ⚠️ 击退会**换格**，`dst` 必须跟着改，否则 `_reap` / 践踏 / 飘字会落在旧格上。
+# ⚠️「喷气」只做标记（与「百眼 / 重锤」同套路），数值全在下面几个常量里；
+#    绝不写回 `card.power` / `card.move_speed` —— 敌方关卡单位是卡库共享实例，会跨局泄漏。
+const JET_MECH_ID:= 9296          # 喷气机甲（盟友 18/99 程1 速1）
+const JET_MECH_TRAIT:= "喷气"     # 只做标记，无数值
+const JET_EXTRA_STEPS:= 1         # 同方向额外 1 格（卡面速 1 → 实际走 2 格直线）
+const JET_KNOCKBACK_STEPS:= 1     # 攻击单位时先击退 1 格
+const JET_ATK_LOSS:= 1            # 攻击后力量 -1（累计进 Placement.jet_loss）
+
 # ---- R219：量产流水线「流水线装配」（第二层普通简单「量产流水线」）----
 # 效果卡 9147（效果 · 敌方 · 金）：**每过 `value`(=3) 回合**，从
 # **量产型俄倪厄 9131 / 量产型赫利俄斯 9137** 里**随机挑一个**，召唤到己方半场空格。
@@ -17263,6 +17278,22 @@ func _hammer_after_attack(p: Placement) -> void:
 			% [p.card.card_name, HAMMER_ATK_LOSS, p.effective_power()])
 
 
+func _jet_mech_after_attack(p: Placement) -> void:
+	## 喷气机甲（9296，R937）：「之后此卡力量 -1」。
+	## 与重锤守卫同一个挂点（`attack()` 结算完、`_tap` 之前）—— 只算**普通攻击**，
+	## 技能 / 效果打过来不经过这里。累计进 `Placement.jet_loss`（永久，续档带得走），
+	## 由 `effective_power()` 减去：卡面 / 徽标 / 伤害结算读同一个出口。
+	## ⚠️ 不写回 `card.power` —— 敌方关卡单位是卡库共享实例，写回去会跨局泄漏。
+	## ⚠️ 减到 0 就停在 0（`effective_power()` 自己 `maxi(0, …)`），不欠账、不反弹。
+	if p == null or p.card == null:
+		return
+	if not p.card.traits.has(JET_MECH_TRAIT):
+		return
+	p.jet_loss += JET_ATK_LOSS
+	_log("%s：攻击后力量 -%d（现 %d）"
+			% [p.card.card_name, JET_ATK_LOSS, p.effective_power()])
+
+
 func _argos_summon_spot(side: String) -> Vector2i:
 	## 百眼动员的落点：**先找己方后排**（`back_row`）的空格（按列从左到右），
 	## 后排满了再退到己方半场随机空格（`_random_free_half_cell`）。
@@ -18349,6 +18380,10 @@ func _move_bfs(start: Vector2i, side: String, freed:= Vector2i(-1, -1),
 
 
 	var p_self:= state.unit_at(start)
+	# R937 喷气机甲（9296）：先看起点上这张卡是不是「只能走直线、但能多走一格」的那种。
+	# 判定读起点单位 —— 起点是空格（绕行 / 二次推进）时按普通单位处理，与 phasing 同口径。
+	var jet:= (p_self != null and p_self.card != null
+			and p_self.card.traits.has(JET_MECH_TRAIT))
 	# 穿行（R111 鸭之暗面）：移动可以**经过**被占用的格子，但不允许停在上面（落点由 move_path 拦）。
 	# 自动判定读起点上的单位；两次行动绕行时起点是空格，所以由调用方显式传 phasing_override。
 	var phasing:= phasing_override
@@ -18361,15 +18396,26 @@ func _move_bfs(start: Vector2i, side: String, freed:= Vector2i(-1, -1),
 		speed = p_self.effective_speed()
 		if self_relics.has(HEAVY_DUCK_RELIC_ID) and p_self.owner != SIDE_SELF and speed > 1:
 			speed = 1
+	# R937 喷气机甲：卡面速 1，但「移动 1 格后可以再向同一方向移动 1 格」→ 实际可用 2 步。
+	# 加成放在这里（而不是 `effective_speed()`）—— 卡面上的移速仍是 1，多出来的是「行动方式」；
+	# 放在出口会让徽标显示 2，与卡面对不上。
+	if jet:
+		speed += JET_EXTRA_STEPS
 	var banned_row:= forbidden_row_for(side)
 	var parent:= {}
 	var dist:= {start: 0}
+	# R937 喷气机甲专用：每个节点「这一步是往哪个方向走的」，用来锁死同一条直线。
+	var heading:= {}
 	var queue: Array = [start]
 	while not queue.is_empty():
 		var cur: Vector2i = queue.pop_front()
 		if dist[cur] >= speed:
 			continue
 		for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+			# R937 喷气机甲：第一步落定之后**只留同一个方向** —— 卡面是「再向同一个方向移动
+			# 一格」，不是「走两格随便拐弯」。拐弯的路线连 parent 都不进，落点自然也绿不了。
+			if jet and dist[cur] > 0 and heading.get(cur, Vector2i.ZERO) != d:
+				continue
 			var nxt: Vector2i = cur + d
 			if nxt.x < 0 or nxt.x >= FieldState.BOARD_ROWS\
 			or nxt.y < 0 or nxt.y >= FieldState.BOARD_COLS:
@@ -18385,6 +18431,8 @@ func _move_bfs(start: Vector2i, side: String, freed:= Vector2i(-1, -1),
 			elif dist.has(nxt) or (state.board.has(nxt) and nxt != freed):
 				continue
 			dist[nxt] = dist[cur] + 1
+			if jet:
+				heading[nxt] = d if dist[cur] == 0 else heading[cur]
 			if nxt.x == banned_row:
 				continue
 			parent[nxt] = cur
@@ -20926,6 +20974,22 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 	var atk_power:= attacker.effective_power() + _turn_dmg_bonus(side)\
 	+ _ally_dmg_bonus(attacker.card, side)
 	var hp_before:= defender.health
+	# ── R937 喷气机甲（9296）：**攻击单位时先击退 1 格，再造成伤害** ──
+	# 卡面顺序是「击退 → 伤害 → 眩晕」，所以位移必须排在 `_hit_unit` 之前。
+	# 位移走唯一口 `_knockback()`：位移免疫 / 被己方单位挡住 / 行边界非法落点全部自动生效，
+	# 移不动就只是「没推走」，不额外补伤害（与「击退 9004」的撞击伤害是两回事）。
+	# 方向取「远离攻击者」的主轴：正面攻击 = 朝目标方后排，纵向贴脸时横推一格。
+	# ⚠️ 击退后目标**换了格子** → `dst` 必须跟着改；否则后面的 `_reap(dst)` / 践踏溢出 /
+	#    飘字全落在旧格上（那儿已经没有单位了）。
+	var jet_mech:= attacker.card.traits.has(JET_MECH_TRAIT)
+	if jet_mech:
+		var jdir:= Vector2i(1 if dst.x > src.x else -1, 0)
+		if dst.x == src.x:
+			jdir = Vector2i(0, 1 if dst.y > src.y else -1)
+		_log("喷气机甲：%s" % _knockback(defender.owner, dst, JET_KNOCKBACK_STEPS, jdir))
+		var jcell:= _cell_of(defender)
+		if jcell != Vector2i(-1, -1) and jcell != dst:
+			dst = jcell
 	defender.last_hit_by = src          # 击杀记功：鸭子骑士靠它结算「每击杀一个敌人 +2 攻击力」
 	# R503 恐惧之影（9228）：**被标记的敌人**对这张卡造成的伤害减半（去尾、至少 1）。
 	# 挂在这里（普攻结算前）而不是 `_unit_damage_taken()`：那条通道没有「谁打的」这个信息。
@@ -20952,6 +21016,11 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 			_log("%s 背击：伤害 %d → %d（×%d）" % [
 					attacker.card.card_name, bs_before, atk_power, bs_mult])
 	var def_dmg:= _hit_unit(defender, atk_power, "战斗", true, true)
+	# R937 喷气机甲：伤害结算后**再**眩晕 1 回合（卡面顺序：击退 → 伤害 → 眩晕）。
+	# 走 `_apply_stun` 唯一口 —— `stun_left` 由 `reset_units` 递减，只挡目标的一个自己回合。
+	# 判据看它还在不在场上：被这一刀打死的单位不再挂眩晕（否则日志里会出现「尸体被眩晕」）。
+	if jet_mech and state.board.has(_cell_of(defender)):
+		_apply_stun(defender, attacker.card.card_name)
 	# R504 厄运的使者（9232）：攻击**被标记的**敌人 → 自己回复 3 点生命。
 	# 判据取在扣血之后、`_reap` 之前：单位一被销毁 `_cell_of()` 就不可靠了（标记本身还在那格）。
 	if attacker.card.id == DOOM_HERALD_ID and _on_mark(defender):
@@ -21056,6 +21125,7 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 			_log("潜影者：攻击后力量重置（当前 %d）" % attacker.effective_power())
 		_argos_summon(attacker)   # 百眼动员（9142，R174）：攻击单位 → 后排召唤俄倪厄
 		_hammer_after_attack(attacker)   # 重锤守卫（9295，R936）：攻击后力量 -1
+		_jet_mech_after_attack(attacker)   # 喷气机甲（9296，R937）：攻击后力量 -1
 		# R381 鹅 9187：攻击后「目标后退 1 格 + 自己前进 1 格」（各自判「能不能」）。
 		# 放在 `_tap` 之前 —— 前进完再结束行动，落点才是最终位置。
 		_goose_lunge(attacker, dst)

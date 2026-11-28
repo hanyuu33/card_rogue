@@ -255,6 +255,10 @@ var summon_haste: int = 0          # 阿尔戈斯召唤加成（进 effective_sp
 ## **绝不写回 CardData**（敌方关卡单位是卡库共享实例，写回去会跨局泄漏）。
 ## 与 `atk_debuff`（有生效回合、回合结束清）不同：这个是**永久**累积，续档必须带上。
 var hammer_loss: int = 0
+## R937「喷气」（喷气机甲 9296）：**每次攻击后力量 -1** 的累计值（正数 = 减多少），
+## 与 `hammer_loss` 同范式（只记 Placement、绝不写回 CardData、永久累积、续档必带），
+## 由 `effective_power()` 减去。两张卡的字段分开记 —— 同一只单位身上两种衰减互不串账。
+var jet_loss: int = 0
 ## 「惧光」（夜鸭 9027，R270 起，R324 改显示名）：**奇数回合**移速 / 攻击距离各 -1
 ## 且力量**临时减半**（0 = 不生效，1 = 生效）。
 ## 与暗影领主同范式：只记 Placement、**绝不烤进 CardData**（敌方关卡单位是卡库共享实例），
@@ -320,7 +324,7 @@ func effective_power() -> int:
 	var total := maxi(0, card.power + atk_buff + atk_buff_turn + atk_growth + ramp_atk
 			+ end_atk + upgrade_atk + dark_lord_atk + hecaton_atk + harp_atk + sword_atk
 			+ totem_atk + poem_atk + master_sword_atk + egg_fury
-			- debuff - mnemo_down - hammer_loss)
+			- debuff - mnemo_down - hammer_loss - jet_loss)
 	# R324「惧光」：夜鸭奇数回合**力量临时减半**，只作用在这个出口 ——
 	# 上面每一项（atk_buff / atk_growth / ramp_atk / upgrade_atk / dark_lord_atk …）
 	# 都是「永久」或「本回合」的真实加成，**一个字段都不改**，所以：
@@ -452,6 +456,10 @@ func status_entries() -> Array[Dictionary]:
 			and health * 2 < card.health:
 		out.append({"label": "重锤：生命低于一半，速 +%d" % GameEngine.HAMMER_HURT_SPEED,
 				"col": COL_B, "kind": "buff"})
+	# R937 喷气机甲 9296：「之后此卡力量 -1」同样要在信息栏看得见。
+	if jet_loss > 0:
+		out.append({"label": "喷气：力 -%d（每次攻击后 -1）" % jet_loss,
+				"col": COL_D, "kind": "debuff"})
 	# R384（用户口径「这种生效后无条件加伤害的要能看见」）：道具给的**本场持续**加力量，
 	# 数值早就并进了 `effective_power()`，但信息栏此前只有「力量 5（原 3）」—— 看不出
 	# 是谁加的。这里补一条来源，判据只看字段本身有没有值（不逐道具写特例）。
@@ -638,6 +646,7 @@ const _SAVE_FIELDS: Array[String] = [
 	"action_growth_turns", "summon_haste", "night_owl_weak", "boss_phase",
 	# R936 重锤：永久累积的力量损失，漏存 = 读档回来力量悄悄涨回去。
 	"hammer_loss",
+	"jet_loss",
 	"turn_dmg_taken", "turn_dmg_key",
 	"haste_double", "defector_range", "defector_speed", "defector_hunt",
 	"harpoon_hits", "harpoon_turn",

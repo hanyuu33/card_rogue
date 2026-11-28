@@ -1429,6 +1429,10 @@
   "9295": {
    "name": "Guardia del Martillo",
    "effect_text": "Después de cada ataque, pierde 1 de Poder. Mientras tenga menos de la mitad de Vida, obtiene +1 de Velocidad de movimiento."
+  },
+  "9296": {
+   "name": "Meca a Reacción",
+   "effect_text": "Al actuar, tras moverse 1 casilla puede moverse 1 casilla más en la misma dirección. Al atacar a una unidad: primero la empuja 1 casilla hacia atrás (si es posible), luego inflige daño y después la aturde durante 1 turno; a continuación, esta carta pierde 1 de Poder."
   }
  }
 }

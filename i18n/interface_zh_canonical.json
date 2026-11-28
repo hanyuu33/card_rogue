@@ -2486,6 +2486,10 @@
         "source": "scripts/game_levels.gd:1475",
         "zh": "重锤阵线"
       },
+      "LEVEL_JET_RAID": {
+        "source": "scripts/game_levels.gd:1509",
+        "zh": "喷气突袭"
+      },
       "LEVEL_TWIN_CANNON": {
         "source": "scripts/game_levels.gd:1391",
         "zh": "双机炮阵"
