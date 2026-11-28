@@ -5868,11 +5868,19 @@ func _init() -> void:
 
 	mir_e3.use_effect(0)     # 第一次 → 复制 1 份 + 抽 1 张
 
+	# R932：副本改成**随机位置**插进抽牌库（`_deck_add_random`），不再固定在末尾 →
+	# 只钉「张数 + 各自都在」，不钉 deck[0] 是哪一张。
+	var mir_e3_has_tree := false
+	var mir_e3_has_copy := false
+	for mir_e3_c in mir_e3.state.deck:
+		if mir_e3_c.card_name == "树人":
+			mir_e3_has_tree = true
+		elif mir_e3_c.card_name == "自愈":
+			mir_e3_has_copy = true
 	check(mir_e3.state.deck.size() == 2 and mir_e3.state.hand.size() == 1
 
 			and mir_e3.state.hand[0].card_name == "熊"
-
-			and mir_e3.state.deck[0].card_name == "树人",
+			and mir_e3_has_tree and mir_e3_has_copy,
 
 			"镜像：抽到的是牌库原有的「熊」，副本另进牌库（仍是 2 张：树人 + 自愈副本）")
 
@@ -5916,8 +5924,9 @@ func _init() -> void:
 
 	mir_e4.use_effect(0)
 
-	check(mir_e4.state.deck.size() == 2 and mir_e4.state.hand.size() == 1
-			and mir_e4.state.hand[0].card_name == "自愈",
+	# R932：副本随机落点后，「第 2 次抽到的是哪一张」不再确定（自愈副本可能被插在底部）→
+	# 这条只钉「又复制 1 份 + 又抽 1 张」：牌库仍 2 张、手牌 1 张。
+	check(mir_e4.state.deck.size() == 2 and mir_e4.state.hand.size() == 1,
 
 			"镜像（R688 可叠加）：2 张 → 同回合第 2 次使用**仍然触发**（再复制 1 份 + 抽 1 张）")
 
@@ -6086,9 +6095,14 @@ func _init() -> void:
 
 	echo_e.use_effect(0)
 
+	# R932：副本随机落点，不再固定落在 deck[1] → 只钉「两张里有一张是 9002」。
+	var echo_e_has_copy := false
+	for echo_e_c in echo_e.state.deck:
+		if echo_e_c.id == 9002:
+			echo_e_has_copy = true
 	check(echo_e.state.effects.size() == 1 and echo_e.state.deck.size() == 2
 
-			and echo_e.state.deck[1].id == 9002,
+			and echo_e_has_copy,
 
 			"幽深回响：本体留在效果区，同时一张同名副本进抽牌库（抽牌库 1 → 2）")
 
@@ -74488,6 +74502,7 @@ func _init() -> void:
 	_test_r873()
 	_test_r857()
 	_test_r930()
+	_test_r932()
 
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
@@ -83680,3 +83695,102 @@ func _test_r930() -> void:
 	var r930_pl := FileAccess.get_file_as_string("res://scripts/placement.gd")
 	check_src(r930_pl.contains('"atk_half_turn", "speed_debuff_turn", "backstab_extra_used"'),
 			"R930 存档：三条背击状态都在 _SAVE_FIELDS 里（漏一条读档回来静默失效）")
+
+func _test_r932() -> void:
+	## R932（店长实报两条）：
+	##   ①「音符盒」加入卡组会放在卡顶 —— `FieldState.draw()` 取 `deck.pop_back()`（**尾 = 顶**），
+	##     所以历来各调用点直接 `append()` 等于「下一抽必定到手」。卡面写的是「加入抽牌库 /
+	##     加入卡组」，改成随机位置插入（`_deck_add_random()`，走引擎 rng → 回放确定）。
+	##   ②「La 减费打出后会被重置」—— La 9282 的「本局 -1 费」记在 `state.card_discount`
+	##     （以 CardData 对象为键）。凡「同一张卡换实例」的口都必须 `_migrate_card_state()`
+	##     搬家，漏一处这张卡就会静默回到原价（本轮补的是 `_transform_hand_card`）。
+	var r931_repo := CardRepo.load_json()
+	var r931_notes := 0
+
+	# ── ① 音乐盒 6086：3 张音符随机混进牌库，不再占据牌库顶 ──
+	var r931_e := _new_engine([], 40, 40, -1, false)
+	r931_e.rng.seed = 931
+	for _i in 10:
+		r931_e.state.deck.append(CardData.from_dict(r931_repo.get_card(8003).to_dict()))
+	r931_e.self_relics = [6086]
+	r931_e.apply_battle_start_relics(r931_repo)
+	var r931_size: int = r931_e.state.deck.size()
+	for c in r931_e.state.deck:
+		if c.traits.has("音符"):
+			r931_notes += 1
+	var r931_tail_notes := 0
+	for i in range(maxi(0, r931_size - r931_notes), r931_size):
+		if r931_e.state.deck[i].traits.has("音符"):
+			r931_tail_notes += 1
+	check(r931_size == 13 and r931_notes == 3,
+			"R932 音乐盒：3 张音符进抽牌库（deck %d / 音符 %d）" % [r931_size, r931_notes])
+	check(r931_tail_notes < r931_notes,
+			"R932 音乐盒：音符不再整段压在牌库顶（末尾 %d 格里有 %d 张）"
+			% [r931_notes, r931_tail_notes])
+
+	# ── ② `_deck_add_random()` 本身：连塞 6 张不许全堆在末尾 ──
+	var r931_e2 := _new_engine([], 40, 40, -1, false)
+	r931_e2.rng.seed = 4242
+	for _i in 12:
+		r931_e2.state.deck.append(CardData.from_dict(r931_repo.get_card(8003).to_dict()))
+	var r931_la := r931_repo.get_card(9282)
+	for _i in 6:
+		r931_e2._deck_add_random(CardData.from_dict(r931_la.to_dict()))
+	var r931_s2: int = r931_e2.state.deck.size()
+	var r931_la_tail := 0
+	for i in range(r931_s2 - 6, r931_s2):
+		if r931_e2.state.deck[i].id == 9282:
+			r931_la_tail += 1
+	check(r931_la_tail < 6,
+			"R932 落点：6 张卡随机插进 12 张牌库，末尾 6 格没有全塞满（实际 %d 张）" % r931_la_tail)
+
+	# ── ③ La 减费的卡被「变化」换实例后，费用仍是 -1 ──
+	var r931_e3 := _new_engine([], 40, 40, -1, false)
+	r931_e3.state.energy = 5
+	var r931_atk := CardData.from_dict(r931_repo.get_card(8002).to_dict())
+	r931_atk.own_copy = true
+	r931_e3.state.hand.append(r931_atk)
+	r931_e3.state.card_discount[r931_atk] = 1
+	var r931_before_cost: int = r931_e3.cost_of(r931_atk)
+	var r931_born := CardData.from_dict(r931_repo.get_card(8003).to_dict())
+	r931_e3._transform_hand_card(GameEngine.SIDE_SELF, 0, r931_born, "测试变化")
+	var r931_after: CardData = r931_e3.state.hand[0]
+	check(r931_before_cost == 0 and int(r931_e3.state.card_discount.get(r931_after, 0)) == 1
+			and r931_e3.cost_of(r931_after) == r931_after.cost - 1,
+			"R932 La：变化换实例后减费跟着搬（变化前 %d / 变化后 %d，disc=%d）"
+			% [r931_before_cost, r931_e3.cost_of(r931_after),
+					int(r931_e3.state.card_discount.get(r931_after, 0))])
+
+	# ── ④ La 抽到的卡打出后，弃牌区那份仍是 -1 费 ──
+	var r931_e4 := _new_engine([], 40, 40, -1, false)
+	r931_e4.state.energy = 20
+	r931_e4.state.hand.append(CardData.from_dict(r931_la.to_dict()))
+	r931_e4.state.place(CardData.from_dict(r931_repo.get_card(1011).to_dict()),
+			Vector2i(1, 0), GameEngine.SIDE_OPPONENT)
+	for _i in 4:
+		r931_e4.state.deck.append(CardData.from_dict(r931_repo.get_card(8002).to_dict()))
+	r931_e4.use_spell(0)
+	var r931_e0: int = r931_e4.state.energy
+	r931_e4.use_spell(0, Vector2i(1, 0))
+	var r931_disc_card: CardData = null
+	for c in r931_e4.state.discard:
+		if c.id == 8002:
+			r931_disc_card = c
+	check(r931_e0 - r931_e4.state.energy == 0 and r931_disc_card != null
+			and r931_e4.cost_of(r931_disc_card) == 0,
+			"R932 La：减费后的「攻击」实扣 0 费，进弃牌区后仍是 0 费（扣 %d / 弃牌区 %s 费）"
+			% [r931_e0 - r931_e4.state.energy,
+					str(r931_e4.cost_of(r931_disc_card)) if r931_disc_card != null else "-"])
+
+	# ── ⑤ 源码锁：加卡一律走唯一落点口，只有「置于牌库顶」那两处保留 append ──
+	var r931_ge := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+	check_src(r931_ge.contains("func _deck_add_random("),
+			"R932 源码锁：`_deck_add_random()` 唯一落点口在")
+	check_src(r931_ge.contains("_deck_add_random(own)") and r931_ge.contains("_deck_add_random(curse)")
+			and r931_ge.contains("_deck_add_random(hat_back)")
+			and r931_ge.contains("_deck_add_random(_new_own_card(extra))"),
+			"R932 源码锁：音乐盒 / 破绽 / 礼帽 / Re 都改走随机落点")
+	check_src(r931_ge.count("state.deck.append(") == 2,
+			"R932 源码锁：只剩警觉 9109 与起手附魔两处刻意「置于牌库顶」")
+	check_src(r931_ge.contains("_migrate_card_state(old_card, copy)"),
+			"R932 源码锁：`_transform_hand_card` 换实例时搬家减费")

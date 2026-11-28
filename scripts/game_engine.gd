@@ -4394,6 +4394,23 @@ func _new_own_card(proto: CardData) -> CardData:
 	return c
 
 
+func _deck_add_random(card: CardData) -> void:
+	## R932（店长实报「音符盒加入卡组会放在卡顶」）：**「加入抽牌库」的唯一落点口**。
+	## ⚠️ `FieldState.draw()` 取的是 `deck.pop_back()` —— 数组**尾**才是牌库顶。
+	##    以前各调用点直接 append() 到数组末尾，等于「这张牌下一抽必定到手」；
+	##    可卡面写的是「加入抽牌库 / 加入卡组」，玩家期望它混进牌库，而不是被硬塞到顶上。
+	## 落点 = 随机位置（0..size），与「破绽」9154 诅咒 / 「装载机」8714 赠卡同一条口径。
+	## 随机源走引擎 `rng`：同种子逐帧可复现，**不要**换成全局随机。
+	## ⚠️ 只有「此刻真的值得在最上」的场合才保留 `append()`（警觉 9109 / 起手附魔的
+	##    「置于牌库顶」），那两处是刻意的，别顺手改。
+	if card == null:
+		return
+	var idx := 0
+	if not state.deck.is_empty():
+		idx = rng.randi_range(0, state.deck.size())
+	state.deck.insert(idx, card)
+
+
 func _grant_to_hand(card: CardData, source: String) -> bool:
 	## R299（用户规则）：**一切「加入手卡」的唯一口**。
 	## * 手牌未满 → 进手牌，返回 true；
@@ -4554,7 +4571,7 @@ func _music_box_tick(repo: CardRepo) -> void:
 		var proto: CardData = pool[k]
 		pool.remove_at(k)
 		var own := _new_own_card(proto)
-		state.deck.append(own)
+		_deck_add_random(own)
 		names.append(own.card_name)
 	_log("音乐盒：把 %s 加入抽牌库" % "、".join(names))
 	action.emit("relic", {"id": MUSIC_BOX_RELIC_ID,
@@ -5944,7 +5961,7 @@ func _barrage(side: String, card: CardData) -> String:
 			for _i in n:
 				var c:= CardData.from_dict(proto.to_dict())
 				c.traits = (c.traits as Array).duplicate()
-				state.deck.append(c)
+				_deck_add_random(c)
 				action.emit("deck_added", {"card": c, "side": side})
 				added += 1
 			_log("炮火就位：抽牌库 +%d 张「聚能炮击」（牌库 %d 张）" % [added, state.deck.size()])
@@ -6002,7 +6019,7 @@ func _encore(side: String, card: CardData) -> String:
 	for _i in n:
 		var c:= CardData.from_dict(proto.to_dict())
 		c.traits = (c.traits as Array).duplicate()
-		state.deck.append(c)
+		_deck_add_random(c)
 		action.emit("deck_added", {"card": c, "side": side})
 		added += 1
 	_log("余音：抽牌库 +%d 张「音符」（牌库 %d 张）" % [added, state.deck.size()])
@@ -7797,6 +7814,9 @@ func _cannon_draw_discount(side: String, drawn: CardData) -> void :
 	if not drawn.own_copy:
 		var own := CardData.from_dict(drawn.to_dict())
 		own.own_copy = true
+		# R932：这次也是「同一张卡换实例」—— 旧对象身上的实例级记账要跟着搬，
+		# 否则它已经吃过的减费（La 9282 / 礼帽 6087 …）会在这里静默归零。
+		_migrate_card_state(drawn, own)
 		state.hand[idx] = own
 		drawn = own
 	state.card_discount[drawn] = int(state.card_discount.get(drawn, 0)) \
@@ -8049,7 +8069,7 @@ func _cluster_turret_enter(p: Placement) -> void :
 	for _i in CLUSTER_TURRET_CANNON_COUNT:
 		var c := CardData.from_dict(proto.to_dict())
 		c.traits = (c.traits as Array).duplicate()
-		state.deck.append(c)
+		_deck_add_random(c)
 		action.emit("deck_added", {"card": c, "side": p.owner})
 		added += 1
 	_log("集束炮台：%s 入场 → 卡组 +%d 张「聚能炮击」（牌库 %d 张）" % [
@@ -8692,10 +8712,7 @@ func _breach_tick(side: String) -> void :
 	for p3: Placement in casters:
 		var curse := CardData.from_dict(base.to_dict())
 		if side == SIDE_OPPONENT:
-			var idx: int = state.deck.size()
-			if idx > 0:
-				idx = rng.randi_range(0, idx)
-			state.deck.insert(idx, curse)
+			_deck_add_random(curse)
 			_log("破绽：%s 回合开始 → 一张诅咒「破绽」（2 费）塞进你的卡组（牌库 %d 张）"
 					% [p3.card.card_name, state.deck.size()])
 			action.emit("curse_added", {"card": curse, "from": p3.card,
@@ -8742,10 +8759,7 @@ func _loader_tick(side: String) -> void :
 				continue
 			var gift := _new_own_card(base)
 			if side == SIDE_OPPONENT:
-				var idx: int = state.deck.size()
-				if idx > 0:
-					idx = rng.randi_range(0, idx)
-				state.deck.insert(idx, gift)
+				_deck_add_random(gift)
 				_log("%s：回合开始 → 一张「%s」塞进你的抽牌库（牌库 %d 张）" % [
 						caster.card.card_name, gift.card_name, state.deck.size()])
 				action.emit("deck_gift", {"card": gift, "from": caster.card,
@@ -12517,6 +12531,13 @@ func _transform_hand_card(side: String, hand_index: int, new_card: CardData,
 	copy.traits = (copy.traits as Array).duplicate()   # 切断与卡库的共享引用
 	copy.own_copy = true   # R737：换进来的也是一张「新卡」，别让 draw() 再复制一次
 	copy.random_born = random_born
+	# R932（店长实报「La 减费的卡用掉之后又变回原价」）：**换实例必须搬家**。
+	# 这里以前直接 `state.hand[i] = copy`，把旧对象身上记着的实例级减费
+	#（`card_discount`：La 9282 的「本局 -1 费」/ 陨石术 9077 的累减 / 礼帽 6087 的 -2）
+	# 连着 `hand_free` / `hand_cost_delta` / `hand_cost_turn` 一起**静默清零** ——
+	# 玩家视角就是「这张牌我明明减过费，变一下又要原价了」。
+	# 口径与 R737 的改造 / 离场还原一致：卡没离开手牌，记账跟着走。
+	_migrate_card_state(old_card, copy)
 	state.hand[hand_index] = copy
 	if random_born:
 		_apply_random_born(copy)
@@ -12769,7 +12790,7 @@ func _echo_cast(side: String, played: CardData) -> void :
 		return
 	if side == SIDE_SELF:
 		var copy := CardData.from_dict(played.to_dict())
-		state.deck.append(copy)
+		_deck_add_random(copy)
 		_log("幽深回响：一张「%s」加入抽牌库（抽牌库 %d 张）" % [copy.card_name, state.deck.size()])
 		action.emit("deck_added", {"card": copy, "side": side})
 	else:
@@ -12913,7 +12934,7 @@ func _mirror_reflect(side: String, played: CardData) -> void :
 		var got:= _draw_many(1)
 		_log("镜像：抽一张卡（进手牌 %d 张）" % got)
 		var mr_copy := CardData.from_dict(played.to_dict())
-		state.deck.append(mr_copy)
+		_deck_add_random(mr_copy)
 		_log("镜像：将一张「%s」加入本局卡组" % played.card_name)
 		action.emit("deck_added", {"card": mr_copy, "side": side})
 	else:
@@ -17967,7 +17988,7 @@ func _production_order(side: String) -> String :
 		up.power += _upgrade_atk_gain(up, PROD_ORDER_ATK)
 		up.health += _upgrade_hp_gain(up, PROD_ORDER_HP)
 		up.upgrade_stacks += 1       # R209：产出的素体天生 1 层改造（抽到上场就带着）
-		state.deck.append(up)        # 加进抽牌堆（末尾），本场之后抽到即改造版素体
+		_deck_add_random(up)         # 加进抽牌堆（随机位置），本场之后抽到即改造版素体
 		if side == SIDE_SELF:
 			action.emit("deck_added", {"card": up, "side": side})
 		added += 1
@@ -18173,7 +18194,7 @@ func _destroy(cell: Vector2i) -> void :
 			else:
 				state.card_discount[hat_back] = int(state.card_discount.get(hat_back, 0)) + TOP_HAT_DISCOUNT
 				hat_back.add_affix(AFFIX_DIMENSION)
-				state.deck.append(hat_back)
+				_deck_add_random(hat_back)
 				_log("%s 被击破，洗回抽牌库（本局费用 -%d，获得次元）" % [p.card.card_name, TOP_HAT_DISCOUNT])
 				action.emit("relic", {"id": TOP_HAT_RELIC_ID, "text": "%s 洗回抽牌库" % p.card.card_name})
 		else:
@@ -19273,7 +19294,7 @@ func _note_re(side: String, card: CardData) -> String:
 	var add_txt := ""
 	var extra := _random_note_except(NOTE_RE_ID)
 	if extra != null:
-		state.deck.append(_new_own_card(extra))
+		_deck_add_random(_new_own_card(extra))
 		add_txt = "；「%s」加入抽牌库" % extra.card_name
 	_log("Re：对 %d 个敌人各 %d 伤%s" % [hits, dmg, add_txt])
 	return "对 %d 个敌人各 %d 伤%s" % [hits, dmg, add_txt]
@@ -23052,7 +23073,7 @@ func _assemble_apply_fx(p: Placement, cell: Vector2i, fx: Variant) -> void:
 					var ad_n: int = maxi(1, value)
 					for ad_i in range(ad_n):
 						var ad_inst := CardData.from_dict(ad_src.to_dict())
-						state.deck.append(ad_inst)
+						_deck_add_random(ad_inst)
 						action.emit("deck_added", {"card": ad_inst, "side": p.owner})
 					_log("组合：抽牌库 +%d 张「%s」" % [ad_n, ad_src.card_name])
 		"draw":
