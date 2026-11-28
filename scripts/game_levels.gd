@@ -83,7 +83,7 @@ static func level_names() -> Array[String]:
 
 
 static func builtin_levels() -> Array:
-	## 按分级从低到高：普通简单×8（第一层 4 + 第二层 4）→ 普通困难×10（第一层 4 + 第二层 6；
+	## 按分级从低到高：普通简单×7（第一层 4 + 第二层 3；R935 百眼动员上调）→ 普通困难×11（第一层 4 + 第二层 7；
 	##   R758 计量工坊进二层）→
 	## 精英简单×8（第一层 3 + 第二层 5；R449 哈气骑士团下调一层；R502 执法者的审判进二层；
 	##   R506 阿斯克勒庇厄斯的试炼由精英困难下调到精英简单；R541 普罗诺亚之影进二层）→
@@ -93,7 +93,7 @@ static func builtin_levels() -> Array:
 	##   R541 普罗诺亚之影进二层精英简单；
 	## R539 巨炮防线进二层；R722 档位由普通困难上调到**精英困难**；
 	## R525 叛逃机械进第二层 Boss；
-	## R174 百眼动员进第二层普通简单；
+	## R174 百眼动员进第二层普通简单（**R935 上调普通困难**）；
 	## R340 永夜鸭群进第一层精英困难；**R356 启示者进第三层**；R451 母舰空袭进第二层精英池；
 	## **R502 执法者的审判进第二层精英简单**；**R506 母舰空袭 ↔ 阿斯克勒庇厄斯的试炼互换档位**）。
 	## 地图节点从「本层内容池」的对应分级池随机抽关（见 normal_pool / elite_pool / boss_level）。
@@ -1423,7 +1423,7 @@ static func _mass_anvil() -> Dictionary:
 
 
 static func _argos_mobilize() -> Dictionary:
-	## 第二层·普通敌人-简单（R174「百眼动员」）：中排左右各一只量产型阿尔戈斯
+	## 第二层·普通敌人-**困难**（R174「百眼动员」；**R935 由普通敌人-简单上调**）：中排左右各一只量产型阿尔戈斯
 	## （9142，**7/35** 程2 **速2**），带「百眼」trait —— **在场时每单位只发动一次**
 	## （`Placement.ability_used`，离场再上场算新单位）：**攻击命中单位**时，在
 	## **己方后排**（row 0）召唤一只量产型俄倪厄（9131，5/45 程1 速1），并使其
@@ -1441,7 +1441,7 @@ static func _argos_mobilize() -> Dictionary:
 	return {
 		"name": "百眼动员",
 		"key": "argos_mobilize",
-		"tier": TIER_NORMAL_EASY,
+		"tier": TIER_NORMAL_HARD,
 		"layer": GameLayers.LAYER_TWO,
 		"deck_key": "starter",
 		"player_hp": 20,

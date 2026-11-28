@@ -13016,7 +13016,7 @@ func _init() -> void:
 
 	var lvls := GameLevels.builtin_levels()
 
-	check(lvls.size() == 41, "内置关卡共 41 关（R856 鸭蛋投手进一层普通困难 +1；8 普简 + 10 普难 + 6 精英简单 + 9 精英困难 + 7 Boss（R934 赫尔墨斯的试炼上调）；R778 龙族巢穴→一层精英简单、阿斯克勒庇厄斯→普通困难、计量工坊→精英困难；R758 计量工坊进第二层普通困难；R541 普罗诺亚之影进第二层精英简单；R525 叛逃机械进第二层 Boss；R502 执法者的审判进第二层精英简单；R451 母舰空袭进第二层精英池、**R506 母舰空袭 ↔ 阿斯克勒庇厄斯的试炼互换档位**；R356 第三层启示者进 Boss；R340 永夜鸭群进第一层精英困难；"
+	check(lvls.size() == 41, "内置关卡共 41 关（R856 鸭蛋投手进一层普通困难 +1；7 普简 + 11 普难（R935 百眼动员上调）+ 6 精英简单 + 9 精英困难 + 7 Boss（R934 赫尔墨斯的试炼上调）；R778 龙族巢穴→一层精英简单、阿斯克勒庇厄斯→普通困难、计量工坊→精英困难；R758 计量工坊进第二层普通困难；R541 普罗诺亚之影进第二层精英简单；R525 叛逃机械进第二层 Boss；R502 执法者的审判进第二层精英简单；R451 母舰空袭进第二层精英池、**R506 母舰空袭 ↔ 阿斯克勒庇厄斯的试炼互换档位**；R356 第三层启示者进 Boss；R340 永夜鸭群进第一层精英困难；"
 
 			+ "R135 太阳熔炉进第二层普通困难 / R149 钢铁要塞进第二层精英困难（R162 阿斯克勒庇厄斯 R506 下调精英简单） / R150 赫菲斯托斯工坊进第二层 Boss"
 
@@ -14144,7 +14144,7 @@ func _init() -> void:
 
 	check(GameLevels.normal_pool(GameLayers.LAYER_TWO).size() == 9,
 
-			"第二层普通池 9 关（专属：普通简单 4 + 普通困难 5（R758 计量工坊；R856 太阳熔炉上调精英简单 → −1）；R722 巨炮防线已上调精英困难；R135 太阳熔炉 / R158 量产流水线·量产铁砧·双机炮阵 / R174 百眼动员 / R228 废料场）")
+			"第二层普通池 9 关（专属：普通简单 3 + 普通困难 6（R935 百眼动员由普通简单上调 +1）；R758 计量工坊；R856 太阳熔炉上调精英简单 → −1；R722 巨炮防线已上调精英困难；R135 太阳熔炉 / R158 量产流水线·量产铁砧·双机炮阵 / R174 百眼动员 / R228 废料场）")
 
 	check(GameLevels.elite_pool(GameLayers.LAYER_TWO).size() == 9,
 
@@ -37378,7 +37378,7 @@ func _init() -> void:
 
 	check(not r174_lvl.is_empty()
 
-			and int(r174_lvl["tier"]) == GameLevels.TIER_NORMAL_EASY
+			and int(r174_lvl["tier"]) == GameLevels.TIER_NORMAL_HARD
 
 			and GameLevels.layer_of(r174_lvl) == GameLayers.LAYER_TWO
 
@@ -37388,7 +37388,7 @@ func _init() -> void:
 
 			and not GameLevels.normal_pool(GameLayers.LAYER_DEFAULT).has(r174_lvl),
 
-			"R174 关卡：第二层·普通敌人-简单，key=argos_mobilize，只进第二层普通池（不串层）")
+			"R174 关卡：第二层·普通敌人-困难（R935 由普通简单上调），key=argos_mobilize，只进第二层普通池（不串层）")
 
 	var r174_units: Array = r174_lvl["enemy_units"]
 
