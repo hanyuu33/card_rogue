@@ -2,7 +2,7 @@
  "version": 1,
  "lang": "es",
  "source": "i18n/zh_canonical.json",
- "count": 351,
+ "count": 355,
  "cards": {
   "1011": {
    "name": "Guardia de la Muralla de Hierro",
@@ -1409,6 +1409,22 @@
   "9290": {
    "name": "Imagen residual",
    "effect_text": "Mientras esta carta esté en tu mano, se convierte en la última carta de Habilidad que jugaste (el coste, el arte y el efecto cambian con ella). Si no has jugado ninguna carta de Habilidad desde que entró en tu mano, no se puede jugar."
+  },
+  "9291": {
+   "name": "Mercenario Despreciable",
+   "effect_text": "Ataque por la espalda: al atacar a un enemigo desde detrás en la misma columna, el daño se duplica y el Poder del objetivo se reduce a la mitad este turno."
+  },
+  "9292": {
+   "name": "Verdugo de Cadenas",
+   "effect_text": "Ataque por la espalda: al atacar a un enemigo desde detrás en la misma columna, el daño se triplica y la Velocidad de Movimiento del objetivo se reduce en 1 este turno."
+  },
+  "9293": {
+   "name": "Filo Nocturno",
+   "effect_text": "Emboscada: puede colocarse directamente en la mitad enemiga (excepto su fila trasera). Ataque por la espalda: al atacar a un enemigo desde detrás en la misma columna, esta unidad puede actuar una vez más este turno."
+  },
+  "9294": {
+   "name": "Víbora",
+   "effect_text": "Ataque por la espalda: al atacar a un enemigo desde detrás en la misma columna, lo envenena (3 de daño por turno durante 2 turnos); despues, si es posible, se mueve de detrás del objetivo a delante de él."
   }
  }
 }

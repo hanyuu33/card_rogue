@@ -17,6 +17,25 @@ const TRAP_SELF_HALF_ONLY := false
 
 const GROW_CAP:= 4
 
+## ── R930 暗影刺客扩展：「背击 / 埋伏」两个新机制 ──────────────────────────
+## * **埋伏**（`AMBUSH_TRAIT`，夜刃 9293）：这张卡**可以直接放在敌方半场**（对方后排行
+##   = HP 行除外）。判据口 `hand_place_allowed_for()` —— 引擎出牌 / 联机远端 / 界面高亮
+##   三处共用，别再各写一份白名单（R285/R286 就是散在五处才漏的）。
+## * **背击**（`BACKSTAB_TRAIT`）：普攻时若**同列**、且自己位于目标**背后**，这一击按卡面
+##   倍率放大并附加各自的后续效果。判据口 `backstab_ok()`。
+##   ⚠️ 倍率只乘在 `attack()` 的**局部变量**上 —— 不改卡面、不改 Placement，
+##      所以「造成伤害增加为本次攻击」天然成立：转发 / 连击 / 多段不会重复吃倍率。
+const AMBUSH_TRAIT:= "埋伏"
+const BACKSTAB_TRAIT:= "背击"
+const BASE_MERC_ID:= 9291          # 卑劣佣兵 2 费 2/9 程1 速2（普通）
+const CHAIN_EXEC_ID:= 9292         # 锁链行刑者 3 费 3/13 程1 速2（普通）
+const NIGHTBLADE_ID:= 9293         # 夜刃 3 费 8/3 程1 速1（史诗）
+const VIPER_ID:= 9294              # 蝰蛇 2 费 2/7 程1 速1（稀有）
+const BASE_MERC_MULT:= 2           # 卑劣佣兵：背击伤害 ×2
+const CHAIN_EXEC_MULT:= 3          # 锁链行刑者：背击伤害 ×3
+const VIPER_POISON_DMG:= 3         # 蝰蛇：中毒每跳 3
+const VIPER_POISON_TURNS:= 2       # 蝰蛇：中毒持续 2 回合
+
 var state: FieldState
 var current_side:= SIDE_SELF
 var turn_number:= 0
@@ -244,6 +263,13 @@ var _clock_pending:= false
 ## 变形演出交给它自己的淡紫闪光（`battle_scene._ai_flash`）。
 ## 纯计数、不参与任何结算；每个新 GameEngine 归零。
 var afterimage_morph_seq := 0
+## R930 生蛋鸭（6018）：鸭蛋的**待放置**标记。
+## 店长口径「描述从战斗开始改为我方第一个回合开始，第一回合蛋不会直接变」：
+## 放置从 `apply_battle_start_relics()`（战斗开始）挪到 `_begin_turn(SIDE_SELF)`，
+## 且必须排在 `_egg_hatch_tick()` **之后** —— 孵化只认场上已存在的鸭蛋，
+## 所以第一回合刚放下的蛋当回合不会孵化，到**下一个我方回合开始**才变宠物鸭。
+## 这里只挂标记（每场战斗置位一次、放完即清），避免「每个我方回合都补一个蛋」。
+var _egg_relic_pending:= false
 var _wild_totem_atk:= 0   # R745 野性图腾：本场已用出的那份力量加成（0 = 还没用；引擎每场重建 → 自动复位）
 ## R752：**选卡型工具**（万能牌 7009 / 神秘牌 7011）的待选状态。
 ## 与 `wish_pending` 那批并列，但触发口在**工具栏**而不是手牌（`begin_tool_pick`）。
@@ -2679,6 +2705,51 @@ static func hand_place_allowed(cell: Vector2i, side: String) -> bool:
 	return cell.x >= FieldState.OPPONENT_ROWS
 
 
+static func hand_place_allowed_for(cell: Vector2i, side: String, card: CardData) -> bool:
+	## **这张卡从手牌打出时能不能落在这一格**（R930，唯一判据）。
+	##
+	## 只是把 `hand_place_allowed`（自己半场）外面再包一层「埋伏」：
+	## 带 `埋伏` trait 的卡**可以直接落在敌方半场**，其余规则一个字不改 ——
+	## 越界照挡，目标方 HP 行（`forbidden_row_for`）仍然硬禁（`unit_slot_allowed` 同口径）。
+	## ⚠️ 三个调用点必须一起走这里：引擎（`_play_from_hand_body`）、联机远端
+	##    （`remote_play`）、界面高亮（`battle_scene` 的放置预览）。
+	##    只改引擎 = 界面不给绿格，玩家根本点不到；只改界面 = 点了会被引擎退回。
+	if card != null and card.traits.has(AMBUSH_TRAIT):
+		return unit_slot_allowed(cell, side)
+	return hand_place_allowed(cell, side)
+
+
+static func backstab_ok(src: Vector2i, dst: Vector2i, defender_side: String) -> bool:
+	## **这一击算不算「背击」**（R930，唯一判据）：同列 + 位于目标背后。
+	##
+	## 「背后」= 目标**朝向的反方向**。战场上半场在上（0~2 行）、我方在下（3~5 行），
+	## 双方都朝对方推进：敌方朝 +x（行号变大），我方朝 -x（行号变小）。
+	## 于是：
+	##   * 打敌方单位（facing = +1）→ 攻击者行号**更小**才算在它背后（也就是
+	##     已经绕到敌人上侧、更靠近对方后排行那一带）；
+	##   * 打我方单位（敌方 AI 用同一套判据）→ 攻击者行号**更大**才算背后。
+	## 「同列后方任意位置」—— 这里**不限距离**，够不够得着是普攻射程的事
+	## （`attack_targets` 先过一遍），本函数只回答「方位算不算背后」。
+	if src.y != dst.y:
+		return false
+	var facing := 1 if defender_side == SIDE_OPPONENT else -1
+	return (src.x - dst.x) * facing < 0
+
+
+static func backstab_mult(card: CardData) -> int:
+	## 背击的**伤害倍率**（卡面写多少就乘多少；没有倍率的卡返回 1）。
+	## 夜刃 9293 / 蝰蛇 9294 的卡面是附加效果而不是倍率 → 这里回 1，效果在
+	## `_backstab_after()` 里各自结算。
+	if card == null:
+		return 1
+	match card.id:
+		BASE_MERC_ID:
+			return BASE_MERC_MULT
+		CHAIN_EXEC_ID:
+			return CHAIN_EXEC_MULT
+	return 1
+
+
 static func hp_row_owner(row: int) -> String:
 
 
@@ -2864,6 +2935,11 @@ func _begin_turn(side: String) -> void :
 		# R692（店长口径「鸭蛋改为（我方）回合开始时若存活」）：孵化从**回合结束**搬到
 		# **我方回合开始**。排在 `state.reset_units()` 之前 → 刚孵出的宠物鸭这一回合就能行动。
 		_egg_hatch_tick()
+		# R930（店长口径「描述从战斗开始改为我方第一个回合开始，第一回合蛋不会直接变」）：
+		# 蛋的**放置**必须排在孵化检查**之后** —— 顺序本身就是语义：
+		# 第一个我方回合开始时放下的蛋不会被同一个 tick 孵掉，要到**下一个**我方回合
+		# 开始才变宠物鸭。之后 pending 已清，这一行空转。
+		_egg_relic_spawn_tick()
 		_spring_tick()          # R307 泉水：后排单位每回合回 4
 		_tick_enemy_growth()
 		# R341 鹿首标本（6049）：**每个我方回合开始** +1 层（本场永久累计）。
@@ -4365,14 +4441,12 @@ func apply_battle_start_relics(repo: CardRepo) -> void :
 		_log("冰淇淋与汽水：战斗开始失去 %d 点生命（剩余 %d）" % [lost, state.hp_self])
 		action.emit("relic", {"id": ICECREAM_RELIC_ID, 
 			"text": "冰淇淋与汽水：开场 -%d 生命" % lost})
-	if self_relics.has(EGG_DUCK_RELIC_ID) and repo != null:
-		var egg:= repo.get_card(EGG_CARD_ID)
-		var home:= Vector2i(FieldState.OPPONENT_ROWS, FieldState.BOARD_COLS / 2)
-		if egg != null and not state.board.has(home):
-			state.place(egg, home, SIDE_SELF)
-			_log("生蛋鸭：开场在我方前排中央 %s 放置「%s」（%d 攻 / %d 血）"
-				%[home, egg.card_name, egg.power, egg.health])
-			action.emit("place", {"cell": home, "card": egg, "side": SIDE_SELF})
+	# R930 生蛋鸭（6018）：**不再**在战斗开始时放蛋 —— 店长口径改成「我方第一个回合开始时」。
+	# 这里只挂待放置标记，真正的 `state.place()` 由 `_egg_relic_spawn_tick()` 在我方回合
+	# 开始时、排在 `_egg_hatch_tick()` **之后**执行 → 第一回合放下的蛋当回合不会孵化。
+	if self_relics.has(EGG_DUCK_RELIC_ID):
+		_egg_relic_pending = true
+		_log("生蛋鸭：鸭蛋推迟到我方第一个回合开始时放置")
 	# 机械之心角色道具「机械核心」（6025，R82）：开场手牌 +MECH_CORE_PROTO 张「素体」。
 	# 放这里（而不是回合开始）是因为它是**游戏开始时**的一次性发牌 ——
 	# 早于第 1 回合抽牌，玩家开场就握着一手素体。
@@ -4999,6 +5073,15 @@ func end_turn(skip_enemy: bool = false) -> void :
 			p.atk_buff_turn = 0
 			if p.rooted == 2:
 				p.rooted = 0   # 禁足：生效回合结束解除（R503 起无施加者，只有旧档会非 0）
+	# R930 背击减益：「本回合」= 到**当前这个回合**结束为止，所以对**双方所有单位**一起清。
+	# 卑劣佣兵的力量减半 / 锁链行刑者的移速 -1 都挂在我方回合施加的敌人身上，
+	# 若按「归属方回合结束」清就要多挂一个回合，卡面那句「本回合」会变成两回合。
+	# （`backstab_extra_used` 不在这里清 —— 它是按「自己回合」计的，复位口在 `reset_units`。）
+	for bcell: Vector2i in state.board:
+		var bq: Placement = state.unit_at(bcell)
+		if bq != null:
+			bq.atk_half_turn = false
+			bq.speed_debuff_turn = 0
 	# 沉睡（恶魔鸭 9116）：**回合递减口** —— 本方回合结束时，本方还在睡的单位
 	# sleep_left -1；减到 0 就此醒来（下一回合可行动）。
 	# R122 用户口径：沉睡**随着回合减少**（与「受伤也 -1」并存，见 _demon_duck_hurt）。
@@ -6432,8 +6515,21 @@ func _play_from_hand_body(hand_index: int, cell: Vector2i) -> Placement:
 	# R285：**单位落点的引擎侧闸门**。界面（拖拽 / 点选）本来就只让自己半场高亮，
 	# 但引擎一直没有判 —— 联机回放、自动出牌、以后新加的效果卡都能把单位塞进对方后排。
 	# 放在 `_pay` 之前：拒放不扣费，也就不用走退款。
-	if (card.kind == "盟友" or card.is_fort()) and not hand_place_allowed(cell, SIDE_SELF):
-		_log("%s 只能放在自己半场（下 3 行）" % card.card_name)
+	if (card.kind == "盟友" or card.is_fort()) and not hand_place_allowed_for(cell, SIDE_SELF, card):
+		_log("%s 只能放在自己半场（下 3 行；带「埋伏」的卡可以放进敌方半场，对方后排行除外）"
+				% card.card_name)
+		return null
+	# R930 兜底：**敌方半场**的落点已经有单位 → 拒绝。
+	# 「埋伏」把敌方半场变成了合法落点，而 `FieldState.place()` **不判占用**
+	# （直接写 `board[cell]`）—— 往敌方单位身上一拍就是静默顶掉对面一个大怪。
+	# ⚠️ 只在**旧口径本来不许放**的格子上判（`hand_place_allowed` 为 false = 敌方半场）：
+	#    自己半场的「覆盖」是既有行为（交换 / 结合者 / 既有回归都直接走 place），
+	#    这一轮不顺手改它的语义；场地卡不是单位，也不在此列。
+	if not card.is_field() and state.board.has(cell) \
+			and not hand_place_allowed(cell, SIDE_SELF) \
+			and not (card.has_affix(AFFIX_SWAP) or card.id == BINDER_ID
+				or fence_merge_target(cell, card)):
+		_log("%s 落点 %s 已经有单位，不能直接放上去" % [card.card_name, cell])
 		return null
 	# R467：**X 费单位**（传说卡「枭熊」9213）—— 费用要先记下来。
 	# `_pay()` 会把费用清空，落地时再读就恒为 0；`cost_of()` 对 x_cost 卡本来就返回
@@ -12963,7 +13059,7 @@ func remote_play(card: CardData, cell: Vector2i) -> Placement:
 		return null
 	# R285：敌方同样不许站进我方后排（对称闸门）。费用在函数开头已付、没有退款，
 	# 所以这里与「场地拒放」同口径：只记日志 + 记一次出牌，不做别的结算。
-	if (card.kind == "盟友" or card.is_fort()) and not hand_place_allowed(cell, SIDE_OPPONENT):
+	if (card.kind == "盟友" or card.is_fort()) and not hand_place_allowed_for(cell, SIDE_OPPONENT, card):
 		_log("对方放弃放置：%s 只能放到对方半场 %s" % [card.card_name, cell])
 		_note_card_played(SIDE_OPPONENT, card)
 		return null
@@ -15568,6 +15664,10 @@ func preview_attack_damage(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> Di
 	# R503 恐惧之影（9228）：与普攻那一段同判据（预览也要报减半后的数）
 	if defender.card.id == FEAR_SHADOW_ID and _on_mark(attacker):
 		power = maxi(1, power / 2)
+	# R930 背击：预览必须报**背击之后**的数 —— 界面报 2、打出来是 4 就是实打实的缺陷。
+	# 判据与 `attack()` 逐字同源（同一个 `backstab_ok` / `backstab_mult`）。
+	if attacker.card.traits.has(BACKSTAB_TRAIT) and backstab_ok(src, dst, defender.owner):
+		power *= backstab_mult(attacker.card)
 	return preview_hit_damage(defender, power, true, false)
 
 
@@ -16325,6 +16425,72 @@ func _goose_lunge(attacker: Placement, tgt: Vector2i) -> void :
 	_fire_wall_pass(g_path)
 
 
+func _backstab_after(attacker: Placement, dst: Vector2i, bs_on: bool) -> void:
+	## R930：四张背击卡**命中之后**的附加结算，统一一个口。
+	## 为什么不在 `attack()` 里直接写四段 if：那里已经有反伤 / 践踏 / 刺墙 / 鹅，
+	## 再叠四段没人读得动；而且四张卡共用「背击成立 + 攻击者还活着」这两个前置。
+	## ⚠️ 调用点在 `if state.board.has(src)` 块内（攻击者已确认存活），
+	##    目标则可能已经被这一击打死了 —— 下面按「减益」与「穿越」分两类处理。
+	if not bs_on or attacker == null or attacker.card == null:
+		return
+	var defender: Placement = state.unit_at(dst)
+	# ① 挂在**目标**身上的减益 / 中毒：目标死了就没有「本回合」可言，
+	#    往已离场的 Placement 上写状态也是错的（`_apply_poison` 会白记一笔）。
+	if defender != null and defender.health > 0:
+		match attacker.card.id:
+			BASE_MERC_ID:
+				defender.atk_half_turn = true
+				_log("卑劣佣兵：背击得手 → %s 本回合力量减半（现 %d）" % [
+						defender.card.card_name, defender.effective_power()])
+				action.emit("backstab", {"cell": dst, "card": defender.card,
+						"kind": "power_half", "src": _cell_of(attacker)})
+			CHAIN_EXEC_ID:
+				defender.speed_debuff_turn += 1
+				_log("锁链行刑者：背击得手 → %s 本回合移动速度 -%d（现 %d）" % [
+						defender.card.card_name, defender.speed_debuff_turn,
+						defender.effective_speed()])
+				action.emit("backstab", {"cell": dst, "card": defender.card,
+						"kind": "speed_down", "src": _cell_of(attacker)})
+			VIPER_ID:
+				_apply_poison(defender, VIPER_POISON_DMG, VIPER_POISON_TURNS)
+				action.emit("backstab", {"cell": dst, "card": defender.card,
+						"kind": "poison", "src": _cell_of(attacker)})
+	# ② 蝰蛇的穿越：**不要求目标存活** —— 死了那一格正好空出来，照样穿得过去
+	#    （卡面写「之后如果可以，从敌人后方移动到前方」，能不能就看落点空不空）。
+	if attacker.card.id == VIPER_ID and defender != null:
+		_viper_slip(attacker, dst, defender.owner)
+	# ③ 夜刃：背击 → 本回合再行动一次（每回合只发一次，`reset_units` 开闸）。
+	if attacker.card.id == NIGHTBLADE_ID and not attacker.backstab_extra_used:
+		attacker.backstab_extra_used = true
+		state.grant_actions(attacker, attacker.acts_total + 1)
+		_log("夜刃：背击得手 → 本回合再行动一次")
+		action.emit("backstab", {"cell": _cell_of(attacker), "card": attacker.card,
+				"kind": "extra_action", "src": _cell_of(attacker)})
+
+
+func _viper_slip(attacker: Placement, dst: Vector2i, defender_side: String) -> void:
+	## R930 蝰蛇 9294：「从敌人后方移动到前方」。
+	## 「前方」= 目标**朝向**那一侧（敌方朝 +x → `dst.x + 1`；打我方时对称成 -1）。
+	## 判据与鹅的前进完全同口径：落点在盘内、不是对方 HP 行、且**空着**才动。
+	## ⚠️ 不走 `move()`：这不是一次「移动行动」，不该消耗移动权、也不该触发沿途陷阱。
+	var src: Vector2i = _cell_of(attacker)
+	if src == Vector2i(-1, -1):
+		return
+	var facing := 1 if defender_side == SIDE_OPPONENT else -1
+	var nxt := Vector2i(dst.x + facing, dst.y)
+	if not unit_slot_allowed(nxt, attacker.owner):
+		return
+	if state.board.has(nxt):
+		return
+	state.move_unit(src, nxt)
+	_log("蝰蛇：从 %s 穿到目标前方 %s" % [src, nxt])
+	var v_path: Array[Vector2i] = [src, nxt]
+	action.emit("move", {"src": src, "dst": nxt, "card": attacker.card,
+			"side": attacker.owner, "path": v_path})
+	# 与鹅的跟进同一口：穿过去的那一格同样算「踏进火里」。
+	_fire_wall_pass(v_path)
+
+
 func _connected_components() -> Array:
 	var cells: Array[Vector2i] = []
 	for c: Vector2i in state.board:
@@ -16640,6 +16806,33 @@ func _jar_tick() -> void :
 	action.emit("jar", {"count": count})
 	for _i in count:
 		_summon_jar_enemy("罐子")
+
+
+func _egg_relic_spawn_tick() -> void :
+	## R930 生蛋鸭（6018）：**我方第一个回合开始时**在我方前排中央放一个 0 攻 1 血工事「鸭蛋」。
+	## 店长口径原文：「描述从战斗开始改为我方第一个回合开始。第一回合蛋不会直接变。」
+	## ⚠️ 与孵化（`_egg_hatch_tick`，同样挂在我方回合开始）的**调用顺序就是语义**：
+	##    本函数排在它**之后** → 第一个回合只放蛋、不孵化；要到下一个我方回合开始才变宠物鸭。
+	##    **别把这两句调换位置**，一换就退回「第一回合直接变鸭」。
+	## ⚠️ 只放一次：`_egg_relic_pending` 由 `apply_battle_start_relics()` 每场战斗置位、
+	##    这里放完即清。否则第二个我方回合开始（蛋已孵走、格子空了）会再补一个蛋。
+	## ⚠️ 卡源走 `CardRepo.load_json()`，与 `_egg_hatch_tick()` 同源 —— 蛋和孵出来的鸭
+	##    必须来自同一份卡库（`apply_battle_start_relics` 收到的 repo 在正式路径上就是它）。
+	if not _egg_relic_pending:
+		return
+	_egg_relic_pending = false
+	var egg: CardData = CardRepo.load_json().get_card(EGG_CARD_ID)
+	if egg == null:
+		_log("生蛋鸭：卡牌库里没有「鸭蛋」（%d），未放置" % EGG_CARD_ID)
+		return
+	var home:= Vector2i(FieldState.OPPONENT_ROWS, FieldState.BOARD_COLS / 2)
+	if state.board.has(home):
+		_log("生蛋鸭：前排中央 %s 已被占用，鸭蛋未放置" % str(home))
+		return
+	state.place(egg, home, SIDE_SELF)
+	_log("生蛋鸭：我方第一个回合开始，在前排中央 %s 放置「%s」（%d 攻 / %d 血）"
+			% [home, egg.card_name, egg.power, egg.health])
+	action.emit("place", {"cell": home, "card": egg, "side": SIDE_SELF})
 
 
 func _egg_hatch_tick() -> void :
@@ -20693,6 +20886,20 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 	# R797 龟壳：普攻落地的**置位口**之一（另一处是 `attack_hp()`）。
 	# 挂在这里而不是函数开头：射程 / 嘲讽 / 组装任何一步提前 return 都不算「攻击过」。
 	attacker.attacked_prev_turn = true
+	# R930 背击：同列 + 位于目标背后 → 这一击的伤害按卡面倍率放大。
+	# 乘的是**局部变量** `atk_power`：不改卡面、不改 Placement，所以
+	# 「造成伤害增加为本次攻击」自然成立（转发 / 连击 / 多段进来都不会再乘一次）。
+	# ⚠️ 位置必须在上面所有加成 / 减半之后 —— 卡面写的是「造成的伤害」，
+	#    也就是最终要落到目标身上的那一笔。
+	var bs_on := false
+	if attacker.card.traits.has(BACKSTAB_TRAIT) and backstab_ok(src, dst, defender.owner):
+		bs_on = true
+		var bs_mult:= backstab_mult(attacker.card)
+		if bs_mult > 1:
+			var bs_before:= atk_power
+			atk_power *= bs_mult
+			_log("%s 背击：伤害 %d → %d（×%d）" % [
+					attacker.card.card_name, bs_before, atk_power, bs_mult])
 	var def_dmg:= _hit_unit(defender, atk_power, "战斗", true, true)
 	# R504 厄运的使者（9232）：攻击**被标记的**敌人 → 自己回复 3 点生命。
 	# 判据取在扣血之后、`_reap` 之前：单位一被销毁 `_cell_of()` 就不可靠了（标记本身还在那格）。
@@ -20800,6 +21007,10 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 		# R381 鹅 9187：攻击后「目标后退 1 格 + 自己前进 1 格」（各自判「能不能」）。
 		# 放在 `_tap` 之前 —— 前进完再结束行动，落点才是最终位置。
 		_goose_lunge(attacker, dst)
+		# R930 背击的后续结算（力量减半 / 移速 -1 / 中毒并穿越 / 夜刃再行动）。
+		# 放在 `_tap` 之前：夜刃要靠「还没横置」这一拍补行动，蝰蛇要先把落点挪好，
+		# 否则 `_tap` 播的是旧格子的位置。
+		_backstab_after(attacker, dst, bs_on)
 		_attack_gain_energy(side, attacker)   # 地狱咏唱者 8022 / 黑暗祭坛 8023：攻击时 +1 费
 		_organ_attack_fetch(attacker)   # 管风琴（9268，R776）：攻击时从卡组取一张技能卡入手
 		_assemble_execute(attacker, _cell_of(attacker), "attack")

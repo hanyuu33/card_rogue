@@ -1688,10 +1688,13 @@ func _ready() -> void:
 		status_text = "传奇「采集刀」名字金橙，普通「火柴」仍是深棕"
 		queue_redraw()
 	if "--layer2" in args and engine != null:
-		# 演示：第二层起始道具（截图验证用）—— 生蛋鸭开场鸭蛋 + 冰淇淋与汽水开场 -3 生命
+		# 演示：第二层起始道具（截图验证用）—— 生蛋鸭鸭蛋 + 冰淇淋与汽水开场 -3 生命
 		engine.self_relics = [6016, 6018]
 		engine.apply_battle_start_relics(repo)
-		status_text = "第二层起始道具：生蛋鸭（开场鸭蛋）+ 冰淇淋与汽水（开场 -3 生命）"
+		# R930：放蛋改成「我方第一个回合开始时」，出图时开局那一回合已经走完 →
+		# 手动补一次放置 tick（与真实路径同一个函数，不是另写一份逻辑）。
+		engine._egg_relic_spawn_tick()
+		status_text = "第二层起始道具：生蛋鸭（首回合放蛋）+ 冰淇淋与汽水（开场 -3 生命）"
 		queue_redraw()
 	if "--p1fx" in args and engine != null:
 		# R151 批 2 演示：把 P1/P2 新动画全部钉在中段（dur 拉长 → 慢帧截图也截得到）。
@@ -6071,6 +6074,10 @@ func _start_drag(i: int, pos: Vector2) -> void:
 			status_text = GameI18n.ui("battle", "BATTLE_DRAG_PLACE_MERGE", "%s：拖到绿色格子放置；拖到橙色「叠」格 = 与已有栅栏合并") % card.card_name
 		elif card.has_affix(GameEngine.AFFIX_SWAP):
 			status_text = "%s：拖到绿色空格放置；也可拖到己方单位上 → 把它顶回手" % card.card_name
+		elif card.traits.has(GameEngine.AMBUSH_TRAIT):
+			# R930 埋伏：落点不再只有自己半场 —— 提示语要跟着改，否则玩家看到
+			# 敌方半场亮绿格，却被这句「自己半场空格」绕回原点。
+			status_text = "%s：拖到绿色格子放置（「埋伏」：可以放进敌方半场，对方后排行除外）" % card.card_name
 		else:
 			status_text = GameI18n.ui("battle", "BATTLE_DRAG_PLACE_SELF", "%s：拖到绿色格子放置（自己半场空格）") % card.card_name
 		queue_redraw()
@@ -6151,10 +6158,13 @@ func _own_place_cells(card: CardData) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	# R286：手牌放置读引擎唯一口 `hand_place_allowed`（自己半场）—— 界面上
 	# 「能放哪」与引擎「实际放不放」同一个真相；R285 曾误放宽成只禁对方后排。
+	# R930：改走 `hand_place_allowed_for(cell, side, card)` —— 与引擎同一个口，
+	# 带「埋伏」的卡（夜刃）才会在他方半场也亮绿格。这里若继续读旧的两参版本，
+	# 引擎允许、界面不给格，玩家永远点不到。
 	for x in FieldState.BOARD_ROWS:
 		for y in FieldState.BOARD_COLS:
 			var c := Vector2i(x, y)
-			if not GameEngine.hand_place_allowed(c, GameEngine.SIDE_SELF):
+			if not GameEngine.hand_place_allowed_for(c, GameEngine.SIDE_SELF, card):
 				continue
 			if engine.cell_sealed(c):
 				continue          # R839 大蒜：封锁格「不可使用」，别亮成绿格
@@ -17798,14 +17808,15 @@ func _draw_grid_frame() -> void:
 
 
 func _draw_grid_caption() -> void:
-	## R139：边框会滚了，「战场」标题就**不能再挂在边框上**（否则跟着飘走）——
-	## 改成固定在可视窗正上方的栏目标题（深棕字 + 浅金描边，压得住金饰带）。
-	# ⚠️ R391：顶栏长到 44px 之后，「棋盘上方 12px」那条缝只剩 8px —— 带底衬的
-	#    表头会被整条吃掉（顶栏是子节点、画在本层之上）。改成**不铺底、只描边**，
-	#    压在边框上沿：既不占高度，也不遮第一行卡面。
-	_draw_string_center(_font_bold, UI_FS_MICRO, GameI18n.ui("battle", "BATTLE_FIELD", "战场"),
-			Vector2(GRID_X + GRID_W / 2, GRID_Y - 3), TXT_LIGHT, 3,
-			Color(0.10, 0.08, 0.05, 0.92))
+	## R931（店长口径）：「战场上方那两个字去掉」—— 棋盘上沿的「战场」栏目标题不再绘制。
+	## 棋盘本身就是战场，这块文字只是重复信息，去掉后上沿只留金饰边框。
+	## 历史：R139 把标题从会滚的边框挪到可视窗正上方 → R391 改成不铺底只描边 →
+	##       R931 整块文字撤掉（`BATTLE_FIELD` 这条 i18n 键保留，将来若要做可开关的
+	##       栏目标题还能直接接回来）。
+	# ⚠️ **函数与调用点都必须留着**（现在是空实现）：R386 的源码锁用
+	#    `find("_draw_grid_caption()")` 的**位置**当排序锚点（气泡 / 浮字 / 手牌都必须
+	#    排在它之后），删掉这一行调用那条回归会直接变红。
+	pass
 
 
 func _draw_frame_corner(src: Rect2, at: Vector2, sz: Vector2) -> void:

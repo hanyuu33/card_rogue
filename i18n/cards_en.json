@@ -2,7 +2,7 @@
  "version": 1,
  "lang": "en",
  "source": "i18n/zh_canonical.json",
- "count": 351,
+ "count": 355,
  "cards": {
   "1011": {
    "name": "Ironwall Guard",
@@ -1409,6 +1409,22 @@
   "9290": {
    "name": "Afterimage",
    "effect_text": "While this card is in your hand, it becomes the last Skill card you played (its cost, art and effect change with it). If you have not played a Skill card since it entered your hand, it cannot be played."
+  },
+  "9291": {
+   "name": "Despicable Mercenary",
+   "effect_text": "Backstab: when attacking an enemy from behind in the same column, the damage is doubled and the target's Power is halved this turn."
+  },
+  "9292": {
+   "name": "Chain Executioner",
+   "effect_text": "Backstab: when attacking an enemy from behind in the same column, the damage is tripled and the target's Move Speed is reduced by 1 this turn."
+  },
+  "9293": {
+   "name": "Nightblade",
+   "effect_text": "Ambush: can be placed directly in the enemy's half (their back row excluded). Backstab: when attacking an enemy from behind in the same column, this unit can act once more this turn."
+  },
+  "9294": {
+   "name": "Viper",
+   "effect_text": "Backstab: when attacking an enemy from behind in the same column, poison it (3 damage per turn for 2 turns); afterwards, if possible, move from behind the target to in front of it."
   }
  }
 }

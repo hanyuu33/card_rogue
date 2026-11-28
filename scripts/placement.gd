@@ -66,6 +66,17 @@ var ramp_atk: int = 0         # 潜影者 8009：每用一张牌 +1 的力量累
 var rooted: int = 0           # 禁足：0 无 / 1 已挂待生效 / 2 生效中（本回合不能移动，仍可攻击）—— 曾由冰霜陷阱 8012 施加
 var poison_left: int = 0      # 中毒剩余结算回合数（所属方回合结束各结算一次）—— R556 由毒沼 8082 施加
 var poison_dmg: int = 0       # 中毒每跳伤害（取高，见 `_apply_poison`）—— R556 由毒沼 8082 施加
+## ── R930「背击」命中后挂在**目标**身上的两条本回合减益 ──
+##   * `atk_half_turn`    —— 卑劣佣兵 9291：本回合力量减半（走 `effective_power()` 出口，去尾）；
+##   * `speed_debuff_turn` —— 锁链行刑者 9292：本回合移动速度 -N（多层取相加）。
+## ⚠️ 只活到**当前回合结束**：清零口在 `GameEngine.end_turn()`，而且是**双方所有单位**
+##    一起清 —— 减益挂在敌人身上，若按「自己回合结束」清就要等两个回合，卡面那句
+##    「本回合」会变成「两回合」。
+var atk_half_turn: bool = false
+var speed_debuff_turn: int = 0
+## 夜刃 9293：本回合是否已经因背击拿到过「再行动一次」（一回合只发一次）。
+## 复位口在 `FieldState.reset_units()`（自己回合开始）。
+var backstab_extra_used: bool = false
 ## R663（店长 2026-11-13）：毒瓶与毒沼**统一口径**，共用 poison_left / poison_dmg，
 ## 结算统一在所属方回合结束（GameEngine._poison_tick）。曾短暂给毒瓶单开过
 ## trap_poison_* 账本，已撤除；老档若还带这两个键，apply_save 会自然忽略。
@@ -313,6 +324,11 @@ func effective_power() -> int:
 	# 去尾口径与 `_spell_dmg_pct` 一致（整数除法向零截断，正数即 floor）：5 → 2。
 	if night_owl_weak > 0:
 		total = total / 2
+	# R930 卑劣佣兵 9291 背击：「使目标本回合力量减半」。
+	# 与惧光同款 —— 只作用在这个出口，不改任何字段，所以减益到期后数值自动回到原样；
+	# 去尾口径也一致（整数除法向零截断：5 → 2）。
+	if atk_half_turn:
+		total = total / 2
 	return total
 
 
@@ -326,6 +342,9 @@ func effective_speed() -> int:
 	if boss_phase >= 3:
 		return 0
 	var sp := card.move_speed + dark_lord_speed + summon_haste + defector_speed + honey_spd - night_owl_weak
+	# R930 锁链行刑者 9292 背击：「使目标本回合移动速度 -1」。走这个出口 = 移动路径 /
+	# AI 队列 / 界面绿格自动一致，不必在 `_move_bfs` 里另写分支。
+	sp -= speed_debuff_turn
 	# R371：启示者阶段 2 起「移动速度 -1」（阶段 3 上面那行已经直接归零）。
 	# 走这个出口 = 移动 / AI 队列全部自然读到，不必在 `_move_bfs` 里另写分支。
 	if boss_phase >= 2:
@@ -600,6 +619,9 @@ const _SAVE_FIELDS: Array[String] = [
 	"haste_double", "defector_range", "defector_speed", "defector_hunt",
 	"harpoon_hits", "harpoon_turn",
 	"wanted_dimension",
+	# R930 背击：三条状态都必须续档 —— 漏一条，读档回来「力量减半 / 移速 -1」
+	# 就会静默失效，而卡面还写着本回合有效。
+	"atk_half_turn", "speed_debuff_turn", "backstab_extra_used",
 ]
 
 

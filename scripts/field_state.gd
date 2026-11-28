@@ -772,6 +772,8 @@ func reset_units(side: String) -> void:
 			# （R479 哈气是单点永久标记；原本就双动 → 不叠加，取最大）
 			p.acts_left = unit_actions(p, side)
 			p.acts_total = p.acts_left   # R462：新回合重发额度，账本一并归位
+			# R930 夜刃 9293：背击的「再行动一次」每回合只发一次，自己回合开始重新开闸。
+			p.backstab_extra_used = false
 
 
 func iter_board() -> Array:
