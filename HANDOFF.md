@@ -1,3 +1,36 @@
+## 2026-11-28 R942 缺陷时钟 × 待选效果：先结算，再换回合
+
+**口径（店长）**：
+1. 「缺陷怀表的处理很怪。」
+2. 「有些卡，比如删除卡组的卡等等，打出触发缺陷怀表时，会先跳过回合再处理效果。」
+
+### 一、判定
+
+缺陷时钟（道具 6084）的触发点在三个公共出牌入口的返回处（`play_from_hand` / `use_spell` / `use_effect` → `_clock_maybe_switch()`）。R810 只解决了「这张牌自己还没落地」的一类，没覆盖「牌已打出、但**还要玩家点选**」的一类：
+
+| 卡 | id | 打法 | 引擎待办 |
+|---|---|---|---|
+| 专注 | 9122 | 从抽牌库选 2 张令其消失 | `focus_pending` |
+| 负重减轻 | 8066 | 从抽牌库选 1 张令其消失 | `focus_pending` |
+| 许愿 | 9168 | 从卡组选 1 张加入手卡 | `wish_pending` |
+| 淘汰 | 9174 | 从卡组选 1 张变素体 | `eliminate_pending` |
+| 懊悔 / 暗影步 / 返修 / 复活术 / 乌鸦 / 鲸鱼之怒 / 无尽黑暗 / 新生 / 创意 / 达罗斯炮 / 招募 / 涂装 | … | 各类从手牌 / 弃牌区 / 卡组挑卡 | 各自 pending |
+
+于是 `use_spell` 返回时 `_clock_maybe_switch()` 立刻 `end_turn(true)`：①「缺陷时钟 · 跳过敌方回合」横幅先弹；②回合结束链先跑（弃手牌、清一次性 buff、费用清零）；③新的我方回合先开始（重抽）；④选卡页到下一帧才由 `_sync_pick()` 弹出。玩家读到的正是「先跳过回合再处理效果」；更实质的错账是**挑中的卡落进新回合的牌堆 / 手牌**，`focus` 那种按 deck 下标取的候选在重洗后还可能对不上。
+
+### 二、落地
+
+- `game_engine._clock_maybe_switch()`：判 `has_pending_player_choice()`，为真就**保留** `_clock_pending` 挂起（`_clock_hold_logged` 保证日志只记一次）。
+- 新增 `clock_pending_hold()`（界面查询口）与 `clock_flush()`（补刀口，内部即 `_clock_maybe_switch()`，幂等）。
+- `battle_scene._sync_pick()` 开头每帧调一次补刀：挂起 + 选卡页已关（`_pick_active_kind() == ""`）+ 引擎无待办 → `engine.clock_flush()`。必须放在浏览窗 / 组合页的 early return **之前**，否则「选完最后一张」那一帧补不到。
+- `end_turn()` 保险：挂起的时钟只在**当前这个我方回合**有效 —— 玩家手动交回合（`skip_enemy == false`）时清账，免得带进敌方回合再蹭一次强制换回合；敌方回合里 `_clock_maybe_switch()` 同样直接清账。
+
+### 三、验证
+
+- 新增 R942 用例（engine 套件）：第 12 张打「负重减轻」→ 挂起、回合数不变；`focus_pick` 选完 → 仍不切回合；`clock_flush()` → 才进第 2 回合且 `opp_turns == 0`；重复 flush 幂等；手动 `end_turn` 清账。
+- 源码守卫：`_clock_maybe_switch()` 出现 4 处（三个出牌入口 + `clock_flush`）、界面存在 `engine.clock_flush()`。
+- `python _verify.py` **十二套全绿**：engine **7519✓** / traps 250✓ / trapinput 77✓ / content 15✓ / mod 37✓ / reward 26✓ / bgm 39✓ / fortauto 55✓ / rngsplit 22✓ / smoke 77✓。
+
 ## 2026-11-28 R941 夜刃改单刀 + 暗影刺客四卡配色去同质化
 
 **口径（店长）**：

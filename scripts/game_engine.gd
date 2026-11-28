@@ -257,6 +257,9 @@ var _harpoon_busy:= false
 var _clock_plays:= 0
 ## R810 缺陷时钟：第 12 张牌已打完 → 等**这一张彻底结算完**再换回合（见 `_clock_maybe_switch`）。
 var _clock_pending:= false
+## R942 缺陷时钟：挂起期间的「只记一次日志」保险丝（这张牌还要玩家点选，
+## 每帧的 `clock_flush()` 都会空跑一遍判据，没有它会刷满 battle log）。
+var _clock_hold_logged:= false
 ## R887 残像：手牌里**发生过几次变形换实例**（每次真正替换 `state.hand[i]` +1）。
 ## 为什么要给界面一个显式计数：界面 `_hand_sync` 按**手牌 id 序列**做差分，
 ## 「9290 变成 9122」在它眼里是「9290 离手了」→ 会误播一次「残像飞向弃牌堆」，
@@ -5110,6 +5113,12 @@ func end_turn(skip_enemy: bool = false) -> void :
 		return
 	if over:
 		return
+	# R942 保险：挂起的缺陷时钟只在**当前这个我方回合**有效。玩家自己把回合交了
+	# （有待选时界面本来就拦着），这笔「白赚一回合」不该被带到下一回合或敌方回合里
+	# 再补一次 —— 那会变成一次莫名其妙的强制换回合。
+	if _clock_pending and current_side == SIDE_SELF and not skip_enemy:
+		_clock_pending = false
+		_clock_hold_logged = false
 
 
 	for cell: Vector2i in state.board:
@@ -8361,13 +8370,45 @@ func _clock_maybe_switch() -> void:
 	## 入口的返回处**（play_from_hand / use_spell / use_effect），那时这张牌已经完全落地。
 	if not _clock_pending:
 		return
-	_clock_pending = false
-	if over:
+	# R942（店长实报「缺陷时钟处理很怪：打出删卡组那类卡时，会先跳过回合再处理效果」）：
+	# 触发时钟的那张牌**自己还挂着待选**（专注 9122 / 负重减轻 8066 / 许愿 9168 /
+	# 惊喜运单 8079 / 淘汰 9174 / 合体 9167 …从卡组或手牌里挑东西的卡）。
+	# `has_pending_player_choice()` 为真 = 这张牌还没结算完：
+	#   * 这里换回合 → 横幅先弹、手牌先被弃掉重抽，选卡页随后才开 → 玩家读到的是
+	#     「先跳过回合，再处理效果」；
+	#   * 更实质的错账：挑中的卡会落进**新回合**的牌堆 / 手牌，`focus` 那种按 deck 下标
+	#     取的候选还可能因为重洗而对不上。
+	# 所以**保留 `_clock_pending`**（不回落），等界面把待选点完再调 `clock_flush()`。
+	if has_pending_player_choice():
+		if not _clock_hold_logged:
+			_clock_hold_logged = true
+			_log("缺陷时钟：这张牌还有待选效果没结算 → 等选完再结束回合")
 		return
+	_clock_hold_logged = false
+	if over:
+		_clock_pending = false
+		return
+	# 时钟是「我方回合」的奖励：敌方回合里一律不切，顺手把挂起的账清掉 ——
+	# 否则对手某次出牌会把这个待办蹭成一次 `end_turn()`（在错误的回合、错误的一方）。
+	if current_side != SIDE_SELF:
+		_clock_pending = false
+		return
+	_clock_pending = false
 	_log("缺陷时钟：本场第 %d 张牌 → 结束当前回合，立刻开始新的我方回合（敌方回合被跳过）"
 			% DEFECT_CLOCK_AT)
 	action.emit("defect_clock", {"at": DEFECT_CLOCK_AT})
 	end_turn(true)
+
+
+func clock_pending_hold() -> bool:
+	## R942：缺陷时钟是否正被「待选效果」挂起（界面据此决定要不要补刀 `clock_flush()`）。
+	return _clock_pending
+
+
+func clock_flush() -> void:
+	## R942：待选点完之后的**补刀口** —— 界面每帧调一次（`battle_scene._sync_pick`）。
+	## 幂等：没有挂起的时钟 / 还有别的待选时，`_clock_maybe_switch()` 自己会直接返回。
+	_clock_maybe_switch()
 
 
 func _inspire_tick() -> int:

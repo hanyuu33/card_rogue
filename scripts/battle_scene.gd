@@ -6998,6 +6998,13 @@ func _sync_pick() -> void:
 	## 场景切换 → 重开。回放模式不弹（回放 act 直接结算）。
 	if _pick == null or engine == null:
 		return
+	# R942 缺陷时钟：这张牌挂着「待选」时引擎**故意不切回合**（见 `game_engine._clock_maybe_switch`，
+	# 店长实报「先跳过回合再处理效果」）。玩家把选卡页点完、引擎也没有别的待办 → 这里补上那一刀。
+	# ⚠️ 必须排在下面几条 early return（浏览窗 / 组合页）**之前**：那些分支会直接 return，
+	#    放在后面的话「选完最后一张 → 面板收起」这一帧就补不到，要拖到下一次交互才切回合。
+	if engine.clock_pending_hold() and _pick_active_kind() == "" \
+			and not engine.has_pending_player_choice():
+		engine.clock_flush()
 	# R301：全屏**浏览**窗（弃牌区）没有引擎待办 —— 它自己开、自己关。
 	# ⚠️ 必须先放行：否则下一步 `_pick_active_kind()` 返回 "" 就会把它每帧关掉。
 	if _pick.is_view():

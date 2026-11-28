@@ -81089,6 +81089,60 @@ func _test_r810() -> void:
 			and r810_e8.opp_turns == 0,
 			"R810 缺陷时钟：没道具时第 12 张不跳回合")
 
+	# ── ⑤b R942 缺陷时钟 × 待选效果 ──
+	# 店长实报：「有些卡（比如删卡组那类）打出、触发缺陷时钟时，会先跳过回合再处理效果。」
+	# 第 12 张换成「负重减轻」8066（从抽牌库选 1 张让它消失）—— 它打出后引擎挂着
+	# `focus_pending` 等玩家点选，这一刻**不许**换回合：否则横幅先弹、手牌先弃掉重抽，
+	# 选卡页随后才开，玩家挑中的卡还会落进新回合的牌堆。
+	RunState.relics = [6084]
+	var r942_e := _new_engine([], 40, 40)
+	r942_e.self_relics = RunState.active_relics()
+	r942_e._begin_turn(GameEngine.SIDE_SELF)
+	var r942_t0: int = r942_e.turn_number
+	r942_e.state.energy = 30
+	r942_e.state.hand.clear()
+	r942_e.state.hand.append(CardData.from_dict(r810_cards.get_card(GameEngine.LIGHTEN_ID).to_dict()))
+	r942_e.state.deck.clear()
+	for _k3 in 3:
+		r942_e.state.deck.append(CardData.from_dict(r810_cards.get_card(8006).to_dict()))
+	r942_e._clock_plays = 11          # 下一张就是本场第 12 张
+	r942_e.use_spell(0)
+	check(r942_e.focus_pending, "R942 缺陷时钟：「负重减轻」打出 → 挂着选卡待办（focus_pending）")
+	check(r942_e.clock_pending_hold(), "R942 缺陷时钟：待选没点完 → 时钟挂起，不换回合")
+	check(r942_e.turn_number == r942_t0 and r942_e.current_side == GameEngine.SIDE_SELF
+			and r942_e.opp_turns == 0,
+			"R942 缺陷时钟：待选期间回合没被跳过（仍在第 %d 回合）" % r942_e.turn_number)
+	var r942_d0: int = r942_e.state.deck.size()
+	r942_e.focus_pick(0)
+	check(r942_e.state.deck.size() == r942_d0 - 1 and not r942_e.focus_pending,
+			"R942：选中的那张从抽牌库移除（%d → %d）" % [r942_d0, r942_e.state.deck.size()])
+	check(r942_e.turn_number == r942_t0,
+			"R942 缺陷时钟：选完**之前**始终没切回合（效果先落地）")
+	r942_e.clock_flush()              # 界面 `_sync_pick()` 的补刀口
+	check(r942_e.turn_number == r942_t0 + 1 and r942_e.current_side == GameEngine.SIDE_SELF
+			and r942_e.opp_turns == 0,
+			"R942 缺陷时钟：补刀之后才换回合（第 %d 回合，敌方回合没走）" % r942_e.turn_number)
+	check(not r942_e.clock_pending_hold(), "R942 缺陷时钟：补刀之后挂起状态清掉")
+	var r942_t1: int = r942_e.turn_number
+	r942_e.clock_flush()
+	check(r942_e.turn_number == r942_t1,
+			"R942 缺陷时钟：clock_flush 幂等（界面每帧调一次，不会多切回合）")
+	# 手动交回合 = 这笔奖励作废（不该带进敌方回合里补一次）
+	var r942_e2 := _new_engine([], 40, 40)
+	r942_e2.self_relics = RunState.active_relics()
+	r942_e2._begin_turn(GameEngine.SIDE_SELF)
+	r942_e2._clock_plays = 11
+	r942_e2.state.energy = 30
+	r942_e2.state.hand.clear()
+	r942_e2.state.hand.append(CardData.from_dict(r810_cards.get_card(GameEngine.LIGHTEN_ID).to_dict()))
+	r942_e2.state.deck.clear()
+	r942_e2.state.deck.append(CardData.from_dict(r810_cards.get_card(8006).to_dict()))
+	r942_e2.use_spell(0)
+	r942_e2.focus_cancel()
+	r942_e2.end_turn()                # 玩家自己结束回合（不是时钟那条通道）
+	check(not r942_e2.clock_pending_hold(),
+			"R942 缺陷时钟：手动结束回合 → 挂起的时钟清账（不带进敌方回合）")
+
 	# ── ⑥ 源码守卫（口径不许被后来的改动悄悄改回去）──
 	var r810_eng_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
 	check_src(r810_eng_src.contains("func end_turn(skip_enemy: bool = false) -> void :"),
@@ -81097,9 +81151,17 @@ func _test_r810() -> void:
 	for r810_ln in r810_eng_src.split("\n"):
 		if r810_ln.strip_edges() == "_clock_maybe_switch()":
 			r810_clock_calls += 1
-	check_src(r810_clock_calls == 3,
+	check_src(r810_clock_calls == 4,
 			"R810 守卫：三个公共出牌入口（play_from_hand / use_spell / use_effect）各调一次"
-					+ " `_clock_maybe_switch`（实际 %d 处）" % r810_clock_calls)
+					+ " `_clock_maybe_switch`，R942 起再加界面补刀口 `clock_flush` 那一处（实际 %d 处）"
+					% r810_clock_calls)
+	check_src(r810_eng_src.contains("if has_pending_player_choice():")
+					and r810_eng_src.contains("func clock_flush() -> void:")
+					and r810_eng_src.contains("func clock_pending_hold() -> bool:"),
+			"R942 守卫：缺陷时钟遇到「待选效果没结算」会挂起，且留了 clock_flush 补刀口")
+	var r942_ui_src := FileAccess.get_file_as_string("res://scripts/battle_scene.gd")
+	check_src(r942_ui_src.contains("engine.clock_flush()"),
+			"R942 守卫：界面 `_sync_pick()` 每帧给挂起的时钟补刀")
 	check_src(r810_eng_src.contains("_sun_ring_used"),
 			"R812 守卫：太阳指环有「每场一次」的保险丝 `_sun_ring_used`")
 	check_src(r810_eng_src.contains("or _sun_ring_used"),
