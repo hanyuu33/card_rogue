@@ -1412,11 +1412,11 @@
   },
   "9291": {
    "name": "Mercenario Despreciable",
-   "effect_text": "Ataque por la espalda: al atacar a un enemigo desde detrás en la misma columna, el daño se duplica y el Poder del objetivo se reduce a la mitad este turno."
+   "effect_text": "Ataque por la espalda: al atacar a un enemigo desde detrás en la misma columna, el daño se duplica y el Poder del objetivo se reduce en 2 este turno."
   },
   "9292": {
    "name": "Verdugo de Cadenas",
-   "effect_text": "Ataque por la espalda: al atacar a un enemigo desde detrás en la misma columna, el daño se triplica y la Velocidad de Movimiento del objetivo se reduce en 1 este turno."
+   "effect_text": "Ataque por la espalda: al atacar a un enemigo desde detrás en la misma columna, el daño se duplica y la Velocidad de Movimiento del objetivo se reduce en 1 este turno."
   },
   "9293": {
    "name": "Filo Nocturno",

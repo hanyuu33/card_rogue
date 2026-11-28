@@ -1412,11 +1412,11 @@
   },
   "9291": {
    "name": "Despicable Mercenary",
-   "effect_text": "Backstab: when attacking an enemy from behind in the same column, the damage is doubled and the target's Power is halved this turn."
+   "effect_text": "Backstab: when attacking an enemy from behind in the same column, the damage is doubled and the target's Power is reduced by 2 this turn."
   },
   "9292": {
    "name": "Chain Executioner",
-   "effect_text": "Backstab: when attacking an enemy from behind in the same column, the damage is tripled and the target's Move Speed is reduced by 1 this turn."
+   "effect_text": "Backstab: when attacking an enemy from behind in the same column, the damage is doubled and the target's Move Speed is reduced by 1 this turn."
   },
   "9293": {
    "name": "Nightblade",

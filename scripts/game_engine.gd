@@ -27,12 +27,13 @@ const GROW_CAP:= 4
 ##      所以「造成伤害增加为本次攻击」天然成立：转发 / 连击 / 多段不会重复吃倍率。
 const AMBUSH_TRAIT:= "埋伏"
 const BACKSTAB_TRAIT:= "背击"
-const BASE_MERC_ID:= 9291          # 卑劣佣兵 2 费 2/9 程1 速2（普通）
-const CHAIN_EXEC_ID:= 9292         # 锁链行刑者 3 费 3/13 程1 速2（普通）
+const BASE_MERC_ID:= 9291          # 卑劣佣兵 2 费 2/7 程1 速2（普通）
+const CHAIN_EXEC_ID:= 9292         # 锁链行刑者 3 费 3/12 程1 速2（普通）
 const NIGHTBLADE_ID:= 9293         # 夜刃 3 费 8/3 程1 速1（史诗）
 const VIPER_ID:= 9294              # 蝰蛇 2 费 2/7 程1 速1（稀有）
 const BASE_MERC_MULT:= 2           # 卑劣佣兵：背击伤害 ×2
-const CHAIN_EXEC_MULT:= 3          # 锁链行刑者：背击伤害 ×3
+const BASE_MERC_ATK_DOWN:= 2       # 卑劣佣兵：背击命中后目标本回合力量 -2（R933）
+const CHAIN_EXEC_MULT:= 2          # 锁链行刑者：背击伤害 ×2（R933 店长调整：3 → 2）
 const VIPER_POISON_DMG:= 3         # 蝰蛇：中毒每跳 3
 const VIPER_POISON_TURNS:= 2       # 蝰蛇：中毒持续 2 回合
 
@@ -5091,13 +5092,13 @@ func end_turn(skip_enemy: bool = false) -> void :
 			if p.rooted == 2:
 				p.rooted = 0   # 禁足：生效回合结束解除（R503 起无施加者，只有旧档会非 0）
 	# R930 背击减益：「本回合」= 到**当前这个回合**结束为止，所以对**双方所有单位**一起清。
-	# 卑劣佣兵的力量减半 / 锁链行刑者的移速 -1 都挂在我方回合施加的敌人身上，
+	# 卑劣佣兵的力量 -2 / 锁链行刑者的移速 -1 都挂在我方回合施加的敌人身上，
 	# 若按「归属方回合结束」清就要多挂一个回合，卡面那句「本回合」会变成两回合。
 	# （`backstab_extra_used` 不在这里清 —— 它是按「自己回合」计的，复位口在 `reset_units`。）
 	for bcell: Vector2i in state.board:
 		var bq: Placement = state.unit_at(bcell)
 		if bq != null:
-			bq.atk_half_turn = false
+			bq.atk_debuff_turn = 0
 			bq.speed_debuff_turn = 0
 	# 沉睡（恶魔鸭 9116）：**回合递减口** —— 本方回合结束时，本方还在睡的单位
 	# sleep_left -1；减到 0 就此醒来（下一回合可行动）。
@@ -16460,11 +16461,12 @@ func _backstab_after(attacker: Placement, dst: Vector2i, bs_on: bool) -> void:
 	if defender != null and defender.health > 0:
 		match attacker.card.id:
 			BASE_MERC_ID:
-				defender.atk_half_turn = true
-				_log("卑劣佣兵：背击得手 → %s 本回合力量减半（现 %d）" % [
-						defender.card.card_name, defender.effective_power()])
+				defender.atk_debuff_turn = BASE_MERC_ATK_DOWN
+				_log("卑劣佣兵：背击得手 → %s 本回合力量 -%d（现 %d）" % [
+						defender.card.card_name, defender.atk_debuff_turn,
+						defender.effective_power()])
 				action.emit("backstab", {"cell": dst, "card": defender.card,
-						"kind": "power_half", "src": _cell_of(attacker)})
+						"kind": "power_down", "src": _cell_of(attacker)})
 			CHAIN_EXEC_ID:
 				defender.speed_debuff_turn += 1
 				_log("锁链行刑者：背击得手 → %s 本回合移动速度 -%d（现 %d）" % [

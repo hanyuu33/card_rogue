@@ -83516,16 +83516,16 @@ func _test_r930() -> void:
 
 	# ① 数据层：数值 / 稀有度 / traits
 	check(r930_merc != null and r930_merc.kind == "盟友" and r930_merc.cost == 2
-			and r930_merc.power == 2 and r930_merc.health == 9
+			and r930_merc.power == 2 and r930_merc.health == 7
 			and r930_merc.attack_range == 1 and r930_merc.move_speed == 2
 			and r930_merc.rarity == 0 and r930_merc.card_class == PlayerClass.ROGUE
 			and r930_merc.traits.has(GameEngine.BACKSTAB_TRAIT),
-			"R930 数据：卑劣佣兵 9291 = 2 费 2 攻 / 9 血 / 程 1 / 速 2，普通，带「背击」")
+			"R930/R933 数据：卑劣佣兵 9291 = 2 费 2 攻 / 7 血 / 程 1 / 速 2，普通，带「背击」")
 	check(r930_exec != null and r930_exec.kind == "盟友" and r930_exec.cost == 3
-			and r930_exec.power == 3 and r930_exec.health == 13
+			and r930_exec.power == 3 and r930_exec.health == 12
 			and r930_exec.attack_range == 1 and r930_exec.move_speed == 2
 			and r930_exec.rarity == 0 and r930_exec.traits.has(GameEngine.BACKSTAB_TRAIT),
-			"R930 数据：锁链行刑者 9292 = 3 费 3 攻 / 13 血 / 程 1 / 速 2，普通，带「背击」")
+			"R930/R933 数据：锁链行刑者 9292 = 3 费 3 攻 / 12 血 / 程 1 / 速 2，普通，带「背击」")
 	check(r930_nb != null and r930_nb.kind == "盟友" and r930_nb.cost == 3
 			and r930_nb.power == 8 and r930_nb.health == 3
 			and r930_nb.attack_range == 1 and r930_nb.move_speed == 1
@@ -83588,7 +83588,7 @@ func _test_r930() -> void:
 	check(not GameEngine.backstab_ok(Vector2i(2, 0), Vector2i(3, 1), GameEngine.SIDE_OPPONENT),
 			"R930 背击判定：不同列 → 不算背击（哪怕距离够）")
 
-	# ⑤ 卑劣佣兵：背击伤害 ×2 + 目标本回合力量减半，回合结束复原
+	# ⑤ 卑劣佣兵：背击伤害 ×2 + 目标本回合力量 -2（R933 由「减半」改定值），回合结束复原
 	var r930_e2 := _new_engine([], 40, 40)
 	r930_e2.state.board.clear()
 	var r930_m2: Placement = r930_e2.state.place(CardData.from_dict(r930_merc.to_dict()),
@@ -83603,8 +83603,9 @@ func _test_r930() -> void:
 			"R930 背击：卑劣佣兵 2 攻从背后打 = 4 伤害（实际 %d）" % (r930_hp2 - r930_t2.health))
 	check(int(r930_pv2.get("dmg", -1)) == 4,
 			"R930 背击预览：界面报的也是 4（不报就成「预览 2、实打 4」）")
-	check(r930_t2.effective_power() == 3,
-			"R930 背击：目标本回合力量减半（6 → %d）" % r930_t2.effective_power())
+	check(r930_t2.effective_power() == 4,
+			"R933 背击：目标本回合力量 -2（6 → %d；减半会是 3，这里钉住「定值」口径）"
+					% r930_t2.effective_power())
 	check(r930_m2.card.traits.has(GameEngine.BACKSTAB_TRAIT),
 			"R930：卑劣佣兵自身仍带「背击」标记（trait 不被消耗）")
 	r930_e2.end_turn()
@@ -83624,7 +83625,7 @@ func _test_r930() -> void:
 			"R930 背击反向：正面攻击只有 2 伤害、力量不减（实际伤害 %d / 力量 %d）"
 					% [r930_hp3 - r930_t3.health, r930_t3.effective_power()])
 
-	# ⑦ 锁链行刑者：背击 ×3 + 目标本回合移速 -1
+	# ⑦ 锁链行刑者：背击 ×2（R933 由 ×3 下调）+ 目标本回合移速 -1
 	var r930_e4 := _new_engine([], 40, 40)
 	r930_e4.state.board.clear()
 	r930_e4.state.place(CardData.from_dict(r930_exec.to_dict()), Vector2i(2, 1),
@@ -83633,8 +83634,8 @@ func _test_r930() -> void:
 			Vector2i(3, 1), GameEngine.SIDE_OPPONENT)
 	var r930_hp4: int = r930_t4.health
 	r930_e4.attack(Vector2i(2, 1), Vector2i(3, 1), GameEngine.SIDE_SELF)
-	check(r930_hp4 - r930_t4.health == 9,
-			"R930 锁链行刑者：3 攻背击 ×3 = 9 伤害（实际 %d）" % (r930_hp4 - r930_t4.health))
+	check(r930_hp4 - r930_t4.health == 6,
+			"R933 锁链行刑者：3 攻背击 ×2 = 6 伤害（实际 %d）" % (r930_hp4 - r930_t4.health))
 	check(r930_t4.effective_speed() == 1,
 			"R930 锁链行刑者：目标本回合移速 2 → %d" % r930_t4.effective_speed())
 	r930_e4.end_turn()
@@ -83693,7 +83694,7 @@ func _test_r930() -> void:
 	check_src(r930_bs.contains("GameEngine.hand_place_allowed_for(c, GameEngine.SIDE_SELF, card)"),
 			"R930 界面：放置高亮读三参口（否则埋伏卡在敌方半场点不到绿格）")
 	var r930_pl := FileAccess.get_file_as_string("res://scripts/placement.gd")
-	check_src(r930_pl.contains('"atk_half_turn", "speed_debuff_turn", "backstab_extra_used"'),
+	check_src(r930_pl.contains('"atk_debuff_turn", "speed_debuff_turn", "backstab_extra_used"'),
 			"R930 存档：三条背击状态都在 _SAVE_FIELDS 里（漏一条读档回来静默失效）")
 
 func _test_r932() -> void:

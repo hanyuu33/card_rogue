@@ -67,12 +67,12 @@ var rooted: int = 0           # 禁足：0 无 / 1 已挂待生效 / 2 生效中
 var poison_left: int = 0      # 中毒剩余结算回合数（所属方回合结束各结算一次）—— R556 由毒沼 8082 施加
 var poison_dmg: int = 0       # 中毒每跳伤害（取高，见 `_apply_poison`）—— R556 由毒沼 8082 施加
 ## ── R930「背击」命中后挂在**目标**身上的两条本回合减益 ──
-##   * `atk_half_turn`    —— 卑劣佣兵 9291：本回合力量减半（走 `effective_power()` 出口，去尾）；
+##   * `atk_debuff_turn`  —— 卑劣佣兵 9291：本回合力量 -N（走 `effective_power()` 出口，裁到 0）；
 ##   * `speed_debuff_turn` —— 锁链行刑者 9292：本回合移动速度 -N（多层取相加）。
 ## ⚠️ 只活到**当前回合结束**：清零口在 `GameEngine.end_turn()`，而且是**双方所有单位**
 ##    一起清 —— 减益挂在敌人身上，若按「自己回合结束」清就要等两个回合，卡面那句
 ##    「本回合」会变成「两回合」。
-var atk_half_turn: bool = false
+var atk_debuff_turn: int = 0   # 本回合力量 -N（卑劣佣兵 9291 背击：2）
 var speed_debuff_turn: int = 0
 ## 夜刃 9293：本回合是否已经因背击拿到过「再行动一次」（一回合只发一次）。
 ## 复位口在 `FieldState.reset_units()`（自己回合开始）。
@@ -324,11 +324,12 @@ func effective_power() -> int:
 	# 去尾口径与 `_spell_dmg_pct` 一致（整数除法向零截断，正数即 floor）：5 → 2。
 	if night_owl_weak > 0:
 		total = total / 2
-	# R930 卑劣佣兵 9291 背击：「使目标本回合力量减半」。
-	# 与惧光同款 —— 只作用在这个出口，不改任何字段，所以减益到期后数值自动回到原样；
-	# 去尾口径也一致（整数除法向零截断：5 → 2）。
-	if atk_half_turn:
-		total = total / 2
+	# R930 卑劣佣兵 9291 背击，R933 店长改为**定值扣减**：「使目标本回合力量 -2」。
+	# 与惧光同款 —— 只作用在这个出口，不改任何字段，所以减益到期后数值自动回到原样。
+	# 与「减半」的差别：高攻目标不再按比例掉（6 → 4，而不是 3），低攻目标也不会被
+	# 压到负数 —— 与函数头一致，最低裁到 0。
+	if atk_debuff_turn > 0:
+		total = maxi(0, total - atk_debuff_turn)
 	return total
 
 
@@ -619,9 +620,9 @@ const _SAVE_FIELDS: Array[String] = [
 	"haste_double", "defector_range", "defector_speed", "defector_hunt",
 	"harpoon_hits", "harpoon_turn",
 	"wanted_dimension",
-	# R930 背击：三条状态都必须续档 —— 漏一条，读档回来「力量减半 / 移速 -1」
+	# R930 背击：三条状态都必须续档 —— 漏一条，读档回来「力量 -2 / 移速 -1」
 	# 就会静默失效，而卡面还写着本回合有效。
-	"atk_half_turn", "speed_debuff_turn", "backstab_extra_used",
+	"atk_debuff_turn", "speed_debuff_turn", "backstab_extra_used",
 ]
 
 
