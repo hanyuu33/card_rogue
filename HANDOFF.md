@@ -4038,3 +4038,30 @@ trap_input 77 / fort_auto 55 全通过。
 本轮这批（暗影刺客四张卡 + 背击 / 埋伏）已经提交，编号按「先提交先得」占用 R930；
 那条线的 `relics.json` / `i18n/noncard_*.json` / `cards.json`(9022 文案) 仍在工作区未提交，
 下次提交时建议改用 R931，别让两条线在同一个号下混着走。
+## 2026-11-28 R933 卑劣佣兵 / 锁链行刑者平衡调整
+- 目标：店长两条调整 —— ① 卑劣佣兵 9291 生命 9 → 7、背击「力量减半」改为「力量 -2」；
+  ② 锁链行刑者 9292 生命 13 → 12、背击伤害 ×3 → ×2。
+- 范围：
+  - `cards.json`：9291 `health` 9 → 7、`effect_text` 力量减半 → 力量 -2；9292 `health` 13 → 12、
+    2 倍替代原 3 倍。卡数不变（仍 355），图鉴 / 随机池 / 角色分布基线全部不动。
+  - `scripts/placement.gd`：`atk_half_turn: bool` → `atk_debuff_turn: int`（扣减量）；
+    `effective_power()` 出口由 `total / 2` 改为 `total = maxi(0, total - atk_debuff_turn)`；
+    `_SAVE_FIELDS` 同步改名（不改就「读档回来减益静默失效」）。
+  - `scripts/game_engine.gd`：`CHAIN_EXEC_MULT` 3 → 2；新增 `BASE_MERC_ATK_DOWN = 2`（不再在结算里写裸数字）；
+    施加口改 `atk_debuff_turn = BASE_MERC_ATK_DOWN`；`end_turn()` 清零口改 `= 0`；
+    action kind `power_half` → `power_down`（该 kind 全仓无消费方，只 emit）。
+  - `i18n/zh_canonical.json` 与 `cards_en|ja|es.json` 同步；canonical 与 `cards.json` 保持逐字一致（R833）。
+  - `scripts/test_engine.gd`：R930 那组断言跟着改 —— 9291 生命 7 / 9292 生命 12 /
+    行刑者 3 攻 ×2 = 6 伤害 / 佣兵背击后 6 攻目标落到 **4**。
+- 口径（为什么不是把 `bool` 留着改个名字）：定值扣减和比例减半不是一回事 —— 6 攻目标减半是 3、
+  -2 是 4；而且低攻目标要被裁到 0，否则会打出负力量。所以字段从 `bool` 换成 `int`，
+  出口改成 `maxi(0, total - N)`，与 `effective_power()` 函数头「最低 0」一致。
+  断言里特意写「减半会是 3」这句话，就是为了把「定值」这条口径钉住，防止以后被人改回比例。
+- 验证：`python _verify.py` 全部通过 —— engine 7470✓ / reward 26✓ / bgm 39✓ / traps 250✓ /
+  trapinput 77✓ / content 15✓ / mod 37✓ / fortauto 55✓ / rngsplit 22✓ / smoke 77✓。
+  ⚠️ 中途踩过一次假红：两个 `_verify.py` 叠着跑，两个 Godot 抢同一个 `.godot` 缓存，
+  报成 `Could not parse global class "GameEngine"`；用 `--check-only` 单文件验过语法是好的，
+  单实例重跑即全绿。以后回归**只跑一个实例**。
+- 已知问题：无卡图（9291~9294 仍在「待做」）；远端积压未推送，见 `推送断点.md`。
+- 下一步：四张卡的卡图；推送按 `推送断点.md` 的三条路选一条（店长口径：旧图先不推）。
+- 对应提交：4a4835f0（本轮的数值 / 字段 / 出口 / 四语 / 断言，8 文件）。
