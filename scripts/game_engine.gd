@@ -505,6 +505,17 @@ const ARGOS_ID:= 9142             # 量产型阿尔戈斯（盟友 7/35 程2 速
 const ARGOS_TRAIT:= "百眼"        # 只做标记（与「量产锻造 / 锻造」同套路），次数记 Placement
 const ARGOS_SUMMON_HASTE:= 1      # 召唤出的俄倪厄移速加成（Placement.summon_haste）
 
+# ---- R936：重锤守卫「重锤」（第二层普通简单「重锤阵线」）----
+# 9295（盟友 20/80 程1 速1，敌方）：两条机制都挂在**唯一出口**上，界面 / AI / 结算共用同一份：
+#   ① 每次攻击后力量 -1 → 累计进 `Placement.hammer_loss`（进 `effective_power()`，永久）；
+#   ② 生命低于一半时移速 +1 → `effective_speed()` 现算（判据 `health * 2 < card.health`）。
+# ⚠️「重锤」只做标记（与「百眼 / 锻造 / 量产锻造」同套路），数值全在 Placement 与下面三个常量里；
+#    绝不写回 `card.power` / `card.move_speed` —— 敌方关卡单位是卡库共享实例，会跨局泄漏。
+const HAMMER_GUARD_ID:= 9295       # 重锤守卫（盟友 20/80 程1 速1）
+const HAMMER_GUARD_TRAIT:= "重锤"  # 只做标记，无数值
+const HAMMER_ATK_LOSS:= 1          # 每次攻击后力量 -1（累计进 Placement.hammer_loss）
+const HAMMER_HURT_SPEED:= 1        # 生命低于一半时移速 +1（effective_speed 出口）
+
 # ---- R219：量产流水线「流水线装配」（第二层普通简单「量产流水线」）----
 # 效果卡 9147（效果 · 敌方 · 金）：**每过 `value`(=3) 回合**，从
 # **量产型俄倪厄 9131 / 量产型赫利俄斯 9137** 里**随机挑一个**，召唤到己方半场空格。
@@ -17235,6 +17246,23 @@ func _argos_summon(attacker: Placement) -> void:
 		_on_ally_entered(spawned, attacker.owner)
 
 
+func _hammer_after_attack(p: Placement) -> void:
+	## 重锤守卫（9295，R936）：「每次攻击后力量 -1」。
+	## 挂点与百眼动员同一处（`attack()` 结算完、`_tap` 之前）—— 只算**普通攻击**，
+	## 技能 / 效果打过来不经过这里。累计进 `Placement.hammer_loss`（永久，续档带得走），
+	## 由 `effective_power()` 减去：卡面 / 徽标 / 伤害结算读的是同一个出口，
+	## 所以不会出现「显示 19、打出来 20」。
+	## ⚠️ 不写回 `card.power` —— 敌方关卡单位是卡库共享实例，写回去会跨局泄漏。
+	## ⚠️ 放到 0 就停在 0（`effective_power()` 自己 `maxi(0, …)`），不欠账、不反弹。
+	if p == null or p.card == null:
+		return
+	if not p.card.traits.has(HAMMER_GUARD_TRAIT):
+		return
+	p.hammer_loss += HAMMER_ATK_LOSS
+	_log("%s：攻击后力量 -%d（现 %d）"
+			% [p.card.card_name, HAMMER_ATK_LOSS, p.effective_power()])
+
+
 func _argos_summon_spot(side: String) -> Vector2i:
 	## 百眼动员的落点：**先找己方后排**（`back_row`）的空格（按列从左到右），
 	## 后排满了再退到己方半场随机空格（`_random_free_half_cell`）。
@@ -21027,6 +21055,7 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 			attacker.ramp_atk = 0
 			_log("潜影者：攻击后力量重置（当前 %d）" % attacker.effective_power())
 		_argos_summon(attacker)   # 百眼动员（9142，R174）：攻击单位 → 后排召唤俄倪厄
+		_hammer_after_attack(attacker)   # 重锤守卫（9295，R936）：攻击后力量 -1
 		# R381 鹅 9187：攻击后「目标后退 1 格 + 自己前进 1 格」（各自判「能不能」）。
 		# 放在 `_tap` 之前 —— 前进完再结束行动，落点才是最终位置。
 		_goose_lunge(attacker, dst)

@@ -2482,6 +2482,10 @@
         "source": "scripts/game_levels.gd:1361",
         "zh": "百眼动员"
       },
+      "LEVEL_HAMMER_LINE": {
+        "source": "scripts/game_levels.gd:1475",
+        "zh": "重锤阵线"
+      },
       "LEVEL_TWIN_CANNON": {
         "source": "scripts/game_levels.gd:1391",
         "zh": "双机炮阵"

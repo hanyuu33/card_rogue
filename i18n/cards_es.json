@@ -1425,6 +1425,10 @@
   "9294": {
    "name": "Víbora",
    "effect_text": "Ataque por la espalda: al atacar a un enemigo desde detrás en la misma columna, lo envenena (3 de daño por turno durante 2 turnos); despues, si es posible, se mueve de detrás del objetivo a delante de él."
+  },
+  "9295": {
+   "name": "Guardia del Martillo",
+   "effect_text": "Después de cada ataque, pierde 1 de Poder. Mientras tenga menos de la mitad de Vida, obtiene +1 de Velocidad de movimiento."
   }
  }
 }

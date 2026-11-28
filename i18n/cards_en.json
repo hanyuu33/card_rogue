@@ -1425,6 +1425,10 @@
   "9294": {
    "name": "Viper",
    "effect_text": "Backstab: when attacking an enemy from behind in the same column, poison it (3 damage per turn for 2 turns); afterwards, if possible, move from behind the target to in front of it."
+  },
+  "9295": {
+   "name": "Hammer Guard",
+   "effect_text": "After each attack, loses 1 Power. While below half Health, gains +1 Move Speed."
   }
  }
 }

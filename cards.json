@@ -7419,6 +7419,25 @@
       "target_mode": "none",
       "color": "暗影",
       "image": ""
+    },
+    {
+      "id": 9295,
+      "name": "重锤守卫",
+      "kind": "盟友",
+      "cost": 6,
+      "power": 20,
+      "health": 80,
+      "attack_range": 1,
+      "move_speed": 1,
+      "rarity": 4,
+      "group": "enemy",
+      "class": "敌人",
+      "traits": ["机械", "重锤"],
+      "affixes": [],
+      "effect_text": "每次攻击后力量 -1。生命低于一半时，移动速度 +1。",
+      "target_mode": "none",
+      "color": "物理",
+      "image": ""
     }
   ]
 }

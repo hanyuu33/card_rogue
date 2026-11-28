@@ -1,3 +1,43 @@
+## 2026-11-28 R936 新增第二层普通简单关「重锤阵线」+ 重锤守卫 9295
+
+**口径（店长）**：「新增二层普通简单关卡：中排2个重锤守卫：20力80生命1/1。每次攻击后力量－1。生命小于一半时移动速度＋1」
+
+### 一、改动
+
+| 项 | 内容 | 落点 |
+|---|---|---|
+| 新卡 | 9295 重锤守卫 · 盟友 · 敌方 · 6 费 · **20/80 程1 速1** · rarity 4 · traits `["机械","重锤"]` | `cards.json` |
+| 新机制① | **每次攻击后力量 -1**：累计进 `Placement.hammer_loss`（永久、续档带得走），由 `effective_power()` 减去 | `placement.gd` + `game_engine.gd` `_hammer_after_attack()` |
+| 新机制② | **生命低于一半 → 移速 +1**：`effective_speed()` 出口现算，判据 `health * 2 < card.health` | `placement.gd` |
+| 新关卡 | 重锤阵线 · `hammer_line` · 第二层 · **普通敌人-简单** · 两只中排 (1,0)/(1,2) | `game_levels.gd` `_hammer_line()` |
+| 信息栏 | 两条机制各一条状态条目（「重锤：力 -N」「重锤：生命低于一半，速 +1」） | `placement.gd` `status_entries()` |
+| 背景图 | `assets/ui/battle_bg_hammer_line.png`（1672×941；以「百眼动员」背景为风格参考图生再裁切缩放）+ `.import` | `assets/ui/` |
+| i18n | 卡名/效果四语（en / ja / es / zh_canonical）+ 关卡名 `LEVEL_HAMMER_LINE` 四语 | `i18n/cards_*.json` / `i18n/interface_*.json` |
+| 文档 | 《关卡与敌人配置总览》第 23 节 + 5.1 全表 78 → 79 | 同名 md |
+
+**口径细节**：「每次攻击后」只认**普通攻击**（`attack()` 结算口），技能 / 效果打过来不经过；
+减到 0 就停（`effective_power()` 自己 `maxi(0, …)`），不欠账不反弹。
+「小于一半」是**严格小于**：80 血 → 39 及以下才 +1，40 不算。
+两条机制都**不写回 `card.power` / `card.move_speed`** —— 敌方关卡单位是卡库共享实例，写回去会跨局泄漏（测试有断言锁住）。
+
+### 二、连带效应（同一改动的必然结果）
+
+| 面 | 变化 | 依据 |
+|---|---|---|
+| 卡库 | 355 → **356**；敌人卡 80 → **81**（玩家仍 275） | `CardRepo` |
+| 内置关卡 | 41 → **42**；普通简单 7 → **8**（普通困难仍 11） | `GameLevels.builtin_levels()` |
+| 第二层 | 自带 21 → **22 关**；普通池 9 → **10**（简单 3 → 4 / 困难仍 6） | `levels_of_layer` / `normal_pool` |
+| 开局节奏 | 前 2 场普通战斗抽简单池 → 重锤阵线从此也在开局池里（第二层简单池：寒冰防线 / 量产流水线 / 量产铁砧 / **重锤阵线**） | `RunState.next_level()` |
+| 普通节点金币 | 按档位给：普通简单 20 | `RunState.gold_for_tier()` |
+| 热更 / mod 探针 | 基线 355 → 356，连带 mod 各级 356/357/358/359 | `tools/_probe_content_override.gd` / `_probe_mod_loader.gd` |
+
+### 三、验证
+
+`_verify.py` 十二套全绿（engine 7488 条断言 0 失败；reward 26 / bgm 39 / traps 250 / trapinput 77 / content 15 / mod 37 / fortauto 55 / rngsplit 22 / smoke 77 全 0 失败）。
+R936 新增 18 条断言：卡面 20/80/1/1 + trait + 不进奖励池、关卡 tier/layer/bg_key/池归属（不串层）、编成站位与元组同源、
+攻击一次 → 力 19、两次 → 力 18（验证累计）、实战两刀后卡库仍是 20 攻（防泄漏）、满血速 1 / 40 血仍 1（恰好一半不算）/ 39 血速 2、`hammer_loss` 进 `_SAVE_FIELDS`。
+另修三处群体计数期望：图鉴敌人 80 → 81、第二层 21 → 22、角色系统敌人 80 → 81。
+
 ## 2026-11-28 R935 百眼动员上调普通困难
 
 **口径（店长）**：「这一关提升到普通困难。」

@@ -99,6 +99,7 @@ static func builtin_levels() -> Array:
 	## 地图节点从「本层内容池」的对应分级池随机抽关（见 normal_pool / elite_pool / boss_level）。
 	return [_encounter(), _familiars(), _archer_knight(), _blaze_pack(),
 			_frost_line(), _assembly_line(), _mass_anvil(), _argos_mobilize(),
+			_hammer_line(),
 		_knight_charge(), _egg_pitcher(), _wizard(), _white_mage_guard(), _night_ducks(),
 			_sun_forge(), _hecaton(), _undead_legion(), _twin_cannon(),
 			_metrology_works(),
@@ -1454,6 +1455,37 @@ static func _argos_mobilize() -> Dictionary:
 		[9142, "量产型阿尔戈斯", 7, 35, 2, 2, Vector2i(1, 0)],
 		[9142, "量产型阿尔戈斯", 7, 35, 2, 2, Vector2i(1, 2)],
 			[9137, "量产型赫利俄斯", 6, 30, 1, 0, Vector2i(0, 1)],
+		],
+		"tutorial": [],
+	}
+
+
+static func _hammer_line() -> Dictionary:
+	## 第二层·普通敌人-简单（R936「重锤阵线」）：中排左右各一只**重锤守卫**
+	## （9295，20/80 程1 速1）。两条机制都挂在引擎的唯一出口上：
+	##   * 「每次攻击后力量 -1」（`Placement.hammer_loss` → `effective_power()`）：
+	##     第一次挥下来是 20 点，之后 19 / 18 / … —— 它是**慢性**的，越拖越软；
+	##   * 「生命低于一半时移动速度 +1」（`effective_speed()` 出口，判据 `health*2 < card.health`）：
+	##     打残了它反而走得更快，想磨死它就得接受它更快压到脸上。
+	## 题面：20 攻能一击打穿前期大部分单位，硬顶会连着挨两下；
+	##   但只要**拖住不接**（挡刀 / 换位 / 卡住它的推进路线），它会自己越来越弱。
+	## ⚠️ 站位按 `Vector2i(行, 列)`（敌方 row 0 = 最后排）：两只都扎中排 (1,0)/(1,2)，
+	##   射程 1 意味着要先推进一格才够得着，给玩家留出一拍反应时间。
+	return {
+		"name": "重锤阵线",
+		"key": "hammer_line",
+		"tier": TIER_NORMAL_EASY,
+		"layer": GameLayers.LAYER_TWO,
+		"deck_key": "starter",
+		"player_hp": 20,
+		"enemy_hp": 30,
+		"turn_limit": -1,
+		"shuffle": true,
+		"enemy_ai": true,
+		"starting_hand": 0,
+		"enemy_units": [
+		[9295, "重锤守卫", 20, 80, 1, 1, Vector2i(1, 0)],
+		[9295, "重锤守卫", 20, 80, 1, 1, Vector2i(1, 2)],
 		],
 		"tutorial": [],
 	}

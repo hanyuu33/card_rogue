@@ -250,6 +250,11 @@ var turn_dmg_key: int = -1
 ## 共享实例，直接改 card.move_speed 会把加成写进卡库、跨局泄漏。单位一离场字段随之消失，
 ## 因此无需 `_card_leaving_field` 还原。
 var summon_haste: int = 0          # 阿尔戈斯召唤加成（进 effective_speed）
+## R936「重锤」（重锤守卫 9295）：**每次攻击后力量 -1** 的累计值（正数 = 减多少），
+## 由 `effective_power()` 减去。与「惧光 / 暗影领主」同范式：只记 Placement、
+## **绝不写回 CardData**（敌方关卡单位是卡库共享实例，写回去会跨局泄漏）。
+## 与 `atk_debuff`（有生效回合、回合结束清）不同：这个是**永久**累积，续档必须带上。
+var hammer_loss: int = 0
 ## 「惧光」（夜鸭 9027，R270 起，R324 改显示名）：**奇数回合**移速 / 攻击距离各 -1
 ## 且力量**临时减半**（0 = 不生效，1 = 生效）。
 ## 与暗影领主同范式：只记 Placement、**绝不烤进 CardData**（敌方关卡单位是卡库共享实例），
@@ -315,7 +320,7 @@ func effective_power() -> int:
 	var total := maxi(0, card.power + atk_buff + atk_buff_turn + atk_growth + ramp_atk
 			+ end_atk + upgrade_atk + dark_lord_atk + hecaton_atk + harp_atk + sword_atk
 			+ totem_atk + poem_atk + master_sword_atk + egg_fury
-			- debuff - mnemo_down)
+			- debuff - mnemo_down - hammer_loss)
 	# R324「惧光」：夜鸭奇数回合**力量临时减半**，只作用在这个出口 ——
 	# 上面每一项（atk_buff / atk_growth / ramp_atk / upgrade_atk / dark_lord_atk …）
 	# 都是「永久」或「本回合」的真实加成，**一个字段都不改**，所以：
@@ -346,6 +351,12 @@ func effective_speed() -> int:
 	# R930 锁链行刑者 9292 背击：「使目标本回合移动速度 -1」。走这个出口 = 移动路径 /
 	# AI 队列 / 界面绿格自动一致，不必在 `_move_bfs` 里另写分支。
 	sp -= speed_debuff_turn
+	# R936 重锤守卫 9295：「生命低于一半时，移动速度 +1」—— 走这个出口 = 移动路径 /
+	# AI 队列 / 界面绿格自动一致，不必在 `_move_bfs` 另开分支。判据用 `card.health`
+	# （卡面最大生命），**严格小于一半**：80 血 → 39 及以下才 +1，40 不算。
+	# 放在 `speed_cap`（板甲「变为 1」上限）之前，封顶仍然盖得住它。
+	if card.traits.has(GameEngine.HAMMER_GUARD_TRAIT) and health * 2 < card.health:
+		sp += GameEngine.HAMMER_HURT_SPEED
 	# R371：启示者阶段 2 起「移动速度 -1」（阶段 3 上面那行已经直接归零）。
 	# 走这个出口 = 移动 / AI 队列全部自然读到，不必在 `_move_bfs` 里另写分支。
 	if boss_phase >= 2:
@@ -432,6 +443,15 @@ func status_entries() -> Array[Dictionary]:
 	if mnemo_down > 0:
 		out.append({"label": "谟涅摩叙涅：力 -%d" % mnemo_down,
 				"col": COL_D, "kind": "debuff"})
+	# R936 重锤守卫 9295：两条机制都要在信息栏看得见 —— 力量是被攻击一次掉一点、
+	# 移速是「打残反而更快」，只在数值上体现很容易被当成 bug。
+	if hammer_loss > 0:
+		out.append({"label": "重锤：力 -%d（每次攻击后 -1）" % hammer_loss,
+				"col": COL_D, "kind": "debuff"})
+	if card != null and card.traits.has(GameEngine.HAMMER_GUARD_TRAIT) \
+			and health * 2 < card.health:
+		out.append({"label": "重锤：生命低于一半，速 +%d" % GameEngine.HAMMER_HURT_SPEED,
+				"col": COL_B, "kind": "buff"})
 	# R384（用户口径「这种生效后无条件加伤害的要能看见」）：道具给的**本场持续**加力量，
 	# 数值早就并进了 `effective_power()`，但信息栏此前只有「力量 5（原 3）」—— 看不出
 	# 是谁加的。这里补一条来源，判据只看字段本身有没有值（不逐道具写特例）。
@@ -616,6 +636,8 @@ const _SAVE_FIELDS: Array[String] = [
 	"fuse_left", "forge_period", "forge_idle", "forge_range", "dark_lord_atk",
 	"mnemo_down", "dark_lord_speed", "hecaton_atk", "action_growth_extra",
 	"action_growth_turns", "summon_haste", "night_owl_weak", "boss_phase",
+	# R936 重锤：永久累积的力量损失，漏存 = 读档回来力量悄悄涨回去。
+	"hammer_loss",
 	"turn_dmg_taken", "turn_dmg_key",
 	"haste_double", "defector_range", "defector_speed", "defector_hunt",
 	"harpoon_hits", "harpoon_turn",
