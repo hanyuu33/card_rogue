@@ -37503,10 +37503,11 @@ func _init() -> void:
 			and not GameLevels.normal_pool(GameLayers.LAYER_TWO).has(r937_lvl),
 			"R937 关卡：第二层·精英敌人-简单，key=jet_raid，只进第二层精英池（不串层、不进普通池）")
 	var r937_units: Array = r937_lvl["enemy_units"]
-	check(r937_units.size() == 2
+	check(r937_units.size() == 3
 			and int(r937_units[0][0]) == 9296 and r937_units[0][6] == Vector2i(0, 0)
-			and int(r937_units[1][0]) == 9296 and r937_units[1][6] == Vector2i(0, 2),
-			"R937 编成：两只喷气机甲在后排左右 (0,0)/(0,2)")
+			and int(r937_units[1][0]) == 9296 and r937_units[1][6] == Vector2i(0, 2)
+			and int(r937_units[2][0]) == 9295 and r937_units[2][6] == Vector2i(0, 1),
+			"R938 编成：两只喷气机甲后排左右 (0,0)/(0,2) ＋ 后排中央一只重锤守卫 (0,1)")
 	var r937_same := true
 	for r937_u: Array in r937_units:
 		var r937_uc: CardData = r937_repo.get_card(int(r937_u[0]))
@@ -37540,7 +37541,7 @@ func _init() -> void:
 	var r937_reach2: Array[Vector2i] = r937_e2._reachable(Vector2i(0, 0), GameEngine.SIDE_OPPONENT)
 	check(not r937_reach2.has(Vector2i(2, 0)),
 			"R937 对照：速 1 的普通单位（重锤守卫 9295）同样起点走不到 (2,0)")
-	# 攻击三段：击退 1 格 → 伤害 → 眩晕 → 自身力量 -1
+	# 攻击三段：击退 1 格 → 伤害 → 眩晕 → 自身力量 -2（R938）
 	var r937_e3 := _new_engine([], 30, 30)
 	var r937_j3 := r937_e3.state.place(CardData.from_dict(r937_jet.to_dict()),
 			Vector2i(2, 0), GameEngine.SIDE_OPPONENT)
@@ -37555,8 +37556,8 @@ func _init() -> void:
 			"R937 攻击：击退之后照常结算 18 点伤害（30 → %d）" % r937_t3.health)
 	check(r937_t3.stun_left > 0,
 			"R937 攻击：目标被眩晕（stun_left=%d）" % r937_t3.stun_left)
-	check(r937_j3.jet_loss == 1 and r937_j3.effective_power() == 17,
-			"R937 攻击后：力量 -1（jet_loss=%d，现 %d）" % [r937_j3.jet_loss, r937_j3.effective_power()])
+	check(r937_j3.jet_loss == 2 and r937_j3.effective_power() == 16,
+			"R938 攻击后：力量 -2（jet_loss=%d，现 %d）" % [r937_j3.jet_loss, r937_j3.effective_power()])
 	check(r937_repo.get_card(9296).power == 18,
 			"R937 机制不写回卡库（实战一刀之后卡面仍是 18 攻）")
 	# 击退被挡住：推不动，但伤害 / 眩晕 / 力量衰减照常
@@ -37570,10 +37571,68 @@ func _init() -> void:
 	r937_e4.start_game()
 	r937_e4.attack(Vector2i(2, 0), Vector2i(3, 0), GameEngine.SIDE_OPPONENT)
 	check(r937_e4.state.unit_at(Vector2i(3, 0)) == r937_t4 and r937_t4.stun_left > 0
-			and r937_t4.health == 12 and r937_j4.jet_loss == 1,
-			"R937 被挡住的击退：推不动但仍造成伤害 + 眩晕 + 自身力量 -1")
+			and r937_t4.health == 12 and r937_j4.jet_loss == 2,
+			"R938 被挡住的击退：推不动但仍造成伤害 + 眩晕 + 自身力量 -2")
 	check(Placement._SAVE_FIELDS.has("jet_loss"),
 			"R937 jet_loss 进 _SAVE_FIELDS（续档带得走）")
+
+	# ---- R938：击退落点复查 —— 任何位移都不能把卡送到「对方阵营的 HP 行」 ----
+	# 敌方 HP 行 = row 0（我方直击 HP 的落点行），我方 HP 行 = row 5（`forbidden_row_for`）。
+	# 全库 9 处击退（击退卡 9004 / 冲击炮 / 冲拳 / 暗影锁链 / 鹅 / 组装组合 / 河豚弹开 /
+	# 喷气机甲 / 事件）都只走 `_knockback()` 一个口，闸就是落点那句 `unit_slot_allowed()`。
+	var r938_repo := CardRepo.load_json()
+	var r938_duck: CardData = r938_repo.get_card(9001)
+	# ① 我方单位贴在敌方 HP 行下方 (1,1)，朝 row 0 推 2 格 → 一格都推不动
+	var r938_e1 := _new_engine([], 30, 30)
+	var r938_mine := r938_e1.state.place(CardData.from_dict(r938_duck.to_dict()),
+			Vector2i(1, 1), GameEngine.SIDE_SELF)
+	r938_e1.start_game()
+	r938_e1._knockback(GameEngine.SIDE_SELF, Vector2i(1, 1), 2, Vector2i(-1, 0))
+	check(r938_e1.state.unit_at(Vector2i(0, 1)) == null
+			and r938_e1.state.unit_at(Vector2i(1, 1)) == r938_mine,
+			"R938 击退：我方单位推不进敌方 HP 行（(1,1) 原地不动，(0,1) 仍空）")
+	# ② 多格击退跨禁区：从 (2,1) 朝 row 0 推 3 格 → 在 HP 行前一格停住
+	var r938_e2 := _new_engine([], 30, 30)
+	var r938_mine2 := r938_e2.state.place(CardData.from_dict(r938_duck.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_SELF)
+	r938_e2.start_game()
+	r938_e2._knockback(GameEngine.SIDE_SELF, Vector2i(2, 1), 3, Vector2i(-1, 0))
+	check(r938_e2.state.unit_at(Vector2i(1, 1)) == r938_mine2
+			and r938_e2.state.unit_at(Vector2i(0, 1)) == null,
+			"R938 击退：多格击退在 HP 行前停住（(2,1) → (1,1)，不越线）")
+	# ③ 对称：敌方单位贴着我方 HP 行 (4,1)，朝 row 5 推 2 格 → 一格都推不动
+	var r938_e3 := _new_engine([], 30, 30)
+	var r938_foe := r938_e3.state.place(CardData.from_dict(r938_duck.to_dict()),
+			Vector2i(4, 1), GameEngine.SIDE_OPPONENT)
+	r938_e3.start_game()
+	r938_e3._knockback(GameEngine.SIDE_OPPONENT, Vector2i(4, 1), 2, Vector2i(1, 0))
+	check(r938_e3.state.unit_at(Vector2i(5, 1)) == null
+			and r938_e3.state.unit_at(Vector2i(4, 1)) == r938_foe,
+			"R938 击退（对称）：敌方单位也推不进我方 HP 行（(4,1) 原地不动）")
+	# ④ 实战：喷气机甲在我方单位**上方**（击退方向朝 row 0）→ 目标不越线，其余照常
+	var r938_e4 := _new_engine([], 30, 30)
+	var r938_j := r938_e4.state.place(CardData.from_dict(r938_repo.get_card(9296).to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	var r938_t := r938_e4.state.place(CardData.from_dict(r938_duck.to_dict()),
+			Vector2i(1, 1), GameEngine.SIDE_SELF)
+	r938_e4.start_game()
+	r938_e4.attack(Vector2i(2, 1), Vector2i(1, 1), GameEngine.SIDE_OPPONENT)
+	check(r938_e4.state.unit_at(Vector2i(0, 1)) == null
+			and r938_e4.state.unit_at(Vector2i(1, 1)) == r938_t
+			and r938_t.health == 12 and r938_t.stun_left > 0 and r938_j.jet_loss == 2,
+			"R938 喷气实战：击退撞上 HP 行就停住，伤害 / 眩晕 / 力量 -2 照常")
+	# ⑤ 漩涡拉人：摆在己方后排 (5,1)（= 我方 HP 格）也不能把敌方单位拉上来
+	var r938_e5 := _new_engine([], 30, 30)
+	r938_e5.state.set_field(CardData.from_dict(r938_repo.get_card(9186).to_dict()),
+			Vector2i(5, 1), GameEngine.SIDE_SELF)
+	var r938_foe5 := r938_e5.state.place(CardData.from_dict(r938_duck.to_dict()),
+			Vector2i(4, 1), GameEngine.SIDE_OPPONENT)
+	r938_e5.start_game()
+	r938_e5._vortex_pull(Vector2i(5, 1))
+	check(r938_e5.state.unit_at(Vector2i(5, 1)) == null
+			and r938_e5.state.unit_at(Vector2i(4, 1)) == r938_foe5,
+			"R938 漩涡：拉人同样过闸 —— 敌方单位不会被拉上我方 HP 行")
+
 
 
 	# ---- R174：量产型阿尔戈斯「百眼动员」+ 第二层普通简单关「百眼动员」 ----

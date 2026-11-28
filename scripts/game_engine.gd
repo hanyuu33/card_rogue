@@ -529,7 +529,7 @@ const JET_MECH_ID:= 9296          # 喷气机甲（盟友 18/99 程1 速1）
 const JET_MECH_TRAIT:= "喷气"     # 只做标记，无数值
 const JET_EXTRA_STEPS:= 1         # 同方向额外 1 格（卡面速 1 → 实际走 2 格直线）
 const JET_KNOCKBACK_STEPS:= 1     # 攻击单位时先击退 1 格
-const JET_ATK_LOSS:= 1            # 攻击后力量 -1（累计进 Placement.jet_loss）
+const JET_ATK_LOSS:= 2            # 攻击后力量 -2（R938 由 -1 上调；累计进 Placement.jet_loss）
 
 # ---- R219：量产流水线「流水线装配」（第二层普通简单「量产流水线」）----
 # 效果卡 9147（效果 · 敌方 · 金）：**每过 `value`(=3) 回合**，从
@@ -16405,6 +16405,11 @@ func _vortex_pull(cell: Vector2i) -> void :
 		var q: Placement = state.unit_at(nxt)
 		if q == null or q.health <= 0 or _displace_immune(q):
 			continue
+		# R938：**被拉进漩涡也是位移** —— 落点必须过 `unit_slot_allowed(q.owner)`。
+		# 以前这里只看「这一格空不空」，于是摆在己方后排 (5,y) 的漩涡能把**敌方**单位
+		# 拉上我方的 HP 行（`FieldState.place()` 那道闸只管「落地」，不管 `move_unit`）。
+		if not unit_slot_allowed(cell, q.owner):
+			continue
 		spots.append(nxt)
 	if spots.is_empty():
 		return
@@ -17279,7 +17284,7 @@ func _hammer_after_attack(p: Placement) -> void:
 
 
 func _jet_mech_after_attack(p: Placement) -> void:
-	## 喷气机甲（9296，R937）：「之后此卡力量 -1」。
+	## 喷气机甲（9296，R937；R938 起每次 -2）：「之后此卡力量 -2」。
 	## 与重锤守卫同一个挂点（`attack()` 结算完、`_tap` 之前）—— 只算**普通攻击**，
 	## 技能 / 效果打过来不经过这里。累计进 `Placement.jet_loss`（永久，续档带得走），
 	## 由 `effective_power()` 减去：卡面 / 徽标 / 伤害结算读同一个出口。

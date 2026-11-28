@@ -1432,7 +1432,7 @@
   },
   "9296": {
    "name": "Meca a Reacción",
-   "effect_text": "Al actuar, tras moverse 1 casilla puede moverse 1 casilla más en la misma dirección. Al atacar a una unidad: primero la empuja 1 casilla hacia atrás (si es posible), luego inflige daño y después la aturde durante 1 turno; a continuación, esta carta pierde 1 de Poder."
+   "effect_text": "Al actuar, tras moverse 1 casilla puede moverse 1 casilla más en la misma dirección. Al atacar a una unidad: primero la empuja 1 casilla hacia atrás (si es posible), luego inflige daño y después la aturde durante 1 turno; a continuación, esta carta pierde 2 de Poder."
   }
  }
 }

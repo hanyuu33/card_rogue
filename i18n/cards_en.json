@@ -1432,7 +1432,7 @@
   },
   "9296": {
    "name": "Jet Mech",
-   "effect_text": "When acting, after moving 1 tile it may move 1 more tile in the same direction. When attacking a unit: first knock it back 1 tile (if possible), then deal damage, then Stun it for 1 turn; afterwards, this card loses 1 Power."
+   "effect_text": "When acting, after moving 1 tile it may move 1 more tile in the same direction. When attacking a unit: first knock it back 1 tile (if possible), then deal damage, then Stun it for 1 turn; afterwards, this card loses 2 Power."
   }
  }
 }
