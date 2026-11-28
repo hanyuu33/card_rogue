@@ -37364,7 +37364,8 @@ func _init() -> void:
 
 			and r936_ham.kind == "盟友" and r936_ham.group == "enemy"
 
-			and r936_ham.power == 15 and r936_ham.health == 80
+			and r936_ham.power == 14 and r936_ham.health == 80
+			and r936_ham.effect_text.find("最低降至 5") >= 0
 
 			and r936_ham.attack_range == 1 and r936_ham.move_speed == 1
 
@@ -37372,7 +37373,7 @@ func _init() -> void:
 
 			and not r936_repo.reward_pool().has(r936_ham),
 
-			"R936 重锤守卫：盟友 15/80 程1 速1（R937 力量 20→15），trait「重锤」，敌方卡不进奖励池")
+			"R936 重锤守卫：盟友 14/80 程1 速1（R939 力量 15→14，卡面标注「最低降至 5」），trait「重锤」，敌方卡不进奖励池")
 
 	var r936_lvl: Dictionary = _level_named("重锤阵线")
 
@@ -37434,13 +37435,13 @@ func _init() -> void:
 
 	r936_e.start_game()
 
-	check(r936_h.effective_power() == 15 and r936_h.hammer_loss == 0,
+	check(r936_h.effective_power() == 14 and r936_h.hammer_loss == 0,
 
-			"R936 出手前：力量 15、hammer_loss 0")
+			"R936 出手前：力量 14、hammer_loss 0")
 
 	r936_e.attack(Vector2i(1, 0), Vector2i(2, 0), GameEngine.SIDE_OPPONENT)
 
-	check(r936_h.hammer_loss == 1 and r936_h.effective_power() == 14,
+	check(r936_h.hammer_loss == 1 and r936_h.effective_power() == 13,
 
 			"R936 攻击一次 → 力量 -1（hammer_loss=%d，现 %d）"
 
@@ -37450,18 +37451,42 @@ func _init() -> void:
 
 	r936_e.attack(Vector2i(1, 0), Vector2i(2, 0), GameEngine.SIDE_OPPONENT)
 
-	check(r936_h.hammer_loss == 2 and r936_h.effective_power() == 13,
+	check(r936_h.hammer_loss == 2 and r936_h.effective_power() == 12,
 
 			"R936 攻击两次 → 力量 -2（hammer_loss=%d，现 %d）"
 
 			% [r936_h.hammer_loss, r936_h.effective_power()])
 
-	check(r936_repo.get_card(9295).power == 15
+	check(r936_repo.get_card(9295).power == 14
 
 			and r936_repo.get_card(9295).move_speed == 1,
 
-			"R936 机制不写回卡库（实战两刀之后卡面仍是 15 攻 / 速 1）")
+			"R936 机制不写回卡库（实战两刀之后卡面仍是 14 攻 / 速 1）")
 
+	# R939：力量**下限 5** —— 14 攻最多掉 9 点，掉到 5 就停住（再挥锤也不掉）
+	var r939_e := _new_engine([], 30, 30)
+	var r939_h := r939_e.state.place(CardData.from_dict(r936_ham.to_dict()),
+			Vector2i(1, 0), GameEngine.SIDE_OPPONENT)
+	var r939_dummy := r939_e.state.place(
+			CardData.from_dict(r936_repo.get_card(9001).to_dict()),
+			Vector2i(2, 0), GameEngine.SIDE_SELF)
+	r939_e.start_game()
+	r939_dummy.health = 9999   # 只测力量衰减，别让靶子先死
+	r939_h.hammer_loss = 8
+	r939_e.attack(Vector2i(1, 0), Vector2i(2, 0), GameEngine.SIDE_OPPONENT)
+	check(r939_h.hammer_loss == 9
+			and r939_h.effective_power() == GameEngine.HAMMER_MIN_POWER,
+			"R939 重锤下限：掉到第 9 点 → 力量正好等于下限 5（hammer_loss=%d，现 %d）"
+			% [r939_h.hammer_loss, r939_h.effective_power()])
+	r939_h.tapped = false   # 再挥一次：到下限就应该停住
+	r939_e.attack(Vector2i(1, 0), Vector2i(2, 0), GameEngine.SIDE_OPPONENT)
+	check(r939_h.hammer_loss == 9
+			and r939_h.effective_power() == GameEngine.HAMMER_MIN_POWER,
+			"R939 重锤下限：到 5 之后再挥锤也不掉（hammer_loss 仍是 %d，力量 %d）"
+			% [r939_h.hammer_loss, r939_h.effective_power()])
+	check(GameEngine.HAMMER_MIN_POWER == 5,
+			"R939 重锤下限常量 = 5（与卡面「最低降至 5」同源）")
+	
 	# 机制②：生命严格低于一半才移速 +1（80 血 → 39 及以下）
 
 	check(r936_h.effective_speed() == 1, "R936 满血移速 1")
@@ -37488,11 +37513,13 @@ func _init() -> void:
 	var r937_jet: CardData = r937_repo.get_card(9296)
 	check(r937_jet != null and r937_jet.card_name == "喷气机甲"
 			and r937_jet.kind == "盟友" and r937_jet.group == "enemy"
-			and r937_jet.power == 18 and r937_jet.health == 99
+			and r937_jet.power == 18 and r937_jet.health == 120
+			and r937_jet.effect_text.find("受到 15 点伤害") >= 0
+			and r937_jet.effect_text.find("力量") < 0
 			and r937_jet.attack_range == 1 and r937_jet.move_speed == 1
 			and r937_jet.rarity == 4 and r937_jet.traits.has(GameEngine.JET_MECH_TRAIT)
 			and not r937_repo.reward_pool().has(r937_jet),
-			"R937 喷气机甲：盟友 18/99 程1 速1，trait「喷气」，敌方卡不进奖励池")
+			"R937 喷气机甲：盟友 18/120 程1 速1（R939 生命 99→120，改为「攻击后自损 15」），trait「喷气」，敌方卡不进奖励池")
 	var r937_lvl: Dictionary = _level_named("喷气突袭")
 	check(not r937_lvl.is_empty()
 			and int(r937_lvl["tier"]) == GameLevels.TIER_ELITE_EASY
@@ -37556,10 +37583,12 @@ func _init() -> void:
 			"R937 攻击：击退之后照常结算 18 点伤害（30 → %d）" % r937_t3.health)
 	check(r937_t3.stun_left > 0,
 			"R937 攻击：目标被眩晕（stun_left=%d）" % r937_t3.stun_left)
-	check(r937_j3.jet_loss == 2 and r937_j3.effective_power() == 16,
-			"R938 攻击后：力量 -2（jet_loss=%d，现 %d）" % [r937_j3.jet_loss, r937_j3.effective_power()])
-	check(r937_repo.get_card(9296).power == 18,
-			"R937 机制不写回卡库（实战一刀之后卡面仍是 18 攻）")
+	check(r937_j3.health == 105 and r937_j3.effective_power() == 18,
+			"R939 攻击后：自损 15 点（120 → %d），力量不再衰减（仍 %d）"
+			% [r937_j3.health, r937_j3.effective_power()])
+	check(r937_repo.get_card(9296).power == 18
+			and r937_repo.get_card(9296).health == 120,
+			"R937 机制不写回卡库（实战一刀之后卡面仍是 18 攻 / 120 生命）")
 	# 击退被挡住：推不动，但伤害 / 眩晕 / 力量衰减照常
 	var r937_e4 := _new_engine([], 30, 30)
 	var r937_j4 := r937_e4.state.place(CardData.from_dict(r937_jet.to_dict()),
@@ -37571,11 +37600,26 @@ func _init() -> void:
 	r937_e4.start_game()
 	r937_e4.attack(Vector2i(2, 0), Vector2i(3, 0), GameEngine.SIDE_OPPONENT)
 	check(r937_e4.state.unit_at(Vector2i(3, 0)) == r937_t4 and r937_t4.stun_left > 0
-			and r937_t4.health == 12 and r937_j4.jet_loss == 2,
-			"R938 被挡住的击退：推不动但仍造成伤害 + 眩晕 + 自身力量 -2")
-	check(Placement._SAVE_FIELDS.has("jet_loss"),
-			"R937 jet_loss 进 _SAVE_FIELDS（续档带得走）")
+			and r937_t4.health == 12 and r937_j4.health == 105,
+			"R938 被挡住的击退：推不动但仍造成伤害 + 眩晕 + 自身自损 15")
+	check(not Placement._SAVE_FIELDS.has("jet_loss"),
+			"R939 jet_loss 已移除（改自损后不再需要记账字段，旧档残留键会被忽略）")
 
+	# R939：自损能把自己耗死 —— 120 血 ÷ 15 = 8 次，最后一次扣完立刻离场
+	var r939_e2 := _new_engine([], 30, 30)
+	var r939_j5 := r939_e2.state.place(CardData.from_dict(r937_jet.to_dict()),
+			Vector2i(2, 0), GameEngine.SIDE_OPPONENT)
+	var r939_t5 := r939_e2.state.place(CardData.from_dict(r937_repo.get_card(9001).to_dict()),
+			Vector2i(3, 0), GameEngine.SIDE_SELF)
+	r939_e2.start_game()
+	r939_j5.health = 15   # 再挥一次就散架
+	r939_e2.attack(Vector2i(2, 0), Vector2i(3, 0), GameEngine.SIDE_OPPONENT)
+	check(r939_e2.state.unit_at(Vector2i(2, 0)) == null and r939_j5.health <= 0,
+			"R939 自损自毁：最后一刀扣完 15 → 机甲当场消散（格子空出，不再横置）")
+	check(r939_t5.health == 12 and r939_t5.stun_left > 0,
+			"R939 自损自毁：这一刀的击退 / 伤害 / 眩晕照常结算（目标 %d 血、眩晕 %d）"
+			% [r939_t5.health, r939_t5.stun_left])
+	
 	# ---- R938：击退落点复查 —— 任何位移都不能把卡送到「对方阵营的 HP 行」 ----
 	# 敌方 HP 行 = row 0（我方直击 HP 的落点行），我方 HP 行 = row 5（`forbidden_row_for`）。
 	# 全库 9 处击退（击退卡 9004 / 冲击炮 / 冲拳 / 暗影锁链 / 鹅 / 组装组合 / 河豚弹开 /
@@ -37619,8 +37663,8 @@ func _init() -> void:
 	r938_e4.attack(Vector2i(2, 1), Vector2i(1, 1), GameEngine.SIDE_OPPONENT)
 	check(r938_e4.state.unit_at(Vector2i(0, 1)) == null
 			and r938_e4.state.unit_at(Vector2i(1, 1)) == r938_t
-			and r938_t.health == 12 and r938_t.stun_left > 0 and r938_j.jet_loss == 2,
-			"R938 喷气实战：击退撞上 HP 行就停住，伤害 / 眩晕 / 力量 -2 照常")
+			and r938_t.health == 12 and r938_t.stun_left > 0 and r938_j.health == 105,
+			"R938 喷气实战：击退撞上 HP 行就停住，伤害 / 眩晕 / 自损 15 照常")
 	# ⑤ 漩涡拉人：摆在己方后排 (5,1)（= 我方 HP 格）也不能把敌方单位拉上来
 	var r938_e5 := _new_engine([], 30, 30)
 	r938_e5.state.set_field(CardData.from_dict(r938_repo.get_card(9186).to_dict()),

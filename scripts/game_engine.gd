@@ -506,30 +506,34 @@ const ARGOS_TRAIT:= "百眼"        # 只做标记（与「量产锻造 / 锻造
 const ARGOS_SUMMON_HASTE:= 1      # 召唤出的俄倪厄移速加成（Placement.summon_haste）
 
 # ---- R936：重锤守卫「重锤」（第二层普通简单「重锤阵线」）----
-# 9295（盟友 20/80 程1 速1，敌方）：两条机制都挂在**唯一出口**上，界面 / AI / 结算共用同一份：
-#   ① 每次攻击后力量 -1 → 累计进 `Placement.hammer_loss`（进 `effective_power()`，永久）；
+# 9295（盟友 14/80 程1 速1，敌方）：两条机制都挂在**唯一出口**上，界面 / AI / 结算共用同一份：
+#   ① 每次攻击后力量 -1、**最低 5**（R939）→ 累计进 `Placement.hammer_loss`
+#      （进 `effective_power()`，永久；封顶 `card.power - 5`）；
 #   ② 生命低于一半时移速 +1 → `effective_speed()` 现算（判据 `health * 2 < card.health`）。
 # ⚠️「重锤」只做标记（与「百眼 / 锻造 / 量产锻造」同套路），数值全在 Placement 与下面三个常量里；
 #    绝不写回 `card.power` / `card.move_speed` —— 敌方关卡单位是卡库共享实例，会跨局泄漏。
-const HAMMER_GUARD_ID:= 9295       # 重锤守卫（盟友 20/80 程1 速1）
+const HAMMER_GUARD_ID:= 9295       # 重锤守卫（盟友 14/80 程1 速1，R939 力量 15→14）
 const HAMMER_GUARD_TRAIT:= "重锤"  # 只做标记，无数值
 const HAMMER_ATK_LOSS:= 1          # 每次攻击后力量 -1（累计进 Placement.hammer_loss）
+const HAMMER_MIN_POWER:= 5         # R939 力量**下限**：衰减封顶在 card.power - 5，
+                                   # 也就是 14 → 13 → … → 5 就停住（见 _hammer_after_attack）
 const HAMMER_HURT_SPEED:= 1        # 生命低于一半时移速 +1（effective_speed 出口）
 
 # ---- R937：喷气机甲「喷气」（第二层精英简单「喷气突袭」）----
-# 9296（盟友 18/99 程1 速1，敌方）：两条机制都挂在**唯一出口**上 ——
+# 9296（盟友 18/120 程1 速1，敌方）：两条机制都挂在**唯一出口**上 ——
 #   ① 「移动 1 格后可以再向同一方向移动 1 格」→ `_move_bfs()` 里步数 +1，且**只准走直线**
 #      （不是「两格随便拐弯」）；可达绿格 / AI 选点 / `move_path` 全读这一个 BFS，自动一致。
-#   ② 「攻击单位时：先击退 1 格（若可能）→ 造成伤害 → 眩晕 1 回合 → 此卡力量 -1」→
-#      `attack()` 里三段依次落地（击退在 `_hit_unit` 之前，眩晕在之后，力量损失在 `_tap` 之前）。
+#   ② 「攻击单位时：先击退 1 格（若可能）→ 造成伤害 → 眩晕 1 回合 → **此卡自损 15 点生命**」→
+#      `attack()` 里三段依次落地（击退在 `_hit_unit` 之前，眩晕在之后，自损在 `_tap` 之前）；
+#      R939 起不再减力量 —— 改走 `_hit_unit(…, false)`，自损可能把自己耗死（120 ÷ 15 = 8 次）。
 #      ⚠️ 击退会**换格**，`dst` 必须跟着改，否则 `_reap` / 践踏 / 飘字会落在旧格上。
 # ⚠️「喷气」只做标记（与「百眼 / 重锤」同套路），数值全在下面几个常量里；
 #    绝不写回 `card.power` / `card.move_speed` —— 敌方关卡单位是卡库共享实例，会跨局泄漏。
-const JET_MECH_ID:= 9296          # 喷气机甲（盟友 18/99 程1 速1）
+const JET_MECH_ID:= 9296          # 喷气机甲（盟友 18/120 程1 速1，R939 生命 99→120）
 const JET_MECH_TRAIT:= "喷气"     # 只做标记，无数值
 const JET_EXTRA_STEPS:= 1         # 同方向额外 1 格（卡面速 1 → 实际走 2 格直线）
 const JET_KNOCKBACK_STEPS:= 1     # 攻击单位时先击退 1 格
-const JET_ATK_LOSS:= 2            # 攻击后力量 -2（R938 由 -1 上调；累计进 Placement.jet_loss）
+const JET_SELF_DAMAGE:= 15        # R939：攻击后**自损 15 点生命**（取代 R937/R938 的「力量 -2」）
 
 # ---- R219：量产流水线「流水线装配」（第二层普通简单「量产流水线」）----
 # 效果卡 9147（效果 · 敌方 · 金）：**每过 `value`(=3) 回合**，从
@@ -17267,36 +17271,47 @@ func _argos_summon(attacker: Placement) -> void:
 
 
 func _hammer_after_attack(p: Placement) -> void:
-	## 重锤守卫（9295，R936）：「每次攻击后力量 -1」。
+	## 重锤守卫（9295，R936；R939 加下限）：「每次攻击后力量 -1」，**最低降到 5**。
 	## 挂点与百眼动员同一处（`attack()` 结算完、`_tap` 之前）—— 只算**普通攻击**，
 	## 技能 / 效果打过来不经过这里。累计进 `Placement.hammer_loss`（永久，续档带得走），
 	## 由 `effective_power()` 减去：卡面 / 徽标 / 伤害结算读的是同一个出口，
-	## 所以不会出现「显示 19、打出来 20」。
+	## 所以不会出现「显示 13、打出来 14」。
 	## ⚠️ 不写回 `card.power` —— 敌方关卡单位是卡库共享实例，写回去会跨局泄漏。
-	## ⚠️ 放到 0 就停在 0（`effective_power()` 自己 `maxi(0, …)`），不欠账、不反弹。
+	## ⚠️ R939：衰减**有下限**（`HAMMER_MIN_POWER` = 5）—— 14 / 13 / … / 5 就停住；
+	##    封顶的是 `hammer_loss` 本身（`card.power - 5`），不是给 `effective_power()` 整体托底：
+	##    惧光 / 卑劣佣兵 / 谟涅摩叙涅这些**别人的**减益照常生效，不该被这张卡的自身下限保护。
 	if p == null or p.card == null:
 		return
 	if not p.card.traits.has(HAMMER_GUARD_TRAIT):
 		return
-	p.hammer_loss += HAMMER_ATK_LOSS
-	_log("%s：攻击后力量 -%d（现 %d）"
-			% [p.card.card_name, HAMMER_ATK_LOSS, p.effective_power()])
+	var cap_loss: int = maxi(0, p.card.power - HAMMER_MIN_POWER)
+	if p.hammer_loss >= cap_loss:
+		_log("%s：力量已到下限 %d，不再衰减" % [p.card.card_name, HAMMER_MIN_POWER])
+		return
+	p.hammer_loss = mini(p.hammer_loss + HAMMER_ATK_LOSS, cap_loss)
+	_log("%s：攻击后力量 -%d（现 %d，下限 %d）"
+			% [p.card.card_name, HAMMER_ATK_LOSS, p.effective_power(), HAMMER_MIN_POWER])
 
 
 func _jet_mech_after_attack(p: Placement) -> void:
-	## 喷气机甲（9296，R937；R938 起每次 -2）：「之后此卡力量 -2」。
+	## 喷气机甲（9296，R937；**R939 起改为自损，不再减力量**）：「攻击后此卡受到 15 点伤害」。
 	## 与重锤守卫同一个挂点（`attack()` 结算完、`_tap` 之前）—— 只算**普通攻击**，
-	## 技能 / 效果打过来不经过这里。累计进 `Placement.jet_loss`（永久，续档带得走），
-	## 由 `effective_power()` 减去：卡面 / 徽标 / 伤害结算读同一个出口。
-	## ⚠️ 不写回 `card.power` —— 敌方关卡单位是卡库共享实例，写回去会跨局泄漏。
-	## ⚠️ 减到 0 就停在 0（`effective_power()` 自己 `maxi(0, …)`），不欠账、不反弹。
+	## 技能 / 效果打过来不经过这里。
+	## 走 `_hit_unit()`（所有伤害路径的唯一口）：减伤 / 护盾 / 受击表现与别的伤害同一条通道，
+	## 所以「自损」也吃自己的护甲、也会触发受击反馈，不是一条偷偷扣血的后门。
+	## `allow_redirect = false`：反伤 / 自损这一类**不理护盾生成器转发**——
+	## 与电磁屏障 / 刺墙两处反伤同口径，否则这 15 点会被接通的单位代受。
+	## ⚠️ 120 血 ÷ 15 = 8 次：**它会被自己耗死**。扣完立刻 `_destroy_dead()`，
+	##    调用方 `attack()` 用 `state.board.has(src)` 兜住「死了就别再横置 / 前进」。
 	if p == null or p.card == null:
 		return
 	if not p.card.traits.has(JET_MECH_TRAIT):
 		return
-	p.jet_loss += JET_ATK_LOSS
-	_log("%s：攻击后力量 -%d（现 %d）"
-			% [p.card.card_name, JET_ATK_LOSS, p.effective_power()])
+	var before:= p.health
+	var dealt:= _hit_unit(p, JET_SELF_DAMAGE, "喷气反冲", false)
+	_log("%s：攻击后受到 %d 点伤害（%d → %d）" % [p.card.card_name, dealt, before, p.health])
+	if p.health <= 0:
+		_destroy_dead()
 
 
 func _argos_summon_spot(side: String) -> Vector2i:
@@ -21130,7 +21145,11 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 			_log("潜影者：攻击后力量重置（当前 %d）" % attacker.effective_power())
 		_argos_summon(attacker)   # 百眼动员（9142，R174）：攻击单位 → 后排召唤俄倪厄
 		_hammer_after_attack(attacker)   # 重锤守卫（9295，R936）：攻击后力量 -1
-		_jet_mech_after_attack(attacker)   # 喷气机甲（9296，R937）：攻击后力量 -1
+		_jet_mech_after_attack(attacker)   # 喷气机甲（9296，R939）：攻击后自损 15 点生命
+	# ⚠️ R939：自损**可能把它自己耗死**（120 血 ÷ 15 = 8 次）—— 死了就没有「前进 / 背击收尾 /
+	#    记账 / 横置」这些后续动作了，所以在 `_tap` 之前再判一次存活。与电磁屏障 / 刺墙反伤
+	#    的「先 `_destroy_dead()`、再由 `board.has(src)` 兜住」同形。
+	if state.board.has(src):
 		# R381 鹅 9187：攻击后「目标后退 1 格 + 自己前进 1 格」（各自判「能不能」）。
 		# 放在 `_tap` 之前 —— 前进完再结束行动，落点才是最终位置。
 		_goose_lunge(attacker, dst)
