@@ -19,21 +19,25 @@ const GOLD := Color("e8c46a")
 const INK_SOFT := Color(0.86, 0.80, 0.68)
 
 # ---- 时间轴（秒）。调节奏只动这几个数，别把魔数散进 _draw。----
-const M_IN_START := 0.30        # 徽记开始勾线
-const M_IN_END := 1.30          # 勾线完成
-const RING_AT := 1.04           # 金环自徽记外围扩散
-const RING_DUR := 0.46
-const NAME_AT := 1.24           # 名号开始浮现
-const NAME_STEP := 0.045        # 相邻字母的延迟
-const NAME_IN_DUR := 0.32       # 单个字母淡入时长
-const RULE_AT := 1.76           # 名号下方金线自中心生长
-const RULE_DUR := 0.38
-const STUDIO_OUT := 2.30        # 厂牌整体退场
-const STUDIO_OUT_END := 2.64
-const A_IN_START := 2.70        # 主视觉开始淡入
-const A_IN_END := 3.78
-const A_OUT_START := 4.32
-const A_OUT_END := 4.70
+## R951（店长口径「尽可能优化，减少黑屏时间」）：整条时间轴压到 **2.40s**（原 4.70s）。
+## 结构一点没删 —— 勾线、金环、名号、金线、主视觉淡入/退场全在，只是每一拍都收紧。
+## 单个动作的下限守住了 0.20s（再快就看不清「在动」，只剩「闪了一下」）。
+## 想调回去只改这一组数，别去 _draw 里改魔数。
+const M_IN_START := 0.15        # 徽记开始勾线
+const M_IN_END := 0.70          # 勾线完成
+const RING_AT := 0.56           # 金环自徽记外围扩散
+const RING_DUR := 0.26
+const NAME_AT := 0.66           # 名号开始浮现
+const NAME_STEP := 0.028        # 相邻字母的延迟
+const NAME_IN_DUR := 0.20       # 单个字母淡入时长
+const RULE_AT := 0.94           # 名号下方金线自中心生长
+const RULE_DUR := 0.22
+const STUDIO_OUT := 1.20        # 厂牌整体退场
+const STUDIO_OUT_END := 1.38
+const A_IN_START := 1.42        # 主视觉开始淡入
+const A_IN_END := 1.98
+const A_OUT_START := 2.16
+const A_OUT_END := 2.40
 const ZOOM_FROM := 1.055        # 起始略放大，缓慢推回 1.0：只给呼吸，不晃眼
 const INPUT_GUARD := 0.35       # 开机点窗口取焦点会送一次点击，这段时间内的输入不算「跳过」
 
@@ -64,6 +68,20 @@ func _ready() -> void:
 	_mark = UiAssets.studio_mark()
 	if _mark != null:
 		_build_mark_node()
+	# R951：这 2.4 秒不该白等 —— 把下一站和标题 BGM 丢给后台读。
+	_prewarm_next()
+
+
+func _prewarm_next() -> void:
+	## 下一站 = 标题页，或**首次启动**的语言选择页（language_pick 之后仍是标题）。
+	## 开场这段时间主线程只画动画，后台线程正好读盘，两边不抢。
+	var nxt := after_opening_scene()
+	SceneWarm.warm(nxt)
+	if nxt != "res://scenes/title.tscn":
+		SceneWarm.warm("res://scenes/title.tscn")
+	# 标题 BGM（2.7MB ogg，title / language_pick 两页共用）：原来在 title._ready 里
+	# 同步读，是那 252ms 的一部分。
+	SceneWarm.warm("res://assets/audio/bgm/title.ogg")
 
 
 func _build_mark_node() -> void:
@@ -139,7 +157,16 @@ func _handoff() -> void:
 	if _handed:
 		return
 	_handed = true
-	get_tree().change_scene_to_file.call_deferred(after_opening_scene())
+	var path := after_opening_scene()
+	# R951：预热到就用成品直上（`change_scene_to_packed`），省掉切场景那一下的同步读盘。
+	# 原来这里是无条件 `change_scene_to_file` —— 150~250ms 的同步加载正好落在
+	# 「开场压黑 → 标题亮起」的空档里，玩家看到的就是多黑一下。
+	# 没预热到（`--no-opening` / 出图探针 / headless）仍走原路，行为不变。
+	var ps := SceneWarm.take(path) as PackedScene
+	if ps != null:
+		get_tree().change_scene_to_packed.call_deferred(ps)
+	else:
+		get_tree().change_scene_to_file.call_deferred(path)
 
 
 static func after_opening_scene() -> String:

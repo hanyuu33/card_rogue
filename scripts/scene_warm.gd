@@ -22,6 +22,9 @@ static var _inst: Node = null        # 不拿自身 class_name 当类型注解�
 static var _done: Dictionary = {}    # path -> Resource（已读完、待取）
 static var _busy: Dictionary = {}    # path -> true（线程正在读）
 static var _queue: Array[String] = []
+## R951：已把 `_inst` 排进 `add_child.call_deferred`，本帧末尾才真正入树。
+## 没有它，同一帧里连调几次 `warm()` 会把同一个节点 add 两遍。
+static var _pending := false
 
 
 static func warm(path: String) -> void:
@@ -68,25 +71,36 @@ static func is_pending(path: String) -> bool:
 
 
 static func _ensure() -> void:
-	if _inst != null and is_instance_valid(_inst) and _inst.is_inside_tree():
+	if _inst != null and is_instance_valid(_inst) and (_inst.is_inside_tree() or _pending):
 		return
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null:
 		return
-	# 与 SceneFx 同款懒实例：`--headless --script` 跑回归时 autoload 不加载，
-	# 自建实例挂在 root 上，切场景不会把它一起销毁。
-	_inst = load("res://scripts/scene_warm.gd").new()
-	_inst.name = "SceneWarm"
-	# R945：**必须**是 ALWAYS。新手教程弹层一出现就 `get_tree().paused = true`
-	# （见 tutorial_overlay.gd），而预热是靠本节点 `_process` 驱动的 ——
-	# 默认 PAUSABLE 会让队列在教程期间整个冻住：恰好是「新档第一次进地图、玩家看教程」
-	# 这段最该读盘的时间被浪费掉，等他点进战斗才开始读，等于没预热。
-	# 预热只做资源加载、不碰游戏状态，暂停时跑它不会影响任何判定。
-	_inst.process_mode = Node.PROCESS_MODE_ALWAYS
-	tree.root.add_child(_inst)
+	if _inst == null or not is_instance_valid(_inst):
+		# 与 SceneFx 同款懒实例：`--headless --script` 跑回归时 autoload 不加载，
+		# 自建实例挂在 root 上，切场景不会把它一起销毁。
+		_inst = load("res://scripts/scene_warm.gd").new()
+		_inst.name = "SceneWarm"
+		# R945：**必须**是 ALWAYS。新手教程弹层一出现就 `get_tree().paused = true`
+		# （见 tutorial_overlay.gd），而预热是靠本节点 `_process` 驱动的 ——
+		# 默认 PAUSABLE 会让队列在教程期间整个冻住：恰好是「新档第一次进地图、玩家看教程」
+		# 这段最该读盘的时间被浪费掉，等他点进战斗才开始读，等于没预热。
+		# 预热只做资源加载、不碰游戏状态，暂停时跑它不会影响任何判定。
+		_inst.process_mode = Node.PROCESS_MODE_ALWAYS
+		_inst.set_process(true)
+	# R951（启动/切场景预热其实一直是坏的）：`warm()` 几乎总在某个场景的 `_ready()` 里被调，
+	# 而那一刻 root 正处在「busy setting up children」，**直接 `add_child()` 会失败**，
+	# 报一条 `Parent node is busy setting up children` 就没了 —— 节点不在树里，
+	# `_process` 不跑，队列永远不 pump。于是 R767 铺的那套预热（标题 → 模式选择 → 选人页）
+	# 只在「调用点恰好不在 _ready 里」时才真的生效过。
+	# 改成 `call_deferred`：本帧末尾入树，下一帧开始正式读盘，晚了 16ms，但真的会读。
+	_pending = true
+	tree.root.add_child.call_deferred(_inst)
 
 
 func _process(_delta: float) -> void:
+	if is_inside_tree():
+		_pending = false
 	_pump()
 	if _busy.is_empty() and _queue.is_empty():
 		set_process(false)     # 没活儿就彻底停掉，别每帧白跑
