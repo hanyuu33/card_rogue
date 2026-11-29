@@ -74931,6 +74931,7 @@ func _init() -> void:
 	_test_r857()
 	_test_r930()
 	_test_r932()
+	_test_r950()
 
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
@@ -84345,3 +84346,86 @@ func _test_r932() -> void:
 			"R932 源码锁：只剩警觉 9109 与起手附魔两处刻意「置于牌库顶」")
 	check_src(r931_ge.contains("_migrate_card_state(old_card, copy)"),
 			"R932 源码锁：`_transform_hand_card` 换实例时搬家减费")
+
+
+func _test_r950() -> void:
+	## R950（店长报「空故事书：不能正确显示数字」的**回归用例**）：
+	## 修复代码（`CardText.swap_first_number` / `RunState.relic_desc_live` /
+	## `RelicData.desc_display` / 角标）在 R944~R948 合并批里已入库，
+	## 但那一批的 `test_engine.gd` 用的是并行线的版本，本用例函数没被带进去 ——
+	## 这里补回来（编号让开已被占用的 R946「猫鼠游戏 4 → 2 费」，故用 R950）。
+	##
+	## 锁五件事：显示层替换 · 数据层与译文原串不动 · 边界（+1 / 两位数）·
+	## 未持有不泄本局页数 · 界面印正文的唯一口。机制本身（开场伤害 / 记页）由 R835 那套兜着。
+	var r950_repo := RelicRepo.load_json()
+	var r950_rel: RelicData = r950_repo.get_relic(6089)
+	check(r950_rel != null and r950_rel.desc.contains("造成 0 伤害"),
+			"R950 数据：relics.json 原串仍是「造成 0 伤害」（显示层不改数据）")
+
+	var r950_saved_pages := RunState.story_book_pages
+	var r950_saved_relics := RunState.relics
+	RunState.relics = [6089]
+
+	# ── ① 显示层：0 页照旧，N 页换 N ──
+	RunState.story_book_pages = 0
+	check(r950_rel.desc_display().contains("造成 0 伤害"),
+			"R950 显示：0 页 → 正文仍是 0（空书）")
+	RunState.story_book_pages = 3
+	check(r950_rel.desc_display().contains("造成 3 伤害")
+			and not r950_rel.desc_display().contains("造成 0 伤害"),
+			"R950 显示：3 页 → 正文印 3（%s）" % r950_rel.desc_display())
+	check(r950_rel.desc.contains("造成 0 伤害"),
+			"R950 数据：显示层替换**不写回** `desc`")
+	check(r950_rel.desc_display().contains("此伤害 +1"),
+			"R950 边界：后面「此伤害 +1」不许跟着改")
+	RunState.story_book_pages = 12
+	check(r950_rel.desc_display().contains("造成 12 伤害")
+			and not r950_rel.desc_display().contains("造成 1 伤害"),
+			"R950 边界：两位数页数整串替换（%s）" % r950_rel.desc_display())
+
+	# ── ② 四种语言：译文原串不动，里面那个阿拉伯数字 0 要换 ──
+	var r950_en := "At the start of each battle, deal 0 damage to all enemies. This damage increases by 1 for every event or Boss Battle you complete."
+	var r950_ja := "戦闘開始時、すべての敵に0ダメージを与える。イベントまたはボス戦を1回経るごとに、このダメージ+1。"
+	var r950_es := "Al inicio de cada combate, inflige 0 de daño a todos los enemigos. Este daño aumenta en 1 por cada evento o combate contra un jefe que superes."
+	RunState.story_book_pages = 2
+	check(RunState.relic_desc_live(6089, r950_en).contains("deal 2 damage")
+			and RunState.relic_desc_live(6089, r950_ja).contains("2ダメージ")
+			and RunState.relic_desc_live(6089, r950_es).contains("inflige 2 de daño"),
+			"R950 多语言：en / ja / es 的「0」都换成当前页数")
+	check(RunState.relic_desc_live(6089, r950_en).contains("increases by 1")
+			and RunState.relic_desc_live(6089, r950_ja).contains("ダメージ+1")
+			and RunState.relic_desc_live(6089, r950_es).contains("aumenta en 1"),
+			"R950 多语言：三种译文的「+1」都没被改")
+
+	# ── ③ 未持有：图鉴 / 事件预览不许把本局页数泄过去 ──
+	RunState.relics = []
+	check(RunState.relic_desc_live(6089, r950_rel.desc).contains("造成 0 伤害"),
+			"R950 未持有：正文回到 0（不印当前局的页数）")
+
+	# ── ④ 图标角标：有页数才画（0 页挂个 0 会被读成「用光了」）──
+	RunState.relics = [6089]
+	RunState.story_book_pages = 0
+	check(RunState.relic_badge_text(6089) == "", "R950 角标：0 页不画")
+	RunState.story_book_pages = 4
+	check(RunState.relic_badge_text(6089) == "4", "R950 角标：4 页 → 印 4")
+
+	# ── ⑤ 源码锁：正文印字的唯一口是 `RelicData.desc_display()` ──
+	var r950_dd := FileAccess.get_file_as_string("res://scripts/relic_data.gd")
+	check(r950_dd.contains("func desc_display() -> String:")
+			and r950_dd.contains("RunState.relic_desc_live(id, desc)"),
+			"R950 唯一口：`RelicData.desc_display()` 转调 `RunState.relic_desc_live()`")
+	for r950_path in ["res://scripts/battle_scene.gd", "res://scripts/map_scene.gd",
+			"res://scripts/mention.gd", "res://scripts/relic_pick_scene.gd",
+			"res://scripts/reward_panel.gd", "res://scripts/curtain_scene.gd",
+			"res://scripts/event_scene.gd"]:
+		var r950_src := FileAccess.get_file_as_string(str(r950_path))
+		check_src(r950_src.contains("desc_display()"),
+				"R950 接线：%s 走 desc_display()" % str(r950_path).get_file())
+		check_src(not r950_src.contains("rel.desc,")
+				and not r950_src.contains("rel.desc]")
+				and not r950_src.contains("rel.desc if")
+				and not r950_src.contains("rd.desc if"),
+				"R950 接线：%s 不再直读道具正文" % str(r950_path).get_file())
+
+	RunState.story_book_pages = r950_saved_pages
+	RunState.relics = r950_saved_relics
