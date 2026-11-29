@@ -428,9 +428,9 @@ const ASSEMBLE_EFFECT_TYPES: Array[String] = [
 	"bonus_hp_per_upgrade", "fetch_skill", "self_destruct",
 	# R846：影子猫 8006 的下半句改成「其他卡满 3 张 → 抽 N 张」（原来是 fetch_skill + if_third）。
 	"draw_if_third",
-	# R948：聚能机兵 8073 入池 —— 上半 `enter` 空钩子，下半「本次对战每用过一张「聚能炮击」
-	#   → 力量 +N」。计数与母卡共用 `state.self_cannon_plays`，不另开记账口。
-	"buff_per_cannon",
+	# R949：涂装机器人 8080 入池 —— 上半 `enter` 空钩子，下半「选场上其他一个友方单位
+	#   → 变成随机机械之心单位」。无 value；结算口与母卡共用 `_paint_bot_enter`。
+	"paint_ally_random_mech",
 ]
 
 

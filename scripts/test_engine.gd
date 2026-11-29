@@ -74071,6 +74071,8 @@ func _init() -> void:
 
 	# R589 忒修斯奇械 9222 + 七张素材再进一批（8 → 9 / 28 → 36）。
 	# R775 堡垒 8034 / 影子猫 8006 / 幽灵 8008 / 鸭妈妈 9250 再进四张（9 → 10 / 36 → 40）。
+	# R948 堡垒 8034 移出组合池（店长口径，靠「没有零件」出池）→ 9 / 39；
+	# R949 涂装机器人 8080 补位（enter 空钩子 + paint_ally_random_mech）→ 回到 10 / 40。
 
 	# 构装体 8026 是白板（不补零件、不进池），由 _open_combo 强制注入当底座。
 
@@ -74082,7 +74084,7 @@ func _init() -> void:
 
 	check(r582_mech.size() == 10 and r582_all.size() == 40,
 
-			"R589 扩池：机械之心候选 10 张 / 全角色 40 张（实际 %d / %d）"
+			"R589/R948/R949 扩池：机械之心候选 10 张 / 全角色 40 张（实际 %d / %d）"
 
 			% [r582_mech.size(), r582_all.size()])
 
@@ -74342,11 +74344,12 @@ func _init() -> void:
 
 	var r584_all: Array = r584_e0._combo_candidate_cards()
 
-	# R589 扩池后：机械之心 9 张（忒修斯奇械 9222）/ 全角色 36 张。R775 起 10 / 40（堡垒 + 影子猫 + 幽灵 + 鸭妈妈）。
+	# R589 扩池后：机械之心 9 张（忒修斯奇械 9222）/ 全角色 36 张。R775 起 10 / 40（堡垒 + 影子猫 + 幽灵 + 鸭妈妈）；
+	# R948 堡垒出池 → 9 / 39；R949 涂装机器人 8080 补位 → 10 / 40。
 
 	check(r584_mech.size() == 10 and r584_all.size() == 40,
 
-			"R589 扩池：机械之心 10 张 / 全角色 40 张（实际 %d / %d）"
+			"R589/R948/R949 扩池：机械之心 10 张 / 全角色 40 张（实际 %d / %d）"
 
 			% [r584_mech.size(), r584_all.size()])
 
@@ -78264,7 +78267,7 @@ func _test_r777() -> void:
 		if r777_e.state.hand_cost_delta.has(c4):
 			r777_got.append(c4)
 	check(r777_got.size() == 3,
-			"R777 打出：3 张都记了手卡内减费（实得 %d）" % r777_got.size())
+			"R777 打出：3 张都记了手卡内减费（实得 %d / 当前职业 %s）" % [r777_got.size(), RunState.player_class])
 	var r777_cost_bad: Array = []
 	var r777_got_cls := {}
 	for c5: CardData in r777_got:

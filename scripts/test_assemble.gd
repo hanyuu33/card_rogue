@@ -87,6 +87,7 @@ func _init() -> void:
 	_test_r714_defer_note()
 	_test_r775_materials()
 	_test_r948_materials()
+	_test_r949_materials()
 	print("Combination tests failures: ", failures)
 	quit(failures)
 
@@ -115,11 +116,6 @@ func _fx_in_text(fx: Dictionary, text: String) -> bool:
 		"buff_per_energy":
 			return text.contains("剩余费用每有 1 点") \
 					and text.contains("%d 点生命" % int(fx.get("hp", 0)))
-		# R948：聚能机兵 8073「入场时，本次对战中你每使用过一张「聚能炮击」，本卡力量 +1」。
-		# 三个特征串缺一不可：计数口径 / 点名的卡 / 加的数值。
-		"buff_per_cannon":
-			return text.contains("每使用过一张") and text.contains("「聚能炮击」") \
-					and text.contains("力量 +%d" % n)
 		"damage_per_energy":
 			return text.contains("剩余费用") and text.contains("对所有敌人造成")
 		"draw_random_skill":
@@ -168,6 +164,10 @@ func _fx_in_text(fx: Dictionary, text: String) -> bool:
 			return text.contains("3 张其他卡") and text.contains("抽 %d 张牌" % n)
 		"self_destruct":
 			return text.contains("这张卡破坏")
+		# R949：涂装机器人 8080 下半句 —— 出处必须同时写「其他一个友方单位」和「随机机械之心单位」，
+		#   光有「变成」不算（那是别家卡的措辞）。
+		"paint_ally_random_mech":
+			return text.contains("其他一个友方单位") and text.contains("随机机械之心单位")
 	return true
 
 
@@ -1813,71 +1813,98 @@ func _test_r775_materials() -> void:
 
 
 func _test_r948_materials() -> void:
-	## R948（用户口径「堡垒移除出组合池」）：堡垒 8034 出池、聚能机兵 8073 入池。
-	##   出池 = 删掉 cards.json 里的 upper_effect / lower_effect（**不写死 id**，与 R775 同一原则）；
-	##   入池 = 机械之心在 upgraded 家族之外补一张 `enter` 素材，下半带着聚能体系的计数成长。
+	## R948（用户口径「堡垒移除出组合池」）：堡垒 8034 靠「没有零件」自然出池。
+	##   出池 = 删掉 cards.json 里的 upper_effect / lower_effect（**不写死 id**，与 R775 同一原则）。
+	##   ⚠️ 补位在 R949 落地（涂装机器人 8080，见 `_test_r949_materials`）——
+	##      本函数只锁「谁出去了」，正向断言在 R949 那份里。
 	var repo := CardRepo.load_json()
 	var eng := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
 	eng.ai_enabled = false
 	var ids: Array = []
 	for c: CardData in eng._combo_candidate_cards("机械之心"):
 		ids.append(c.id)
-	# ① 堡垒：两个零件字段都没了 → 自然不在候选池
 	var fort: CardData = repo.get_card(8034)
 	check(fort != null and fort.upper_effect.is_empty() and fort.lower_effect.is_empty(),
-			"R948：堡垒 8034 已无 upper/lower")
+			"R948：堡垒 8034 已无 upper/lower（移出组合池）")
 	check(not ids.has(8034), "R948：机械之心候选池不含堡垒（实际 %s）" % str(ids))
-	# ② 聚能机兵：enter 空钩子 + buff_per_cannon(1)，且已进池
-	var mech: CardData = repo.get_card(8073)
-	var ml: Array = (mech.lower_effect.get("effects", []) as Array) if mech != null else []
-	check(mech != null and str(mech.upper_effect.get("trigger", "")) == "enter"
-			and (mech.upper_effect.get("effects", []) as Array).is_empty()
-			and ml.size() == 1
-			and str((ml[0] as Dictionary).get("type", "")) == "buff_per_cannon"
-			and int((ml[0] as Dictionary).get("value", 0)) == 1,
-			"R948：聚能机兵切分 = enter + buff_per_cannon(1)")
-	check(ids.has(8073), "R948：聚能机兵 8073 已进机械之心候选池")
-	check(mech != null and Rules.valid_pool([mech.upper_effect], [mech.lower_effect]),
-			"R948：聚能机兵上下半合法")
-	check(CardData.ASSEMBLE_EFFECT_TYPES.has("buff_per_cannon"),
-			"R948：动作 buff_per_cannon 已登记白名单")
-	# ③ 卡面文案：下半不带扳机（扳机在上半），只说「每使用过一张」
-	var want_txt := "本次对战中每使用过一张「聚能炮击」，这张卡获得 +1 力量"
-	check(Rules.effect_text({"type": "buff_per_cannon", "value": 1}) == want_txt,
-			"R948：buff_per_cannon 文案（实际「%s」）"
-			% Rules.effect_text({"type": "buff_per_cannon", "value": 1}))
-	# ④ 产物行为：enter 结算 → 按本局炮击数加力；不加生命、不叠改造层数
+	check(ids.size() >= 3, "R948：堡垒出池后机械之心候选仍有 ≥3 张（实际 %d）" % ids.size())
+
+
+func _test_r949_materials() -> void:
+	## R949（店长口径「涂装机器人吧。上半入场时，下半选场上其他一个友方单位，
+	##   将其变成随机机械之心单位。」）：8080 顶替堡垒空出来的组合位。
+	##   落地方式与别的素材一致：上半 `enter` 空钩子，下半一条无值动作
+	##   `paint_ally_random_mech`；结算口与母卡共用 `_paint_bot_enter`，不另写一套。
+	var repo := CardRepo.load_json()
+	var bot: CardData = repo.get_card(8080)
+	var up_ok := bot != null and str(bot.upper_effect.get("trigger", "")) == "enter" \
+			and (bot.upper_effect.get("effects", []) as Array).is_empty()
+	var lo_q: Array = (bot.lower_effect.get("effects", []) as Array) if bot != null else []
+	var lo_ok := lo_q.size() == 1 \
+			and str((lo_q[0] as Dictionary).get("type", "")) == "paint_ally_random_mech"
+	check(up_ok and lo_ok, "R949：涂装机器人切分 = enter 空钩子 + paint_ally_random_mech")
+	check(CardData.ASSEMBLE_EFFECT_TYPES.has("paint_ally_random_mech"),
+			"R949：paint_ally_random_mech 已登记白名单")
+	check(Rules.effect_text({"type": "paint_ally_random_mech"})
+			== "选场上其他一个友方单位：将其变成随机机械之心单位",
+			"R949：下半文案逐字（不带扳机半句）")
+	check(bot != null and bot.effect_text.find("随机机械之心单位") >= 0,
+			"R949：母卡文案保真（保真锁有对应分支）")
+	# 进候选池（8080 是盟友，两零件齐全 → 结构上就该在池里）
+	var eng := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	eng.ai_enabled = false
+	var ids: Array = []
+	for c: CardData in eng._combo_candidate_cards("机械之心"):
+		ids.append(c.id)
+	check(ids.has(8080), "R949：涂装机器人已进机械之心候选池（实际 %s）" % str(ids))
+	# 产物入场 → 挂待办 → 选一个**其他**友方 → 变成机械之心单位
 	var base := CardData.new()
 	base.card_name = "测试底座"
 	base.kind = "盟友"
 	base.health = 10
 	base.power = 2
 	base.cost = 0
-	var built := Rules.build(base, mech.upper_effect, mech.lower_effect)
+	var built := Rules.build(base, bot.upper_effect, bot.lower_effect)
 	check(built != null and built.assemble.trigger == "enter",
-			"R948：聚能机兵组合产物 enter 扳机")
-	var e1 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
-	e1.ai_enabled = false
-	e1.state.self_cannon_plays = 3
-	var q1 := e1.state.place(CardData.from_dict(built.to_dict()), Vector2i(4, 0), "self")
-	e1._assemble_execute(q1, Vector2i(4, 0), "enter")
-	check(q1.upgrade_atk == 3 and q1.effective_power() == 5,
-			"R948：3 张炮击 → 力量 +3（→5 攻，实际 %d）" % q1.effective_power())
-	check(q1.upgrade_hp == 0 and q1.upgrade_stacks == 0,
-			"R948：不加生命、不叠改造层数（否则侦察塔 / 堡垒白吃一层）")
-	# ⑤ 0 张炮击：什么都不发生（不出现负加成，也不白记一次改造）
+			"R949：8080 可作零件拼装（产物扳机 = enter）")
+	var e := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e.ai_enabled = false
+	var ally := CardData.new()
+	ally.card_name = "测试友方"
+	ally.kind = "盟友"
+	ally.health = 5
+	ally.power = 1
+	e.state.place(ally, Vector2i(3, 0), GameEngine.SIDE_SELF)
+	var prod := e.state.place(CardData.from_dict(built.to_dict()), Vector2i(4, 0), GameEngine.SIDE_SELF)
+	e._assemble_execute(prod, Vector2i(4, 0), "enter")
+	check(e.paint_pending, "R949：产物入场挂起「选一个友方单位」的待办")
+	check(not e.paint_options().has(Vector2i(4, 0)),
+			"R949：候选排除产物自己（卡面写「其他一个」）")
+	check(e.paint_pick(Vector2i(3, 0)), "R949：选一个其他友方单位 → 结算成功")
+	check(not e.paint_pending, "R949：结算后待办就地收掉")
+	var morphed: Placement = e.state.unit_at(Vector2i(3, 0))
+	check(morphed != null and morphed.card.card_class == PlayerClass.MECH
+			and (morphed.card.kind == "盟友" or morphed.card.is_fort()),
+			"R949：目标已变成机械之心单位（%s）"
+					% (morphed.card.card_name if morphed != null else "空"))
+	check(e.state.unit_at(Vector2i(4, 0)) == prod, "R949：产物本身不受影响（仍在原位）")
+	# 场上没有其他友方 → 落空、不挂待办（否则玩家被卡在一个没得点的状态）
 	var e2 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
 	e2.ai_enabled = false
-	e2.state.self_cannon_plays = 0
-	var q2 := e2.state.place(CardData.from_dict(built.to_dict()), Vector2i(4, 0), "self")
-	e2._assemble_execute(q2, Vector2i(4, 0), "enter")
-	check(q2.upgrade_atk == 0 and q2.effective_power() == 2,
-			"R948：没打过炮击 → 力量不变（实际 %d 攻）" % q2.effective_power())
-	# ⑥ 敌方侧没有聚能计数 → 直接跳过，不给对面白送力量
+	var prod2 := e2.state.place(CardData.from_dict(built.to_dict()), Vector2i(4, 0), GameEngine.SIDE_SELF)
+	e2._assemble_execute(prod2, Vector2i(4, 0), "enter")
+	check(not e2.paint_pending and e2.paint_options().is_empty(),
+			"R949：场上没有其他友方单位 → 效果落空、不挂待办")
+	# 母卡本体入场仍走特判一次（不是「本体特判 + 组合结算」各一次）
 	var e3 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
 	e3.ai_enabled = false
-	e3.state.self_cannon_plays = 5
-	var q3 := e3.state.place(CardData.from_dict(built.to_dict()), Vector2i(4, 0), "foe")
-	e3._assemble_execute(q3, Vector2i(4, 0), "enter")
-	check(q3.upgrade_atk == 0 and q3.effective_power() == 2,
-			"R948：敌方产物不读我方聚能计数")
+	var ally3 := CardData.new()
+	ally3.card_name = "测试友方"
+	ally3.kind = "盟友"
+	ally3.health = 5
+	ally3.power = 1
+	e3.state.place(ally3, Vector2i(3, 0), GameEngine.SIDE_SELF)
+	e3.state.place(CardData.from_dict(repo.get_card(8080).to_dict()), Vector2i(4, 0), GameEngine.SIDE_SELF)
+	e3._paint_bot_enter(e3.state.unit_at(Vector2i(4, 0)))
+	check(e3.paint_pending and e3.paint_options().size() == 1 and e3.paint_options()[0] == Vector2i(3, 0),
+			"R949：母卡本体入场只有一个待办（候选只有那一个其他友方）")

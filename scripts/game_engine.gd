@@ -316,6 +316,9 @@ var surprise_remaining:= 0
 ## 与上面几个选**手牌 / 卡组**的 pending 不同，这个选的是**棋盘格** → UI 走格子高亮 + 点击。
 var paint_pending:= false
 var paint_src:= Vector2i(-1, -1)   # 机器人自己那格（候选要排除它 = 卡面的「其他」）
+# R949：播报用名字 —— 母卡本体入场 = 「涂装机器人」，组合产物触发 = 「涂装」
+#   （产物本体不是 8080，横幅上写「涂装机器人」会让玩家以为是那张卡又来了）。
+var paint_label:= "涂装机器人"
 var _aether_left:= 0
 var _aether_used:= false
 var _stoneskin_left:= 0
@@ -6727,7 +6730,10 @@ func _play_from_hand_body(hand_index: int, cell: Vector2i) -> Placement:
 		var lf_drawn := _draw_many(LIVING_FENCE_DRAW)
 		_log("活体栅栏：入场抽 %d 张卡" % lf_drawn)
 		action.emit("living_fence", {"drawn": lf_drawn})
-	if card.id == PAINT_BOT_ID:
+	# R949：涂装机器人已入组合池（upper enter 空钩子 + lower paint_ally_random_mech）。
+	#   本体特判加 `assemble.is_empty()` 守卫 —— 与 R585 集束炮台同例：产物（哪怕底座就是 8080）
+	#   的入场段由 `_assemble_execute` 结算，不在这里再挂一次 pending（否则一次入场两个待办）。
+	if card.id == PAINT_BOT_ID and card.assemble.is_empty():
 		_paint_bot_enter(p)         # R404 涂装机器人：选场上其他一个友方单位 → 随机机械之心单位
 	_refresh_mnemosyne()            # R271：刚落地 / 刚被换上场的那只可能是谟涅摩叙涅
 	# R462：刚落地的这张牌可能**改变别人**的行动额度（赫利俄斯 9130 → 量产型俄倪厄双动、
@@ -7310,18 +7316,21 @@ func _paint_bot_enter(p: Placement) -> void :
 	## 场上没有别的己方单位 → 直接落空：**不挂 pending**，否则玩家会卡在一个没得点的状态里
 	## （与 `_start_cannonize()` 手牌为空时同样处理）。
 	paint_src = _cell_of(p)
+	paint_label = "涂装机器人" if (p.card != null and p.card.id == PAINT_BOT_ID
+			and p.card.assemble.is_empty()) else "涂装"
 	# ⚠️ 先挂 pending 再问候选：`paint_options()` 开头有 `if not paint_pending: return []`
 	# 的守卫（它是给界面每帧调用的只读口），顺序反了会永远拿到空数组 → 效果恒落空。
 	paint_pending = true
 	if paint_src == Vector2i(-1, -1) or paint_options().is_empty():
 		paint_pending = false
 		paint_src = Vector2i(-1, -1)
-		_log("涂装机器人入场：场上没有其他友方单位 → 效果落空")
+		_log("%s：场上没有其他友方单位 → 效果落空" % paint_label)
 		action.emit("paint_bot", {"cell": _cell_of(p), "card": p.card,
-				"old": null, "new": null, "pending": false})
+				"old": null, "new": null, "pending": false, "label": paint_label})
 		return
-	_log("涂装机器人入场：待选一个友方单位变成随机机械之心单位")
-	action.emit("paint_bot", {"cell": paint_src, "card": p.card, "pending": true})
+	_log("%s：待选一个友方单位变成随机机械之心单位" % paint_label)
+	action.emit("paint_bot", {"cell": paint_src, "card": p.card, "pending": true,
+			"label": paint_label})
 
 
 func paint_options() -> Array[Vector2i] :
@@ -7401,9 +7410,9 @@ func _paint_morph(cell: Vector2i) -> bool :
 	var np := state.place(copy, cell, SIDE_SELF, true)
 	_relic_on_enter_buffs(np)
 	_refresh_mnemosyne()          # 变出来的可能是谟涅摩叙涅（光环要立刻生效）
-	_log("涂装机器人：%s → 随机机械之心「%s」" % [old_card.card_name, copy.card_name])
+	_log("%s：%s → 随机机械之心「%s」" % [paint_label, old_card.card_name, copy.card_name])
 	action.emit("paint_bot", {"cell": cell, "old": old_card, "new": copy,
-			"old_name": old_card.card_name, "pending": false})
+			"old_name": old_card.card_name, "pending": false, "label": paint_label})
 	return true
 
 
@@ -10259,7 +10268,7 @@ func _use_spell_body(hand_index: int, target = null, free_cast := false) -> Stri
 	if surprise_pending:
 		return "惊喜运单：请先从卡组选一张卡"
 	if paint_pending:
-		return "涂装机器人：请先在场上选一个友方单位"
+		return "涂装：请先在场上选一个友方单位"
 	if recruit_pending:
 		return "招募：请先从这三个其他职业的盟友里选一张"
 
@@ -23355,6 +23364,14 @@ func _assemble_apply_fx(p: Placement, cell: Vector2i, fx: Variant) -> void:
 			_log("组合：接通吸收 %d 张 → 力量 +%d、生命 +%d" % [
 					int(al_got.get("absorbed", 0)), int(al_got.get("atk", 0)),
 					int(al_got.get("hp", 0))])
+		"paint_ally_random_mech":
+			# R949：涂装机器人 8080 的下半零件 —— 与母卡共用唯一口 `_paint_bot_enter`：
+			#   挂 pending 让玩家选一个**其他**己方单位（自己那格排除），选完 `paint_pick`
+			#   → `_paint_morph` 原地变成随机机械之心单位。不另写一套选择 / 变身逻辑
+			#   （另写必然跟母卡漂移：池子口径、是否跑入场效果、道具加成都会各走一边）。
+			# ⚠️ 产物不在场上（例如死亡时触发）→ `_cell_of` 返回 (-1,-1)，`_paint_bot_enter`
+			#   自己会判空落空，不挂 pending。
+			_paint_bot_enter(p)
 		"summon":
 			_summon_token(int(fx.get("value", 0)), cell, p.owner, int(fx.get("count", 1)))
 		"upgrade":
@@ -23433,24 +23450,6 @@ func _assemble_apply_fx(p: Placement, cell: Vector2i, fx: Variant) -> void:
 			# R570：地狱猫 8019 / 鲜血堡垒 8020「剩余费用每有 1 点 → +A 力 +H 血」
 			# （共用 `_buff_by_surplus_energy`；组合没有 end_turn 那层上下文，自己读费用）。
 			_buff_by_surplus_energy(p, int(fx.get("atk", 0)), int(fx.get("hp", 0)), "组合")
-		"buff_per_cannon":
-			# R948：聚能机兵 8073 下半零件 —— 本次对战中我方每使用过一张「聚能炮击」9145
-			# → 这张卡获得 +N 力量。计数与母卡 `_cannon_mech_enter` 共用同一个
-			# `state.self_cannon_plays`（记账口只有一处，回合不清零、跨场保留）。
-			# ⚠️ 加攻只记 `upgrade_atk`（进 `effective_power`，离场由 `_card_leaving_field` 退回），
-			#    不碰 `upgrade_stacks` —— 这是入场成长，不是「改造」，否则白送一层层数给侦察塔 / 堡垒。
-			if p.owner != SIDE_SELF:
-				_log("组合：敌方没有聚能炮击计数，力量不变")
-				return
-			var bc_n := state.self_cannon_plays
-			var bc_gain := bc_n * value
-			if bc_gain <= 0:
-				_log("组合：本次对战还没用过「聚能炮击」→ 力量不变")
-				return
-			p.card = _renew_field_card(p)
-			p.upgrade_atk += bc_gain
-			_log("组合：聚能炮击 %d 张 × %d → 力量 +%d（→%d 攻）"
-					% [bc_n, value, bc_gain, p.effective_power()])
 		"damage_per_energy":
 			# R845：夜蚀 8062 从「回血」改成「群体伤害」后，组合素材同步换成这一条 ——
 			# 「X = 剩余费用 → 对所有敌人造成 X 点伤害」（与母卡共用 `_night_erosion_strike`）。

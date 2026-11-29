@@ -3904,9 +3904,7 @@
       "effect_text": "入场时，本次对战中你每使用过一张「聚能炮击」，本卡力量 +1。",
       "target_mode": "none",
       "color": "火",
-      "image": "",
-      "upper_effect": {"trigger": "enter", "effects": []},
-      "lower_effect": {"effects": [{"type": "buff_per_cannon", "value": 1}]}
+      "image": ""
     },
     {
       "id": 8074,
@@ -5519,7 +5517,9 @@
       "effect_text": "入场时，选场上其他一个友方单位：将其变成随机机械之心单位。",
       "target_mode": "none",
       "color": "圣光",
-      "image": ""
+      "image": "",
+      "upper_effect": {"trigger": "enter", "effects": []},
+      "lower_effect": {"effects": [{"type": "paint_ally_random_mech"}]}
     },
     {
       "id": 9188,

@@ -9929,7 +9929,7 @@ func _on_end_turn() -> void:
 		_say("预判：请先完成选择")
 		return
 	if engine.paint_pending:
-		_say("涂装机器人：请先点一个己方单位，或右键放弃")
+		_say("涂装：请先点一个己方单位，或右键放弃")
 		return
 	# R395（用户报「提示选择进行中，最上方旧的按钮却好像能点」）：场景级的几个手牌目标
 	# 选卡（填充 / 系统升级 / 回收 / 英雄代价）以前**不在**这条守卫里 —— 选卡页是全屏的，
@@ -12880,13 +12880,15 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 			# 变化视觉复用 `_transform_fx` 的「变幻」，只是落点从手牌位换成棋盘格。
 			var pb_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
 			var pb_new = data.get("new", null)
+			# R949：组合产物触发时 `label` 是「涂装」（产物本体不是 8080）。
+			var pb_label := str(data.get("label", "涂装机器人"))
 			if pb_new == null:
 				if bool(data.get("pending", false)):
-					status_text = "涂装机器人：选一个友方单位，把它变成随机机械之心单位"
+					status_text = "%s：选一个友方单位，把它变成随机机械之心单位" % pb_label
 				else:
-					status_text = "涂装机器人：场上没有其他友方单位，效果落空"
+					status_text = "%s：场上没有其他友方单位，效果落空" % pb_label
 			else:
-				status_text = "涂装机器人：%s → %s" % [str(data.get("old_name", "")),
+				status_text = "%s：%s → %s" % [pb_label, str(data.get("old_name", "")),
 						(pb_new as CardData).card_name]
 				if pb_cell.x >= 0:
 					_transform_fx.append({"zone": "cell", "cell": pb_cell, "start": n, "dur": 520})
