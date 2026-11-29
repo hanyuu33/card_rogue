@@ -172,3 +172,22 @@ tools/ai_play/.runs.jsonl
 /.ai_bridge.pid
 /_cur_full.patch
 /_bk_*.patch
+
+# R949（店长第 N 次提）：「没进游戏的图片资源」一律不入库。
+#   以前每轮提交都顺手把它们推进去 —— 这次实测后果：未推送的 104 个提交打出来的 pack
+#   超过 GitHub 的 2GiB 上限，`remote: fatal: pack exceeds maximum allowed size` 直接推不动。
+#   判据**不看目录名**，看「代码里有没有 `res://` 路径能走到」：
+#     `res://output` / `release/trailer` / `_legacy3d` / `_backup_*` 在 scripts/ 下 0 命中，
+#     只有 tools/ 里的出图 / 出片脚本按相对路径在用 —— 那是本地工作目录，不是游戏资源。
+#   已误入库的那批用 `git rm -r --cached` 移出索引（175 个 / 121.7MB，文件留在磁盘，流程照旧）。
+#   /release/trailer/ 的规则在上面「宣传片」那一段，别重复写。
+#   ⚠️ 别顺手把 `assets/pics/_pending/` 一起挡掉 —— 名字叫「待确认」，但 `card_face.gd` 的
+#      `PENDING_DIR` 会**回退读取**它（卡面左上角带黄三角），属于游戏内生效的资源。
+#   ⚠️ `assets/audio/_audition/` 的脚本 / 文档 / 已选 mp3 是**有意入库**的，只挡 raw 与 loop。
+/output/
+/assets/pics/_legacy3d/
+/assets/pics/_backup_*/
+/release/store/capsule_drafts/
+/release/store/header_capsule/_try/
+# 根目录调试截图（`shot_*.png` 上面已有规则，这里补 `_preview` 那批同族）
+/r*_preview*.png
