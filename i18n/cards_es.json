@@ -407,7 +407,7 @@
   },
   "9013": {
    "name": "Poder del Pato",
-   "effect_text": "Al comienzo de cada turno, todas las unidades aliadas obtienen +1 de Poder (hasta +4 por unidad)."
+   "effect_text": "Al iniciar el combate, todas las unidades aliadas obtienen +1 de Poder; después, al comienzo de cada 2 turnos, todas las unidades aliadas obtienen +1 de Poder (hasta +4 por unidad)."
   },
   "9014": {
    "name": "Dragón de Huesos Huecos Ancestral",
@@ -548,7 +548,7 @@
   },
   "9049": {
    "name": "Ascenso de Engranajes",
-   "effect_text": "Al comienzo de cada turno, todas las unidades aliadas obtienen +2 de Poder (permanente)."
+   "effect_text": "Al iniciar el combate, todas las unidades aliadas obtienen +1 de Poder; después, al comienzo de cada 2 turnos, todas las unidades aliadas obtienen +2 de Poder (permanente)."
   },
   "9050": {
    "name": "Ira de la Ballena",
@@ -1088,7 +1088,7 @@
   },
   "9202": {
    "name": "Barrera Electromagnética",
-   "effect_text": "Segunda fase. Las unidades que atacan a El Revelador reciben 5 de daño; cada vez que El Revelador recibe daño de Habilidad, añade una «Parálisis» (Maldición de Coste 0 - no puede jugarse - se destierra si sigue en la mano al final del turno) a tu pila de descarte. El Revelador: Atropellar, daño de Habilidad recibido reducido a la mitad, velocidad de movimiento -1, puede actuar dos veces por turno e inmune al movimiento forzado. Cuando su Vida restante baja a 1/3, entra en la tercera fase: retrocede al centro de la última fila y cambia esta carta."
+   "effect_text": "Segunda fase. Las unidades que atacan a El Revelador reciben 2 de daño; cada vez que El Revelador recibe daño de Habilidad, añade una «Parálisis» (Maldición de Coste 0 - no puede jugarse - se destierra si sigue en la mano al final del turno) a tu pila de descarte. El Revelador: Atropellar, daño de Habilidad recibido reducido a la mitad, velocidad de movimiento -1, puede actuar dos veces por turno e inmune al movimiento forzado. Cuando su Vida restante baja a 1/3, entra en la tercera fase: retrocede al centro de la última fila y cambia esta carta."
   },
   "9203": {
    "name": "Llamada de Emergencia",
@@ -1240,7 +1240,7 @@
   },
   "9241": {
    "name": "Cañón Láser",
-   "effect_text": "No puede realizar ataques normales. Duerme durante 2 turnos y empieza con 10 de Armadura (nunca se restablece; mientras la Armadura aguante, recibir daño no reduce dormir). Cada turno elige dos columnas al azar y las anuncia; cuando actúa, inflige daño igual a su Poder a la primera unidad enemiga de cada una de esas dos columnas; si no hay ningún objetivo en esa columna, golpea directamente los HP del oponente. +1 de Poder cada turno."
+   "effect_text": "No puede realizar ataques normales. Duerme durante 2 turnos y empieza con 10 de Armadura (nunca se restablece; mientras la Armadura aguante, recibir daño no reduce dormir). Cada turno elige dos columnas al azar y las anuncia; cuando actúa, inflige daño igual a su Poder a la primera unidad enemiga de cada una de esas dos columnas; si no hay ningún objetivo en esa columna, golpea directamente los HP del oponente. +1 de Poder cada 2 turnos."
   },
   "9242": {
    "name": "Sombra de Pronoia",

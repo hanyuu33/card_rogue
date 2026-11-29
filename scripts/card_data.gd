@@ -197,6 +197,10 @@ var effect_text: String = ""
 ## hand_any=选手牌里**任意一张**卡（R198「回收」8064 —— 目标被换成素体，种类不限）。
 var target_mode: String = "none"
 var value: int = 0
+## R952：成长光环的触发周期（回合）。1 = 每回合（缺省）；2 = 每 2 回合一次。
+##   目前只有「鸭子之力 9013 / 齿轮升腾 9049」用 —— 这两张开局还会额外 +1 力量
+##   （补偿见 `GameEngine.enable_enemy_effects`）。
+var growth_period: int = 1
 ## R862：卡面正文里**首个伤害数字**的显示替换（当前只有初始卡削弱用）。
 ##   `{}` = 不替换；`{"from": 5, "to": 4}` = 正文里的 5 画成 4。
 ## ⚠️ **只改显示**，绝不改 `effect_text`：i18n 译文按中文原串整句硬编码，
@@ -455,6 +459,8 @@ static func from_dict(d: Dictionary) -> CardData:
 	c.effect_text = str(d.get("effect_text", ""))
 	c.target_mode = str(d.get("target_mode", "none"))
 	c.value = int(d.get("value", 0))
+	# R952：成长周期必须随序列化走（复制 / 离场还原 / 联机共用这一条通道）。
+	c.growth_period = maxi(1, int(d.get("growth_period", 1)))
 	# R862：正文数字替换（深拷贝 —— 别让副本与源卡共用同一个 Dictionary）。
 	var bn: Variant = d.get("body_number_swap", {})
 	c.body_number_swap = (bn as Dictionary).duplicate() if bn is Dictionary else {}
@@ -578,7 +584,7 @@ func to_dict() -> Dictionary:
 		"attack_range": attack_range, "move_speed": move_speed,
 		"color": color, "traits": traits,
 		"effect_text": effect_text, "target_mode": target_mode,
-		"rarity": rarity, "value": value, "actions": actions,
+		"rarity": rarity, "value": value, "actions": actions, "growth_period": growth_period,
 		"group": group, "class": card_class, "x_cost": x_cost,
 		# ⚠️ `is_ephemeral` **故意不进** —— 衍生物序列化出去应当退化成普通卡。
 		"trigger": trigger,

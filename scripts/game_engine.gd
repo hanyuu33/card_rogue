@@ -586,7 +586,7 @@ const REVELATOR_RANGE_UP:= 2          # R371 阶段 3：攻击距离 +2（卡面
 const NAVAL_GUN_TRAIT:= "舰炮"
 const NAVAL_GUN_DMG:= 5               # 卡面 value 同值；取效果区**最大**一张，不叠加
 const EM_SHIELD_TRAIT:= "电磁屏障"
-const EM_SHIELD_REFLECT:= 5           # 阶段 2：攻击启示者的单位受到 5 伤
+const EM_SHIELD_REFLECT:= 2           # R952：阶段 2 攻击启示者的单位受到 2 伤（原 5）
 const EMERGENCY_CALL_TRAIT:= "紧急呼叫"
 const EMERGENCY_CALL_ATK:= 10         # 阶段 3：召唤出的量产型力量 +10（只属于那一只）
 ## 阶段 3「量产型」召唤池：名字带「量产型」的敌方单位
@@ -3333,6 +3333,24 @@ func enable_enemy_effects(cards: Array[CardData]) -> void :
 	_log("对方开局启用效果卡：%s（持续生效中）" % "、".join(names))
 
 
+	# R952：带成长周期的效果卡（鸭子之力 / 齿轮升腾）**开战额外 +1 力量** ——
+	#   成长频率减半后的补偿；之后每 `growth_period` 回合再 +value（见 `_apply_growth`）。
+	var has_slow_growth:= false
+	for c: CardData in state.enemy_effects:
+		if c.growth_period > 1:
+			has_slow_growth = true
+			break
+	if has_slow_growth:
+		var seeded:= 0
+		for cell: Vector2i in state.board:
+			var p: Placement = state.board[cell]
+			if p.owner == SIDE_OPPONENT:
+				p.atk_buff += 1
+				seeded += 1
+		if seeded > 0:
+			_log("成长加速：开战 %d 个敌方单位力量 +1" % seeded)
+
+
 	state.apply_extra_actions(SIDE_OPPONENT)
 	# R111 暗影召唤：「战斗开始时」那一半的召唤（另一半点在敌方回合开始里）。
 	_assassin_summon(SIDE_OPPONENT, true)
@@ -3368,11 +3386,19 @@ func _apply_growth(side: String) -> void :
 
 	var zone: Array[CardData] = state.effects if side == SIDE_SELF else state.enemy_effects
 	var inc:= 0
+	var period:= 1
 	for c: CardData in zone:
 		if c.traits.has("成长"):
 			inc = maxi(inc, c.value)
+			period = maxi(period, c.growth_period)
 	if inc <= 0:
 		return
+	# R952：周期成长（鸭子之力 9013）—— 只在第 2 / 4 / 6 … 回合触发；
+	#   第 1 回合的补偿由 `enable_enemy_effects` 的开场 +1 给，这里不重复。
+	if period > 1:
+		var tick:= turn_number if side == SIDE_SELF else opp_turns
+		if tick <= 0 or tick % period != 0:
+			return
 	var boosted:= 0
 	for cell: Vector2i in state.board:
 		var p: Placement = state.board[cell]
@@ -3390,12 +3416,19 @@ func _apply_mech_growth(side: String) -> void :
 	var zone: Array[CardData] = state.effects if side == SIDE_SELF else state.enemy_effects
 	var inc:= 0
 	var src:= "机械成长"
+	var period:= 1
 	for c: CardData in zone:
 		if c.traits.has(MECH_GROW_TRAIT) and c.value > inc:
 			inc = c.value
 			src = c.card_name
+			period = maxi(1, c.growth_period)
 	if inc <= 0:
 		return
+	# R952：齿轮升腾 9049 改成每 2 回合一次（开场 +1 见 `enable_enemy_effects`）。
+	if period > 1:
+		var tick:= turn_number if side == SIDE_SELF else opp_turns
+		if tick <= 0 or tick % period != 0:
+			return
 	var boosted:= 0
 	for cell: Vector2i in state.board:
 		var p: Placement = state.board[cell]

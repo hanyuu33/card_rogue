@@ -281,17 +281,29 @@ static func with_unit_override(card: CardData, e: Array) -> CardData:
 	##    引用它 —— 就地 `attack_range += 1` 会把加强烙进卡库（图鉴 / 另外两关跟着变，
 	##    而且当局结束也不会还原）。与 R325 `RunState.scaled_enemy_card` 同一条纪律。
 	var bonus := unit_range_bonus(e)
-	if card == null or bonus == 0:
+	# R952 曾加过 `"power"` / `"health"` **绝对覆盖**（让同一张卡跨关不同数值）；
+	#   **R952b 已撤销全部用法** —— 店长口径：数值一律以「单位」为准（改 cards.json），
+	#   关卡层只保留 `range_bonus`（程是站位属性，按关调整才是本意）。
+	#   这个口留着但**不要再用**：一旦某关单独改力/生，同一只怪就会在两个关里数值不同。
+	var ov: Dictionary = {}
+	if e.size() > 7 and e[7] is Dictionary:
+		ov = e[7]
+	var has_ph: bool = ov.has("power") or ov.has("health")
+	if card == null or (bonus == 0 and not has_ph):
 		return card
 	var c := CardData.from_dict(card.to_dict())
 	c.attack_range += bonus
+	if ov.has("power"):
+		c.power = int(ov["power"])
+	if ov.has("health"):
+		c.health = int(ov["health"])
 	return c
 
 
 static func _encounter() -> Dictionary:
 	## 普通敌人-简单：中排左右各一只鸭子骑士（3/30，速 2，击杀成长），AI 推进。
 	## enemy_units: [id, 名称, 力, 生, 程, 速, 格子]（第 8 项可选 = 本关专属加成，
-	##   现在只认 `{"range_bonus": N}`；见 `unit_range_bonus()` / `with_unit_override()`）
+	##   只认 `{"range_bonus": N}`；力/生一律读卡库，不在关卡里写例外；见 `unit_range_bonus()` / `with_unit_override()`）
 	return {
 		"name": "鸭子骑士来袭",
 		"key": "duck_knight",
@@ -313,7 +325,7 @@ static func _encounter() -> Dictionary:
 
 
 static func _wizard() -> Dictionary:
-	## 普通敌人-困难：后排中间鸭子巫师（8/50，程 2，回合开始召唤使魔），
+	## 普通敌人-困难：后排中间鸭子巫师（7/57，程 2，回合开始召唤使魔），
 	## 前排中间一只使魔鸭子，AI 推进。
 	## 敌方效果卡「使魔之力 9115」：每回合开始使魔鸭子力量 +1（永久）——
 	## 巫师本来就会源源补使魔，加上这个成长后越拖越难打。
@@ -330,7 +342,7 @@ static func _wizard() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9008, "鸭子巫师", 8, 50, 2, 1, Vector2i(1, 1)],
+			[9008, "鸭子巫师", 7, 57, 2, 1, Vector2i(1, 1)],
 			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(2, 1)],
 		],
 		"enemy_effects": [9115],
@@ -438,7 +450,7 @@ static func _dragon_nest() -> Dictionary:
 
 
 static func _mech_giant() -> Dictionary:
-	## 第二层·精英敌人-困难「机甲巨兵」：后排中央熔岩巨人（8/60 速2，**受到的技能伤害最多 3 点**，一回合行动两次），
+	## 第二层·精英敌人-困难「机甲巨兵」：后排中央熔岩巨人（7/69 速2，**受到的技能伤害最多 3 点**，一回合行动两次），
 	## 中排两翼爆裂机甲（4/30 程2，死亡对全场单位 8 伤），前排中央铁壁卫兵（嘲讽）。
 	return {
 		"name": "机甲巨兵",
@@ -454,7 +466,7 @@ static func _mech_giant() -> Dictionary:
 		"enemy_growth": LAYER2_GROWTH,
 		"starting_hand": 0,
 		"enemy_units": [
-			[1071, "熔岩巨人", 8, 60, 1, 2, Vector2i(0, 1)],
+			[1071, "熔岩巨人", 7, 69, 1, 2, Vector2i(0, 1)],
 			[1061, "爆裂机甲", 4, 30, 2, 1, Vector2i(1, 0)],
 			[1061, "爆裂机甲", 4, 30, 2, 1, Vector2i(1, 2)],
 			[1011, "铁壁卫兵", 3, 40, 1, 1, Vector2i(2, 1)],
@@ -464,7 +476,7 @@ static func _mech_giant() -> Dictionary:
 
 
 static func _boss_dragon() -> Dictionary:
-	## Boss：后排中间远古虚骨龙（12/100，程 2 速 2，回合开始吐息），
+	## Boss：后排中间远古虚骨龙（6/200，程 2 速 2，回合开始吐息），
 	## 敌方效果卡「鸭子号角」——每 3 个回合召唤一只鸭子骑士。
 	return {
 		"name": "远古虚骨龙",
@@ -479,7 +491,7 @@ static func _boss_dragon() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9014, "远古虚骨龙", 12, 100, 2, 2, Vector2i(0, 1)],
+			[9014, "远古虚骨龙", 6, 200, 2, 2, Vector2i(0, 1)],
 		],
 		"enemy_effects": [9015],
 		"tutorial": [],
@@ -618,7 +630,7 @@ static func _defector_machine() -> Dictionary:
 
 static func _boss_duck_darkside() -> Dictionary:
 	## 第一层 Boss「鸭之暗面」（R111 / R158：血量 150 → 100，并从第二层下调到第一层）：
-	## 后排中央一只鸭之暗面（9124，9/100，程1 速1），
+	## 后排中央一只鸭之暗面（9124，8/113，程1 速1），
 	## 敌方效果卡「暗影召唤 9125」——**开局**以及**每 3 个回合**召唤一只鸭子暗杀者（9123，6/30）。
 	##   * 鸭之暗面「穿行」= 移动**无视单位阻挡**（可穿过任何单位，不能停在上面）；
 	##   * 鸭之暗面「暗影领主」= **每个存活暗杀者** +3 力 +1 速（死了立刻掉）；
@@ -640,7 +652,7 @@ static func _boss_duck_darkside() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9124, "鸭之暗面", 9, 100, 1, 1, Vector2i(0, 1)],
+			[9124, "鸭之暗面", 8, 113, 1, 1, Vector2i(0, 1)],
 		],
 		"enemy_effects": [9125],
 		"tutorial": [],
@@ -896,7 +908,7 @@ static func _captain_wizard() -> Dictionary:
 		"starting_hand": 0,
 		"enemy_units": [
 			[9012, "鸭子队长", 6, 50, 1, 1, Vector2i(0, 1)],
-			[9008, "鸭子巫师", 8, 50, 2, 1, Vector2i(1, 1)],
+			[9008, "鸭子巫师", 7, 57, 2, 1, Vector2i(1, 1)],
 			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(2, 1)],
 		],
 		"enemy_effects": [9013],
@@ -1173,7 +1185,7 @@ static func _enforcer_judgement() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9223, "执法者", 10, 80, 2, 1, Vector2i(0, 1)],
+			[9223, "执法者", 9, 89, 2, 1, Vector2i(0, 1)],
 			[9131, "量产型俄倪厄", 5, 45, 1, 1, Vector2i(2, 0)],
 			[9131, "量产型俄倪厄", 5, 45, 1, 1, Vector2i(2, 2)],
 		],
@@ -1241,7 +1253,7 @@ static func _pronoia_shadow() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9242, "普罗诺亚之影", 8, 150, 1, 1, Vector2i(0, 1)],
+			[9242, "普罗诺亚之影", 7, 171, 1, 1, Vector2i(0, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1347,7 +1359,7 @@ static func _hecaton() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9136, "赫卡同克瑞斯", 8, 80, 2, 1, Vector2i(0, 1)],
+			[9136, "赫卡同克瑞斯", 7, 91, 2, 1, Vector2i(0, 1)],
 			[9137, "量产型赫利俄斯", 6, 30, 2, 0, Vector2i(2, 0), {"range_bonus": 1}],
 			[9137, "量产型赫利俄斯", 6, 30, 2, 0, Vector2i(2, 2), {"range_bonus": 1}],
 		],
@@ -1496,7 +1508,7 @@ static func _hammer_line() -> Dictionary:
 
 static func _jet_raid() -> Dictionary:
 	## 第二层·精英敌人-简单（R937「喷气突袭」；R938 补后排中央）：**后排左右各一只
-	## 喷气机甲**（9296，18/120 程1 速1）**＋ 后排中央一只重锤守卫**（9295，14/80 程1 速1）。
+	## 喷气机甲**（9296，17/127 程1 速1）**＋ 后排中央一只重锤守卫**（9295，14/80 程1 速1）。
 	## 两条机制合起来的题面是「站位与节奏」：
 	##   * **直线两格推进**：每回合能沿同一条直线走 2 格（卡面「移动 1 格后可以再向同一个
 	##     方向移动 1 格」）—— 从后排出发两拍就能压到脸上，但**不能拐弯**：
@@ -1526,8 +1538,8 @@ static func _jet_raid() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9296, "喷气机甲", 18, 120, 1, 1, Vector2i(0, 0)],
-			[9296, "喷气机甲", 18, 120, 1, 1, Vector2i(0, 2)],
+			[9296, "喷气机甲", 17, 127, 1, 1, Vector2i(0, 0)],
+			[9296, "喷气机甲", 17, 127, 1, 1, Vector2i(0, 2)],
 			[9295, "重锤守卫", 14, 80, 1, 1, Vector2i(0, 1)],
 		],
 		"tutorial": [],
@@ -1606,10 +1618,10 @@ static func _metrology_works() -> Dictionary:
 ## 与沉睡互不干扰：成长走 `_tick_enemy_growth()`（我方回合开始推进），沉睡走
 ## `_sleep_tick()`（敌方回合结束 -1）—— 睡着的两回合里力量一样在涨。
 const LASER_GROWTH := {
-	"start_turn": 1,    # 第 1 个我方回合就 +1（"每回合 +1"从开局算起）
-	"period": 1,        # 每回合
+	"start_turn": 1,    # R952：初始力量已写进卡面（5 → 6），第 1 个我方回合再 +1
+	"period": 2,        # R952：每 2 回合（原每回合）—— 成长频率减半
 	"inc": 1,           # +1 力量
-	"cap": 99,          # 不封顶（卡面写的就是「每回合力量 +1」）
+	"cap": 99,          # 不封顶（卡面「每 2 个回合力量 +1」）
 }
 
 
@@ -1627,7 +1639,7 @@ static func _laser_line() -> Dictionary:
 	## 于是「三列都站满」不再是唯一解：读提示线、把兵放到**这两列**上即可，
 	## 但没读对就是两笔 HP —— 这关的强度从「铺满」挪到了「读牌」。
 	##
-	## 数值：125×3 的血并成 **400**（一门要当三座拆，所以更厚）；每回合力量 +1
+	## 数值：125×3 的血并成 **400**（一门要当三座拆，所以更厚）；每 2 个回合力量 +1
 	## （`LASER_GROWTH`，不封顶）。前两回合它在睡，玩家有 2 轮「免费」窗口去抢血 / 铺场；
 	## 第 3 个敌方回合起每一下都比上一下重。
 	## 正解仍是拆炮（`clear_win`：清光场上单位即胜），而不是靠程 3 直击后排 HP ——
@@ -1646,7 +1658,7 @@ static func _laser_line() -> Dictionary:
 		"enemy_growth": LASER_GROWTH,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9241, "激光巨炮", 5, 400, 0, 0, Vector2i(1, 1)],
+			[9241, "激光巨炮", 6, 400, 0, 0, Vector2i(1, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1654,7 +1666,7 @@ static func _laser_line() -> Dictionary:
 
 static func _steel_fortress() -> Dictionary:
 	## 第二层·精英敌人-困难（R149）：后排左边一只量产型赫卡同克瑞斯（9133，3/35 程1 速1），
-	## 前排中间一只俄倪厄（9132，10/80 程1 速1，**自带双动**），
+	## 前排中间一只俄倪厄（9132，9/89 程1 速1，**自带双动**），
 	## 后排中央一座量产型赫利俄斯（9137，**工事** 6/30 程1 速0）。
 	##
 	## R424（用户口径「厄倪俄太弱了」）：她原先站后排右边、只有 50 血 —— 玩家可以完全
@@ -1686,7 +1698,7 @@ static func _steel_fortress() -> Dictionary:
 		"enemy_units": [
 			[9137, "量产型赫利俄斯", 6, 30, 1, 0, Vector2i(0, 1)],
 			[9133, "量产型赫卡同克瑞斯", 3, 60, 1, 1, Vector2i(0, 0)],
-			[9132, "俄倪厄", 10, 100, 1, 3, Vector2i(2, 1)],
+			[9132, "俄倪厄", 9, 111, 1, 3, Vector2i(2, 1)],
 		],
 		"tutorial": [],
 	}
