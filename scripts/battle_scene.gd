@@ -3592,7 +3592,7 @@ func _ready() -> void:
 		engine.self_relics = [6013]
 		var rel := RelicRepo.load_json().get_relic(6013)
 		_demo_tip_text = "「%s」（%s）%s\n当前复活概率 100%%。" % [rel.relic_name,
-				rel.tag_line(), rel.desc]
+				rel.tag_line(), rel.desc_display()]
 		_hover_relic_tip = _demo_tip_text
 		Input.warp_mouse(_relic_rect(0).get_center())  # 真窗口下把鼠标挪到徽章上，走真实悬停路径
 		_shot_t0 = _now()
@@ -8293,7 +8293,7 @@ func _on_hover(pos: Vector2) -> void:
 					_hover_relic_tip = "「%s」（%s）%s%s" % [
 							RunState.relic_display_name(hids[i],
 									engine.state.self_card_plays),
-							rel.tag_line(), rel.desc,
+							rel.tag_line(), rel.desc_display(),
 							("\n" + note) if note != "" else ""]
 				break
 		if not rel_hit and tip == "" and _relic_zone_rect().has_point(pos):
@@ -14321,7 +14321,9 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 		"egg_break":
 			# R856 金鸭蛋被打碎 —— 店长要的那个「重新获得金鸭蛋」特殊演出就在这里。
 			# ⚠️ 光爆落在**投手脚下**（`pitcher`），不是蛋碎的位置：玩家要看懂的是
-			#    「它又拿到蛋了、而且退回后排了」，而不是「一个蛋没了」。
+			#    「它又拿到蛋了」。
+			# R944：**退回后排不在这里演** —— 换位已改成玩家回合开始才结算
+			#    （`egg_relocate` 事件），这里若还写「并退回后排」就是骗人。
 			var eb_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
 			var eb_pit: Vector2i = data.get("pitcher", Vector2i(-1, -1))
 			var eb_egg: Vector2i = data.get("egg", Vector2i(-1, -1))
@@ -14340,9 +14342,22 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 			if eb_pit.x >= 0:
 				eb_msg += "；鸭蛋投手重新获得金鸭蛋"
 				if eb_egg.x >= 0:
-					eb_msg += "并退回后排"
+					eb_msg += "（下个我方回合开始才退回后排）"
 			_say(eb_msg)
 			queue_redraw()
+
+		"egg_relocate":
+			# R944：蛋碎后的随机换位挪到了**玩家回合开始**，这里单独播一句 ——
+			# 否则玩家只看到敌方投手在原地莫名挪了一列。
+			var er_pit: Vector2i = data.get("pitcher", Vector2i(-1, -1))
+			if bool(data.get("moved", false)) and er_pit.x >= 0:
+				_fx_push_cell(FxArt.EGG_GAIN, er_pit, n, 700, 150.0)
+				_floaters.append({"pos": _cell_center(er_pit) + Vector2(0, -44),
+					"sc": _grid_scroll, "text": "退回后排",
+					"col": Color("ffd45e"), "outline": 6, "size": 17,
+					"start": n, "dur": 1500})
+				_say("🥚 鸭蛋投手：回合开始，带着金鸭蛋重新摆回后排炮位")
+				queue_redraw()
 
 		"egg_token":
 			sfx.play("place")
@@ -20287,7 +20302,7 @@ func _relic_panel_rows() -> Array:
 	for i in ids.size():
 		var rel := repo.get_relic(ids[i])
 		var nm := rel.relic_name if rel != null else str(ids[i])
-		var desc := rel.desc if rel != null else ""
+		var desc := rel.desc_display() if rel != null else ""
 		var scol := rel.badge_color() if rel != null else Color.GRAY
 		var tag := rel.tag_line() if rel != null else "道具"
 		# R367：已耗尽的留在列表里，名字后缀 + 标签前缀 + 色块压灰，正文补一句状态。

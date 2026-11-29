@@ -15,6 +15,14 @@ const RARITY_COLORS: Array[Color] = [Color("2c2c2a"), Color("2f80dd"),
 		Color("8a30b8"), Color("22a267"), Color("7a1f1f"), Color("a44ad0"),
 		Color("4e4560")]
 
+## R947：**独行 9189 的正文基础值**，只给「正文数字跟着卡内累积长」用（`body_growth_note()`
+## / `body_amount_note()`）。数值必须与引擎那份一致 —— `GameEngine.LONE_WALK_DMG` = 7、
+## `LONE_WALK_DEBUFF` = 1；`test_engine.gd` 有一条守卫断言两边相等，改一边漏一边会被拦下。
+## ⚠️ 这里**不能** `preload("game_engine.gd")`：卡数据层被引擎反向依赖，preload 会成环。
+const LONE_WALK_ID := 9189
+const LONE_WALK_BODY_DMG := 7
+const LONE_WALK_BODY_DEBUFF := 1
+
 ## ── 【字段系统】（R91）`affixes` = 这张卡当前带有的**字段名**列表 ──
 ##
 ## **为什么要有字段**：以前每个机制都是「一个 trait + 一句手写文案」，于是
@@ -414,9 +422,15 @@ const ASSEMBLE_EFFECT_TYPES: Array[String] = [
 	"hand_skill_discount", "hp_per_zero_skill",
 	"fetch_cheapest_ally", "recall_ally_from_discard",
 	# R775：三条新动作 —— 堡垒「每层改造 +生命」/ 影子猫·幽灵「从卡组随机技能卡入手」/ 幽灵「自毁」。
+	#   ⚠️ R948：堡垒 8034 已移出组合池（上半是 upgraded 空钩子、下半只有一条「每层改造 +生命」，
+	#      跟其他 upgraded 素材同构，却更依赖改造铺垫）。`bonus_hp_per_upgrade` 仍留作**合法素材**
+	#      （与 R585 的 `add_effect_from_deck` 同例：暂时没卡用 ≠ 要删动作）。
 	"bonus_hp_per_upgrade", "fetch_skill", "self_destruct",
 	# R846：影子猫 8006 的下半句改成「其他卡满 3 张 → 抽 N 张」（原来是 fetch_skill + if_third）。
 	"draw_if_third",
+	# R948：聚能机兵 8073 入池 —— 上半 `enter` 空钩子，下半「本次对战每用过一张「聚能炮击」
+	#   → 力量 +N」。计数与母卡共用 `state.self_cannon_plays`，不另开记账口。
+	"buff_per_cannon",
 ]
 
 
@@ -673,9 +687,33 @@ func body_growth_note() -> Dictionary:
 	##    所以这个差就是卡库原型写着的那个数，不需要再存一份「原文值」。
 	## 空字典 = 这张卡的正文没有需要跟着长的数字（绝大多数卡）。
 	var base := value - growth_damage
-	if growth_damage <= 0 or base <= 0 or base == value:
-		return {}
-	return {"base": base, "cur": value, "delta": growth_damage}
+	if growth_damage > 0 and base > 0 and base != value:
+		return {"base": base, "cur": value, "delta": growth_damage}
+	# R947（店长报「独行不会正确显示当前伤害和减攻」）：独行 9189 吞掉的手卡数值是
+	# **本场卡内累积**（`lone_dmg_bonus`），不是本局永久成长 —— 上面那条 `value -
+	# growth_damage` 的反推对它恒为 0，所以正文一直印着基础的 7。
+	# 累积值是**已确定**的（这张卡之前吞过什么已经发生），所以可以直接报当前值；
+	# 随机只在「本次打出时会不会再吞一张」上，与 `spell_now()` 那条「不报最终伤害」不冲突。
+	if id == LONE_WALK_ID and lone_dmg_bonus > 0:
+		return {"base": LONE_WALK_BODY_DMG,
+				"cur": LONE_WALK_BODY_DMG + lone_dmg_bonus,
+				"delta": lone_dmg_bonus}
+	return {}
+
+
+func body_amount_note() -> Dictionary:
+	## R947：正文里**第二处**要跟着变的基础值 —— 独行 9189 的「使其本回合失去 1 点力量」。
+	## 结构与 `body_growth_note()` 完全同构（`{base, cur, delta}`），由 `CardText.parse_card()`
+	## 在伤害那一处换完之后再换这一处，画成 `4（1＋3）`。
+	## 空字典 = 这张卡没有第二处可变数值（绝大多数卡，包括成长卡）。
+	## ⚠️ 换的顺序有意义：`inline_damage()` 认的是**首次独立出现**的那个数，先把伤害换掉，
+	##    「失去 1 点力量」的 1 才是文本里第一个孤立的 1（伤害变成 15 / 17 这类时，
+	##    那一位的 1 左右都贴着数字，边界判据会跳过它）。
+	if id == LONE_WALK_ID and lone_str_bonus > 0:
+		return {"base": LONE_WALK_BODY_DEBUFF,
+				"cur": LONE_WALK_BODY_DEBUFF + lone_str_bonus,
+				"delta": lone_str_bonus}
+	return {}
 
 
 func pic_id() -> int:

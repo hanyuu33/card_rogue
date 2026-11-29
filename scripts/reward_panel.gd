@@ -466,7 +466,7 @@ func _relic_desc_text(e: Dictionary) -> String:
 	if r == null:
 		return GameI18n.ui("reward", "REWARD_RELIC_DESC_MISSING", "（这件道具的说明缺失）")
 	var note := RunState.relic_state_note(r.id)
-	return r.desc if note == "" else GameI18n.ui("reward", "REWARD_RELIC_DESC_WITH_STATE", "%s  （%s）") % [r.desc, note]
+	return r.desc_display() if note == "" else GameI18n.ui("reward", "REWARD_RELIC_DESC_WITH_STATE", "%s  （%s）") % [r.desc_display(), note]
 
 
 func _tool_of(e: Dictionary) -> TrapData:
@@ -1554,7 +1554,7 @@ func _draw_key_option(rect: Rect2, opt: int, relic_id: int, settled: bool) -> vo
 	if opt == 0:
 		var rd: RelicData = _repo_relics.get_relic(relic_id) if relic_id > 0 else null
 		title = rd.relic_name if rd != null else "奖励道具"
-		desc = rd.desc if rd != null else GameI18n.ui("reward", "REWARD_NO_RELIC_LEFT", "（奖励道具已全部拿完，只剩生命之种可选）")
+		desc = rd.desc_display() if rd != null else GameI18n.ui("reward", "REWARD_NO_RELIC_LEFT", "（奖励道具已全部拿完，只剩生命之种可选）")
 	else:
 		title = GameI18n.ui("reward", "REWARD_LIFE_SEED_NAME", "生命之种")
 		desc = RunState.key_relic_desc(RunState.SEED_RELIC_ID)

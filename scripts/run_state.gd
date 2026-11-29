@@ -1003,6 +1003,7 @@ static func relic_badge_text(id: int, clock_left := -1) -> String:
 	##     时是默认的 -1 → 不画。
 	##     ⚠️ R836（用户口径）：**触发之后本场就不再画角标**，直到下一场重新数 ——
 	##        画「0」会被读成「还差 0 张、马上再来一次」，反而骗人。
+	##   * 空故事书（6089，R946）→ 当前页数；0 页不画（空书，且正文已写「0 伤害」）。
 	##   * 其余道具 → 没有可数的东西。
 	if not relics.has(id) or is_relic_spent(id):
 		return ""
@@ -1024,6 +1025,11 @@ static func relic_badge_text(id: int, clock_left := -1) -> String:
 		DEFECT_CLOCK_BADGE_ID:
 			# R836：0 也**不画**（本场已经触发过，这一场不会再来了）。
 			return str(clock_left) if clock_left > 0 else ""
+		STORY_BOOK_RELIC_ID:
+			# R946 空故事书：角标印**当前页数**（= 下场战斗开场对每个敌人的伤害）。
+			# 0 页不画 —— 那是「书还是空的」，挂个 0 会被读成「用光了」；
+			# 0 页时正文本来也写着「造成 0 伤害」，不缺这一处说明。
+			return str(story_book_pages) if story_book_pages > 0 else ""
 	return ""
 
 
@@ -3122,6 +3128,26 @@ static func relic_state_note(id: int) -> String:
 			return GameI18n.ui("reward", "REWARD_RELIC_STATE_LUCKY7_ACTIVE", "本回合生效：免疫所有 HP 伤害 + 技能额外 7 点伤害。")
 		return GameI18n.ui("reward", "REWARD_RELIC_STATE_LUCKY7_WAITING", "距下次生效还有 %d 个回合。") % lucky7_left()
 	return ""
+
+
+static func relic_desc_live(id: int, desc: String) -> String:
+	## R946（店长报「空故事书：不能正确显示数字」）：道具正文的**显示层**版本 ——
+	## 把「会随局内状态变的数字」换成当前值。数据层 `desc` 与 i18n 译文**一个字都不动**：
+	## 译文是按中文原串整句查表的，改原文会让四种语言一起掉回中文（R702 踩过）。
+	## 目前只有空故事书（6089）：正文写「造成 0 伤害 …… 此伤害 +1」，
+	## 那个 0 是**开局值**，玩家真正关心的是「现在几页」（3 页就该印 3，而不是永远 0）。
+	##   · 四种语言的译文里这个数都是同一个阿拉伯数字 0（zh「0 伤害」/ en「0 damage」/
+	##     ja「0ダメージ」/ es「0 de daño」），换字在四种语言上都成立；
+	##   · 边界规则交给 `CardText.swap_first_number()`：不命中「10」里的 0，
+	##     也不去动后面「+1」里的 1；
+	##   · **未持有**时原样返回 —— 图鉴 / 事件预览这些地方没有「你的书」，别把本局的页数泄过去。
+	## ⚠️ 界面印道具正文一律走 `RelicData.desc_display()`，别再直接 `rel.desc`。
+	if id != STORY_BOOK_RELIC_ID or desc == "" or not relics.has(id):
+		return desc
+	var pages := story_book_pages
+	if pages <= 0:
+		return desc        # 0 页：正文本来就是「造成 0 伤害」，不用换
+	return CardText.swap_first_number(desc, "0", str(pages))
 
 
 static func has_barbecue_tool() -> bool:

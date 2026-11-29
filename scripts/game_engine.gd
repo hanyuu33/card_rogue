@@ -377,7 +377,9 @@ const MASS_PRODUCED_TRAIT:= "量产型"  # 「量产型」族的 trait 写法（
 # 一对卡：投手 9284 + 金鸭蛋 9285。三条状态全部由**蛋**这一侧记账：
 #   投手**持蛋**（场上有属于它、`egg_held` 仍为真的蛋）→ 整条行动换成「扔蛋」；
 #   投手**无蛋** → 移速 3、每个自己回合开始力量 +3（`_egg_pitcher_tick`）；
-#   蛋**被破坏** → 玩家随机史诗卡 + 投手重获蛋 + 投手随机回后排（`_golden_egg_death`）。
+#   蛋**被破坏** → 玩家随机史诗卡 + 投手当场重获蛋（`_golden_egg_death`）；
+#                   投手的**随机回后排**另外挂 pending，等到**玩家回合开始**才结算
+#                   （`_egg_pitcher_relocate_tick`，R944 店长口径）。
 # ⚠️ 「持没持蛋」**不挂在投手上**：多一个 `holds_egg` 布尔就会与蛋的实际状态各记一份，
 #    迟早对不上（扔出去了没清 / 蛋被别人挪走了没发现）。唯一判据 = `_golden_egg_of()`。
 # ⚠️ 蛋的血量**不吃难度加成**（卡面「任何难度血量恒定为 3」），豁免在
@@ -2976,6 +2978,10 @@ func _begin_turn(side: String) -> void :
 		_egg_relic_spawn_tick()
 		_spring_tick()          # R307 泉水：后排单位每回合回 4
 		_tick_enemy_growth()
+		# R944（店长口径）：鸭蛋投手「随机改变位置」**只在玩家回合开始**结算。
+		# 蛋碎那一瞬只挂 pending（`_golden_egg_death`），这里才真正挪人 + 挪蛋。
+		# 排在单位 reset 之前 → 换完位它这一回合就按新位置算范围与站位。
+		_egg_pitcher_relocate_tick()
 		# R341 鹿首标本（6049）：**每个我方回合开始** +1 层（本场永久累计）。
 		# ⚠️ 第一个我方回合也 +1 —— 卡面写的是「每回合开始时」，开局那一回合同样算。
 		if self_relics.has(DEER_TROPHY_RELIC_ID):
@@ -11507,7 +11513,7 @@ func _fate_reject(side: String) -> String:
 
 
 func _cat_mouse_spell(side: String) -> String:
-	## R580 猫鼠游戏（9190，普通技能；R846 起 5 费 → 4 费）：丢弃所有手牌 →
+	## R580 猫鼠游戏（9190，普通技能；R846 起 5 费 → 4 费，R946 起 4 费 → 2 费）：丢弃所有手牌 →
 	## 下回合自己技能伤害 ×2（与其他加算乘算）。
 	## ⚠️ 不复用 `state.discard_hand()`：那是「回合结束弃牌」，会保留「保存」/「留手」/「回转」
 	##    的牌；这张卡写的是「丢弃所有手牌」，一律进弃牌区（与拒绝命运 9098 同一口径）。
@@ -21285,6 +21291,13 @@ func attack_hp(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 			# 只挂在普通攻击这条路径上：技能 / 效果 / 溢出的 HP 伤害都走
 			# _damage_player → _hp_damage_taken，不会触发它。
 			var self_dmg:= _wild_form_first_hit(attacker, power)
+			# R945 本能（9176）：与 `_damage_player` **同一条链、同一格位置** ——
+			#   减伤链（荒野形态 / 石肤 / 风暴屏障 / 效果·道具减伤）**之后**、不锈钢盆**之前**。
+			# ⚠️ 敌人**普通攻击直击 HP** 走的是本函数、不外包给 `_damage_player`。
+			#   R845 只把本能挂在 `_damage_player` 上 → 普攻这一笔整笔绕过它，
+			#   而致死的一击多半正是普攻（HP 见底时被打穿）——表面症状就是
+			#   「会死的那一下，本能永远不生效」。
+			self_dmg = _instinct_absorb(self_dmg)
 			# 不锈钢盆（6041，R311）：**代替玩家承受等量伤害**。
 			# ⚠️ 与 `_damage_player` 同一条口径（减伤之后、HP 落血之前）——
 			#    旧写法只把盆挂在效果 / 溢出路径上，敌人普通攻击直击 HP 时盆白拿。
@@ -22210,6 +22223,8 @@ func _throw_golden_egg(pitcher_cell: Vector2i, p: Placement, egg: Placement) -> 
 	##     —— 蛋本身 0 力，卡面那句「等同于自己力量」写的是**投手**的力量；
 	##   * 带践踏：击杀后的溢出沿同列继续穿（复用 `_trample_chain`，与普通攻击同口径）；
 	##   * 穿到整列尽头 → 剩下的直击 HP（走 `_damage_player` 唯一口，减伤 / 盆 / lucky7 照常）。
+	## R944（店长口径）：**对方 HP 行上站着单位时，先打单位、溢出才打 HP** ——
+	##   卡面「碰撞到第一个单位就会停止」本来就该管这一格，和常规攻击一模一样。
 	## 蛋**不会自己消失**：它停在撞到的位置、`egg_held = false`，玩家这时才打得到它。
 	## ⚠️ 蛋是真的换格子（`state.move_unit`），不是「飞过去再回来」—— 界面拿 `egg_throw`
 	##    事件的 path 演抛物线就行，数据侧不另存一份轨迹。
@@ -22230,7 +22245,17 @@ func _throw_golden_egg(pitcher_cell: Vector2i, p: Placement, egg: Placement) -> 
 		if nxt.x < 0 or nxt.x >= FieldState.BOARD_ROWS:
 			break
 		if nxt.x == stop_row:
-			break                  # 撞线：蛋停在最后一格，伤害走 HP
+			# R944（店长口径）：对方 **HP 行上可能站着它自己的单位**（玩家完全可以把
+			# 单位摆进自家后排 row5）。蛋飞到这一格同样算「碰撞到第一个单位」：
+			# 先扣那个单位的生命，打死才把溢出算到 HP —— 与常规攻击同一口径。
+			# ⚠️ 蛋本身**不落上** HP 行（仍停在 `cur`），所以溢出要靠 `_trample_chain`
+			#    从 `target_cell` 继续穿：step 由 `src` 推出来是 +1，下一格就越界
+			#    → 剩下的自然走直击 HP。别在这里另开一条「直接扣 HP」的岔路。
+			var qh: Placement = state.unit_at(nxt)
+			if qh != null and qh.owner != p.owner:
+				target = qh
+				target_cell = nxt
+			break                  # 撞线：蛋停在最后一格
 		var q: Placement = state.unit_at(nxt)
 		if q != null:
 			target = q
@@ -22318,6 +22343,61 @@ func _egg_pitcher_back_spot(pitcher: Placement, cur: Vector2i) -> Vector2i:
 	return Vector2i(row, cols[rng.randi_range(0, cols.size() - 1)])
 
 
+func _egg_pitcher_relocate_tick() -> void:
+	## R944（店长口径「投手鸭子只有在玩家回合开始才会随机改变位置」）：
+	## 蛋碎后的「随机回后排」**只在这里**结算 —— 玩家回合开始。蛋碎的瞬间只挂
+	## `egg_pending_relocate`（见 `_golden_egg_death`）：那一刻玩家还在自己回合里，
+	## 投手当场闪走，玩家看不出是谁动的手。
+	##
+	## 结算顺序沿用 R856 那条纪律：**先挪人、再挪蛋** —— 蛋跟着投手走，落在新炮位的
+	## 正前方一格。新炮位正前方放不下（越界 / 有单位）→ **人照挪、蛋留在原地**，
+	## `egg_held` 照旧为 true（「持有」只认 flag，不认距离）。
+	## ⚠️ 候选格必须先收进数组再动手：`state.move_unit()` 会改 `state.board` 的键，
+	##    边遍历边改字典在 Godot 里是未定义行为（本工程老规矩，别图省事）。
+	## ⚠️ 随机走 `_egg_pitcher_back_spot()` 里的 `rng`（进存档）—— 同种子回放逐帧一致。
+	## ⚠️ 两侧都扫：本关只有敌方投手，我方那半边留对称，将来玩家真拿到这张卡不用再补。
+	var todo: Array[Vector2i] = []
+	for c: Vector2i in state.board:
+		var q: Placement = state.unit_at(c)
+		if q == null or q.card == null or q.card.id != EGG_PITCHER_ID:
+			continue
+		if q.egg_pending_relocate:
+			todo.append(c)
+	for c0: Vector2i in todo:
+		var p: Placement = state.unit_at(c0)
+		if p == null or p.card == null or p.card.id != EGG_PITCHER_ID:
+			continue
+		if not p.egg_pending_relocate:
+			continue
+		p.egg_pending_relocate = false
+		var egg: Placement = _golden_egg_of(p)
+		var old_egg_cell: Vector2i = _cell_of(egg) if egg != null else Vector2i(-1, -1)
+		var spot: Vector2i = _egg_pitcher_back_spot(p, c0)
+		var moved := spot != c0
+		if moved:
+			state.move_unit(c0, spot)
+			action.emit("move", {"src": c0, "dst": spot, "card": p.card,
+				"side": p.owner, "path": [c0, spot], "blink": true})
+			_log("%s：蛋碎后的随机换位 → %s" % [p.card.card_name, str(spot)])
+		var egg_now := old_egg_cell
+		if egg != null and old_egg_cell != Vector2i(-1, -1):
+			var dir: int = 1 if p.owner == SIDE_OPPONENT else -1
+			var want := Vector2i(spot.x + dir, spot.y)
+			if want == old_egg_cell:
+				pass                       # 已经在正前方了（随机到了原列）
+			elif _can_hold(want, p.owner):
+				state.move_unit(old_egg_cell, want)
+				action.emit("move", {"src": old_egg_cell, "dst": want, "card": egg.card,
+					"side": egg.owner, "path": [old_egg_cell, want], "blink": true})
+				_log("%s：金鸭蛋跟着挪到正前方 %s" % [p.card.card_name, str(want)])
+				egg_now = want
+			else:
+				_log("%s：新炮位正前方放不下蛋，蛋留在 %s" % [
+					p.card.card_name, str(old_egg_cell)])
+		action.emit("egg_relocate", {"pitcher": spot, "egg": egg_now,
+			"side": p.owner, "moved": moved})
+
+
 func _random_epic_card() -> CardData:
 	## 金鸭蛋的死亡补偿：**奖励池里的随机史诗**（rarity == 2）。
 	## 池子空（账号进度锁死 / 全被禁）→ 退回卡库全表里的史诗，保证「必有一张」。
@@ -22359,14 +22439,11 @@ func _golden_egg_death(cell: Vector2i, egg: Placement) -> void:
 			"pitcher": Vector2i(-1, -1), "egg": Vector2i(-1, -1)})
 		return
 	var pit_cell: Vector2i = _cell_of(pitcher)
-	var spot: Vector2i = _egg_pitcher_back_spot(pitcher, pit_cell)
-	if spot != pit_cell:
-		state.move_unit(pit_cell, spot)
-		action.emit("move", {"src": pit_cell, "dst": spot, "card": pitcher.card,
-			"side": pitcher.owner, "path": [pit_cell, spot], "blink": true})
-		_log("金鸭蛋破碎：%s 随机移动到后排 %s" % [pitcher.card.card_name, str(spot)])
-	pit_cell = spot
+	# R944（店长口径）：**随机换位只发生在玩家回合开始**，蛋碎这一瞬不挪人。
+	# 旧实现当场 `state.move_unit` → 玩家在自己回合里打碎蛋，投手立刻在原位闪走，
+	# 看上去像「它自己乱跳」。现在只挂 pending，动作留给 `_egg_pitcher_relocate_tick()`。
 	pitcher.egg_less = false
+	pitcher.egg_pending_relocate = true
 	var egg_spot: Vector2i = _egg_front_spot(pit_cell, pitcher.owner)
 	if egg_spot == Vector2i(-1, -1):
 		_log("金鸭蛋破碎：%s 正前方没有空位，蛋没有补上" % pitcher.card.card_name)
@@ -23356,6 +23433,24 @@ func _assemble_apply_fx(p: Placement, cell: Vector2i, fx: Variant) -> void:
 			# R570：地狱猫 8019 / 鲜血堡垒 8020「剩余费用每有 1 点 → +A 力 +H 血」
 			# （共用 `_buff_by_surplus_energy`；组合没有 end_turn 那层上下文，自己读费用）。
 			_buff_by_surplus_energy(p, int(fx.get("atk", 0)), int(fx.get("hp", 0)), "组合")
+		"buff_per_cannon":
+			# R948：聚能机兵 8073 下半零件 —— 本次对战中我方每使用过一张「聚能炮击」9145
+			# → 这张卡获得 +N 力量。计数与母卡 `_cannon_mech_enter` 共用同一个
+			# `state.self_cannon_plays`（记账口只有一处，回合不清零、跨场保留）。
+			# ⚠️ 加攻只记 `upgrade_atk`（进 `effective_power`，离场由 `_card_leaving_field` 退回），
+			#    不碰 `upgrade_stacks` —— 这是入场成长，不是「改造」，否则白送一层层数给侦察塔 / 堡垒。
+			if p.owner != SIDE_SELF:
+				_log("组合：敌方没有聚能炮击计数，力量不变")
+				return
+			var bc_n := state.self_cannon_plays
+			var bc_gain := bc_n * value
+			if bc_gain <= 0:
+				_log("组合：本次对战还没用过「聚能炮击」→ 力量不变")
+				return
+			p.card = _renew_field_card(p)
+			p.upgrade_atk += bc_gain
+			_log("组合：聚能炮击 %d 张 × %d → 力量 +%d（→%d 攻）"
+					% [bc_n, value, bc_gain, p.effective_power()])
 		"damage_per_energy":
 			# R845：夜蚀 8062 从「回血」改成「群体伤害」后，组合素材同步换成这一条 ——
 			# 「X = 剩余费用 → 对所有敌人造成 X 点伤害」（与母卡共用 `_night_erosion_strike`）。
@@ -23524,10 +23619,12 @@ func _combo_candidate_cards(class_scope := "") -> Array:
 		# 即使将来有人给它补了零件，这里也照样挡住。
 		if c.id == TECH_FUSION_BASE_ID:
 			continue
+		# R948（用户口径「堡垒移除出组合池」）：堡垒 8034 的 upper/lower 已从 cards.json 删掉，
+		# 靠「没有零件」自然出池，不写死 id（与 R775「不必写死」同一条原则）。
 		# R589（用户口径「记录一下素体永不加入」）：素体 8025 是**万用素材** ——
 		# 任何改造都额外吃一口血、还带「留手」不弃，放进候选池就等于让人用一张
 		# 1 费白板当属性槽白嫖身材。这是硬约束，不是「它现在没零件所以进不来」的巧合。
-		# （R775：堡垒 8034 已补 upgraded 扳机 + 每层改造 +3 生命，作为素材正常入池，不必写死 id。）
+		# （R948：堡垒 8034 已移出池 —— 与 upgraded 家族其余四张相比没有独立价值。）
 		if c.id == PROTO_ID:
 			continue
 		if (c.kind == "盟友" or c.kind == "工事") and c.group == "player" \

@@ -537,7 +537,7 @@ func _tip_metrics() -> Dictionary:
 	var rel := _tip_relic()
 	if rel == null:
 		return {}
-	var lines: Array[String] = TextWrap.wrap_plain(_font, rel.desc, TIP_W - 32.0,
+	var lines: Array[String] = TextWrap.wrap_plain(_font, rel.desc_display(), TIP_W - 32.0,
 			UiTheme.FS_LABEL)
 	var h: float = 30.0 + 22.0 + 12.0 + lines.size() * 23.0 + 16.0
 	# R476：会往卡组加卡的道具（惊奇盒子 6047 / 行囊 6030 / 陶罐 6032…）

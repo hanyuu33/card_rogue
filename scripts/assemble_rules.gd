@@ -47,6 +47,13 @@ static func valid_effect(fx: Variant) -> bool:
 		return (fx.get("value") is int or fx.get("value") is float) and int(fx.get("value")) > 0
 	# R570：`buff_per_energy` 没有 `value` —— 它的数值是「每点剩余费用换多少」，两个分量。
 	# 两个都是 0 就等于一个空动作（卡面会印出一句不打折扣的话），判废。
+	# R948：`buff_per_cannon` 没有 `value` 语义上的「每点」——它只有一个「每张炮击 +N 力量」的 N。
+	# 0 张 / +0 力都是空动作，判废；负数与小数同样不收。
+	if fx.type == "buff_per_cannon":
+		var cn: Variant = fx.get("value", 0)
+		if not cn is int and not cn is float:
+			return false
+		return float(cn) >= 1 and float(cn) == int(cn)
 	if fx.type == "buff_per_energy":
 		for key: String in ["atk", "hp"]:
 			var rv: Variant = fx.get(key, 0)
@@ -253,6 +260,10 @@ static func effect_text(fx: Dictionary) -> String:
 		"buff_per_energy":
 			return "剩余费用每有 1 点，这张卡获得 %d 点力量和 %d 点生命" % [
 					int(fx.get("atk", 0)), int(fx.get("hp", 0))]
+		# R948：聚能机兵 8073「入场时，本次对战中你每使用过一张「聚能炮击」，本卡力量 +1」。
+		# 下半不带扳机（扳机由上半那张卡提供），所以文案里只说「每使用过一张」。
+		"buff_per_cannon":
+			return "本次对战中每使用过一张「聚能炮击」，这张卡获得 +%d 力量" % n
 		"damage_per_energy":
 			# R845：夜蚀 8062 改成群体伤害后，这条跟着换 —— 文案对着新卡面写。
 			return "对所有敌人造成 X 点伤害，X 为自己剩余费用（每 1 点剩余费用造成 %d 点伤害）" % n

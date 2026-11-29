@@ -86,6 +86,7 @@ func _init() -> void:
 	_test_r604_opening()
 	_test_r714_defer_note()
 	_test_r775_materials()
+	_test_r948_materials()
 	print("Combination tests failures: ", failures)
 	quit(failures)
 
@@ -114,6 +115,11 @@ func _fx_in_text(fx: Dictionary, text: String) -> bool:
 		"buff_per_energy":
 			return text.contains("剩余费用每有 1 点") \
 					and text.contains("%d 点生命" % int(fx.get("hp", 0)))
+		# R948：聚能机兵 8073「入场时，本次对战中你每使用过一张「聚能炮击」，本卡力量 +1」。
+		# 三个特征串缺一不可：计数口径 / 点名的卡 / 加的数值。
+		"buff_per_cannon":
+			return text.contains("每使用过一张") and text.contains("「聚能炮击」") \
+					and text.contains("力量 +%d" % n)
 		"damage_per_energy":
 			return text.contains("剩余费用") and text.contains("对所有敌人造成")
 		"draw_random_skill":
@@ -1507,7 +1513,7 @@ func _test_r589_materials() -> void:
 	check(sdl.size() == 2 and str((sdl[1] as Dictionary).get("type", "")) == "hp_per_zero_skill" \
 			and int((sdl[1] as Dictionary).get("value", 0)) == 3,
 			"R589：影魔下半 = 减 1 费 + 每张 0 费技能卡 +3 生命")
-	# ③ 素体永不入池（堡垒 8034 已入池，R775 口径变更，素材校验见 _test_r775_materials）
+	# ③ 素体永不入池（R948：堡垒 8034 已**移出**组合池，见 _test_r948_materials）
 	var proto: CardData = repo.get_card(8025)
 	check(proto != null and proto.upper_effect.is_empty() and proto.lower_effect.is_empty(),
 			"R589：素体 8025 不加入候选池（用户口径）")
@@ -1737,14 +1743,12 @@ func _test_r714_defer_note() -> void:
 func _test_r775_materials() -> void:
 	## R775：堡垒 / 鸭妈妈 / 影子猫 / 幽灵 入池 —— 三个新动作 + 幽灵回合开始自毁段。
 	## 素体 8025 / 小鸭 9251 是衍生卡，**永不入池**（引擎 _combo_candidate_cards 已写死挡素体）。
+	## ⚠️ R948：堡垒 8034 已按用户口径移出组合池 —— 本函数只剩「堡垒已无零件」这一条反向断言。
 	var repo := CardRepo.load_json()
-	# ① 堡垒：upgraded + 每层改造 +3 生命（bonus_hp_per_upgrade）
+	# ① R948：堡垒移出组合池 —— 两个零件字段都删了（靠「没有零件」出池，不写死 id）。
 	var fort: CardData = repo.get_card(8034)
-	check(fort != null and str(fort.upper_effect.get("trigger", "")) == "upgraded"
-			and (fort.upper_effect.get("effects", []) as Array).is_empty()
-			and str((fort.lower_effect.effects[0] as Dictionary).get("type", "")) == "bonus_hp_per_upgrade"
-			and int((fort.lower_effect.effects[0] as Dictionary).get("value", 0)) == 3,
-			"R775：堡垒切分 = upgraded + bonus_hp_per_upgrade(3)")
+	check(fort != null and fort.upper_effect.is_empty() and fort.lower_effect.is_empty(),
+			"R948：堡垒 8034 不带零件（已移出组合池）")
 	# ② 鸭妈妈：use + summon 小鸭 ×2
 	var duck: CardData = repo.get_card(9250)
 	check(duck != null and str(duck.upper_effect.get("trigger", "")) == "use"
@@ -1771,21 +1775,24 @@ func _test_r775_materials() -> void:
 	for t in ["summon", "bonus_hp_per_upgrade", "fetch_skill", "self_destruct",
 			"draw_if_third"]:
 		check(CardData.ASSEMBLE_EFFECT_TYPES.has(t), "R775/R846：动作 %s 已登记白名单" % t)
-	# ⑥ 堡垒产物行为：upgraded 扳机触发 bonus_hp_per_upgrade(3) → 额外 +3 生命（不加力量）
+	# ⑥ R948：堡垒出池后 `bonus_hp_per_upgrade` 仍是**合法素材**（R585 同例：没卡用 ≠ 删动作），
+	#    用手工零件把引擎分支继续压住，别让它在无人使用的情况下烂掉。
 	var base := CardData.new()
 	base.card_name = "测试底座"
 	base.kind = "盟友"
 	base.health = 10
 	base.power = 2
 	base.cost = 0
-	var built := Rules.build(base, fort.upper_effect, fort.lower_effect)
-	check(built != null and built.assemble.trigger == "upgraded", "R775：堡垒组合产物 upgraded 扳机")
+	var built := Rules.build(base, {"trigger": "upgraded", "effects": []},
+			{"effects": [{"type": "bonus_hp_per_upgrade", "value": 3}]})
+	check(built != null and built.assemble.trigger == "upgraded",
+			"R948：bonus_hp_per_upgrade 仍可作为素材（upgraded 扳机）")
 	var e1 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
 	e1.ai_enabled = false
 	var q1 := e1.state.place(CardData.from_dict(built.to_dict()), Vector2i(4, 0), "self")
 	e1._assemble_execute(q1, Vector2i(4, 0), "upgraded")
 	check(q1.upgrade_hp == 3 and q1.health == 13 and q1.upgrade_atk == 0,
-			"R775：bonus_hp_per_upgrade(3) 额外 +3 生命（不加力量）")
+			"R948：bonus_hp_per_upgrade(3) 额外 +3 生命（不加力量）")
 	# ⑦ 幽灵产物行为：turn_start 自毁 → death 加卡
 	var gbuilt := Rules.build(base, ghost.upper_effect, ghost.lower_effect)
 	check(gbuilt != null and gbuilt.assemble.trigger == "death"
@@ -1804,3 +1811,73 @@ func _test_r775_materials() -> void:
 	check(e2.state.hand.size() == 1 and str(e2.state.hand[0].card_name) == "测试技能",
 			"R775：幽灵死亡后从卡组随机技能卡入手")
 
+
+func _test_r948_materials() -> void:
+	## R948（用户口径「堡垒移除出组合池」）：堡垒 8034 出池、聚能机兵 8073 入池。
+	##   出池 = 删掉 cards.json 里的 upper_effect / lower_effect（**不写死 id**，与 R775 同一原则）；
+	##   入池 = 机械之心在 upgraded 家族之外补一张 `enter` 素材，下半带着聚能体系的计数成长。
+	var repo := CardRepo.load_json()
+	var eng := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	eng.ai_enabled = false
+	var ids: Array = []
+	for c: CardData in eng._combo_candidate_cards("机械之心"):
+		ids.append(c.id)
+	# ① 堡垒：两个零件字段都没了 → 自然不在候选池
+	var fort: CardData = repo.get_card(8034)
+	check(fort != null and fort.upper_effect.is_empty() and fort.lower_effect.is_empty(),
+			"R948：堡垒 8034 已无 upper/lower")
+	check(not ids.has(8034), "R948：机械之心候选池不含堡垒（实际 %s）" % str(ids))
+	# ② 聚能机兵：enter 空钩子 + buff_per_cannon(1)，且已进池
+	var mech: CardData = repo.get_card(8073)
+	var ml: Array = (mech.lower_effect.get("effects", []) as Array) if mech != null else []
+	check(mech != null and str(mech.upper_effect.get("trigger", "")) == "enter"
+			and (mech.upper_effect.get("effects", []) as Array).is_empty()
+			and ml.size() == 1
+			and str((ml[0] as Dictionary).get("type", "")) == "buff_per_cannon"
+			and int((ml[0] as Dictionary).get("value", 0)) == 1,
+			"R948：聚能机兵切分 = enter + buff_per_cannon(1)")
+	check(ids.has(8073), "R948：聚能机兵 8073 已进机械之心候选池")
+	check(mech != null and Rules.valid_pool([mech.upper_effect], [mech.lower_effect]),
+			"R948：聚能机兵上下半合法")
+	check(CardData.ASSEMBLE_EFFECT_TYPES.has("buff_per_cannon"),
+			"R948：动作 buff_per_cannon 已登记白名单")
+	# ③ 卡面文案：下半不带扳机（扳机在上半），只说「每使用过一张」
+	var want_txt := "本次对战中每使用过一张「聚能炮击」，这张卡获得 +1 力量"
+	check(Rules.effect_text({"type": "buff_per_cannon", "value": 1}) == want_txt,
+			"R948：buff_per_cannon 文案（实际「%s」）"
+			% Rules.effect_text({"type": "buff_per_cannon", "value": 1}))
+	# ④ 产物行为：enter 结算 → 按本局炮击数加力；不加生命、不叠改造层数
+	var base := CardData.new()
+	base.card_name = "测试底座"
+	base.kind = "盟友"
+	base.health = 10
+	base.power = 2
+	base.cost = 0
+	var built := Rules.build(base, mech.upper_effect, mech.lower_effect)
+	check(built != null and built.assemble.trigger == "enter",
+			"R948：聚能机兵组合产物 enter 扳机")
+	var e1 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e1.ai_enabled = false
+	e1.state.self_cannon_plays = 3
+	var q1 := e1.state.place(CardData.from_dict(built.to_dict()), Vector2i(4, 0), "self")
+	e1._assemble_execute(q1, Vector2i(4, 0), "enter")
+	check(q1.upgrade_atk == 3 and q1.effective_power() == 5,
+			"R948：3 张炮击 → 力量 +3（→5 攻，实际 %d）" % q1.effective_power())
+	check(q1.upgrade_hp == 0 and q1.upgrade_stacks == 0,
+			"R948：不加生命、不叠改造层数（否则侦察塔 / 堡垒白吃一层）")
+	# ⑤ 0 张炮击：什么都不发生（不出现负加成，也不白记一次改造）
+	var e2 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e2.ai_enabled = false
+	e2.state.self_cannon_plays = 0
+	var q2 := e2.state.place(CardData.from_dict(built.to_dict()), Vector2i(4, 0), "self")
+	e2._assemble_execute(q2, Vector2i(4, 0), "enter")
+	check(q2.upgrade_atk == 0 and q2.effective_power() == 2,
+			"R948：没打过炮击 → 力量不变（实际 %d 攻）" % q2.effective_power())
+	# ⑥ 敌方侧没有聚能计数 → 直接跳过，不给对面白送力量
+	var e3 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e3.ai_enabled = false
+	e3.state.self_cannon_plays = 5
+	var q3 := e3.state.place(CardData.from_dict(built.to_dict()), Vector2i(4, 0), "foe")
+	e3._assemble_execute(q3, Vector2i(4, 0), "enter")
+	check(q3.upgrade_atk == 0 and q3.effective_power() == 2,
+			"R948：敌方产物不读我方聚能计数")

@@ -2040,7 +2040,7 @@ func _draw_relics() -> void:
 
 func _draw_relic_tip(repo: RelicRepo, rel: RelicData, note: String) -> void:
 	var text := GameI18n.ui("map", "MAP_RELIC_TOOLTIP_TEMPLATE", "「%s」（%s）：%s%s") % [rel.relic_name, rel.tag_line(),
-			rel.desc, ("  " + note) if note != "" else ""]
+			rel.desc_display(), ("  " + note) if note != "" else ""]
 	var w := 480.0
 	var lines := CardFace.wrap_text(_font, text, w - 20.0, 13)
 	var tx: float = clampf(_mouse.x - w / 2, 8, size.x - w - 8)
@@ -2059,7 +2059,7 @@ func _relic_panel_rows() -> Array:
 		var rel := repo.get_relic(int(id))
 		if rel == null:
 			continue
-		var body: String = rel.desc
+		var body: String = rel.desc_display()
 		var note := RunState.relic_state_note(int(id))
 		if note != "":
 			body += GameI18n.ui("map", "MAP_RELIC_NOTE_SUFFIX", "  （%s）") % note

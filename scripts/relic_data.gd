@@ -168,3 +168,12 @@ func tag_line() -> String:
 	if source == SRC_REWARD:
 		return "%s · %s" % [base, GameI18n.source(tier)]
 	return base
+
+
+func desc_display() -> String:
+	## R946：道具正文的**显示层唯一口** —— 把会随局内状态变的数字换成当前值
+	## （空故事书 6089：「造成 0 伤害」→ 当前页数；见 `RunState.relic_desc_live()`）。
+	## 数据层 `desc` 与 i18n 译文的原串必须保持不动，所以**不能**在这里改 `desc` 本身。
+	## ⚠️ 界面印道具正文一律走这里（战斗悬停 / 战斗道具面板 / 地图悬停 + 面板 /
+	##    奖励页 / 起始三选一 / 提及浮窗 / 幕间浮窗），别再直接 `rel.desc`。
+	return RunState.relic_desc_live(id, desc)

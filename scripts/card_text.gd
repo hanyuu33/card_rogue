@@ -359,8 +359,11 @@ static func parse_card(card: CardData, hide_parens := HIDE_PARENS,
 	var sw: Dictionary = card.body_number_swap
 	if not sw.is_empty():
 		segs = inline_amount(segs, str(int(sw.get("from", 0))), int(sw.get("to", 0)), "", false)
-	return growth_segs(segs, card.body_growth_note(),
-			with_note)
+	segs = growth_segs(segs, card.body_growth_note(), with_note)
+	# R947：正文里的**第二处**可变数值（独行 9189 的「失去 1 点力量」跟着 `lone_str_bonus` 长）。
+	# 必须排在伤害那一步之后 —— `growth_segs()` 认首次独立出现，先换掉伤害数，
+	# 降力那个 1 才是文本里第一个孤立的 1（见 `CardData.body_amount_note()`）。
+	return growth_segs(segs, card.body_amount_note(), with_note)
 
 
 static func naturalize_card(card: CardData, hide_parens := HIDE_PARENS,
@@ -431,6 +434,20 @@ static func to_bbcode(md: String, hide_parens := HIDE_PARENS) -> String:
 			t = "[b]%s[/b]" % t
 		out += t
 	return out
+
+
+static func swap_first_number(text: String, token: String, repl: String) -> String:
+	## R946：把正文里**第一个独立**的 `token` 换成 `repl`（纯文本版：不染色、不加括号）。
+	## 边界判据复用 `_find_token_in()` —— 与卡面换数字是**同一条规则**，
+	## 免得「0」命中「10」里的那一位、或页数 12 反过来命中正文里的「12 张」。
+	## 用途：道具正文里的可变数值（空故事书 6089 的「造成 0 伤害」→ 当前页数）。
+	## ⚠️ 只换第一个：正文后面「此伤害 +1」里的 1 不是同一个数，不许跟着改。
+	if token == "" or text == "":
+		return text
+	var i := _find_token_in(text, token)
+	if i < 0:
+		return text
+	return text.substr(0, i) + repl + text.substr(i + token.length())
 
 
 static func _find_token_in(s: String, token: String) -> int:

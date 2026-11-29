@@ -53,6 +53,10 @@ var egg_less: bool = false
 ## 单开字段而不是复用 `end_atk` / `atk_growth`：那两个各有明确的回合钩子与卡面语义，
 ## 混用会让「到底谁在加攻」在日志里查不出来。effective_power 里加这一项。
 var egg_fury: int = 0
+## 仅鸭蛋投手 9284：**蛋碎了、还没重新摆过炮位**（R944 店长口径：随机换位只在
+## **玩家回合开始**结算，不在蛋碎的瞬间）。蛋碎时置 true、`_egg_pitcher_relocate_tick()`
+## 结算完清零。⚠️ 必须续档：漏存的话读档回来投手就永久留在被打碎的那一列了。
+var egg_pending_relocate: bool = false
 
 var last_hit_by: Vector2i = Vector2i(-1, -1)  # 击杀记功：最后一下是谁打的（鸭子骑士靠它 +2 攻击力）
 var atk_buff_turn: int = 0    # 本回合攻击力加成（撕咬 9042：回合结束时由 end_turn 清除）
@@ -637,7 +641,7 @@ const _SAVE_FIELDS: Array[String] = [
 	"dmg_reduce", "first_hit_shield", "armor", "regen", "upgrade_feed_turn",
 	"mass_mnemo_turn", "sleep_left", "stun_left", "harp_atk", "sword_atk", "poem_atk",
 	"master_sword_atk",
-	"egg_held", "egg_less", "egg_fury",
+	"egg_held", "egg_less", "egg_fury", "egg_pending_relocate",
 	"fuse_left", "forge_period", "forge_idle", "forge_range", "dark_lord_atk",
 	"mnemo_down", "dark_lord_speed", "hecaton_atk", "action_growth_extra",
 	"action_growth_turns", "summon_haste", "night_owl_weak", "boss_phase",

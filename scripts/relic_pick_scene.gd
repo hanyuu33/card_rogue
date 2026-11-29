@@ -111,7 +111,7 @@ func _draw() -> void:
 		var desc_w: float = rect.size.x - 40.0
 		var desc_top := 150.0
 		var desc_h: float = rect.size.y - desc_top - 18.0
-		var fit := CardFace.fit_text_lines(_font, rel.desc, desc_w, desc_h,
+		var fit := CardFace.fit_text_lines(_font, rel.desc_display(), desc_w, desc_h,
 				UiTheme.FS_BODY, 11, 99, true)
 		var dfs: int = int(fit["fs"])
 		var dlh: float = float(fit["line_h"]) + 2.0

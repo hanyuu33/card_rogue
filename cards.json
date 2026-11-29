@@ -3096,9 +3096,7 @@
       "effect_text": "每拥有一层改造，这张卡获得 **+3 生命**。",
       "target_mode": "none",
       "color": "物理",
-      "image": "",
-      "upper_effect": {"trigger": "upgraded", "effects": []},
-      "lower_effect": {"effects": [{"type": "bonus_hp_per_upgrade", "value": 3}]}
+      "image": ""
     },
     {
       "id": 8035,
@@ -3906,7 +3904,9 @@
       "effect_text": "入场时，本次对战中你每使用过一张「聚能炮击」，本卡力量 +1。",
       "target_mode": "none",
       "color": "火",
-      "image": ""
+      "image": "",
+      "upper_effect": {"trigger": "enter", "effects": []},
+      "lower_effect": {"effects": [{"type": "buff_per_cannon", "value": 1}]}
     },
     {
       "id": 8074,
@@ -6564,7 +6564,7 @@
       "id": 9190,
       "name": "猫鼠游戏",
       "kind": "技能",
-      "cost": 4,
+      "cost": 2,
       "rarity": 0,
       "group": "player",
       "class": "暗影刺客",

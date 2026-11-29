@@ -2569,7 +2569,7 @@ func _on_main() -> void:
 		var rel := RelicRepo.load_json().get_relic(WHISPER_ID)
 		_collapse_to_leave()
 		desc.text = WHISPER_TAKEN_DESC
-		result_label.text = "「鸭之低语」已加入道具栏：%s" % (rel.desc if rel != null else "")
+		result_label.text = "「鸭之低语」已加入道具栏：%s" % (rel.desc_display() if rel != null else "")
 		result_label.add_theme_color_override("font_color", Color("a86ad8"))
 		_redraw()
 		return
@@ -3250,7 +3250,7 @@ func _core_take_contract() -> void:
 	desc.text = CORE_CONTRACT_DESC
 	_core_result = "获得道具「咒缚」，一张「%s」已加入你的卡组。（咒缚：%s）" % [
 			comp.card_name if comp != null else "代偿",
-			rel.desc if rel != null else ""]
+			rel.desc_display() if rel != null else ""]
 	_collapse_to_leave()
 	result_label.text = _core_result
 	result_label.add_theme_color_override("font_color", Color("b06be0"))
@@ -4177,7 +4177,7 @@ func _draw_relic_tip() -> void:
 	if rel == null:
 		return
 	var sz := Mention.tip_size(_font, _hover_ref)
-	var bh := Mention.block_height(_font, _font_bold, rel.desc, sz.x - Mention.PAD * 2.0)
+	var bh := Mention.block_height(_font, _font_bold, rel.desc_display(), sz.x - Mention.PAD * 2.0)
 	var frame := _tip_place(sz.x, sz.y + bh)
 	Mention.draw_tip(_tip_layer, _font, _font_bold, _hover_ref, frame.position, bh,
-			rel.desc)
+			rel.desc_display())

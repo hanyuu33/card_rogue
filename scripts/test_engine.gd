@@ -66290,6 +66290,106 @@ func _init() -> void:
 
 
 
+	# ---- ⑤b R947：正文要跟着卡内累积长（店长报「独行不会正确显示当前伤害和减攻效果」）----
+
+	#        累积是**已经发生**的事（确定的），所以正文直接写当前值；随机只影响「本次
+
+	#        会不会再吞一张」，与 ④ 的「spell_now 不报最终伤害」并不矛盾 —— 两条口径分工：
+
+	#        正文报**当前**，预览不报**打完以后**。
+
+	var r947_proto_txt: String = CardText.naturalize_card(r406_c)
+
+	check(r947_proto_txt.contains("造成 7 点伤害")
+
+			and r947_proto_txt.contains("失去 1 点力量")
+
+			and not r947_proto_txt.contains("（"),
+
+			"R947 正文：累积 0 的原型照旧写基础值（7 伤 / 失 1 力），不添任何括号 —— 当前 = 基础（实际「%s」）"
+
+			% r947_proto_txt)
+
+	var r947_live_txt: String = CardText.naturalize_card(r406_lone)
+
+	check(r947_live_txt.contains("造成 20（7＋13） 点伤害"),
+
+			"R947 正文：吞过 13 血的卡写「造成 20（7＋13） 点伤害」（实际「%s」）" % r947_live_txt)
+
+	check(r947_live_txt.contains("失去 4（1＋3） 点力量"),
+
+			"R947 正文：降力跟着 `lone_str_bonus` 长 —— 「失去 4（1＋3） 点力量」")
+
+	check(not r947_live_txt.contains("造成 7 点伤害")
+
+			and not r947_live_txt.contains("失去 1 点力量"),
+
+			"R947 正文：基础值不再单独留在正文里（旧值进括号，不再冒充当前值）")
+
+	# 卡面（`with_note = false`）只写当前值：那点宽度放不下括号（与成长卡同口径）
+
+	var r947_face_txt: String = CardText.naturalize_card(r406_lone, CardText.HIDE_PARENS, false)
+
+	check(r947_face_txt.contains("造成 20 点伤害")
+
+			and r947_face_txt.contains("失去 4 点力量")
+
+			and not r947_face_txt.contains("（7＋13）"),
+
+			"R947 卡面：只写当前值 20 / 4，不排括号（实际「%s」）" % r947_face_txt)
+
+	# 左栏 / 详情页（保留括号补注那条口）走的是同一份正文
+
+	var r947_detail_txt: String = CardText.naturalize_detail(r406_lone)
+
+	check(r947_detail_txt.contains("造成 20（7＋13） 点伤害")
+
+			and r947_detail_txt.contains("失去 4（1＋3） 点力量"),
+
+			"R947 详情：左栏正文与卡面同源（parse_card_detail 自动带上累积）")
+
+	# 两条通道互不牵连：只累积伤害 / 只累积降力，各自都不许给另一处乱加括号
+
+	var r947_dmg_only: CardData = CardData.from_dict(r406_c.to_dict())
+
+	r947_dmg_only.lone_dmg_bonus = 8
+
+	var r947_dmg_txt: String = CardText.naturalize_card(r947_dmg_only)
+
+	check(r947_dmg_txt.contains("造成 15（7＋8） 点伤害")
+
+			and r947_dmg_txt.contains("失去 1 点力量")
+
+			and not r947_dmg_txt.contains("（1＋"),
+
+			"R947 通道隔离：只吞过生命 → 伤害报 15（7＋8） 点，降力仍是 1（不加括号）")
+
+	var r947_str_only: CardData = CardData.from_dict(r406_c.to_dict())
+
+	r947_str_only.lone_str_bonus = 3
+
+	var r947_str_txt: String = CardText.naturalize_card(r947_str_only)
+
+	check(r947_str_txt.contains("造成 7 点伤害")
+
+			and r947_str_txt.contains("失去 4（1＋3） 点力量"),
+
+			"R947 通道隔离：只吞过力量 → 降力报 4（1＋3） 点，伤害仍是 7")
+
+	# 常量守卫：显示层那份 7 / 1 必须与引擎结算那份一字不差
+
+	check(CardData.LONE_WALK_ID == GameEngine.LONE_WALK_ID
+
+			and CardData.LONE_WALK_BODY_DMG == GameEngine.LONE_WALK_DMG
+
+			and CardData.LONE_WALK_BODY_DEBUFF == GameEngine.LONE_WALK_DEBUFF,
+
+			"R947 常量：CardData 的正文基础值（%d 伤 / 降 %d 力）与 GameEngine 结算常量一致"
+
+			% [CardData.LONE_WALK_BODY_DMG, CardData.LONE_WALK_BODY_DEBUFF])
+
+
+
 	# ---- ⑥ 敌方侧没有真实手牌 → 对称落空 ----
 
 	check(r406_e._lone_walk_vanish(GameEngine.SIDE_OPPONENT) == null,
@@ -73751,11 +73851,11 @@ func _init() -> void:
 
 	check(r580_cm != null and r580_cm.card_name == "猫鼠游戏"
 
-			and r580_cm.is_spell() and r580_cm.cost == 4 and r580_cm.rarity == 0
+			and r580_cm.is_spell() and r580_cm.cost == 2 and r580_cm.rarity == 0
 
 			and r580_cm.card_class == PlayerClass.ROGUE and r580_cm.locked,
 
-			"R580 卡数据：猫鼠游戏 = 4 费普通技能 · 暗影刺客 · locked（R846：5 → 4）")
+			"R580 卡数据：猫鼠游戏 = 2 费普通技能 · 暗影刺客 · locked（R846：5 → 4；R946：4 → 2）")
 
 	check(r580_df != null and r580_df.card_name == "黑暗嵌合"
 
@@ -82923,7 +83023,7 @@ func _test_r846() -> void:
 
 	# ⑥ 猫鼠游戏 9190：4 费
 	var cm := repo.get_card(9190)
-	check(cm != null and cm.cost == 4 and cm.locked, "R846 猫鼠游戏：5 费 → 4 费（仍 locked）")
+	check(cm != null and cm.cost == 2 and cm.locked, "R946 猫鼠游戏：4 费 → 2 费（仍 locked；R846 曾 5 → 4）")
 
 	# ⑦ 暗影之刃 9111：X = 已使用卡牌张数
 	var blade := repo.get_card(9111)
@@ -83341,7 +83441,7 @@ func _test_r856() -> void:
 			"R856 预览 == 实打：7 伤预览 %d、实扣 %d（血 %d → %d）" % [
 				r856_pv7, r856_real7, r856_hp_b4, r856_g4b.health])
 
-	# ── ⑥ 蛋死亡：玩家随机史诗卡 + 投手重获蛋并回后排 ──
+	# ── ⑥ 蛋死亡：玩家随机史诗卡 + 投手当场补蛋（换位挂起，等我方回合开始）──
 	var r856_e5 := _new_engine([], 30, 30)
 	var r856_p5 := r856_e5.state.place(CardData.from_dict(r856_pit.to_dict()),
 			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
@@ -83360,8 +83460,59 @@ func _test_r856() -> void:
 					r856_gift.rarity, r856_gift.card_name])
 	check(r856_e5._golden_egg_of(r856_p5) != null,
 			"R856 投手**重新获得金鸭蛋**（场上又出现一枚 egg_held 的蛋）")
+	# R944（店长口径「投手鸭子只有在玩家回合开始才会随机改变位置」）：
+	# 蛋碎这一瞬**不挪人**，只挂 pending —— 否则玩家在自己回合里打碎蛋，
+	# 会看到投手原地莫名闪走。
+	check(r856_e5._cell_of(r856_p5) == Vector2i(0, 1),
+			"R944 蛋碎当场投手**原地不动**（实际 %s）" % str(r856_e5._cell_of(r856_p5)))
+	check(r856_p5.egg_pending_relocate,
+			"R944 蛋碎当场只挂 `egg_pending_relocate`（换位留给玩家回合开始）")
+	r856_e5._egg_pitcher_relocate_tick()
 	check(r856_e5._cell_of(r856_p5).x == GameEngine.back_row(GameEngine.SIDE_OPPONENT),
-			"R856 投手被挪回**后排**（实际行 %d）" % r856_e5._cell_of(r856_p5).x)
+			"R944 玩家回合开始：投手才被挪回**后排**（实际行 %d）"
+			% r856_e5._cell_of(r856_p5).x)
+	check(not r856_p5.egg_pending_relocate, "R944 结算后 pending 清零")
+	var r856_g5b: Placement = r856_e5._golden_egg_of(r856_p5)
+	check(r856_g5b != null, "R944 换位后投手仍持有金鸭蛋")
+	if r856_g5b != null:
+		var r856_pc: Vector2i = r856_e5._cell_of(r856_p5)
+		check(r856_e5._cell_of(r856_g5b) == Vector2i(r856_pc.x + 1, r856_pc.y),
+				"R944 金鸭蛋跟着挪到新炮位正前方（投手 %s → 蛋 %s）" % [
+					str(r856_pc), str(r856_e5._cell_of(r856_g5b))])
+
+	# ── ⑥b R944：蛋打到「对方 HP 行上站着的单位」→ 先扣单位，溢出才打 HP ──
+	# 战场铁律允许单位站**自家后排**（row5 = 我方 HP 行），所以这一格真会有人。
+	var r944_e := _new_engine([], 30, 30)
+	var r944_p := r944_e.state.place(CardData.from_dict(r856_pit.to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	var r944_g := r944_e.state.place(CardData.from_dict(r856_egg.to_dict()),
+			Vector2i(1, 1), GameEngine.SIDE_OPPONENT)
+	r944_g.egg_held = true
+	var r944_tank := r944_e.state.place(CardData.from_dict(r856_pit.to_dict()),
+			Vector2i(FieldState.BOARD_ROWS - 1, 1), GameEngine.SIDE_SELF)
+	r944_tank.health = 10
+	var r944_hp0: int = r944_e.state.hp_self
+	r944_e._throw_golden_egg(Vector2i(0, 1), r944_p, r944_g)
+	check(r944_tank.health == 4,
+			"R944 HP 行有单位：先扣它 6 点（10 → %d）" % r944_tank.health)
+	check(r944_e.state.hp_self == r944_hp0,
+			"R944 没打死 → HP 不掉（%d → %d）" % [r944_hp0, r944_e.state.hp_self])
+	# 打死了 → 溢出按常规攻击口径直击 HP
+	var r944_e2 := _new_engine([], 30, 30)
+	var r944_p2 := r944_e2.state.place(CardData.from_dict(r856_pit.to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	var r944_g2 := r944_e2.state.place(CardData.from_dict(r856_egg.to_dict()),
+			Vector2i(1, 1), GameEngine.SIDE_OPPONENT)
+	r944_g2.egg_held = true
+	var r944_thin := r944_e2.state.place(CardData.from_dict(r856_pit.to_dict()),
+			Vector2i(FieldState.BOARD_ROWS - 1, 1), GameEngine.SIDE_SELF)
+	r944_thin.health = 3
+	var r944_hp1: int = r944_e2.state.hp_self
+	r944_e2._throw_golden_egg(Vector2i(0, 1), r944_p2, r944_g2)
+	check(r944_e2.state.unit_at(Vector2i(FieldState.BOARD_ROWS - 1, 1)) == null,
+			"R944 HP 行上 3 血的单位被蛋打死")
+	check(r944_e2.state.hp_self == r944_hp1 - 3,
+			"R944 打死后的 3 点溢出直击 HP（%d → %d）" % [r944_hp1, r944_e2.state.hp_self])
 
 	# ── ⑦ 蛋血量不吃难度加成（卡面「任何难度恒定为 3」）──
 	var r856_rs := FileAccess.get_file_as_string("res://scripts/run_state.gd")
@@ -83410,6 +83561,15 @@ func _test_r856() -> void:
 			and Placement._SAVE_FIELDS.has("egg_less")
 			and Placement._SAVE_FIELDS.has("egg_fury"),
 			"R856 三个新字段都在 `_SAVE_FIELDS` 里（漏一个续档就归零）")
+	# R944：pending 换位同样必须续档 —— 漏存的话读档回来，投手就永久留在被打碎的
+	# 那一列，而 `egg_pending_relocate` 又是「还会不会再摆炮位」的唯一判据。
+	r856_p6.egg_pending_relocate = true
+	var r856_p6d := Placement.new()
+	r856_p6d.apply_save(r856_p6.to_save())
+	check(r856_p6d.egg_pending_relocate,
+			"R944 续档：`egg_pending_relocate` 跟着存档走（否则换位永久丢失）")
+	check(Placement._SAVE_FIELDS.has("egg_pending_relocate"),
+			"R944 `egg_pending_relocate` 在 `_SAVE_FIELDS` 里")
 
 # ================= R873：机械之心「备用电池」9288 / 森林精魄「播种」9289 =================
 func _test_r887() -> void :

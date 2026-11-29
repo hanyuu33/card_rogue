@@ -332,7 +332,7 @@ static func tip_size(font: Font, ref: Dictionary) -> Vector2:
 	var lines: Array[String] = []
 	var extra := 0.0
 	if rel != null:
-		lines = CardFace.wrap_text(font, rel.desc, w - RELIC_PAD * 2.0, UiTheme.FS_LABEL)
+		lines = CardFace.wrap_text(font, rel.desc_display(), w - RELIC_PAD * 2.0, UiTheme.FS_LABEL)
 		# R476：会加卡的道具多留一块「获得卡牌」
 		if rel.granted_card() > 0:
 			extra = RELIC_CARD_HEAD_H + RELIC_CARD_H + 20.0
@@ -384,7 +384,7 @@ static func draw_tip(canvas: CanvasItem, font: Font, font_bold: Font,
 		return 0.0
 	var p := RELIC_PAD
 	var inner := RELIC_W - p * 2.0
-	var lines := CardFace.wrap_text(font, rel.desc, inner, UiTheme.FS_LABEL)
+	var lines := CardFace.wrap_text(font, rel.desc_display(), inner, UiTheme.FS_LABEL)
 	var m := relic_tip_metrics(font, font_bold, lines.size())
 	# R343：名字色 = 徽章色的「传奇提亮版」（普通道具仍是徽章色，观感不变）。
 	canvas.draw_string(font_bold, Vector2(frame.position.x + p,
