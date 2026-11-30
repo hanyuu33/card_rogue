@@ -66,6 +66,17 @@ __pycache__/
 #   靠 art_src/.gdignore 让 Godot 忽略它（不导入、不进发布包）。
 /art_src/
 
+# 候选图 / 被替换下来的旧图 assets/pics/_pending/ —— **不入库**（R953b 起）。
+#   用途：出图时把候选版放这里，`CardFace` 在主目录缺图时回退读取（左上角打黄三角）。
+#   问题：它一直是**已跟踪**状态，于是任何人 `git add assets/` 都会把 116 张旧图
+#        连 .import 一起重新提交 —— 店长反复说过「没进游戏的图别提交」，每次都复发。
+#   现状：115 张 id 里有 114 张在主目录已有正式定稿版，即它们全是被替换的旧图。
+#   处理：R953b 已 `git rm -r --cached` 移出版本库（本地文件保留，回退机制照常工作）。
+#   闸门：`tools/check_staged.py` 把这条写成硬禁规则，`git add -f` 也拦得住。
+#   注意：目录里的 `.gdignore` 一并被忽略 —— 本机已有的不受影响；换机器时
+#        若需要这个目录，自己建一个即可（它只影响 Godot 是否扫描，不影响 git）。
+/assets/pics/_pending/
+
 # BGM 候选曲暂存（~485MB，可由 _download.py / _download_opentracks.js 幂等重下）
 # 选曲后只有成品进 assets/audio/bgm/（.ogg，届时入库）
 /assets/audio/_audition/raw/

@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
-"""十二套回归一键跑（2026-10-01 重建；R663 增补 assemble / mana / traps；R667 增补 trapinput；R789 增补 content；R816 增补 mod；R870 增补 fortauto；R871 增补 rngsplit）。
+"""十三套回归一键跑（2026-10-01 重建；R663 增补 assemble / mana / traps；R667 增补 trapinput；R789 增补 content；R816 增补 mod；R870 增补 fortauto；R871 增补 rngsplit；R953b 增补 assets）。
 
 用法：python _verify.py
-逐套跑 assemble / mana / engine / reward / bgm / traps / trapinput / content / mod / fortauto / rngsplit / smoke，统计 ✓/✗，
+逐套跑 assets / assemble / mana / engine / reward / bgm / traps / trapinput / content / mod / fortauto / rngsplit / smoke，统计 ✓/✗，
 任一失败则进程退出码 1。输出落盘 _*.txt 便于事后检查。
+
+assets 套件不是 Godot 脚本：它调 tools/check_staged.py 查**已跟踪文件**里
+有没有「没正式进游戏的图片素材」（硬禁路径 / 未被引用的图），见那边的注释。
 """
 import os
 import re
@@ -88,6 +91,19 @@ def main():
     subprocess.call([GODOT, "--headless", "--path", ROOT, "--import"],
                     cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     fail = False
+    # 素材闸门（R953b）—— 唯一一套**不是 Godot 脚本**的套件，所以单独跑。
+    # 查的是「已跟踪文件」：硬禁路径（art_src/_pending/_bk_ 等）命中即挂红；
+    # 「图已有、代码没引用」只打告警计数（存量有二十来条历史遗留，见脚本内注释）。
+    # 这道闸放在最前面：素材进了索引再发现，就得 rm --cached 重来一遍，代价最大。
+    _gate = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check_staged.py"), "--tracked"],
+                           cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    _gd = _gate.stdout.decode("utf-8", "replace")
+    _gl = [l for l in _gd.strip().splitlines() if l.strip()]
+    print("%-7s exit=%d  %s" % ("assets", _gate.returncode, _gl[-1][:110] if _gl else "(no output)"))
+    if _gate.returncode != 0:
+        for _l in _gl[:-1][:5]:
+            print("        !! " + _l[:120])
+        fail = True
     for name, args, out_name in SUITES:
         out = os.path.join(ROOT, out_name)
         with open(out, "wb") as f:

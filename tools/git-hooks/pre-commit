@@ -1,0 +1,12 @@
+#!/bin/sh
+# 素材闸门（R953b）—— 提交前拦「没正式进游戏的图片素材」。
+#
+# 为什么需要这道 hook：`.gitignore` 挡不住 `git add -f` / `git add -A`，
+# 而人脑在出图批次里最记不住这条。这里把它变成机械动作。
+#
+# 装：python tools/install_git_hooks.py   （或手工拷到 .git/hooks/pre-commit）
+# 卸：rm .git/hooks/pre-commit
+#
+# ⚠️ 用 `git commit-tree` 走临时索引提交流程时**不触发 hook** ——
+#    那条路自己要先跑 `python tools/check_staged.py --strict`。
+exec python "$(git rev-parse --show-toplevel)/tools/check_staged.py" --strict
