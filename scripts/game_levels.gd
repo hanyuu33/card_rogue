@@ -500,13 +500,17 @@ static func _boss_dragon() -> Dictionary:
 
 static func _boss_demon_duck() -> Dictionary:
 	## Boss：后排中间恶魔鸭（9116，5/100，程2 速1，**沉睡 2 回合**——前 2 个回合
-	## 完全不行动；受伤会提前 1 回合醒来，醒着再受伤就永久 +1 力量，越打越疼）。
+	## 完全不行动；受伤会提前 1 回合醒来，醒着再受伤就**反击** 2 点（R953 口径：
+	## 打随机一个我方单位，场上没有我方单位则打我 HP —— 原「永久 +1 力量」已移除）。
 	## 敌方效果卡「恶魔使魔 9117」——每回合开始：
 	##   ① 所有使魔鸭子力量 +1（永久，trait「使魔成长」，与 9115 同一通路）；
 	##   ② **每 2 回合**在一个**随机空格**召唤一只使魔鸭子（**玩家后排除外**，
 	##      敌方也能直接压到我方半场）。R70 起召唤从「每回合」改为「每 2 回合」，
 	##      强度增长（使魔成长）仍是每回合，只是不再每回合都补一只新鸭子。
 	## 于是打这场是一场「抢节奏」：要么速攻在它醒来前打死，要么先清使魔鸭群别让它们滚起来。
+	## R953（店长口径）：本体被破坏 = **玩家立刻胜利**（`win_on_boss` = 9116）。
+	##   必须显式写这一条 —— 恶魔使魔每 2 回合补一只使魔鸭，靠「清场」判胜等于逼玩家
+	##   把召唤物也扫干净；题面是「打死这只鸭子」，不是「清空它的召唤阵」。
 	return {
 		"name": "恶魔鸭",
 		"key": "boss_demon_duck",
@@ -516,6 +520,7 @@ static func _boss_demon_duck() -> Dictionary:
 		"intro": "zzZ……（它好像还没睡醒）",
 		"player_hp": 20,
 		"enemy_hp": 30,
+		"win_on_boss": 9116,
 		"turn_limit": -1,
 		"shuffle": true,
 		"enemy_ai": true,
@@ -540,6 +545,7 @@ static func _boss_demon_duck_revenge() -> Dictionary:
 	## 于是难度来源完全变了：第一层那只逼你「抢节奏在它睡醒前打死」，
 	## 这只逼你「**一回合内**解决战斗」——因为多打一下它就多疼一下，
 	## 而它的 5 攻正好够把你的前排敲开。
+	## R953：与第一层同一口径 —— 本体被破坏 = 玩家立刻胜利（`win_on_boss` = 9118）。
 	return {
 		"name": "恶魔鸭（复仇）",
 		"key": "boss_demon_duck_revenge",
@@ -549,6 +555,7 @@ static func _boss_demon_duck_revenge() -> Dictionary:
 		"intro": "「……你还欠我一场。」",
 		"player_hp": 20,
 		"enemy_hp": 30,
+		"win_on_boss": 9118,
 		"turn_limit": -1,
 		"shuffle": true,
 		"enemy_ai": true,

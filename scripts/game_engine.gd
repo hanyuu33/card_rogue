@@ -1093,7 +1093,7 @@ const RAINBOW_CLASSES:= 3   # 摇几个不同职业
 const RAINBOW_CUT:= 1       # 每张费用本局 -1
 # R777b 疾风乐章（9270，吟游诗人 2 费史诗效果卡）：
 #   己方所有**盟友**移动速度 +1；**其他职业盟友**不给移速，改为「一回合行动两次」。
-# ⚠️ 双动复用哈气那套 `Placement.haste_double`（单点永久、单位离场自动消失）——
+# ⚠️ 双动复用哈气那套 `Placement.haste_double`（单点；哈气给的只持续 1 回合，巴兰-α / 狂暴是永久；离场自动消失）——
 #    `unit_actions()` 每回合都读它，所以不必在回合开始再刷一遍；
 #    写成「改 card.actions」会把双动焊到卡面数值上，改造 / 复制卡都会跟着走，不行。
 const WIND_SONG_ID:= 9270
@@ -1197,7 +1197,7 @@ const DRAGON_BREATH_ID:= 9054
 const DRAGON_BREATH_DMG:= 4      # R227：3 → 4（4 点 × 5 次 = 20，原 3 × 6 = 18）
 const DRAGON_BREATH_HITS:= 5     # R227：6 → 5
 # R527（用户口径）：狂暴去掉「本回合」—— 授予的是**永久双动**（`Placement.haste_double`，
-#   与哈气 9024 / 巴兰-α 同一字段），单位离场即重置（字段随实例一起消失）。
+#   与哈气 9024 / 巴兰-α 同一字段；哈气那份 R952b 起带 1 回合期限），单位离场即重置。
 const FRENZY_ID:= 9055
 const FRENZY_ACTIONS:= 2
 const FRENZY_DISCOUNT:= 2   # R663：用户口径「-1 费」改为「-2 费」（2 费卡在 3 盟友时即为 0 费）
@@ -2582,25 +2582,28 @@ const CONTRACTOR_RAISE:= 4         # 本回合手卡涨价
 #        · 回合口 = end_turn 里的 _sleep_tick（**自己**的回合结束 -1，R122 用户口径）；
 #        · 受伤口 = _hit_unit 里的 _demon_duck_hurt（每次受伤 -1，R76 用户口径）。
 #      两个口并存：既保证「没人打它也一定会醒」，又保留「打它 = 帮它提前醒」的决策。
-#   ② 已醒之后再受伤 → end_atk +1（永久加攻，进 effective_power）。
+#   ② 已醒之后再受伤 → **反击**（R953 店长口径，原「永久 +1 力量」整条移除）：
+#      对**随机一个我方单位**造成 DEMON_DUCK_RETALIATE 点伤害；
+#      场上没有我方单位时，这 2 点直接落到我方 HP 上。
+#   ③ 关卡侧：两只恶魔鸭都挂 `win_on_boss` —— 本卡被破坏 = 玩家立刻胜利。
 const DEMON_DUCK_ID:= 9116
-const DEMON_DUCK_ATK_GAIN:= 1      # 醒着受伤时永久 +1 力量（**只给下面这张**）
-# R722：「醒着挨打变强」是**恶魔鸭 9116** 自己的设计，不是「沉睡」trait 的通用语义。
+const DEMON_DUCK_RETALIATE:= 2     # 醒着受伤：随机我方单位（无单位则我方 HP）吃 2 点
+# R722：「醒着挨打的反应」是**恶魔鸭 9116** 自己的设计，不是「沉睡」trait 的通用语义。
 # 别再按 trait 判 —— 激光巨炮 9241 同样带「沉睡」，那样等于罚玩家拆炮
 #（店长口径：「醒着时候受伤 +1 力量不是这张卡的效果，移除」）。
 # 新增带「沉睡」的单位默认**不吃**这条；要吃的必须显式加进这里。
-const SLEEP_WAKE_RAGE_IDS:= [9116]
+const SLEEP_WAKE_HURT_IDS:= [9116]
 # 恶魔鸭（复仇）（9118 敌方盟友 5/100 程2 速1，R73）：
 #   彩蛋 Boss「恶魔鸭（复仇）」= 第一层摇到恶魔鸭时 50% 触发，**第二层的 boss 换成它**。
 #   ① **没有「沉睡」trait** → 上场即可行动（FieldState.place 只对带 SLEEP_TRAIT 的卡置 sleep_left）；
 #   ② 带「复仇」trait → 每次受到伤害，本回合力量 +1（**可叠加**，走 atk_buff_turn，
 #      回合开始由 end_turn 的清零分支自然清掉，不另写清除逻辑）。
-#   与 9116 的关键差异：加攻是**本回合临时且可叠加**（越打越疼，但只疼这一回合），
-#   而 9116 是**永久 +1**。所以 9118 逼玩家「一回合内打完」，9116 逼玩家「尽早打」。
+#   与 9116 的关键差异：它是「本回合越打越疼 + 永久变强」，9116 则是「醒着挨打就反击」。
+#   所以 9118 逼玩家「一回合内打完」，9116 逼玩家「尽早打、别拖到它醒」。
 const DEMON_REVENGE_ID:= 9118
 const REVENGE_TRAIT:= "复仇"
 const REVENGE_ATK_PER_HIT:= 1      # 每次受伤本回合 +1 力量（可叠加）
-const REVENGE_END_ATK_PER_HIT:= 1  # R77：同时保留恶魔鸭（9116）原本的「受伤力量 +1（永久）」
+const REVENGE_END_ATK_PER_HIT:= 1  # R77：永久 +1（R953 起 9116 本体改成反击，这里只剩 9118）
 # 恶魔使魔（9117 敌方关卡效果卡）：
 #   ① 复用「使魔成长」trait → 所有使魔鸭子力量 +1（永久，与 9115 同一条 _turn_growth 通路）；
 #      **成长仍是每回合**。
@@ -3691,7 +3694,7 @@ func _defector_ally_died(dead: Placement) -> void :
 			continue
 		if p.card.traits.has(DEFECTOR_DOUBLE_TRAIT) and not p.haste_double:
 			p.haste_double = true
-			# `haste_double` 本身就是永久字段（哈气 9024 同一条通道），但**本回合**的行动轮数
+			# `haste_double` 是永久字段（哈气 9024 共用同一字段，但那份带 `haste_round` 期限），**本回合**的行动轮数
 			# 要立刻补发 —— 否则它得等下一回合，而用户口径是「同伴一死，当回合就该双动」。
 			state.grant_actions(p, FieldState.HASTE_ACTIONS)
 			_log("巴兰-α：同伴 %s 阵亡 → 获得一回合行动两次" % dead.card.card_name)
@@ -6296,7 +6299,7 @@ func _frenzy(side: String, target) -> String:
 	if p == null or p.owner != side or p.card.kind != "盟友":
 		return "（需要指定一个己方盟友）"
 	# R527（用户口径）：去掉「本回合」—— 改成**永久双动**，走 `haste_double` 这条现成通道
-	# （哈气 9024 / 巴兰-α 同一字段）。字段挂在 Placement 上，单位一离场实例就没了 →
+	# （哈气 9024 / 巴兰-α 同一字段；哈气那份 R952b 起带 1 回合期限）。字段挂在 Placement 上，单位一离场实例就没了 →
 	# 「离场重置」不需要任何额外清理代码；此后每回合由 `reset_units()` 按
 	# `unit_actions()`（读 `haste_double`）重新发额度，于是跨回合也一直是两轮。
 	if p.haste_double or p.card.actions >= FRENZY_ACTIONS:
@@ -12437,7 +12440,7 @@ func _roll_rainbow_cards() -> Array:
 func _wind_song_apply(side: String) -> void:
 	## R777b 疾风乐章（9270）：己方所有**盟友**移动速度 +1；
 	## 「原本职业不属于自己」的盟友（`_other_class_card()` 唯一判据）改为**一回合行动两次**。
-	## * 双动走 `Placement.haste_double`（与哈气同一条单点永久通道）→ `unit_actions()`
+	## * 双动走 `Placement.haste_double`（与巴兰-α 同一条永久通道；哈气那份 R952b 起带 1 回合期限）→ `unit_actions()`
 	##   每回合自动给到，`reset_units()` 也不用额外处理；
 	## * 当回合立刻能多动一次：走 `grant_actions()` 的差额口（已经把两轮走完的单位
 	##   会撤掉横置、补出新的一轮）—— 这正是「打出当回合就生效」的成色；
@@ -18035,14 +18038,18 @@ func _action_growth_tick(side: String) -> void:
 
 
 func _haste_pick_tick(side: String) -> void:
-	## R479 哈气（9024）：该方第 3 / 5 / 7 个回合开始时，把双动**永久**授予
-	## 「现存（还在场上）生命最高、且还没有双动」的那一个己方单位。
+	## R479 哈气（9024）：该方第 3 / 5 / 7 个回合开始时，给「现存（还在场上）生命最高、
+	## 且还没有双动」的那一个己方单位**本回合**双动（R952b：由「永久」改成「持续 1 回合」）。
 	## 原口径（R449）是「第 3 回合起**整方**每回合行动两次」；R479 收成单点授予：
 	## 三个回合各挑一个 → 压力是一层层压上来的，而不是全体一起翻倍。
 	## ⚠️ 必须在 `reset_units` **之前**调用 —— 那边按 `unit_actions` 重发行动轮数，
 	##    晚一步就要等下一个回合才生效（用户口径是「这个回合就该双动」）。
 	## ⚠️ 选人逻辑全在 `FieldState.haste_pick`（唯一口）。这里只管
 	##    「有没有这张效果卡 / 是不是触发回合 / 打日志」，别在这里再写一遍排序。
+	# R952b：先让**上一回合**授予的哈气双动到期 —— 必须早于 pick（本回合新给的不能被自己清掉）
+	# 也早于 reset_units（清掉后 unit_actions 立刻回落到 1，本回合就只行动一次）。
+	# 没有哈气这张卡的阵营也会走到这里（幂等，无成本）。
+	state.haste_expire_tick(side)
 	var zone: Array[CardData] = state.effects if side == SIDE_SELF else state.enemy_effects
 	if not _zone_has(zone, FieldState.HASTE_TRAIT):
 		return
@@ -18055,7 +18062,7 @@ func _haste_pick_tick(side: String) -> void:
 		_log("哈气：%s第 %d 回合没有可授予的单位（空场 / 全都已经双动 / 本回合已挑过），这次落空"
 				% [who, turn_no])
 		return
-	_log("哈气：%s第 %d 回合 ——「%s」（生命 %d）获得双动，此后每回合行动两次" % [
+	_log("哈气：%s第 %d 回合 ——「%s」（生命 %d）获得双动（持续 1 回合）" % [
 			who, turn_no, picked.card.card_name, picked.health])
 	action.emit("haste_pick", {"side": side, "name": picked.card.card_name})
 
@@ -20434,14 +20441,16 @@ func _sleep_tick(side: String) -> void :
 func _demon_duck_hurt(p: Placement, cell: Vector2i, dealt:= 1) -> void :
 	## 恶魔鸭家族的受伤反应：**受击判定的唯一口**（挂在 _hit_unit 里，
 	## 所以普通攻击 / 技能 / 效果 / 直伤全都算，不只是普通攻击）。
-	## 按 trait 分派两种互斥的「挨打变强」：
+	## 按 trait / 显式 id 表分派两种互斥的「挨打反应」：
 	##   沉睡（**任何**带「沉睡」trait 的单位：9116 恶魔鸭 / 9241 激光巨炮 …）
 	##     → 还在睡：sleep_left -1（受伤口；与回合口 _sleep_tick 并存）；
-	##                              已醒：end_atk +1（**永久**，不受 GROW_CAP 封顶）。
-	##      ⚠️ R722：这一条**只属于恶魔鸭这一族**（`SLEEP_WAKE_RAGE_IDS`），不是「沉睡」的
-	##         通用语义 —— 激光巨炮 9241 也带「沉睡」，越挨打越强等于罚玩家拆炮。
+	##               已醒：只有 9116 有后续反应（见下一条），其它沉睡单位到此为止。
+	##      ⚠️ R722：这一条**只属于恶魔鸭这一族**（`SLEEP_WAKE_HURT_IDS`），不是「沉睡」的
+	##         通用语义 —— 激光巨炮 9241 也带「沉睡」，给它加反应等于罚玩家拆炮。
+	##   反击（9116 恶魔鸭，R953）→ 醒着受伤：对随机一个我方单位造成 2 点伤害
+	##     （没有我方单位时直接打我 HP）。**不再加力量**。
 	##   复仇（9118 恶魔鸭（复仇））→ **本回合** atk_buff_turn +1（可叠加，回合开始清零）。
-	## 两者都只认 trait，所以任何带该 trait 的单位都吃这套。
+	## 都只认 trait / 显式 id 表，所以不会外溢到别的单位。
 	if p.card.traits.has(REVENGE_TRAIT):
 		_revenge_hurt(p, cell)
 		return
@@ -20468,18 +20477,46 @@ func _demon_duck_hurt(p: Placement, cell: Vector2i, dealt:= 1) -> void :
 			_log("%s 被击中：沉睡 -1（还剩 %d 次挨打）" % [p.card.card_name, p.sleep_left])
 			action.emit("wake", {"cell": cell, "card": p.card, "side": p.owner,
 				"hurt": true, "awake": false})
-	elif p.card.id in SLEEP_WAKE_RAGE_IDS:
-		p.end_atk += DEMON_DUCK_ATK_GAIN
-		_log("%s 暴怒：力量永久 +%d（当前 %d）" % [
-			p.card.card_name, DEMON_DUCK_ATK_GAIN, p.effective_power()])
-		action.emit("demon_rage", {"cell": cell, "card": p.card,
-			"amount": DEMON_DUCK_ATK_GAIN, "power": p.effective_power()})
+	elif p.card.id in SLEEP_WAKE_HURT_IDS:
+		_demon_duck_retaliate(p, cell)
 
+
+func _demon_duck_retaliate(p: Placement, cell: Vector2i) -> void :
+	## 恶魔鸭 9116（R953 店长口径，替换原「醒着受伤永久 +1 力量」）：
+	## 醒着每受一次伤 → 对**随机一个我方单位**造成 DEMON_DUCK_RETALIATE 点伤害；
+	## 场上一个我方单位都没有时，这笔伤害**直接落到我方 HP** 上。
+	## ⚠️ 只认「受伤」这个口（`_hit_unit` 唯一口）：甲壳 / 沉睡的判据都在调用点之前，
+	##    甲没破时根本走不到这里 —— 所以「磨甲不反击」是自然结果，不需要另写开关。
+	## ⚠️ 单位那一路走 `_hit_unit`（不传 is_attack）→ 目标照常吃减伤 / 护甲 / 易伤，
+	##    与其它「效果伤害」同一口径；**别**直接 `health -= 2`，否则穿透一切防御。
+	## ⚠️ 递归安全：候选池只取 SIDE_SELF，恶魔鸭自己（SIDE_OPPONENT）永远不在池里，
+	##    所以「反击打到我 → 我再反击」这种链不会出现。
+	# R288 同口径：先让玩家看见「是这只鸭子在动」，不然只有一行日志 + 掉血。
+	_fx_pulse(cell, p.card, "反击")
+	var targets: Array[Placement] = []
+	for c: Vector2i in state.board:
+		var q: Placement = state.board[c]
+		if q != null and q.owner == SIDE_SELF:
+			targets.append(q)
+	if targets.is_empty():
+		_log("%s 反击：场上没有我方单位 → 直接对我方造成 %d 点伤害" % [
+				p.card.card_name, DEMON_DUCK_RETALIATE])
+		_damage_player(SIDE_SELF, DEMON_DUCK_RETALIATE, p.card.card_name)
+		action.emit("demon_retaliate", {"cell": cell, "card": p.card, "to_hp": true,
+				"amount": DEMON_DUCK_RETALIATE})
+		return
+	var pick: Placement = targets[rng.randi_range(0, targets.size() - 1)]
+	var at:= _cell_of(pick)
+	_log("%s 反击：对 %s 造成 %d 点伤害" % [
+			p.card.card_name, pick.card.card_name, DEMON_DUCK_RETALIATE])
+	_hit_unit(pick, DEMON_DUCK_RETALIATE, p.card.card_name)
+	action.emit("demon_retaliate", {"cell": cell, "card": p.card, "to_hp": false,
+			"to": at, "to_card": pick.card, "amount": DEMON_DUCK_RETALIATE})
 
 func _revenge_hurt(p: Placement, cell: Vector2i) -> void :
 	## 恶魔鸭（复仇）9118：每次受伤**同时**吃两条挨打变强（R77 补回被丢掉的那条）：
 	##   ① `atk_buff_turn` +1 —— **本回合**力量，可叠加（用 end_turn 的清零天然实现「本回合」）；
-	##   ② `end_atk` +1 —— **永久**力量，与恶魔鸭 9116 的 DEMON_DUCK_ATK_GAIN 同一条通路。
+	##   ② `end_atk` +1 —— **永久**力量（R953 起 9116 本体改成「反击」，永久加攻只剩这一处）
 	## R76 只给了 ①，把恶魔鸭「越打越强、越打越疼」的手感整个丢了 —— 现在两条都在。
 	p.atk_buff_turn += REVENGE_ATK_PER_HIT
 	p.end_atk += REVENGE_END_ATK_PER_HIT

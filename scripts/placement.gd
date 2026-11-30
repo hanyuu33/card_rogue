@@ -308,6 +308,10 @@ var boss_phase: int = 0
 ##    写 `card.actions` 会跨局泄漏）。于是「原本就能行动两次的单位不会被选中」这条
 ##    只能靠 `FieldState.unit_actions` 读本字段来判断。
 var haste_double: bool = false
+## R952b 哈气（9024）：这次双动还剩几个「自己回合」的有效期（0 = 不是哈气给的）。
+##   授予时 = 1；下一个自己回合开始时由 `FieldState.haste_expire_tick()` 递减到 0，
+##   同时把 `haste_double` 清掉。巴兰-α / 狂暴给的是永久双动，这里始终 0，不会被误清。
+var haste_round: int = 0
 ## R810 海妖鱼叉（6083）：**本回合**这个敌人已经挨了几次伤害（道具的 3 次 → 4 点就看它）。
 ## `harpoon_turn` = 记账那次的 `GameEngine.turn_number`（整轮口径：只有我方回合开始才 +1）。
 ## 换回合后钥匙失配 → `GameEngine._harpoon_tick()` 自动从 0 重算，所以**不需要**在回合开始
@@ -649,7 +653,7 @@ const _SAVE_FIELDS: Array[String] = [
 	# R939：喷气机甲改自损后不再有记账字段，`jet_loss` 已从表里移除。
 	"hammer_loss",
 	"turn_dmg_taken", "turn_dmg_key",
-	"haste_double", "defector_range", "defector_speed", "defector_hunt",
+	"haste_double", "haste_round", "defector_range", "defector_speed", "defector_hunt",
 	"harpoon_hits", "harpoon_turn",
 	"wanted_dimension",
 	# R930 背击：三条状态都必须续档 —— 漏一条，读档回来「力量 -2 / 移速 -1」

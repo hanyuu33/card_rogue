@@ -452,7 +452,7 @@
   },
   "9024": {
    "name": "Hiss",
-   "effect_text": "At the start of your 3rd, 5th and 7th turns, give a friendly unit with the highest current Health that does not already have Double Action the Double Action effect (permanent; units that could already act twice are not chosen)."
+   "effect_text": "At the start of your 3rd, 5th and 7th turns, give a friendly unit with the highest current Health that does not already have Double Action the Double Action effect (lasts 1 turn; units that could already act twice are not chosen)."
   },
   "9025": {
    "name": "Duck Kiln",
@@ -792,7 +792,7 @@
   },
   "9116": {
    "name": "Demon Duck",
-   "effect_text": "Starts with Sleep 2: it does not act, and it starts with 10 Armor (the Armor is never reset). While the Armor holds, taking damage does not reduce Sleep. Sleep decreases by 1 after each of its own turns, and by 1 each time it takes damage once the Armor is broken; it resumes acting as soon as Sleep reaches 0, losing all Armor. While awake, it gains +1 Power each time it is hurt (permanent)."
+   "effect_text": "Starts with Sleep 2: it does not act, and it starts with 10 Armor (the Armor is never reset). While the Armor holds, taking damage does not reduce Sleep. Sleep decreases by 1 after each of its own turns, and by 1 each time it takes damage once the Armor is broken; it resumes acting as soon as Sleep reaches 0, losing all Armor. While awake, each time it takes damage it deals 2 damage to a random one of your units (if you control no units, it deals 2 damage to you instead). When this card is destroyed, the opponent wins."
   },
   "9117": {
    "name": "Demon Familiar",
@@ -800,7 +800,7 @@
   },
   "9118": {
    "name": "Demon Duck (Vengeance)",
-   "effect_text": "Does not Sleep and can act from the start. For each point of damage it takes, it gains +1 Power this turn (stacking, reset at the end of the turn), and permanently gains +1 Power."
+   "effect_text": "Does not Sleep and can act from the start. For each point of damage it takes, it gains +1 Power this turn (stacking, reset at the end of the turn), and permanently gains +1 Power. When this card is destroyed, the opponent wins."
   },
   "9119": {
    "name": "Opening Move",

@@ -13,7 +13,7 @@ const OPPONENT_ROWS := 3
 const ENERGY_PER_TURN := 5
 const HAND_DRAW_PER_TURN := 5
 const HAND_LIMIT := 10           # 手牌上限：达到后**抽到的牌直接进弃牌区**（R299，不再留在牌库）
-const HASTE_TRAIT := "哈气"      # 效果卡「哈气」（9024）：该方第 3 / 5 / 7 回合各给**一个**单位永久双动
+const HASTE_TRAIT := "哈气"      # 效果卡「哈气」（9024）：该方第 3 / 5 / 7 回合各给**一个**单位双动（R952b：只持续 1 回合）
 const HASTE_TRIGGER_TURNS: Array[int] = [3, 5, 7]   # 哈气只在**该方**第 3、5、7 个回合开始时触发
 const HASTE_ACTIONS := 2         # 哈气授予的每回合行动轮数
 const VANISH_TRAIT := "离场消失"  # 鸭蛋 9022 / 魔像 9080：离场即消失，不进弃牌区、不再洗回牌库
@@ -449,7 +449,8 @@ func haste_turn(side: String) -> bool:
 func haste_pick(side: String) -> Placement:
 	## R479 哈气（9024）的选人**唯一口**：该方第 3 / 5 / 7 个回合开始时，从**现存**
 	## （还在场上、血 > 0）的该方单位里挑「当前生命最高、且还没有双动」的那一个，
-	## **永久**赋予双动（`Placement.haste_double`；单位离场字段随之消失 = 只在本场有效）。
+	## 赋予双动，**只持续 1 个自己回合**（R952b：`haste_round = 1`，下个自己回合开始由
+	## `haste_expire_tick` 清掉）。单位离场字段随之消失 = 只在本场有效。
 	## 返回被选中的单位；没有候选（空场 / 全都已经双动）→ null，这一次机会落空。
 	## ⚠️ 「还没有双动」用 `unit_actions` 判，**不只看** `card.actions` —— 卡面自带双动的
 	##    队长、被哈气选过的、被赫利俄斯光环覆盖的都算「已有」，选了也只是白给一次机会。
@@ -474,11 +475,26 @@ func haste_pick(side: String) -> Placement:
 	if best == null:
 		return null
 	best.haste_double = true
+	best.haste_round = 1          # R952b：只持续到下一个自己回合开始
 	if side == "self":
 		haste_pick_turn_self = turn_no
 	else:
 		haste_pick_turn_opp = turn_no
 	return best
+
+
+func haste_expire_tick(side: String) -> void:
+	## R952b：哈气（9024）的双动改成「持续 1 回合」—— 上一回合授予的标记在这里到期。
+	## ⚠️ 调用点必须在 `haste_pick` **之前**（`GameEngine._haste_pick_tick` 开头）：
+	##    · 早于 pick → 本回合新授予的 `haste_round = 1` 不会被自己清掉；
+	##    · 早于 `reset_units` → 清掉后 `unit_actions` 立刻回落到 1，本回合只行动一次。
+	## 只动 `haste_round > 0` 的那批 —— 巴兰-α / 狂暴给的是永久双动（`haste_round == 0`），不受影响。
+	for p: Placement in board.values():
+		if p.owner != side or p.haste_round <= 0:
+			continue
+		p.haste_round -= 1
+		if p.haste_round == 0 and p.haste_double:
+			p.haste_double = false
 
 
 func has_mass_helios(side: String) -> bool:
@@ -535,7 +551,7 @@ func has_sun_forge(side: String) -> bool:
 func unit_actions(p: Placement, side: String) -> int:
 	## 单位本回合的**行动轮数**（唯一口）。四个来源取最大：
 	##   ① 卡面自带 `actions`（疾行，如鸭子队长）；
-	##   ② 「哈气」9024 选中过它（`haste_double`）—— R479 起是**单点永久**，不再是整方光环；
+	##   ② 「哈气」9024 选中过它（`haste_double`）—— 单点、**只持续 1 个自己回合**（R952b），不再是整方光环；
 	##   ③ 太阳熔炉：本方场上有赫利俄斯 → 场上所有「量产型」卡额外行动一次（R856 起全族）；
 	##   ④ 行动力成长（R161 赫尔墨斯 9140）：每过 3 回合额外 +1 行动轮数。
 	## ⚠️ 所有写 `acts_left` 的地方（place / reset_units / apply_extra_actions）

@@ -15127,14 +15127,20 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 			_bursts.append({"pos": wk_pos, "sc": _grid_scroll, "start": n, "dur": 520,
 				"col": wk_col, "big": false})
 			sfx.play("attack")
-		"demon_rage":
-			# 恶魔鸭（9116）：醒着受伤 → 永久 +1 力量
-			# R466：这只鸭子是**被打中**才暴怒 → 力量飘字等那一拳落地
-			var dr_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			_floaters.append({"pos": _cell_center(dr_cell) + Vector2(0, -18), "sc": _grid_scroll,
-				"text": "恶魔鸭 力量 +%d（%d）" % [int(data.get("amount", 0)),
-					int(data.get("power", 0))],
-				"col": Color("c0392b"), "start": _hit_cue_at(dr_cell), "dur": 1600, "size": 16})
+		"demon_retaliate":
+			# 恶魔鸭（9116，R953）：醒着受伤 → 对随机一个我方单位（场上没有则我方 HP）反击 2 点。
+			# 与「复仇」9118 刻意区分：这里是**固定 2 点伤害**，不是力量成长。
+			# R466 同口径：被打中才触发 → 飘字等这一拳落地。
+			var dk_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+			var dk_at := _hit_cue_at(dk_cell)
+			var dk_pos := _cell_center(dk_cell)
+			var dk_hp: bool = bool(data.get("to_hp", false))
+			_floaters.append({"pos": dk_pos + Vector2(0, -18), "sc": _grid_scroll,
+				"text": "恶魔鸭 反击 %d%s" % [int(data.get("amount", 0)),
+					"（我方 HP）" if dk_hp else ""],
+				"col": Color("c0392b"), "start": dk_at, "dur": 1500, "size": 16})
+			_bursts.append({"pos": dk_pos, "sc": _grid_scroll, "start": dk_at, "dur": 440,
+				"col": Color("b03a2e"), "big": false})
 			sfx.play("attack")
 		"demon_revenge":
 			# 恶魔鸭（复仇）9118：每次受伤 → **本回合**力量 +1（可叠加）。

@@ -13333,7 +13333,7 @@ func _init() -> void:
 
 			"哈气：同一回合只挑一个（重复结算不会给第二个）")
 
-	# 第 4 回合不是触发回合，但 B 的双动**永久**保留
+	# 第 4 回合不是触发回合 —— R952b 起双动**只持续 1 回合**，这里到期回落
 
 	eng_hs.state.opp_turn_no = 4
 
@@ -13341,11 +13341,11 @@ func _init() -> void:
 
 	eng_hs.state.reset_units(GameEngine.SIDE_OPPONENT)
 
-	check(hk_b.acts_left == 2 and hk_a.acts_left == 1,
+	check(not hk_b.haste_double and hk_b.acts_left == 1 and hk_a.acts_left == 1,
 
-			"哈气：双动是**永久**的（第 4 回合 B 仍 2 次，且没有新的人被选）")
+			"哈气（R952b）：双动只持续 1 回合 —— 第 4 回合 B 到期，回落 1 次")
 
-	# 第 5 回合：已有双动的 B 被排除 → 选剩下里生命最高的 C（18）
+	# 第 5 回合：B 的标记已过期 → 仍是生命最高，**被重新选中**（不是 C）
 
 	eng_hs.state.opp_turn_no = 5
 
@@ -13353,11 +13353,17 @@ func _init() -> void:
 
 	eng_hs.state.reset_units(GameEngine.SIDE_OPPONENT)
 
-	check(hk_c.haste_double and hk_c.acts_left == 2 and hk_a.acts_left == 1,
+	check(hk_b.haste_double and hk_b.acts_left == 2 and hk_c.acts_left == 1,
 
-			"哈气第 5 回合：「已有双动」的 B 被排除，选剩下生命最高的 C")
+			"哈气（R952b）：第 5 回合重新挑生命最高的 B —— 过期后不再算「已有双动」")
 
-	# 第 7 回合：只剩 A（12）
+	# 第 6 回合清掉，第 7 回合又是 B
+
+	eng_hs.state.opp_turn_no = 6
+
+	eng_hs._haste_pick_tick(GameEngine.SIDE_OPPONENT)
+
+	eng_hs.state.reset_units(GameEngine.SIDE_OPPONENT)
 
 	eng_hs.state.opp_turn_no = 7
 
@@ -13365,13 +13371,19 @@ func _init() -> void:
 
 	eng_hs.state.reset_units(GameEngine.SIDE_OPPONENT)
 
-	check(hk_a.haste_double and hk_a.acts_left == 2 and hk_b.acts_left == 2
+	check(hk_b.haste_double and hk_b.acts_left == 2 and hk_a.acts_left == 1
 
-			and hk_c.acts_left == 2,
+			and hk_c.acts_left == 1,
 
-			"哈气第 7 回合：第三个也拿下双动（三个骑士全双动）")
+			"哈气（R952b）：第 7 回合仍是 B（同一只会被反复选中）")
 
-	# 第 9 回合起不再触发，但已选中的永久保留
+	# 第 8 回合到期，第 9 回合不再触发 → 全员回到 1 次
+
+	eng_hs.state.opp_turn_no = 8
+
+	eng_hs._haste_pick_tick(GameEngine.SIDE_OPPONENT)
+
+	eng_hs.state.reset_units(GameEngine.SIDE_OPPONENT)
 
 	eng_hs.state.opp_turn_no = 9
 
@@ -13379,9 +13391,23 @@ func _init() -> void:
 
 	eng_hs.state.reset_units(GameEngine.SIDE_OPPONENT)
 
-	check(hk_a.acts_left == 2 and hk_b.acts_left == 2,
+	check(hk_a.acts_left == 1 and hk_b.acts_left == 1 and hk_c.acts_left == 1,
 
-			"哈气：第 7 回合之后不再选人，已选中的双动永久保留")
+			"哈气（R952b）：第 7 回合之后不再选人，到期的双动不会残留")
+
+	# R952b：永久双动（巴兰-α / 狂暴，haste_round == 0）不能被哈气的到期清理误伤
+
+	var hs_perm := eng_hs.state.place(_card(9012, "鸭子队长", "盟友", 3, 8, 40, 1, 1),
+
+			Vector2i(1, 0), GameEngine.SIDE_OPPONENT)
+
+	hs_perm.haste_double = true
+
+	eng_hs.state.haste_expire_tick(GameEngine.SIDE_OPPONENT)
+
+	check(hs_perm.haste_double and hs_perm.haste_round == 0,
+
+			"R952b：永久双动（haste_round = 0）不会被哈气到期清理误伤")
 
 
 
@@ -13471,17 +13497,17 @@ func _init() -> void:
 
 	eng_ht.end_turn()
 
-	check(eng_ht.opp_turns == 4 and ht_hi.acts_left == 2,
+	check(eng_ht.opp_turns == 4 and not ht_hi.haste_double and ht_hi.acts_left == 1,
 
-			"哈气（端到端）：第 4 回合双动跨回合保留")
-
-	eng_ht.end_turn()
+			"哈气（端到端）：第 4 回合双动到期回落（R952b 只持续 1 回合）")
 
 	eng_ht.end_turn()
 
-	check(eng_ht.opp_turns == 5 and ht_lo.acts_left == 2 and ht_hi.acts_left == 2,
+	eng_ht.end_turn()
 
-			"哈气（端到端）：敌方第 5 回合把第二个也补上双动")
+	check(eng_ht.opp_turns == 5 and ht_hi.acts_left == 2 and ht_lo.acts_left == 1,
+
+			"哈气（端到端）：第 5 回合重新挑生命最高的那只（不是之前没被选过的第二个）")
 
 
 
@@ -23300,43 +23326,32 @@ func _init() -> void:
 
 			"R76 恶魔鸭：再受一次伤 → 沉睡归零、立刻醒来（sleep_left=%d）" % r63_f_p.sleep_left)
 
-	# 已醒后再受伤 → 永久 +1 力量（可叠加，不受 GROW_CAP 封顶）
-
+	# R953（店长口径）：已醒后再受伤 → **不再加力量**，改成「对随机一个我方单位造成 2 点伤害；
+	# 场上没有我方单位则直接打我 HP」。这个引擎里我方场上空着 → 走 HP 那一路。
+	var r953_r63_saved := RunState.relics.duplicate()
+	RunState.relics = []   # 道具减伤会把「2 点」变成 1，测数值前先清干净
 	var r63_f_atk := r63_f_p.effective_power()
-
+	var r63_f_hp0: int = r63_f.state.hp_self
 	r63_f._hit_unit(r63_f_p, 10, "测试")
-
-	check(r63_f_p.end_atk == GameEngine.DEMON_DUCK_ATK_GAIN
-
-			and r63_f_p.effective_power() == r63_f_atk + 1,
-
-			"恶魔鸭：醒着受伤 → 力量 %d → %d（永久 +1）"
-
-			% [r63_f_atk, r63_f_p.effective_power()])
-
-	for i in 6:
-
+	check(r63_f_p.end_atk == 0 and r63_f_p.effective_power() == r63_f_atk,
+			"R953 恶魔鸭：醒着受伤**不再**加力量（end_atk=0，力量仍 %d）" % r63_f_atk)
+	check(r63_f.state.hp_self == r63_f_hp0 - GameEngine.DEMON_DUCK_RETALIATE,
+			"R953 恶魔鸭：场上没有我方单位 → 反击直接打我 HP（%d → %d）"
+			% [r63_f_hp0, r63_f.state.hp_self])
+	for i in 3:
 		r63_f._hit_unit(r63_f_p, 10, "测试")
-
-	check(r63_f_p.end_atk == 7 and r63_f_p.effective_power() == 5 + 7,
-
-			"恶魔鸭：连续受伤 → 力量累加到 %d（不受 GROW_CAP=4 封顶）"
-
-			% r63_f_p.effective_power())
-
-	# 打死就不再触发受伤反应（不该在尸体上加攻）
-
+	check(r63_f_p.end_atk == 0 \
+			and r63_f.state.hp_self == r63_f_hp0 - GameEngine.DEMON_DUCK_RETALIATE * 4,
+			"R953 恶魔鸭：连续受伤 → 每次都吃一次反击（HP 累计 -%d，力量仍 0）"
+			% (GameEngine.DEMON_DUCK_RETALIATE * 4))
+	# 打死就不再触发受伤反应（不该在尸体上再反击）
 	var r63_f_hp := r63_f_p.health
-
 	r63_f._hit_unit(r63_f_p, r63_f_hp + 5, "测试")
-
-	var r63_f_atk2:= r63_f_p.end_atk
-
+	var r63_f_hp1: int = r63_f.state.hp_self
 	r63_f._hit_unit(r63_f_p, 5, "测试")
-
-	check(r63_f_p.end_atk == r63_f_atk2,
-
-			"恶魔鸭：被打死后不再触发受伤反应（end_atk 保持 %d）" % r63_f_atk2)
+	check(r63_f.state.hp_self == r63_f_hp1,
+			"R953 恶魔鸭：被打死后不再反击（HP 保持 %d）" % r63_f_hp1)
+	RunState.relics = r953_r63_saved
 
 
 
@@ -23485,19 +23500,15 @@ func _init() -> void:
 
 			"R76-A 挨第 2 下：沉睡 1→0 **立刻**能行动（血 100→%d）" % r76_sp.health)
 
-	# 归零之后再挨：走「已醒」分支 = 力量永久 +1（不再动沉睡）
-
+	# 归零之后再挨：走「已醒」分支 —— R953 起**不再加力量**，改成反击我方单位
+	#（精确数值钉在 `_test_r953()`，那里清了道具减伤；这里只验「属性没涨、有人掉血」）
 	var r76_pw_before := r76_sp.end_atk
-
 	r76_hero.tapped = false
-
 	r76_sleep.attack(Vector2i(1, 1), Vector2i(0, 1), GameEngine.SIDE_SELF)
-
-	check(r76_sp.sleep_left == 0 and r76_sp.end_atk == r76_pw_before + 1,
-
-			"R76-A 醒后再挨：沉睡仍 0、力量永久 +1（end_atk %d→%d）"
-
-			% [r76_pw_before, r76_sp.end_atk])
+	check(r76_sp.sleep_left == 0 and r76_sp.end_atk == r76_pw_before \
+			and r76_hero.health < 60,
+			"R76-A/R953 醒后再挨：沉睡仍 0、不再加力量，改为反击我方单位（打手 60→%d）"
+			% r76_hero.health)
 
 	# ---- R122：沉睡**随着回合减少**（回合口），与受伤口并存且互不干扰 ----
 
@@ -24473,7 +24484,7 @@ func _init() -> void:
 
 			"R73 复仇：清零后还能再叠（新一轮受伤 → 本回合 +%d）" % r73_bp.atk_buff_turn)
 
-	# 9116 恶魔鸭那条通路不受影响（还是沉睡 + 永久加攻）
+	# 9116 恶魔鸭那条通路不受影响（还是沉睡；R953 起醒着挨打改成反击，不再加攻）
 
 	var r73_c := _new_engine([], 30, 30)
 
@@ -72654,9 +72665,8 @@ func _init() -> void:
 
 	r722_e3._hit_unit(r722_duck, 1, "测试", true, true)
 
-	check(r722_duck.end_atk == GameEngine.DEMON_DUCK_ATK_GAIN \
-			and r722_duck.effective_power() == r722_pw_d + GameEngine.DEMON_DUCK_ATK_GAIN,
-			"R722 对照：恶魔鸭 9116 醒着挨打仍然永久 +1 力量（设计本意没有改动）")
+	check(r722_duck.end_atk == 0 and r722_duck.effective_power() == r722_pw_d,
+			"R953 对照：恶魔鸭 9116 醒着挨打**不加力量**（R953 起改成反击 2 点）")
 
 	# ⑥ 卡面：写「两列」和「预告」，四语同源（en 不许回落中文）
 
@@ -74951,6 +74961,8 @@ func _init() -> void:
 	check(g2_knight.atk_buff == 1, "R952 鸭子之力：第 1 回合不涨（周期 2）")
 	eng_g2._begin_turn(GameEngine.SIDE_OPPONENT)
 	check(g2_knight.atk_buff == 2, "R952 鸭子之力：第 2 回合 +1")
+
+	_test_r953()
 
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
@@ -84448,3 +84460,96 @@ func _test_r950() -> void:
 
 	RunState.story_book_pages = r950_saved_pages
 	RunState.relics = r950_saved_relics
+
+func _test_r953() -> void:
+	## R953（店长口径）：
+	##   ① 两只恶魔鸭关卡都挂 `win_on_boss` —— **本体被破坏 = 玩家立刻胜利**
+	##      （不要求清掉恶魔使魔刷出来的使魔鸭）；
+	##   ② 第一层恶魔鸭 9116 醒着受伤不再是「永久 +1 力量」，改成
+	##      「对随机一个我方单位造成 2 点伤害；场上没有我方单位则打我 HP」。
+	var repo := CardRepo.load_json()
+
+	# ── ① 关卡口径 ──
+	var r953_lv1 := GameLevels.level_by_key("boss_demon_duck")
+	var r953_lv2 := GameLevels.revenge_boss()
+	check(int(r953_lv1.get("win_on_boss", 0)) == 9116
+			and int(r953_lv2.get("win_on_boss", 0)) == 9118,
+			"R953 恶魔鸭两关：win_on_boss = 9116 / 9118（本体被破坏即胜利）")
+	check(repo.get_card(9116).effect_text.contains("此卡被破坏时，对手胜利")
+			and repo.get_card(9118).effect_text.contains("此卡被破坏时，对手胜利"),
+			"R953 卡面：两只恶魔鸭都写明「此卡被破坏时，对手胜利」")
+
+	# ── ② 端到端：打死本体 → 立刻判胜，召唤物还在也照样赢 ──
+	var r953_e := _new_engine([], 30, 30)
+	r953_e.win_on_boss = 9116
+	r953_e.start_game(0)
+	var r953_duck := r953_e.state.place(CardData.from_dict(repo.get_card(9116).to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	var r953_imp := r953_e.state.place(_card(9009, "使魔鸭子", "盟友", 0, 4, 15, 1, 1),
+			Vector2i(1, 1), GameEngine.SIDE_OPPONENT)
+	r953_duck.sleep_left = 0
+	r953_duck.armor = 0
+	r953_e._hit_unit(r953_duck, r953_duck.health + 5, "测试")
+	r953_e._destroy_dead()
+	check(r953_e.over and r953_e.result == "胜利" and r953_imp.health > 0,
+			"R953 恶魔鸭：本体被破坏 → 立刻胜利（使魔鸭子还剩 %d 血也不用清，result=%s）"
+			% [r953_imp.health, r953_e.result])
+
+	# ── ③ 反击：随机一个我方单位吃 2 点，且**走伤害链**（护甲照常先吃）──
+	var r953_saved := RunState.relics.duplicate()
+	RunState.relics = []
+	var r953_e2 := _new_engine([], 30, 30)
+	r953_e2.start_game(0)
+	var r953_boss := r953_e2.state.place(CardData.from_dict(repo.get_card(9116).to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	r953_boss.sleep_left = 0
+	r953_boss.armor = 0
+	var r953_wall := r953_e2.state.place(_card(8001, "木栅栏", "盟友", 1, 0, 8, 1, 1),
+			Vector2i(4, 0), GameEngine.SIDE_SELF)
+	r953_wall.armor = 3
+	var r953_hp_a: int = r953_e2.state.hp_self
+	r953_e2._hit_unit(r953_boss, 1, "测试")
+	check(r953_wall.health == 8 and r953_wall.armor == 1,
+			"R953 恶魔鸭反击：2 点先被护甲吃掉（护甲 3 → %d，血量仍 %d），不是直接改 health"
+			% [r953_wall.armor, r953_wall.health])
+	check(r953_e2.state.hp_self == r953_hp_a,
+			"R953 恶魔鸭反击：场上有我方单位时**不碰**我方 HP（%d）" % r953_e2.state.hp_self)
+
+	# ── ④ 反击：场上没有我方单位 → 直接打我 HP ──
+	var r953_e3 := _new_engine([], 30, 30)
+	r953_e3.start_game(0)
+	var r953_boss3 := r953_e3.state.place(CardData.from_dict(repo.get_card(9116).to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	r953_boss3.sleep_left = 0
+	r953_boss3.armor = 0
+	var r953_hp3: int = r953_e3.state.hp_self
+	r953_e3._hit_unit(r953_boss3, 1, "测试")
+	check(r953_e3.state.hp_self == r953_hp3 - GameEngine.DEMON_DUCK_RETALIATE,
+			"R953 恶魔鸭反击：没有我方单位 → 打我 HP %d 点（%d → %d）"
+			% [GameEngine.DEMON_DUCK_RETALIATE, r953_hp3, r953_e3.state.hp_self])
+
+	# ── ⑤ 甲壳没破时挨打不反击（磨甲阶段是安全的）──
+	var r953_e4 := _new_engine([], 30, 30)
+	r953_e4.start_game(0)
+	var r953_boss4 := r953_e4.state.place(CardData.from_dict(repo.get_card(9116).to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	var r953_hp4: int = r953_e4.state.hp_self
+	r953_e4._hit_unit(r953_boss4, 3, "测试")
+	check(r953_e4.state.hp_self == r953_hp4
+			and r953_boss4.sleep_left == FieldState.SLEEP_TURNS,
+			"R953 恶魔鸭：甲壳未破 + 还在睡 → 不反击（HP 仍 %d，沉睡 %d）"
+			% [r953_e4.state.hp_self, r953_boss4.sleep_left])
+
+	# ── ⑥ 9118（复仇）不受影响：永久 +1 照旧，且不反击 HP ──
+	var r953_e5 := _new_engine([], 30, 30)
+	r953_e5.start_game(0)
+	var r953_rev := r953_e5.state.place(CardData.from_dict(repo.get_card(9118).to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	var r953_hp5: int = r953_e5.state.hp_self
+	r953_e5._hit_unit(r953_rev, 1, "测试")
+	check(r953_rev.end_atk == GameEngine.REVENGE_END_ATK_PER_HIT
+			and r953_e5.state.hp_self == r953_hp5,
+			"R953 9118：复仇的「永久 +1 力量」照旧（end_atk=%d），且不反击我方 HP"
+			% r953_rev.end_atk)
+
+	RunState.relics = r953_saved

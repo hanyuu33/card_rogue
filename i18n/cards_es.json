@@ -452,7 +452,7 @@
   },
   "9024": {
    "name": "Bufido",
-   "effect_text": "Al comienzo de tus turnos 3.º, 5.º y 7.º, otorga de forma permanente «puede actuar dos veces por turno» a una unidad aliada con la Vida actual más alta que aún no pueda actuar dos veces por turno."
+   "effect_text": "Al comienzo de tus turnos 3.º, 5.º y 7.º, otorga «puede actuar dos veces por turno» durante 1 turno a una unidad aliada con la Vida actual más alta que aún no pueda actuar dos veces por turno."
   },
   "9025": {
    "name": "Horno de Patos",
@@ -792,7 +792,7 @@
   },
   "9116": {
    "name": "Pato Demoníaco",
-   "effect_text": "Comienza con dormir 2: no actúa, y empieza con 10 de Armadura (la Armadura nunca se restablece). Mientras la Armadura aguante, recibir daño no reduce dormir. Dormir disminuye en 1 después de cada uno de sus turnos y en 1 cada vez que recibe daño una vez rota la Armadura; vuelve a actuar en cuanto dormir llega a cero, perdiendo toda la Armadura. Mientras esté despierto, obtiene +1 de Poder cada vez que recibe daño (permanente)."
+   "effect_text": "Comienza con dormir 2: no actúa, y empieza con 10 de Armadura (la Armadura nunca se restablece). Mientras la Armadura aguante, recibir daño no reduce dormir. Dormir disminuye en 1 después de cada uno de sus turnos y en 1 cada vez que recibe daño una vez rota la Armadura; vuelve a actuar en cuanto dormir llega a cero, perdiendo toda la Armadura. Mientras esté despierto, cada vez que recibe daño inflige 2 de daño a una unidad aliada aleatoria (si no tienes unidades, te inflige 2 de daño a ti). Cuando esta carta es destruida, el oponente gana."
   },
   "9117": {
    "name": "Familiar Demoníaco",
@@ -800,7 +800,7 @@
   },
   "9118": {
    "name": "Pato Demoníaco (Venganza)",
-   "effect_text": "No duerme y puede actuar desde el principio. Por cada 1 punto de daño que recibe, obtiene +1 de Poder este turno (se acumula y se reinicia al final del turno) y obtiene +1 de Poder permanente."
+   "effect_text": "No duerme y puede actuar desde el principio. Por cada 1 punto de daño que recibe, obtiene +1 de Poder este turno (se acumula y se reinicia al final del turno) y obtiene +1 de Poder permanente. Cuando esta carta es destruida, el oponente gana."
   },
   "9119": {
    "name": "Movimiento de Apertura",
