@@ -70,11 +70,19 @@ __pycache__/
 #   用途：出图时把候选版放这里，`CardFace` 在主目录缺图时回退读取（左上角打黄三角）。
 #   问题：它一直是**已跟踪**状态，于是任何人 `git add assets/` 都会把 116 张旧图
 #        连 .import 一起重新提交 —— 店长反复说过「没进游戏的图别提交」，每次都复发。
-#   现状：115 张 id 里有 114 张在主目录已有正式定稿版，即它们全是被替换的旧图。
+#   现状（R955 实测）：116 张 png 里 115 张在主目录已有定稿版（即全是被替换的旧图），
+#        只剩 8083.png 主目录没有 —— 而 8083 也不在 cards.json 里，游戏当前一张都不读。
 #   处理：R953b 已 `git rm -r --cached` 移出版本库（本地文件保留，回退机制照常工作）。
 #   闸门：`tools/check_staged.py` 把这条写成硬禁规则，`git add -f` 也拦得住。
-#   注意：目录里的 `.gdignore` 一并被忽略 —— 本机已有的不受影响；换机器时
-#        若需要这个目录，自己建一个即可（它只影响 Godot 是否扫描，不影响 git）。
+#
+#   ⚠️ **这个目录里不要再放 `.gdignore`**（R955）。放了 Godot 就完全不扫描它：
+#      已存在的 .import 靠 `.godot/imported/*.ctex` 还能读，但**缓存一清就全断**，
+#      而且表现是 `ResourceLoader.exists` 仍返回 true、`load()` 静默给出 null —— 极难查。
+#      实测：删一个 ctex → load 返回 null；跑一次 `--import` 才恢复。
+#      （`raw/` 那份 .gdignore 要留 —— 343MB 原始大图，删了会被一起导入。）
+#
+#   导出侧：不进发行包靠 export_presets.cfg 的 exclude_filter（6 处都加了
+#      `assets/pics/_pending/*`），**不是**靠 .gdignore。
 /assets/pics/_pending/
 
 # BGM 候选曲暂存（~485MB，可由 _download.py / _download_opentracks.js 幂等重下）
@@ -112,7 +120,7 @@ tools/ai_play/.runs.jsonl
 /.runs.jsonl
 
 # R478：未确认卡图的原始出图（1536x1024 带平台水印，可由 manifest 里的 prompt 重跑再生）。
-#   只保留裁剪后的 assets/pics/_pending/<id>.png 入库。
+#   裁剪后的 assets/pics/_pending/<id>.png 留在本地即可（R953b 起不入库，见下方同段注释）。
 /assets/pics/_pending/raw/
 
 # R479：根目录一次性探针 / 审计脚本与日志（跑完即可扔，随时可重建）。
@@ -192,8 +200,9 @@ tools/ai_play/.runs.jsonl
 #     只有 tools/ 里的出图 / 出片脚本按相对路径在用 —— 那是本地工作目录，不是游戏资源。
 #   已误入库的那批用 `git rm -r --cached` 移出索引（175 个 / 121.7MB，文件留在磁盘，流程照旧）。
 #   /release/trailer/ 的规则在上面「宣传片」那一段，别重复写。
-#   ⚠️ 别顺手把 `assets/pics/_pending/` 一起挡掉 —— 名字叫「待确认」，但 `card_face.gd` 的
-#      `PENDING_DIR` 会**回退读取**它（卡面左上角带黄三角），属于游戏内生效的资源。
+#   ⚠️ `assets/pics/_pending/` 已在 R953b **单独挡掉**（见上方那一段），这里不重复写规则。
+#      当年这句写的是「别挡」，理由是 `card_face.gd` 的 `PENDING_DIR` 会回退读取它。
+#      现口径两者不冲突：回退机制**代码照旧保留**，只是存量旧图不进版本库。
 #   ⚠️ `assets/audio/_audition/` 的脚本 / 文档 / 已选 mp3 是**有意入库**的，只挡 raw 与 loop。
 /output/
 /assets/pics/_legacy3d/

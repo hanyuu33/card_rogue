@@ -8,8 +8,8 @@
 
   * `git add -f` / `git add -A` 会绕过 `.gitignore`；
   * 「这图是不是已经进游戏了」要靠人脑判断，而人脑在出图批次里正好最糊涂；
-  * 已有的存量（`assets/pics/_pending/` 116 张）一直躺在库里，谁 `git add assets/`
-    都会把它连同旧图一起再提交一遍。
+  * 存量（`assets/pics/_pending/` 116 张）历史上一直躺在库里，谁 `git add assets/`
+    都会把它连同旧图一起再提交一遍（R953b 已 `git rm -r --cached` 移出，规则永久保留）。
 
 所以这里把判断写成**可执行规则**：提交前跑一次，命中就退出码 1，直接拦在门口。
 

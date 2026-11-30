@@ -1,0 +1,57 @@
+#!/bin/sh
+# 推送闸门（R955）—— 只在「提交前」拦一次是不够的：
+#   * `git commit-tree` 走临时索引的提交流程**根本不触发 pre-commit**（见 pre-commit 注释）；
+#   * 换机器 / 重新 clone 后 `.git/hooks/` 是空的，pre-commit 可能压根没装；
+#   * 一旦这类素材进了历史，推上去容易、想收回就得 filter-branch 重写哈希
+#     （R953b 已经为 2GiB pack 付过一次代价）。
+# 所以在这里补最后一道：**待推送的提交里但凡碰过不该入库的路径，直接不给推**。
+#
+# 判据只挑「路径前缀」型，与 tools/check_staged.py 的 BAN 规则对齐；
+# 「图有没有被代码引用」那种需要看工作区的判断留给 pre-commit。
+#
+# 逃生口（想清楚了再用）：git push --no-verify
+set -u
+
+BAN_RE='^(art_src/|assets/pics/_pending/|assets/ui/_bgnew/|release/trailer/|generated-images/|assets/audio/_audition/)'
+BAD=0
+
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+    # 删除远端分支：没有新对象要推
+    case "$local_sha" in *[!0]*) ;; *) continue ;; esac
+
+    if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+        # 新分支：只看「所有远端都没有」的提交，别把历史旧账算进来
+        range="$local_sha --not --remotes"
+    else
+        range="$remote_sha..$local_sha"
+    fi
+
+    hits=$(git log --no-merges --pretty=format: --name-only $range 2>/dev/null \
+           | grep -E "$BAN_RE" | sort -u)
+    if [ -n "$hits" ]; then
+        BAD=1
+        echo "✗ 待推送的提交里出现了不该入库的素材路径：" >&2
+        echo "$hits" | sed 's/^/      /' >&2
+    fi
+done
+
+if [ "$BAD" = "1" ]; then
+    cat >&2 <<'EOF'
+
+  这些路径永远不该进版本库（规则见 .gitignore 与 tools/check_staged.py）。
+  它们只能在**本地工作区**存在，游戏照常读、但不参与版本管理。
+
+  若只是最新的树里有（历史干净）：
+      git rm -r --cached <路径>        # 从索引移除，磁盘文件保留
+      git commit
+
+  若已经被写进历史（需要剥离，哈希会全变、必须 force）：
+      git filter-branch -f --index-filter \
+        'git rm -r --cached --ignore-unmatch <路径>' -- origin/main..HEAD
+
+  确认无误、坚持要推：git push --no-verify
+EOF
+    exit 1
+fi
+
+exit 0
