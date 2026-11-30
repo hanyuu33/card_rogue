@@ -1088,7 +1088,7 @@
   },
   "9202": {
    "name": "Barrera Electromagnética",
-   "effect_text": "Segunda fase. Las unidades que atacan a El Revelador reciben 2 de daño; cada vez que El Revelador recibe daño de Habilidad, añade una «Parálisis» (Maldición de Coste 0 - no puede jugarse - se destierra si sigue en la mano al final del turno) a tu pila de descarte. El Revelador: Atropellar, daño de Habilidad recibido reducido a la mitad, velocidad de movimiento -1, puede actuar dos veces por turno e inmune al movimiento forzado. Cuando su Vida restante baja a 1/3, entra en la tercera fase: retrocede al centro de la última fila y cambia esta carta."
+   "effect_text": "Segunda fase. Las unidades que atacan a El Revelador reciben 2 de daño; cada vez que El Revelador recibe daño de Habilidad, añade una «Parálisis» (Maldición de Coste 0 - no puede jugarse - se destierra si sigue en la mano al final del turno) a tu pila de descarte. El Revelador: Atropellar, el primer daño recibido cada turno se anula, daño de Habilidad recibido reducido a la mitad, velocidad de movimiento -1, puede actuar dos veces por turno e inmune al movimiento forzado. Cuando su Vida restante baja a 1/3, entra en la tercera fase: retrocede al centro de la última fila y cambia esta carta."
   },
   "9203": {
    "name": "Llamada de Emergencia",

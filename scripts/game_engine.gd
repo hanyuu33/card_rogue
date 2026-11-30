@@ -559,7 +559,8 @@ const ASSEMBLY_POOL:= [9131, 9137]   # 量产型俄倪厄 / 量产型赫利俄�
 # 启示者：攻 15 / 血 300 / 程 2 / 速 2，后排中央 (0, 1)。**三个阶段**，剩余生命降到 2/3、1/3 时各进一阶：
 #   ① 阶段 1（剩余 > 2/3；300 血时 300~201）：「舰炮 9201」——该方回合开始随机轰击一列，该列**对方**全部单位
 #      各受 5 伤；整列没有目标则改打对方 HP。自身：每个回合力量 +1。
-#   ② 阶段 2（剩余 1/3~2/3；300 血时 200~101）：「电磁屏障 9202」——攻击启示者的单位受到 5 伤。
+#   ② 阶段 2（剩余 1/3~2/3；300 血时 200~101）：「电磁屏障 9202」——攻击启示者的单位受到 2 伤；
+#      **每回合受到的第一次伤害无效**（R954；额度用轮次钥匙 `Placement.revelator_shield_turn` 记）。
 #      自身：践踏 + 受到的**技能**伤害减半 + **移速 -1** + **每回合可行动两次**（R371）。
 #   ③ 阶段 3（剩余 < 1/3；300 血时 100~0）：「紧急呼叫 9203」——**玩家每个回合开始**召唤一只力量 +10 的量产型
 #      （优先出现在启示者身边）。自身：移速 0 + 与它接通的友方单位代它承受一半伤害（去尾）
@@ -587,6 +588,10 @@ const NAVAL_GUN_TRAIT:= "舰炮"
 const NAVAL_GUN_DMG:= 5               # 卡面 value 同值；取效果区**最大**一张，不叠加
 const EM_SHIELD_TRAIT:= "电磁屏障"
 const EM_SHIELD_REFLECT:= 2           # R952：阶段 2 攻击启示者的单位受到 2 伤（原 5）
+## R954：阶段 2「每回合受到的第一次伤害无效」。判据见 `_unit_damage_taken()` ⓪c；
+## 额度记在 `Placement.revelator_shield_turn`（轮次钥匙，不是每回合扫全场）。
+## ⚠️ 只认 `boss_phase == 2`：阶段 3 的效果卡已换成「紧急呼叫 9203」，卡面也没有这条
+##    （与反伤同一条纪律，R420 的老账）。
 const EMERGENCY_CALL_TRAIT:= "紧急呼叫"
 const EMERGENCY_CALL_ATK:= 10         # 阶段 3：召唤出的量产型力量 +10（只属于那一只）
 ## 阶段 3「量产型」召唤池：名字带「量产型」的敌方单位
@@ -3988,6 +3993,10 @@ func _revelator_enter_phase(p: Placement, phase: int) -> void:
 					"cells": purge_cells, "names": purge_names,
 					"count": purge_cells.size()})
 	var eff_id:= REVELATOR_NAVAL_GUN_ID
+	# R954：每次进入阶段 2 都把「第一次伤害无效」的额度重置成可用（-1 不等于任何
+	# 轮次号）。不重置的话，如果它曾以阶段 2 挨过刀再被读档写回，额度会一直是「已用」。
+	if phase == 2:
+		p.revelator_shield_turn = -1
 	match phase:
 		2:
 			eff_id = REVELATOR_SHIELD_ID
@@ -15489,6 +15498,20 @@ func _unit_damage_taken(p: Placement, amount: int, kind := "") -> int:
 	if p != null and p.card != null and dmg > 0 and p.card.traits.has(MOTHERSHIP_TRAIT):
 		_log("%s：免疫所有伤害（挡下 %d 点）" % [p.card.card_name, dmg])
 		return 0
+	# ⓪c R954 启示者阶段 2（9202）：**每回合受到的第一次伤害无效**。
+	#    * 位置：排在封顶 / 减伤 / 护甲**之前** —— 这是「整下没进去」，不是「减伤」，
+	#      先减再挡等于让卡面写着的「无效」变成「打了折」。
+	#    * 判据 `revelator_shield_turn != turn_number` 就是「本回合还没用掉额度」；
+	#      用掉即记下轮次号，同轮后续伤害正常结算（`turn_number` 只在我方回合 +1）。
+	#    * 只认 `boss_phase == 2`：阶段 3 已换效果卡，`>= 2` 会把它也罩上（R420 老账）。
+	if (p != null and p.card != null and dmg > 0
+			and p.card.id == REVELATOR_ID and p.boss_phase == 2
+			and p.revelator_shield_turn != turn_number):
+		p.revelator_shield_turn = turn_number
+		_log("电磁屏障：挡下本回合第一次伤害（%d 点）" % dmg)
+		action.emit("revelator_shield_absorb", {"cell": _cell_of(p), "card": p.card,
+				"blocked": dmg, "side": p.owner})
+		return 0
 	# ⓪b R856 金鸭蛋（9285）：**受到非攻击伤害时，每次最多受到 1 点**。
 	#     * 位置：「封顶」不是「减伤」—— 排在所有 flat 减伤之前，先封顶再走后续链条，
 	#       否则「10 伤 → 减 2 → 再减半 → 3」会绕过卡面的「每次最多 1 点」。
@@ -15727,6 +15750,12 @@ func preview_hit_damage(p: Placement, amount: int, is_attack := false,
 	#     顺序也一致：都在减伤链之前）。
 	if p.card.traits.has(MOTHERSHIP_TRAIT):
 		return {"dmg": 0, "tag": "免疫所有伤害"}
+	# ⓪c R954 启示者阶段 2：每回合第一次伤害无效。
+	#     ⚠️ 这是 `_unit_damage_taken()` 的**只读镜像**，判据必须逐字一致 ——
+	#        只改一边时悬停显示 10、实扣 0（或反过来），R856e 就是这么漏的。
+	if (p.card.id == REVELATOR_ID and p.boss_phase == 2
+			and p.revelator_shield_turn != turn_number):
+		return {"dmg": 0, "tag": "电磁屏障：本回合第一次伤害无效"}
 	# ⓪b R856 金鸭蛋（9285）：受到非攻击伤害时每次最多 1 点。
 	#     与 `_unit_damage_taken()` 的 ⓪b **同判据**（`kind != "attack"` ↔ `not is_attack`）、
 	#     **同位置**（母舰之后、所有 flat 减伤之前 —— 封顶不是减伤，先封顶再减）。

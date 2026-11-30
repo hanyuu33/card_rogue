@@ -59295,6 +59295,10 @@ func _init() -> void:
 
 			"R710 阶段 2：boss_phase 事件带「换掉的是舰炮 9201 / 换成电磁屏障 9202」（界面靠它演旧卡离场）")
 
+	# R954：阶段 2 起「每回合受到的第一次伤害无效」会先吃掉这一刀。
+	# 本段要验的是**减半**那条路径，所以先把额度标成「本回合已用」
+	# （无损：所谓「已用」= 记下当前轮次号，与真被打一下等价）。
+	r356_boss.revelator_shield_turn = r356_e.turn_number
 	var r356_skill := r356_e._hit_unit(r356_boss, 10, "技能")
 
 	check(r356_skill == 5,
@@ -61095,6 +61099,9 @@ func _init() -> void:
 			GameEngine.REVELATOR_HOME, GameEngine.SIDE_OPPONENT)
 
 	r373_boss.boss_phase = 2
+	# R954：同上 —— 先消耗掉「每回合第一次伤害无效」的额度，
+	# 否则第一下被整下挡掉、麻痹根本不会塞（dmg = 0 不进结算）。
+	r373_boss.revelator_shield_turn = r373_e.turn_number
 
 	var r373_d0 := r373_e.state.discard.size()
 
@@ -74964,6 +74971,8 @@ func _init() -> void:
 
 	_test_r953()
 
+	_test_r954()
+
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
 	quit(1 if fails > 0 else 0)
@@ -84553,3 +84562,62 @@ func _test_r953() -> void:
 			% r953_rev.end_atk)
 
 	RunState.relics = r953_saved
+
+func _test_r954() -> void:
+	# ================= R954：启示者阶段 2「每回合受到的第一次伤害无效」 =================
+	# 店长口径：「启示者关卡 2 阶段：电磁护盾新增每回合受到的第一次伤害无效。」
+	# 额度用**轮次钥匙**记（`Placement.revelator_shield_turn` vs `turn_number`），
+	# 所以三个边界都要钉：本回合第一下 / 同回合第二下 / 换回合后的第一下。
+	# ⚠️ 预览是 `_unit_damage_taken` 的只读镜像，必须同一条断言里一起验 ——
+	#    只钉实际伤害时，判据退回旧写法仍会全绿（R856e 的教训）。
+	var repo := CardRepo.load_json()
+	var r954_e := _new_engine([], 20, 30)
+	r954_e.enemy_hp_infinite = true
+	var r954_boss: Placement = r954_e.state.place(
+			CardData.from_dict(repo.get_card(GameEngine.REVELATOR_ID).to_dict()),
+			GameEngine.REVELATOR_HOME, GameEngine.SIDE_OPPONENT)
+	r954_boss.boss_phase = 2
+	var r954_hp0: int = r954_boss.health
+
+	var r954_pre: Dictionary = r954_e.preview_hit_damage(r954_boss, 10, true)
+	check(int(r954_pre.get("dmg", -99)) == 0,
+			"R954 阶段 2：悬停预览报「第一次伤害无效」（tag=%s）" % str(r954_pre.get("tag")))
+
+	r954_e._hit_unit(r954_boss, 10, "攻击", true, true)
+	check(r954_boss.health == r954_hp0 and r954_boss.revelator_shield_turn == r954_e.turn_number,
+			"R954 阶段 2：本回合第一下被整下挡掉（%d → %d）" % [r954_hp0, r954_boss.health])
+
+	r954_e._hit_unit(r954_boss, 10, "攻击", true, true)
+	check(r954_boss.health < r954_hp0,
+			"R954 阶段 2：同回合第二下照常掉血（%d → %d）" % [r954_hp0, r954_boss.health])
+
+	var r954_hp1: int = r954_boss.health
+	r954_e.turn_number += 1
+	var r954_pre2: Dictionary = r954_e.preview_hit_damage(r954_boss, 10, true)
+	r954_e._hit_unit(r954_boss, 10, "攻击", true, true)
+	check(r954_boss.health == r954_hp1 and int(r954_pre2.get("dmg", -99)) == 0,
+			"R954 阶段 2：换回合后额度恢复，第一下又被挡（%d → %d）"
+			% [r954_hp1, r954_boss.health])
+
+	# 阶段 1 / 阶段 3 没有这条（R420 老账：别写成 boss_phase >= 2）
+	r954_boss.boss_phase = 1
+	r954_boss.revelator_shield_turn = -1
+	var r954_hp2: int = r954_boss.health
+	r954_e._hit_unit(r954_boss, 5, "攻击", true, true)
+	check(r954_boss.health < r954_hp2,
+			"R954 阶段 1 没有「第一次伤害无效」（%d → %d）" % [r954_hp2, r954_boss.health])
+
+	r954_boss.boss_phase = 3
+	r954_boss.revelator_shield_turn = -1
+	var r954_hp3: int = r954_boss.health
+	r954_e._hit_unit(r954_boss, 5, "攻击", true, true)
+	check(r954_boss.health < r954_hp3,
+			"R954 阶段 3 没有「第一次伤害无效」（%d → %d）" % [r954_hp3, r954_boss.health])
+
+	# 续档：额度必须跟着走（漏存 = 读档回来本回合凭空多一次免疫）
+	r954_boss.boss_phase = 2
+	r954_boss.revelator_shield_turn = 7
+	var r954_sv: Dictionary = r954_boss.to_save()
+	check(int(r954_sv.get("revelator_shield_turn", -99)) == 7,
+			"R954 存档：revelator_shield_turn 已进 _SAVE_FIELDS（读到 %s）"
+			% str(r954_sv.get("revelator_shield_turn", "缺失")))

@@ -15657,6 +15657,18 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 						"col": METEOR_C_MID, "size": 16, "start": ng_land, "dur": 1700})
 				_say("🜂 舰炮：轰击第 %d 列，每个目标 -%d" % [ng_col + 1, ng_d])
 			queue_redraw()
+		"revelator_shield_absorb":
+			# R954 电磁屏障（阶段 2）：**每回合第一次伤害无效** —— 这一下整下没进去。
+			# 与下面 R434 的 `revelator_shield` 刻意分开：那条是「攻击者挨电」（有电弧、
+			# 改期到 land），这条是「盾把这一下吞掉」，只有盾面闪光 + 一个 0 值飘字。
+			var ra_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+			var ra_at := _hit_cue_at(ra_cell)
+			var ra_pos := _cell_center(ra_cell)
+			_floaters.append({"pos": ra_pos + Vector2(0, -20), "sc": _grid_scroll,
+				"text": "电磁屏障 免疫（%d）" % int(data.get("blocked", 0)),
+				"col": Color("5dade2"), "start": ra_at, "dur": 1500, "size": 16})
+			_bursts.append({"pos": ra_pos, "sc": _grid_scroll, "start": ra_at, "dur": 420,
+				"col": Color("5dade2"), "big": false})
 		"revelator_shield":
 			# R356 电磁屏障 9202（阶段 2）：电的是**攻击者**，不是启示者。
 			# R434：用户口径「给启示者电磁护盾受到攻击时制作特效」—— 原来只在攻击者身上

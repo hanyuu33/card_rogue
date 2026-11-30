@@ -1088,7 +1088,7 @@
   },
   "9202": {
    "name": "Electromagnetic Barrier",
-   "effect_text": "Phase 2. Units that attack The Revelator take 5 damage; each time The Revelator takes Skill damage, add a \"Paralysis\" (0-cost Curse - cannot be played - Banished if still in your Hand at the end of the turn) to your Discard Pile. The Revelator itself: Trample, Skill damage taken halved, Move Speed -1, may act twice per turn, immune to forced movement. When its remaining Health drops to 1/3, it enters Phase 3, retreating to the middle of the back row and swapping this card."
+   "effect_text": "Phase 2. Units that attack The Revelator take 2 damage; each time The Revelator takes Skill damage, add a \"Paralysis\" (0-cost Curse - cannot be played - Banished if still in your Hand at the end of the turn) to your Discard Pile. The Revelator itself: Trample, the first damage taken each turn is negated, Skill damage taken halved, Move Speed -1, may act twice per turn, immune to forced movement. When its remaining Health drops to 1/3, it enters Phase 3, retreating to the middle of the back row and swapping this card."
   },
   "9203": {
    "name": "Emergency Call",

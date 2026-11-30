@@ -301,6 +301,14 @@ var hidden_energy_added: Array[String] = []
 ##      * 阶段 3 → 移速 0（`effective_speed()`）+ 接通的友方单位代它承受一半伤害（`_hit_unit`）。
 ##    卡面上的「自身效果」也要跟着阶段变，所以信息栏 / 徽标都读这里。
 var boss_phase: int = 0
+## R954 启示者阶段 2「电磁屏障」：**每回合受到的第一次伤害无效**。
+## 记的是「这个额度已经被用掉的轮次号」（-1 = 当回合还没用掉）。
+## ⚠️ 用**轮次钥匙**而不是「每回合开始扫全场重置」：判据 `!= turn_number`
+##    本身就等价于「本回合还没挨过」，漏扫 / 读档都不会静默失效
+##    （与 `harpoon_turn` / 赫尔墨斯 `turn_dmg_key` 同一个范式）。
+##    `turn_number` 只在我方回合开始 +1，所以**整轮只有一次额度**：我方回合
+##    用掉之后，同一个敌方回合里的伤害也不会再被挡。
+var revelator_shield_turn: int = -1
 ## 「哈气」（效果卡 9024，R479）：这个单位被哈气选中过 → **永久**每回合行动两次。
 ## 原口径（R449）是「该方第 3 个回合起**整方**双动」的纯光环；R479 改成
 ## 「第 3 / 5 / 7 个回合各挑**一个**生命最高且还没双动的单位」，所以必须逐单位记。
@@ -649,6 +657,8 @@ const _SAVE_FIELDS: Array[String] = [
 	"fuse_left", "forge_period", "forge_idle", "forge_range", "dark_lord_atk",
 	"mnemo_down", "dark_lord_speed", "hecaton_atk", "action_growth_extra",
 	"action_growth_turns", "summon_haste", "night_owl_weak", "boss_phase",
+	# R954：漏存 = 读档回来「本回合第一次伤害无效」静默失效（卡面还写着有）。
+	"revelator_shield_turn",
 	# R936 重锤：永久累积的力量损失，漏存 = 读档回来力量悄悄涨回去。
 	# R939：喷气机甲改自损后不再有记账字段，`jet_loss` 已从表里移除。
 	"hammer_loss",
