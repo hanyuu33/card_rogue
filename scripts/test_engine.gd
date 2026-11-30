@@ -84621,3 +84621,9 @@ func _test_r954() -> void:
 	check(int(r954_sv.get("revelator_shield_turn", -99)) == 7,
 			"R954 存档：revelator_shield_turn 已进 _SAVE_FIELDS（读到 %s）"
 			% str(r954_sv.get("revelator_shield_turn", "缺失")))
+	# 只验 to_save 不算数：漏一条 apply_save 往返，「存了但读不回」照样静默失效。
+	var r954_rt: Placement = Placement.new()
+	r954_rt.apply_save(r954_sv)
+	check(r954_rt.revelator_shield_turn == 7,
+			"R954 读档：apply_save 往返后额度仍是 7（实际 %d）"
+			% r954_rt.revelator_shield_turn)
