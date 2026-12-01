@@ -77892,8 +77892,8 @@ func _test_r761() -> void:
 			"R761 道具：「诗」6069 是角色赠品（source = 角色），随吟游诗人发放")
 	check(not r761_relics.reward_ids().has(6069),
 			"R761 道具：6069 不在奖励池（角色赠品走显式 id，不摇）")
-	check(PlayerClass.base_hp_of(PlayerClass.BARD) == PlayerClass.BASE_HP + 14,
-			"R761 数值：初始最大生命 = 50 + 14 = 64（比刺客厚、比森林精魄薄）")
+	check(PlayerClass.base_hp_of(PlayerClass.BARD) == PlayerClass.BASE_HP + 19,
+			"R957f 数值：初始最大生命 = 50 + 19 = 69（R761 原为 64，本轮 +5；仍比森林精魄 70 薄）")
 
 	# ⑦ 诗 ②：别职业盟友力量 +2（杜鹃不吃；赋值不累加）
 	var r761_ally_other := _card(19801, "借来的狼", "盟友", 0, 1, 5)
