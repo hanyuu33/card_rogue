@@ -62,7 +62,7 @@
   },
   "8004": {
    "name": "Bear",
-   "effect_text": "Activate: instead of acting, restore 6 Health, then tap this card. Can only be activated once while on the field."
+   "effect_text": "Activate: instead of acting, **this card restores 6 Health**, then tap this card. Can only be activated once while on the field."
   },
   "8005": {
    "name": "Shade",
@@ -171,7 +171,7 @@
   },
   "8038": {
    "name": "Infinite Armor",
-   "effect_text": "**Once per turn**: when this card receives an Upgrade, add an \"Upgrade\" to your Hand; that card **costs 0 while in your Hand**."
+   "effect_text": "**Once per turn**: when **this card on the field** receives an Upgrade, add an \"Upgrade\" to your Hand; that card **costs 0 while in your Hand**."
   },
   "8039": {
    "name": "System Upgrade",

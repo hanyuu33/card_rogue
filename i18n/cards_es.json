@@ -62,7 +62,7 @@
   },
   "8004": {
    "name": "Oso",
-   "effect_text": "Activar: en lugar de actuar, recupera 6 de Vida y luego se gira. Solo puede activarse una vez mientras esté en el campo."
+   "effect_text": "Activar: en lugar de actuar, **esta carta recupera 6 de Vida** y luego se gira. Solo puede activarse una vez mientras esté en el campo."
   },
   "8005": {
    "name": "Sombra",
@@ -171,7 +171,7 @@
   },
   "8038": {
    "name": "Armadura Infinita",
-   "effect_text": "**Una vez por turno**: cuando esta carta recibe una mejora, añade una «Reequipar» a la mano; esa carta **cuesta 0 mientras esté en la mano**."
+   "effect_text": "**Una vez por turno**: cuando **esta carta en el campo** recibe una mejora, añade una «Reequipar» a la mano; esa carta **cuesta 0 mientras esté en la mano**."
   },
   "8039": {
    "name": "Mejora del Sistema",

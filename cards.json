@@ -339,12 +339,12 @@
         "野兽",
         "回春"
       ],
-      "effect_text": "主动发动：代替行动回复 6 点生命，之后横置。在场只能发动一次。",
+      "effect_text": "主动发动：代替行动，这张卡回复 6 点生命，之后横置。在场只能发动一次。",
       "target_mode": "none",
       "color": "自然",
       "image": "",
       "upper_effect": {"trigger": "active", "effects": []},
-      "lower_effect": {"effects": [{"type": "heal", "value": 6}], "note": "代替行动"}
+      "lower_effect": {"effects": [{"type": "heal", "value": 6}], "note": "代替行动，这张卡"}
     },
     {
       "id": 8005,
@@ -3160,9 +3160,9 @@
       "id": 8038,
       "name": "无限装甲",
       "kind": "盟友",
-      "cost": 4,
-      "power": 5,
-      "health": 19,
+      "cost": 3,
+      "power": 4,
+      "health": 13,
       "attack_range": 1,
       "move_speed": 1,
       "rarity": 2,
@@ -3172,7 +3172,7 @@
         "机械",
         "改造供能"
       ],
-      "effect_text": "**每回合一次**：这张卡被「改造」时，将一张「升级」加入你的手牌，那张牌在手牌里**费用为 0**。",
+      "effect_text": "**每回合一次**：场上的这张卡被「改造」时，将一张「升级」加入你的手牌，那张牌在手牌里**费用为 0**。",
       "target_mode": "none",
       "color": "物理",
       "image": "",

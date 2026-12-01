@@ -28133,7 +28133,7 @@ func _init() -> void:
 
 
 
-	# ---- R89：无限装甲 8038（机械之心史诗盟友 4 费 4/18）----
+	# ---- R89：无限装甲 8038（机械之心史诗盟友 3 费 4/13）----
 
 	# ⚠️ 供能牌的候选池按 **RunState.player_class** 过滤，所以这里必须显式设成机械之心
 
@@ -28151,13 +28151,13 @@ func _init() -> void:
 
 	# ---- ① 卡面数据 ----
 
-	check(r89_armor != null and r89_armor.kind == "盟友" and r89_armor.cost == 4
+	check(r89_armor != null and r89_armor.kind == "盟友" and r89_armor.cost == 3
 
-			and r89_armor.power == 5 and r89_armor.health == 19
+			and r89_armor.power == 4 and r89_armor.health == 13
 
 			and r89_armor.attack_range == 1 and r89_armor.move_speed == 1,
 
-		"R89 无限装甲：盟友 / 4 费 5 攻 19 血 / 攻程 1 / 移速 1")
+		"R89 无限装甲：盟友 / 3 费 4 攻 13 血 / 攻程 1 / 移速 1")
 
 	check(r89_armor.rarity == 2 and r89_armor.card_class == PlayerClass.MECH,
 
@@ -34598,6 +34598,25 @@ func _init() -> void:
 	check(r957d_swap_n > 0 and r957d_swap_bad.is_empty(),
 			"R957d 规则锁：%d 张带「交换」的卡，效果正文都写了「交换」（漏写：%s）"
 			% [r957d_swap_n, "无" if r957d_swap_bad.is_empty() else ", ".join(r957d_swap_bad)])
+
+	# R957g（店长口径）：两条**文案声明**锁，毛病同源 —— 触发对象只活在代码判据里，
+	# 卡面读不出来（换到只读正文的地方：报告 / AI 视角 / 译文 / 搜索，就只剩一句空气）。
+	#  ① 自我回复的效果，正文要写明「这张卡回复 … 生命」（谁被回复，不能靠猜）。
+	#  ② 只在**场上**生效的被动，正文要点明「场上的这张卡」（手牌 / 牌库里被改造不算）。
+	var r957g_bear: CardData = r118_repo.get_card(GameEngine.BEAR_ID)
+	check(r957g_bear != null and r957g_bear.effect_text.contains("这张卡回复"),
+			"R957g 文案锁：熊 8004 正文声明「这张卡回复 6 生命」（实际「%s」）"
+			% ("" if r957g_bear == null else r957g_bear.effect_text))
+	var r957g_armor: CardData = r118_repo.get_card(GameEngine.INF_ARMOR_ID)
+	check(r957g_armor != null and r957g_armor.effect_text.contains("场上的这张卡被「改造」时"),
+			"R957g 文案锁：无限装甲 8038 正文点明「场上的这张卡被「改造」时」（实际「%s」）"
+			% ("" if r957g_armor == null else r957g_armor.effect_text))
+	check(r957g_armor != null and r957g_armor.cost == 3 and r957g_armor.power == 4
+			and r957g_armor.health == 13,
+			"R957g 数值：无限装甲 3 费 4 攻 13 血（实际 %d 费 %d/%d）"
+			% [0 if r957g_armor == null else r957g_armor.cost,
+			0 if r957g_armor == null else r957g_armor.power,
+			0 if r957g_armor == null else r957g_armor.health])
 
 	# 混合字段：疾行留下、幻影滤掉（白狼 9031 自带疾行）
 

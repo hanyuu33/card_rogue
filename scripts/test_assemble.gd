@@ -1527,7 +1527,7 @@ func _test_r589_materials() -> void:
 	var bear_card: CardData = repo.get_card(8004)
 	var bear_built: CardData = Rules.build(probe, bear_card.upper_effect, bear_card.lower_effect)
 	check(bear_built != null
-			and bear_built.effect_text == "主动发动：代替行动回复6点生命，之后横置。在场只能发动一次。",
+			and bear_built.effect_text == "主动发动：代替行动，这张卡回复6点生命，之后横置。在场只能发动一次。",
 			"R589：熊产物文案（实际「%s」）"
 			% (bear_built.effect_text if bear_built != null else "null"))
 	# 忒修斯：上半带「超负荷」「次元」两个常驻字段 → 产物是负血不死的
@@ -1664,7 +1664,7 @@ func _test_r604_opening() -> void:
 
 func _test_r714_defer_note() -> void:
 	## R716：组合产物「下半 note 自带结算时点」—— 店长实测的那张：
-	## 属性槽 = 无限装甲 8038（4 费 5/19），上半 = 「攻击后」空钩子，
+	## 属性槽 = 无限装甲 8038（3 费 4/13），上半 = 「攻击后」空钩子，
 	## 下半 = 黑暗领主 8021 的「在本回合结束时回复 5 点费用」。
 	## 产物卡面写「攻击后：在本回合结束时回复5点费用」→ **攻击时不加费**，回合结束才加。
 	## 旧口径把 note 当纯描述，攻击后立刻 +5（卡面写 A 时机、实际按 B 结算）。
