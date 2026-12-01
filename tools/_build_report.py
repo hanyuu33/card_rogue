@@ -98,7 +98,7 @@ p_fo = [c for c in fo if c.get("class") != "敌人"]
 e_al = [c for c in al if c.get("class") == "敌人"]
 e_fo = [c for c in fo if c.get("class") == "敌人"]
 
-SUITES = [("engine", 7619), ("traps", 250), ("smoke", 77), ("trapinput", 77),
+SUITES = [("engine", 7620), ("traps", 250), ("smoke", 77), ("trapinput", 77),
           ("fortauto", 55), ("bgm", 39), ("mod", 37), ("reward", 28),
           ("rngsplit", 22), ("content", 15), ("mana", 0), ("assemble", 0),
           ("assets", 3185)]
@@ -249,11 +249,11 @@ footer{margin-top:70px;border-top:2px solid var(--ink);padding-top:18px;color:va
 <header><div class="wrap">
   <div class="kicker">DuckCardsRogue · Release Note</div>
   <h1>R957e<span class="lite">　撕咬调价 · 游隼落地 · 字段正文规则</span></h1>
-  <p class="sub">一次调价、两处数值上调、一张新卡落地。森林精魄补的是「低费高频」与「一次性爆发回手」两种手感，游隼卡面已定版。</p>
+  <p class="sub">一次调价、三处数值上调、一张新卡落地。森林精魄补的是「低费高频」与「一次性爆发回手」两种手感，游隼卡面已定版。</p>
   <div class="meta">
     <span class="chip">日期 <b>2026-12-01</b></span>
     <span class="chip">基线 <b>R956 → R957e</b></span>
-    <span class="chip">提交 <b>bdcf51d8</b> · <b>bb5cf7ed</b> · <b>f7f13033</b></span>
+    <span class="chip">提交 <b>见 HANDOFF.md</b>（R957 ~ R957e）</span>
     <span class="chip">卡库 <b>359</b> 张</span>
     <span class="chip">回归 <b>十三套全绿</b></span>
     <span class="chip">卡图 <b>9297 已落盘</b></span>
@@ -269,12 +269,12 @@ footer{margin-top:70px;border-top:2px solid var(--ink);padding-top:18px;color:va
 <div class="wrap">
 
 <h2 id="overview">01 / 概览</h2>
-<p class="lead">一次调价、一张新卡，靠 6 条新断言兜住。</p>
+<p class="lead">一次调价、三处数值上调、一张新卡，靠 6 条新断言兜住。</p>
 <div class="stats">
   <div class="stat"><div class="v">0 <span style="font-size:15px;color:var(--faint)">费</span></div><div class="k">撕咬 · 原 1 费</div></div>
   <div class="stat"><div class="v">+5</div><div class="k">本回合力量 · 原 +8</div></div>
   <div class="stat gold"><div class="v">8 ×2</div><div class="k">游隼背击 · 16 伤害</div></div>
-  <div class="stat"><div class="v">7619</div><div class="k">engine 断言通过</div></div>
+  <div class="stat"><div class="v">7620</div><div class="k">engine 断言通过</div></div>
 </div>
 
 <h2 id="bite">02 / 撕咬：1 费 → 0 费，+8 → +5</h2>
