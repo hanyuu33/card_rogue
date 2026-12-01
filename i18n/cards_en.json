@@ -243,7 +243,7 @@
   },
   "8056": {
    "name": "Rescue Construct",
-   "effect_text": ""
+   "effect_text": "**Swap**. **Overload**: does not die immediately when its Health drops to 0 or below, and survives with negative Health (damage does not overflow); if its Health is still negative at the end of its own turn, it dies."
   },
   "8057": {
    "name": "Grenadier",

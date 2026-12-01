@@ -3543,9 +3543,10 @@
         "机械"
       ],
       "affixes": [
-        "交换"
+        "交换",
+        "超负荷"
       ],
-      "effect_text": "",
+      "effect_text": "**交换**。**超负荷**。",
       "target_mode": "none",
       "color": "圣光",
       "image": ""

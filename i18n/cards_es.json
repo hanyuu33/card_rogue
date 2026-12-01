@@ -243,7 +243,7 @@
   },
   "8056": {
    "name": "Constructo de Rescate",
-   "effect_text": ""
+   "effect_text": "**Intercambio**. **Sobrecarga**: no muere de inmediato cuando su Vida baja a 0 o menos, y sobrevive con Vida negativa (el daño no se desborda); si su Vida sigue siendo negativa al final de su propio turno, muere."
   },
   "8057": {
    "name": "Granadero",

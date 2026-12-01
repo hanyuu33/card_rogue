@@ -33243,9 +33243,9 @@ func _init() -> void:
 
 			and r101_rescue.rarity == 0 and r101_rescue.card_class == "机械之心"
 
-			and r101_rescue.has_affix("交换"),
+			and r101_rescue.has_affix("交换") and r101_rescue.has_affix("超负荷"),
 
-		"R101 救援构装体 8056：2 费普通盟友 3/9/1/1，机械之心，带字段「交换」（实际 kind=%s）"
+		"R101 救援构装体 8056：2 费普通盟友 3/9/1/1，机械之心，带字段「交换」+「超负荷」（实际 kind=%s）"
 
 		% [r101_rescue.kind])
 
@@ -34577,11 +34577,27 @@ func _init() -> void:
 
 		"R118 手牌 / 图鉴卡面**照写**「交换」—— 那是它唯一有意义的地方")
 
-	check(r118_swap != null and r118_swap.field_affix_line() == "",
+	check(r118_swap != null and r118_swap.field_affix_line() == "超负荷",
 
-		"R118 战场卡面**不写**「交换」（在场后已无作用，实际「%s」）"
+		"R118 战场卡面**不写**「交换」、只写「超负荷」（交换在场后已无作用，实际「%s」）"
 
 		% ("" if r118_swap == null else r118_swap.field_affix_line()))
+
+	# R957d（店长口径）：**带「交换」字段的卡，效果正文里也必须写「交换」**。
+	# 为什么：字段名只活在卡面右上角那枚 glyph 与「种类 · 字段」行里；一旦换到只读正文的地方
+	# （报告、AI 视角、译文、搜索），就只剩一句空气 —— 玩家读不出这张牌能顶掉自家单位。
+	# 这条锁扫**全库**，以后新卡漏写会直接红，不靠人记。
+	var r957d_swap_n: int = 0
+	var r957d_swap_bad: Array[String] = []
+	for r957d_c: CardData in r118_repo.all_cards():
+		if not r957d_c.has_affix(GameEngine.AFFIX_SWAP):
+			continue
+		r957d_swap_n += 1
+		if not r957d_c.effect_text.contains("交换"):
+			r957d_swap_bad.append("%d %s" % [r957d_c.id, r957d_c.card_name])
+	check(r957d_swap_n > 0 and r957d_swap_bad.is_empty(),
+			"R957d 规则锁：%d 张带「交换」的卡，效果正文都写了「交换」（漏写：%s）"
+			% [r957d_swap_n, "无" if r957d_swap_bad.is_empty() else ", ".join(r957d_swap_bad)])
 
 	# 混合字段：疾行留下、幻影滤掉（白狼 9031 自带疾行）
 
@@ -40417,7 +40433,7 @@ func _init() -> void:
 
 	var r297_repo := CardRepo.load_json()
 
-	var r297_card: CardData = CardData.from_dict(r297_repo.get_card(8056).to_dict())
+	var r297_card: CardData = CardData.from_dict(r297_repo.get_card(8026).to_dict())
 
 	r297_card.add_affix("嘲讽")
 
@@ -40443,9 +40459,11 @@ func _init() -> void:
 
 		r297_c[k] = int(r297_c.get(k, 0)) + 1
 
-	# R718：8056（救援构装体）的正文是**空的** —— 旧断言要求「效果框恒为 1」，
+	# R718：8026（构装体）的正文是**空的** —— 旧断言要求「效果框恒为 1」，
 	# 那是建立在「无条件 append 一个空框」之上的行为；按店长口径「本体不写、只展示面板」，
 	# 空正文连「效果」标题都不画（否则左栏会留一个小标题 + 一个空框，读成文案丢了）。
+	# ⚠️ R957d 起 8056（救援构装体）**不再是**空正文（「交换」也要写进正文），
+	#    所以这条用例的空正文前提换成同职业的 8026。
 
 	check(int(r297_c["affix"]) == r297_card.affixes.size()
 

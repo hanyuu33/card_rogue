@@ -872,8 +872,8 @@
   },
   "8056": {
    "name": "救援构装体",
-   "effect_text": "",
-   "changed": false
+   "effect_text": "**交换**。**超负荷**。",
+   "changed": true
   },
   "8057": {
    "name": "榴弹击手",
