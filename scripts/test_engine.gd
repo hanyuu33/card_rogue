@@ -23107,21 +23107,21 @@ func _init() -> void:
 
 	# ================= R63（2026-10-04）：契约签订者 8024 =================
 
-	# 3 费普通暗影刺客盟友 2/8程1 速1：登场回复 4 点费用 + 本回合手卡全体费用 +4（**涨价**）。
+	# 3 费普通暗影刺客盟友 5/9程2 速1：登场回复 4 点费用 + 本回合手卡全体费用 +4（**涨价**）。
 
 	var r63_ct := repo.get_card(8024)
 
 	check(r63_ct != null and r63_ct.card_name == "契约签订者" and r63_ct.kind == "盟友"
 
-			and r63_ct.cost == 3 and r63_ct.power == 3 and r63_ct.health == 9
+			and r63_ct.cost == 3 and r63_ct.power == 5 and r63_ct.health == 9
 
-			and r63_ct.attack_range == 1 and r63_ct.move_speed == 1
+			and r63_ct.attack_range == 2 and r63_ct.move_speed == 1
 
 			and r63_ct.rarity == 0 and r63_ct.card_class == PlayerClass.ROGUE
 
 			and r63_ct.traits.has(GameEngine.CONTRACTOR_TRAIT),
 
-			"R63 契约签订者 8024：3 费普通暗影刺客盟友 3/9 程1 速1")
+			"R63 契约签订者 8024：3 费普通暗影刺客盟友 5/9 程2 速1（R957c 上调：3/9 程1 → 5/9 程2）")
 
 	check(repo.reward_pool_for(PlayerClass.ROGUE).has(r63_ct)
 
@@ -71199,15 +71199,15 @@ func _init() -> void:
 
 			"R523 土元素 9235：8 费 5/13 程1 速1 史诗 森林精魄 + 留手 + **嘲讽**（R563 加嘲讽、血 15→13；**不带**「土元素」trait，该 trait 随旧 9218 在 R536 删除）")
 
-	check(r523_fire != null and r523_fire.cost == 2 and r523_fire.power == 4
+	check(r523_fire != null and r523_fire.cost == 2 and r523_fire.power == 7
 
-			and r523_fire.health == 6 and r523_fire.attack_range == 1
+			and r523_fire.health == 3 and r523_fire.attack_range == 1
 
 			and r523_fire.move_speed == 1 and r523_fire.rarity == 1
 
 			and r523_fire.card_class == PlayerClass.DRUID,
 
-			"R523 火元素 9236：2 费 4/6 程1 速1 稀有 森林精魄")
+			"R523 火元素 9236：2 费 7/3 程1 速1 稀有 森林精魄（R957c 由 4/6 上调为 7/3）")
 
 
 
