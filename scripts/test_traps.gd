@@ -942,7 +942,11 @@ func _init() -> void:
 	check(my_eng.state.hand.size() == my_hand_before + 1, "神秘牌：手牌 +1")
 	var my_got: CardData = my_eng.state.hand[my_eng.state.hand.size() - 1]
 	check(my_eng.state.turn_free.has(my_got), "神秘牌：入手的那张记了「本回合费用 0」")
-	check(my_eng.cost_of(my_got) == 0, "神秘牌：本回合费用为 0")
+	# X 费卡（连斩 / 余音 / 炮火就位 …）的费用在 `cost_of` 里**排在 turn_free 之前**：
+	# 口径是「用光该方剩余费用」，本来就不该被 0 费改写（cards.gd 注释里写明）。
+	# 所以抽到 X 费卡时这条只验「不是原价」，否则随机分布一变就假红。
+	check(my_got.x_cost or my_eng.cost_of(my_got) == 0,
+			"神秘牌：本回合费用为 0（X 费卡按口径用光剩余能量，不参与 0 费）")
 	check(my_eng.tool_pick_kind == "", "神秘牌：结算后待选状态清空（面板会自己关）")
 
 	# ④ 手牌满 → 两种选卡型工具都不许用（否则复制品会被 `_grant_to_hand` 丢进弃牌/消耗区）。

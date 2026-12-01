@@ -1433,6 +1433,14 @@
   "9296": {
    "name": "Meca a Reacción",
    "effect_text": "Al actuar, tras moverse 1 casilla puede moverse 1 casilla más en la misma dirección. Al atacar a una unidad: primero la empuja 1 casilla hacia atrás (si es posible), luego inflige daño y después la aturde durante 1 turno; a continuación, esta carta recibe 15 de daño."
+  },
+  "9297": {
+   "name": "Halcón Peregrino",
+   "effect_text": "Ataque por la espalda: al atacar a un enemigo desde detrás en la misma columna, el daño se duplica y luego esta carta vuelve a tu mano."
+  },
+  "9298": {
+   "name": "Gran Coro",
+   "effect_text": "Todas las cartas de tu mano quedan **desterradas** durante esta batalla. Añade a tu mano la misma cantidad de Aliados aleatorios de otras clases; su Coste pasa a ser 0 durante el resto de este combate."
   }
  }
 }

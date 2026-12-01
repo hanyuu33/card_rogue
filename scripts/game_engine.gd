@@ -36,6 +36,8 @@ const BASE_MERC_ATK_DOWN:= 2       # 卑劣佣兵：背击命中后目标本回�
 const CHAIN_EXEC_MULT:= 2          # 锁链行刑者：背击伤害 ×2（R933 店长调整：3 → 2）
 const VIPER_POISON_DMG:= 3         # 蝰蛇：中毒每跳 3
 const VIPER_POISON_TURNS:= 2       # 蝰蛇：中毒持续 2 回合
+const PEREGRINE_ID:= 9297         # 游隼 2 费 8/1 程1 速2（稀有 · 森林精魄，森林唯一带背击的单位）
+const PEREGRINE_MULT:= 2          # 游隼：背击伤害 ×2，命中后这张卡返回手卡
 
 var state: FieldState
 var current_side:= SIDE_SELF
@@ -1119,6 +1121,14 @@ const ANTHEM_POWER_OTHER:= 6   # 原本职业非自己的盟友 +6
 const ORGAN_ID:= 9268
 const ORGAN_TRAIT:= "管风琴"
 const ORGAN_SKILL_DMG:= 3       # 每用一张技能卡，对所有敌人 3 伤
+# R959 大合唱（9298，吟游诗人 5 费史诗技能）：
+#   **清空手卡 → 换同等张数的其他职业盟友**：手卡全部「消失」（`void_count` / `void_cards`，
+#   与独行 9189 / 专注 9122 / 新生 9148 同口径 —— 既不回手牌也不进弃牌区），
+#   换进来的每张**本场**费用为 0（复用 `state.hand_free`：判据是「此刻还在手牌里」，离手自动恢复原价）。
+# ⚠️ 「所有手卡」= 结算那一刻的 `state.hand`：`use_spell` 在结算前就 `remove_at` 掉了本卡，
+#    所以本卡自己不在其中（与独行读手卡同一口径，不必特判）。
+# ⚠️ 张数必须**先读后清**：清完再数就是 0 张，这 5 费就白付了。
+const GRAND_CHORUS_ID:= 9298
 # R745 野性图腾（工具 7008）：**使用后**本场所有己方盟友 +2 力量。
 # 与竖琴同一套持续 buff（`Placement.totem_atk` + `effective_power()`），
 # 但生效判据是「本场是否已经用过这个工具」，不是「是否持有道具」（用完就摘槽了）。
@@ -2794,6 +2804,8 @@ static func backstab_mult(card: CardData) -> int:
 			return BASE_MERC_MULT
 		CHAIN_EXEC_ID:
 			return CHAIN_EXEC_MULT
+		PEREGRINE_ID:
+			return PEREGRINE_MULT
 	return 1
 
 
@@ -12446,6 +12458,36 @@ func _roll_rainbow_cards() -> Array:
 	return out
 
 
+func _roll_other_class_allies(count: int) -> Array:
+	## R959 大合唱（9298）：随机 `count` 张**其他职业盟友**，返回**独立副本**。
+	## * 池子走 `reward_pool()`（默认已筛掉隐藏职业卡 → 吟游诗人自家的牌不会被摇到）
+	##   再过 `_other_class_card()` —— 与呼唤 9266 / 猴爪 6066 同一个「其他职业」判据
+	##   （公用卡 class 留空，不算）；
+	## * 挑法用 Fisher-Yates 前缀（与彩虹诗 9269 同源），随机源是引擎 `rng` → 同种子同结果、回放可复现；
+	## * 池子不够 `count` 张 → 从头循环取（允许同名重复）：卡面写的是「同等张数」，
+	##   按数给满比按池子缩水更贴卡面；实际上池子里有几十张盟友，这条路几乎走不到；
+	## * 返回独立副本：`hand_free` 以卡对象为键，绝不能拿卡库共享实例（R281 的教训）。
+	var out: Array = []
+	if count <= 0:
+		return out
+	var repo := CardRepo.load_json()
+	var pool: Array[CardData] = []
+	for c: CardData in repo.reward_pool():
+		if c.kind == "盟友" and _other_class_card(c):
+			pool.append(c)
+	if pool.is_empty():
+		return out
+	var n := pool.size()
+	for i in n:
+		var j := i + int(rng.randi() % (n - i))
+		var tmp: CardData = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	for k in count:
+		out.append(_new_own_card(pool[k % n]))
+	return out
+
+
 func _wind_song_apply(side: String) -> void:
 	## R777b 疾风乐章（9270）：己方所有**盟友**移动速度 +1；
 	## 「原本职业不属于自己」的盟友（`_other_class_card()` 唯一判据）改为**一回合行动两次**。
@@ -13905,6 +13947,8 @@ func _run_spell_effect_body(card: CardData, target, side:= SIDE_SELF) -> String:
 			return _encounter_card(side)
 		IMPROV_ID:
 			return _improvisation(side)
+		GRAND_CHORUS_ID:
+			return _grand_chorus(side)
 		NOTE_ID:
 			return _note_spell(side)
 		RAID_SPELL_ID:
@@ -16645,6 +16689,39 @@ func _backstab_after(attacker: Placement, dst: Vector2i, bs_on: bool) -> void:
 		_log("夜刃：背击得手 → 本回合再行动一次")
 		action.emit("backstab", {"cell": _cell_of(attacker), "card": attacker.card,
 				"kind": "extra_action", "src": _cell_of(attacker)})
+
+
+func _peregrine_return(p: Placement, bs_on: bool) -> void:
+	## R957 游隼 9297：**背击得手 → 这张卡返回手卡**（卡面「之后这张卡返回手卡」）。
+	## 森林精魄唯一的循环型背击单位：2 费 8/1 只能站一回合，打中背就收回手里，
+	## 想再出手就得重新付 2 费 —— 强度靠「8 力 ×2」而不是「赖在场上」。
+	## 三条时机 / 口径约束：
+	##   * 调用点在 `_tap` **之后**：先横置、播完攻击收尾再离场。
+	##     若在 `_tap` 前收走，`_cell_of()` 已是 (-1,-1)，横置事件会播在空格子上。
+	##   * 走 `_card_leaving_field()` + `_own_card()`：场上加固（加血 / 加特性 / 改造）
+	##     一律还原，回手的是**原本那张卡** —— 与「重启 8054」同一条离场还原口。
+	##   * 手牌上限挡下 → 进弃牌区（与 `draw()` / 回响 9102 同口径，不静默吞卡）。
+	## ⚠️ 只在**普攻**里生效：`attack_hp()` 直击玩家 HP 不经过 `_backstab_after`，
+	##    背击本来就是「打单位」的判定（`backstab_ok()` 要一个 defender）。
+	if not bs_on or p == null or p.card == null or p.card.id != PEREGRINE_ID:
+		return
+	var cell:= _cell_of(p)
+	if cell == Vector2i(-1, -1):
+		return
+	var back:= _own_card(_card_leaving_field(p))
+	if back == null:
+		return
+	# 与「重启」同形：切断与卡库的共享引用，回手这张日后被减费 / 附魔都不会污染原型。
+	back.traits = (back.traits as Array).duplicate()
+	state.board.erase(cell)
+	if state.hand_full():
+		state.discard.append(back)
+		_log("游隼：背击得手 → 返回手卡被手牌上限挡下，进弃牌区")
+		action.emit("peregrine_return", {"cell": cell, "card": p.card, "to": "discard"})
+		return
+	state.hand.append(back)
+	_log("游隼：背击得手 → 返回手卡")
+	action.emit("peregrine_return", {"cell": cell, "card": p.card, "to": "hand"})
 
 
 func _viper_slip(attacker: Placement, dst: Vector2i, defender_side: String) -> void:
@@ -19480,6 +19557,52 @@ func _improvisation(side: String) -> String:
 			nm, "加入手卡" if landed else "进弃牌区", IMPROV_TURNS]
 
 
+func _grand_chorus(side: String) -> String:
+	## 大合唱（9298，R959，吟游诗人 5 费史诗技能）：
+	##   ① 结算那一刻的**所有手卡**消失（进消耗区 —— 本场对战移除）；
+	##   ② 按消失的张数，各塞一张随机**其他职业盟友**进手卡，这些卡**本场**费用为 0。
+	## * 顺序是硬约束：**先数、再清、最后发** —— 反过来数出来的就是 0 张。
+	## * 手卡本来就空（0 张）→ 没有可消失的，也就不补牌（卡面「同等张数」的字面口径）。
+	##   这 5 费确实白付，所以日志与结算文案都要说清，别让玩家当成 bug。
+	## * 换来的卡走 `_grant_to_hand` 唯一口；清空之后手牌上限天然装得下 gone_n 张
+	##   （`HAND_LIMIT` 10 ≥ gone_n），所以不会出现「满手改投弃牌区」那半边 —— 仍按通用口写，
+	##   不另开一条塞手牌的旁路。
+	## * 归零走 `state.hand_free`（判据带 `state.hand.has(card)`）→ 离手自动恢复原价。
+	if side != SIDE_SELF:
+		_log("大合唱（敌方）：敌方没有手牌体系，效果落空")
+		return "大合唱：效果落空"
+	var gone_n := 0
+	var gone_names: Array[String] = []
+	for c: CardData in state.hand:
+		if c == null:
+			continue
+		state.void_count += 1
+		state.void_cards.append(c)
+		gone_names.append(c.card_name)
+		gone_n += 1
+	state.hand.clear()
+	_log("大合唱：手卡 %d 张全部消失（本场对战移除）%s" % [
+			gone_n, "" if gone_names.is_empty() else "：" + "、".join(gone_names)])
+	if gone_n <= 0:
+		action.emit("grand_chorus", {"gone": 0, "cards": [], "landed": 0})
+		return "手牌是空的，没有可消失的卡（也不补牌）"
+	var gifts := _roll_other_class_allies(gone_n)
+	if gifts.is_empty():
+		_log("大合唱：卡池里摇不出其他职业盟友 → %d 张消失了却换不回来" % gone_n)
+		action.emit("grand_chorus", {"gone": gone_n, "cards": [], "landed": 0})
+		return "手卡 %d 张消失；卡池里没有可换的其他职业盟友" % gone_n
+	var got_names: Array[String] = []
+	var landed := 0
+	for g: CardData in gifts:
+		got_names.append(g.card_name)
+		if _grant_to_hand(g, "大合唱"):
+			state.hand_free[g] = true
+			landed += 1
+	_log("大合唱：%d 张加入手卡，其费用本局为 0（%s）" % [landed, "、".join(got_names)])
+	action.emit("grand_chorus", {"gone": gone_n, "cards": gifts, "landed": landed})
+	return "手卡 %d 张消失；%d 张其他职业盟友加入手卡，其费用本局为 0" % [gone_n, landed]
+
+
 func _improv_tick() -> void:
 	## R872 即兴演奏：**每个我方回合开始**结算一次，`_improv_left` 归零即停。
 	## 挂点与 `_claw_tick()` 同一排（抽牌之后）—— 手牌状态稳定，满手改投弃牌区
@@ -21317,6 +21440,9 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 		_assemble_execute(attacker, _cell_of(attacker), "attack")
 		_snow_leopard_discount(attacker)   # 雪豹（8081，R446）：攻击时随机一张手牌本回合 -1 费
 		_tap(attacker, "行动完毕")
+		# R957 游隼 9297：背击得手 → 这张卡返回手卡。
+		# 必须排在 `_tap` 之后：先按正常流程横置收尾，再离场（见函数注释）。
+		_peregrine_return(attacker, bs_on)
 	_check_game_over()
 
 

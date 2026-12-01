@@ -47,6 +47,12 @@ const BOLT := "bolt"
 ## 与「重新获得金鸭蛋」的光爆（在投手脚下放大 210px）。
 const EGG_GAIN := "egg_gain"
 
+## R958：恶魔鸭 9116 醒着受伤的「反击 2 点」专属命中图。
+## 原来是程序化红爆点，和普通受击、复仇 9118 糊在同一族里；这张用**赤紫交叉爪痕**
+## 把「恶魔鸭从背后还了一爪」直接画出来。落在被反击的目标格 / 我方 HP 横幅，
+## 不是恶魔鸭自己那一格 —— 伤害数字在目标处，素材也要在同一处。
+const DEMON_RETALIATE := "demon_retaliate"
+
 ## R679：中毒每回合的持续伤害（`_poison_tick` → `_hit_unit(p, dmg, "中毒")`）。
 ## 走的是 `trap_fx_7003` 那张毒绿 —— 与毒瓶陷阱、毒沼**同一张图**
 ## （店长定案：毒瓶与毒沼统一口径，不另出毒雾）。所以这个常量**故意不符合**
@@ -90,7 +96,8 @@ static var _cache := {}
 static func all_names() -> Array:
 	## 全部素材名（回归断言「十一张都落盘了」用这一份，不手抄第二处）。
 	return [VORTEX, AIR_RAID, BLAST, GALE, STUN, BOLT,
-			SKILL_FIRE, SKILL_ICE, SKILL_SHADOW, SKILL_HOLY, SKILL_NATURE, EGG_GAIN]
+			SKILL_FIRE, SKILL_ICE, SKILL_SHADOW, SKILL_HOLY, SKILL_NATURE, EGG_GAIN,
+			DEMON_RETALIATE]
 
 
 static func path_of(name: String) -> String:
@@ -162,6 +169,8 @@ static func color_of(name: String) -> Color:
 			return Color(0.52, 0.76, 0.32)
 		BOLT:
 			return Color(0.58, 0.86, 1.00)     # 闪电 · 电光蓝
+		DEMON_RETALIATE:
+			return Color(0.89, 0.23, 0.18)     # 恶魔鸭反击 · 赤红（外缘带紫）
 		POISON:
 			return Color(0.46, 0.72, 0.22)     # 中毒 · 毒绿（与 trap_fx_7003 同族）
 	return Color(0.80, 0.76, 0.66)

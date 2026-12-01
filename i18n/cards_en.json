@@ -1433,6 +1433,14 @@
   "9296": {
    "name": "Jet Mech",
    "effect_text": "When acting, after moving 1 tile it may move 1 more tile in the same direction. When attacking a unit: first knock it back 1 tile (if possible), then deal damage, then Stun it for 1 turn; afterwards, this card takes 15 damage."
+  },
+  "9297": {
+   "name": "Peregrine Falcon",
+   "effect_text": "Backstab: when attacking an enemy from behind in the same column, the damage is doubled, then return this card to your hand."
+  },
+  "9298": {
+   "name": "Grand Chorus",
+   "effect_text": "All cards in your Hand are **Banished** for this battle. Add the same number of random Allies of other classes to your Hand; their cost becomes 0 for the rest of this battle."
   }
  }
 }

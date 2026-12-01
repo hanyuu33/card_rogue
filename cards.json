@@ -7459,6 +7459,44 @@
       "target_mode": "none",
       "color": "物理",
       "image": ""
+    },
+    {
+      "id": 9297,
+      "name": "游隼",
+      "kind": "盟友",
+      "cost": 2,
+      "power": 8,
+      "health": 1,
+      "attack_range": 1,
+      "move_speed": 2,
+      "rarity": 1,
+      "group": "player",
+      "class": "森林精魄",
+      "traits": ["背击", "隼"],
+      "affixes": [],
+      "effect_text": "背击：从同列后方攻击敌人时，伤害变为 2 倍，之后这张卡返回手卡。",
+      "target_mode": "none",
+      "color": "自然",
+      "image": ""
+    },
+    {
+      "id": 9298,
+      "name": "大合唱",
+      "kind": "技能",
+      "cost": 5,
+      "power": 0,
+      "health": 0,
+      "attack_range": 0,
+      "move_speed": 0,
+      "rarity": 2,
+      "group": "player",
+      "class": "吟游诗人",
+      "traits": [],
+      "affixes": [],
+      "effect_text": "使所有手卡消失，并将同等张数随机其他职业盟友加入手卡，其费用本局变为 0。",
+      "target_mode": "none",
+      "color": "水风",
+      "image": ""
     }
   ]
 }

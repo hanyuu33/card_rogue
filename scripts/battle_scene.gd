@@ -1720,6 +1720,30 @@ func _ready() -> void:
 		_reject_flash["energy"] = {"start": pf_n - 30000, "dur": 60000}
 		status_text = "演示：P1/P2 新动画钉帧（敌方回合态 / 冲击闪 / 力量跳动 / 治疗粒子 / 拒绝抖动）"
 		queue_redraw()
+	if "--demonretal" in args and engine != null:
+		# R958 演示：恶魔鸭 9116 醒着挨打 → 反击 2 点，爪痕落在**受伤者**身上。
+		# ⚠️ 走**真实引擎路径**（_hit_unit → _demon_duck_hurt → _demon_duck_retaliate →
+		#    事件 → 本文件的 "demon_retaliate" 分支），不手搓特效塞队列 ——
+		#    这样出图顺带核验了整条因果链，图对了就说明链路没断。
+		# 出图：`battle.tscn -- --screenshot --level 0 --demonretal --shotms 300`
+		var dd_card := repo.get_card(GameEngine.DEMON_DUCK_ID)
+		var dd_duck: Placement = null
+		if dd_card != null:
+			# 落在 (2,2)：关卡自带敌人在 y=1，避开它，别让 place 因占位静默失败。
+			# ⚠️ place() 返回 Placement（拒绝时 null），**不是** bool。
+			dd_duck = engine.state.place(dd_card, Vector2i(2, 2), GameEngine.SIDE_OPPONENT)
+		if dd_duck != null:
+			dd_duck.sleep_left = 0   # 醒着（>0 时只走「挨打 -1 沉睡」，轮不到反击）
+			dd_duck.armor = 0        # 甲已破（甲还在时 dealt<=0，判据直接 return）
+			# 只放**一个**我方单位 → 反击目标池只有它，随机也必然落在它身上（出图可复现）
+			# ⚠️ 列只能是 0..2（棋盘 3 列）；y=3 是越界格，会画到棋盘外压住右侧面板。
+			engine.state.place(repo.get_card(8003), Vector2i(4, 1), GameEngine.SIDE_SELF)
+			_banner = {}                 # 收掉「我方回合」大字横幅，别压住棋盘
+			_shot_t0 = _now()
+			engine._hit_unit(dd_duck, 1, "演示")
+		status_text = ("演示：恶魔鸭醒着受伤 → 反击 2 点（爪痕落在受伤者身上）"
+				if dd_duck != null else "演示失败：恶魔鸭没落位（格子被占）")
+		queue_redraw()
 	if "--moveslide" in args and engine != null:
 		# R171 演示：钉一段「移动滑行」中段（dur 拉长），配合 --gridscroll 验证滚动补正 ——
 		# 修正前单位按「创建时滚动量」渲染、脱离棋盘点；修正后贴着格间轨道走。
@@ -15131,7 +15155,24 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 			var dk_at := _hit_cue_at(dk_cell)
 			var dk_pos := _cell_center(dk_cell)
 			var dk_hp: bool = bool(data.get("to_hp", false))
-			_floaters.append({"pos": dk_pos + Vector2(0, -18), "sc": _grid_scroll,
+			var dk_to: Vector2i = data.get("to", Vector2i(-1, -1))
+			# R958：专属爪痕必须落在**受伤者**身上。以前只有恶魔鸭源格一圈红爆点，
+			# 玩家看到鸭子发光、旁边某个单位掉 2 血，因果是断的。事件自带 `to`（引擎
+			# `_demon_duck_retaliate` 唯一口），目标单位就用目标格；直击我方 HP 时没有
+			# 格子，落在己方 HP 横幅。源格仍留一圈小脉冲表示「这一下是它还的」。
+			var dk_hit_at := _hit_cue_at(dk_to) if dk_to.x >= 0 else dk_at
+			if dk_to.x >= 0:
+				_fx_push_cell(FxArt.DEMON_RETALIATE, dk_to, dk_hit_at, 760, 188.0)
+			elif dk_hp:
+				_fx_push_pos(FxArt.DEMON_RETALIATE,
+						Vector2(GRID_X + GRID_W * 0.5, GRID_Y + 22.0), dk_at, 760, 176.0)
+			# R958：说明飘字是**胶囊徽标**，比格子宽不少（实测「恶魔鸭 反击 2」≈ 200px
+			# 宽，半宽 100）。恶魔鸭站到最左 / 最右列时，一行字会有一半压到左侧费用栏
+			# 或右侧按钮上（出图实测：鸭子在第 3 列，右半截被「回合结束」吃掉）→ 先把
+			# 中心钳进棋盘内沿。
+			var dk_lbl := dk_pos + Vector2(0, -18)
+			dk_lbl.x = clampf(dk_lbl.x, GRID_X + 100.0, GRID_X + GRID_W - 100.0)
+			_floaters.append({"pos": dk_lbl, "sc": _grid_scroll,
 				"text": "恶魔鸭 反击 %d%s" % [int(data.get("amount", 0)),
 					"（我方 HP）" if dk_hp else ""],
 				"col": Color("c0392b"), "start": dk_at, "dur": 1500, "size": 16})
