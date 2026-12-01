@@ -1441,6 +1441,10 @@
   "9298": {
    "name": "Grand Chorus",
    "effect_text": "All cards in your Hand are **Banished** for this battle. Add the same number of random Allies of other classes to your Hand; their cost becomes 0 for the rest of this battle."
+  },
+  "9299": {
+   "name": "Energy Matter",
+   "effect_text": "Choose up to two cards in your deck; they become \"Charged Bombardment\". Draw a card."
   }
  }
 }

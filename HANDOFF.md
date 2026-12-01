@@ -1,3 +1,63 @@
+## 2026-12-01 R957h 聚能炮击升稀有；新增机械之心「能量物质」9299
+
+**店长口径**：「聚能炮击：调整为稀有。新增机械之心普通技能：能量物质：1费：选抽牌库最多两张卡，将其变成聚能炮击。抽一张卡。」
+
+### 一、聚能炮击 9145
+
+`rarity 0 → 1`（普通 → 稀有）。其余（1 费 / 造成 9 点伤害 / 抽 1 张 / 需选目标）不动。
+
+### 二、能量物质 9299（新卡）
+
+| 字段 | 值 |
+|---|---|
+| 类型 | 技能 · 机械之心 · 1 费 · rarity 0（普通） |
+| 正文 | 从抽牌库选最多两张卡，将其变成「聚能炮击」。抽一张卡。 |
+| 目标 | `none`（面板接管，不做棋盘取目标） |
+| 颜色 | 火 |
+
+**实现选型**：引擎里已经有两块现成骨架，直接复用、不新造轮子 ——
+* 「从卡组选卡 → 面板」= 淘汰 9174（`eliminate_pending` + `eliminate_options/pick`）；
+* 「卡组原位替换 + 变形演出 + 变化记账」= 库存整理 9184（`deck_transform` action + `_note_card_changed`）。
+
+新增（`game_engine.gd`）：`ENERGY_MATTER_ID / ENERGY_MATTER_PICK(2)`、`energy_matter_pending`、
+`energy_matter_options()` / `energy_matter_pick(下标数组)` / `energy_matter_cancel()`，
+`_run_spell_effect` 加一条分支，`has_pending_player_choice()` 与 `_auto_resolve_one()` 各加一条。
+`battle_scene.gd`：`_pick_active_kind` → `"energymatter"`、`_build_pick_cfg` 配 `max_sel 2 / min_sel 0`、
+确认 / 取消分支、`energy_matter_pending` action 接线。
+
+**四个口径决定**（都写在代码注释里）：
+1. **抽 1 张先结算、再开面板** —— 取消面板只放弃变形，不该把抽牌一起吞掉（与淘汰 9174 同口径）；
+2. **`min_sel = 0`**：卡面写「最多两张」，0 张也合法；为此在 `_on_pick_confirmed` 入口加了
+   「空选 + kind == energymatter → 走取消」的分支（其余场景 min_sel ≥ 1，这条是死路，不会误伤）；
+3. **变成的是全新副本、`random_born` 保持 false** —— 这是确定变化，不触发谟涅摩叙涅 / 量产型代达罗斯；
+   原卡身上的改造不保留（卡面写「变成聚能炮击」）；
+4. **敌方 AI 只结算抽牌、不开面板**（改玩家牌组属玩家侧决策，与淘汰 / 库存整理 / 专注同口径）。
+
+### 三、⚠️ 撞上 R345 术语规则
+
+R345 明令「资源只有『费用』一种叫法」，`battle_scene.gd` + `game_engine.gd` 源码里**不许出现「能量」**
+（唯一豁免是卡名「能量屏障」8033）。新卡叫「能量物质」，一进来就红了 23 处。
+
+处理：把豁免扩成 `replace("能量屏障","").replace("能量物质","")` —— **卡名是专有名词，不是资源叫法**，
+与 8033 同例；数据层那条扫描（只扫 `effect_text`）本来就不受影响（正文里没有「能量」二字）。
+注释里写清了为什么，别以后被当成放水。
+
+### 四、连带改动
+
+| 面 | 改动 |
+|---|---|
+| 计数连锁 | 全库 359 → **360** 波及 8 处：图鉴 360 / 玩家卡 278 / 机械之心 78 / 玩家技能卡 124 / 奖励池 213 / r45 累计池 213 / R846 总数 360 / test_reward 两张池（213 / 231） |
+| 两个探针 | `tools/_probe_content_override.gd`、`tools/_probe_mod_loader.gd` 里的 359/360/361/362 基数全部 +1（整文件一次性映射，避免连锁加成） |
+| R202 段 | 聚能炮击的 `rarity == 0` → `1`，文案改「1 费稀有技能（R957h 由普通升稀有）」 |
+| i18n 四份 | `zh_canonical` + `cards_en`（Energy Matter / Charged Bombardment）/ `cards_ja`（エネルギー物質・チャージ砲撃）/ `cards_es`（Materia de Energía・Bombardeo Cargado） |
+| 新增测试 | `test_engine.gd` `_test_r957h()` 15 条：数据 / 抽牌 / 候选 / 多选变形 / 记账 +2 / 越界重复下标 / 取消不回收抽牌 / 空卡组不开面板 / 自动解算变满 2 张且不留面板 |
+
+### 五、验证
+
+`_verify.py` 十三套全绿：engine **7638✓**（+15 条）/ reward 28 / assemble 0 failures / content 15 / mod 37 /
+fortauto **56✓**（+1：新卡被 R870 的「机械之心技能全自动释放」探针扫到并跑通）/ traps 250 / trapinput 77 /
+bgm 39 / rngsplit 22 / smoke 77，assets 3190 检查 0 硬禁。
+
 ## 2026-12-01 R957g 熊文案声明主语；无限装甲 3 费 4/13
 
 **店长口径**：「熊的描述：声明"这张卡回复6生命"。无限装甲：改为3费4攻13血。文本写明"场上的这张卡被改造时"」

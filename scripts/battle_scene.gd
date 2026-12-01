@@ -6677,6 +6677,9 @@ func _pick_active_kind() -> String:
 	# 与合体互斥但**不共用字段**（各有 pending）：混用会在取消时清错状态。
 	if engine.eliminate_pending:
 		return "eliminate"
+	# R957h 能量物质（9299）：从卡组选最多两张变成「聚能炮击」（多选面板）。
+	if engine.energy_matter_pending:
+		return "energymatter"
 	if engine.merge_pending:
 		return "merge"
 	if engine.focus_pending:
@@ -6944,6 +6947,19 @@ func _build_pick_cfg(k: String) -> Dictionary:
 					"note": "变成 1 费 1/3 的「素体」（回合结束不弃牌）；原来的改造不保留",
 					"cards": elopts.map(func(i: int) -> CardData: return engine.state.deck[i]),
 					"max_sel": 1, "confirm_label": "确认淘汰", "cancel_label": "取消（不改卡组）"}
+		"energymatter":
+			# R957h 能量物质（9299）：候选 = 卡组**全部卡**（下标，不按 id —— 同名卡可能有
+			# 被改造过 / 被库存整理换过的副本，按 id 会改错那一张）。
+			# min_sel 0：一张不选就确认 = 放弃变形（卡面写的是「最多两张」，0 张也算合法选择）。
+			var emopts := engine.energy_matter_options()
+			var em_max := GameEngine.ENERGY_MATTER_PICK
+			return {"kind": k, "short": "能量物质",
+					"opts": emopts,
+					"title": "能量物质：从卡组选最多 %d 张，把它们变成「聚能炮击」" % em_max,
+					"note": "点卡选中 / 再点取消；最多 %d 张，也可以一张不选直接确认（卡组不变）" % em_max,
+					"cards": emopts.map(func(i: int) -> CardData: return engine.state.deck[i]),
+					"max_sel": em_max, "min_sel": 0,
+					"confirm_label": "确认变形", "cancel_label": "取消变形"}
 		"surprise":
 			# R331 惊喜运单（8079）：候选 = 卡组**全部**卡（下标，不按 id —— 卡组里可能
 			# 有被生产订单 / 自主升级 / 淘汰改过数值的同 id 副本）。
@@ -7112,7 +7128,13 @@ func _abort_empty_pick(kind: String) -> void:
 
 func _on_pick_confirmed(sel: Array) -> void:
 	## 选卡页「确认」的唯一结算口：网格下标 → 业务下标 → 引擎。
-	if _pick == null or sel.is_empty():
+	if _pick == null:
+		return
+	if sel.is_empty():
+		# R957h：能量物质（9299）的 min_sel 是 0 —— 「一张都不选」也能按确认，等于放弃变形。
+		# 其余场景 min_sel >= 1，确认键在空选时本就点不动，这条分支对它们是死路。
+		if _pick.kind() == "energymatter":
+			_on_pick_cancelled()
 		return
 	var k := _pick.kind()
 	var opts: Array = _pick.opts()
@@ -7331,6 +7353,19 @@ func _on_pick_confirmed(sel: Array) -> void:
 			else:
 				_say("淘汰：没能选中这张卡（它仍在卡组里）")
 			_clear_selection()
+		"energymatter":
+			# R957h 能量物质（9299）：**多选** → 每个选中项各自原位变成「聚能炮击」。
+			# opts[i] 是卡组下标；sel 是网格下标数组（max_sel 张），逐个换成业务下标交回引擎。
+			var em_idx: Array[int] = []
+			for em_g in sel:
+				em_idx.append(int(opts[int(em_g)]))
+			var em_n: int = engine.energy_matter_pick(em_idx)
+			if em_n > 0:
+				status_text = "能量物质：卡组 %d 张变成「聚能炮击」" % em_n
+				_say("能量物质：%d 张卡变成「聚能炮击」" % em_n)
+			else:
+				_say("能量物质：没有变出任何卡（卡组可能已变化）")
+			_clear_selection()
 		"surprise":
 			# R331 惊喜运单（8079）：确认 → 卡组那张离开卡组，随机奖励卡加入手卡。
 			var spi := int(opts[sel[0]])
@@ -7405,6 +7440,9 @@ func _on_pick_cancelled() -> void:
 		"eliminate":
 			engine.eliminate_cancel()
 			status_text = "已取消：卡组不变（抽到的 4 张保留）"
+		"energymatter":
+			engine.energy_matter_cancel()
+			status_text = "已取消：卡组不变（抽到的 1 张保留）"
 		"merge":
 			engine.merge_cancel()
 			status_text = "已取消：合体仍在手牌（未扣费）"
@@ -15320,6 +15358,13 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 			# R317 淘汰 9174：面板由 `_sync_pick` 自动弹（engine.eliminate_pending）。
 			_say("◆ 淘汰：抽 %d 张 —— 从卡组选一张盟友或工事变成素体"
 					% int(data.get("drawn", 0)))
+		"energy_matter_pending":
+			# R957h 能量物质 9299：面板由 `_sync_pick` 自动弹（engine.energy_matter_pending）。
+			_say("◆ 能量物质：抽 %d 张 —— 从卡组选最多 %d 张变成聚能炮击"
+					% [int(data.get("drawn", 0)),
+					int(data.get("max", GameEngine.ENERGY_MATTER_PICK))])
+		"energy_matter_cancel":
+			_say("◇ 能量物质：已取消变形（卡组不变）")
 		"hidden_energy":
 			# R331 隐藏能源 8078：单位入场 → 改造 +1 层，并获得「死亡」。
 			var he_c: CardData = data.get("card", null)

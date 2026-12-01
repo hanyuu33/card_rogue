@@ -4025,7 +4025,7 @@
       "health": 0,
       "attack_range": 0,
       "move_speed": 0,
-      "rarity": 0,
+      "rarity": 1,
       "group": "player",
       "class": "机械之心",
       "traits": [],
@@ -7497,6 +7497,25 @@
       "effect_text": "使所有手卡消失，并将同等张数随机其他职业盟友加入手卡，其费用本局变为 0。",
       "target_mode": "none",
       "color": "水风",
+      "image": ""
+    },
+    {
+      "id": 9299,
+      "name": "能量物质",
+      "kind": "技能",
+      "cost": 1,
+      "power": 0,
+      "health": 0,
+      "attack_range": 0,
+      "move_speed": 0,
+      "rarity": 0,
+      "group": "player",
+      "class": "机械之心",
+      "traits": [],
+      "affixes": [],
+      "effect_text": "从抽牌库选最多两张卡，将其变成「聚能炮击」。抽一张卡。",
+      "target_mode": "none",
+      "color": "火",
       "image": ""
     }
   ]

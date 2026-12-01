@@ -187,6 +187,9 @@ var spell_mult_pending:= 1
 var spell_mult:= 1
 ## R317 淘汰（9174）：等玩家从**卡组**挑一张盟友 / 工事变成「素体」（UI kind = "eliminate"）。
 var eliminate_pending:= false
+## R957h 能量物质（9299）：等玩家从**卡组**挑最多两张变成「聚能炮击」（UI kind = "energymatter"）。
+## ⚠️ 与 `eliminate_pending` **各用各的字段**（淘汰单选、这张多选；混用会在取消时清错状态）。
+var energy_matter_pending:= false
 var log: Array[String] = []
 var rng:= RandomNumberGenerator.new()
 var self_relics: Array[int] = []
@@ -928,6 +931,15 @@ const ELIMINATE_DRAW:= 4
 #   * 敌方 AI 不用（改玩家牌组属玩家侧决策，与淘汰 9174 / 专注 9122 同口径）。
 const INVENTORY_ID:= 9184
 const INVENTORY_COUNT:= 2
+# R957h 能量物质（9299，机械之心 1 费普通技能）：从**抽牌库**选**最多两张**卡 →
+#   各原位变成「聚能炮击」9145，然后抽 1 张。
+#   * 与淘汰 9174 同族（卡组选卡 + 面板），但**不限卡类**、**可多选**（面板 `min_sel 0 / max_sel 2`）；
+#   * 与库存整理 9184 同结算口（原位替换 + `deck_transform` 演出 + `_note_card_changed` 记账），
+#     区别只在于「选哪两张」由玩家点，且变成的是**固定卡**不是随机卡；
+#   * 抽 1 张在**开面板之前**就结算（与淘汰同口径：取消面板只是放弃变形，抽到的牌不收回）；
+#   * 敌方 AI 不用（改玩家牌组属玩家侧决策，与淘汰 / 库存整理 / 专注同口径）。
+const ENERGY_MATTER_ID:= 9299
+const ENERGY_MATTER_PICK:= 2
 const INVENTORY_REROLL:= 6          # 「变成**另一张**卡」的同 id 重摇上限（防死循环）
 const BASIN_RELIC_ID:= 6041
 const COURAGE_RELIC_ID:= 6031
@@ -7146,7 +7158,7 @@ func has_pending_player_choice() -> bool:
 	## ⚠️ 只列「不点就卡住」的那些：`_clock_pending`（缺陷时钟自动换回合）、
 	##    `primal_*`（演出段）、`_pending_fire_enter`（内部链）都是自动推进的，不算。
 	return assemble_combo_pending or foresight_mode or foresight_pick \
-			or eliminate_pending or overhaul_pending or revive_pending \
+			or eliminate_pending or energy_matter_pending or overhaul_pending or revive_pending \
 			or crow_pending or whale_pending or regret_pending or shadow_step_pending \
 			or focus_pending or merge_pending or wish_pending or recruit_pending \
 			or creation_pending or cannonize_pending or surprise_pending \
@@ -7186,6 +7198,20 @@ func _auto_resolve_one() -> bool:
 		var el_i := _auto_pick_index(el_o.size())
 		if el_i < 0 or not eliminate_pick(el_o[el_i]):
 			eliminate_pending = false
+		return true
+	if energy_matter_pending:
+		# R957h 能量物质：随机挑最多 ENERGY_MATTER_PICK 张（走 `_auto_pick_index`，同种子回放一致）。
+		# 抽中的从候选里删掉，避免同一张被挑两次；一张都挑不到就把待办收掉。
+		var em_o := energy_matter_options()
+		var em_sel: Array[int] = []
+		for _em_k in mini(ENERGY_MATTER_PICK, em_o.size()):
+			var em_i := _auto_pick_index(em_o.size())
+			if em_i < 0:
+				break
+			em_sel.append(em_o[em_i])
+			em_o.remove_at(em_i)
+		if energy_matter_pick(em_sel) <= 0:
+			energy_matter_pending = false
 		return true
 	if overhaul_pending:
 		var oh_o := overhaul_options()
@@ -8620,6 +8646,71 @@ func eliminate_cancel() -> void:
 	eliminate_pending = false
 	_log("淘汰：已取消变素体（抽牌照旧保留）")
 	action.emit("eliminate_cancel", {"side": SIDE_SELF})
+
+
+func energy_matter_options() -> Array[int]:
+	## R957h 能量物质（9299）：候选 = 卡组**全部卡**的下标（不限卡类 —— 卡面写「最多两张卡」）。
+	## ⚠️ 给下标不给 id：卡组里可能有被生产订单 / 自主升级 / 库存整理改过数值的同 id 副本，
+	##    按 id 找会变成「改错那一张」（与淘汰 / 合体同一条纪律）。
+	if not energy_matter_pending:
+		return []
+	var out: Array[int] = []
+	for i in state.deck.size():
+		out.append(i)
+	return out
+
+
+func energy_matter_pick(deck_indexes: Array) -> int:
+	## R957h 能量物质（9299）面板「确认」的唯一结算口：选中的卡组下标**各原位**变成一张新
+	## 「聚能炮击」9145，返回真正变掉的张数（0 = 一张都没变）。
+	## * 变成的是**全新副本**：卡面写「变成聚能炮击」，原卡身上的改造不保留；
+	## * `random_born` 保持 false —— 这是**确定**变化，不触发谟涅摩叙涅 / 量产型代达罗斯；
+	## * 抽 1 张**已经在施放时结算过**（见 `ENERGY_MATTER_ID` 的注释），这里不再抽；
+	## * 越界 / 重复下标静默跳过：面板与引擎之间只认「卡组当前位置」，不做二次协商；
+	## * 记账走 `_note_card_changed()`（失控要塞 9161 数变化张数），与库存整理 9184 同一口。
+	if not energy_matter_pending:
+		return 0
+	var repo := CardRepo.load_json()
+	var proto: CardData = repo.get_card(ENERGY_CANNON_ID) if repo != null else null
+	if proto == null:
+		energy_matter_pending = false
+		return 0
+	var picked: Array[int] = []
+	for raw in deck_indexes:
+		var di := int(raw)
+		if di < 0 or di >= state.deck.size() or picked.has(di):
+			continue
+		picked.append(di)
+	picked.sort()   # 升序 → 日志 / 事件顺序稳定，便于测试与回放对账
+	var pairs: Array = []
+	for di: int in picked:
+		var old: CardData = state.deck[di]
+		if old == null:
+			continue
+		var nc: CardData = CardData.from_dict(proto.to_dict())
+		nc.traits = (nc.traits as Array).duplicate()
+		state.deck[di] = nc
+		pairs.append({"index": di, "old": old, "new": nc})
+		_note_card_changed(SIDE_SELF)
+	energy_matter_pending = false
+	if pairs.is_empty():
+		_log("能量物质：没有变出任何卡（选中的位置已失效）")
+		return 0
+	var names: Array[String] = []
+	for pr: Dictionary in pairs:
+		names.append("%s → 聚能炮击" % (pr["old"] as CardData).card_name)
+	_log("能量物质：卡组 %d 张变成聚能炮击（%s）" % [pairs.size(), "、".join(names)])
+	action.emit("deck_transform", {"pairs": pairs, "side": SIDE_SELF})
+	return pairs.size()
+
+
+func energy_matter_cancel() -> void:
+	## 面板取消：只是放弃变形，**抽到的 1 张不收回**（与淘汰 9174 同口径）。
+	if not energy_matter_pending:
+		return
+	energy_matter_pending = false
+	_log("能量物质：已取消变形（抽牌照旧保留）")
+	action.emit("energy_matter_cancel", {"side": SIDE_SELF})
 
 
 func merge_deck_options() -> Array[int]:
@@ -13713,6 +13804,23 @@ func _run_spell_effect_body(card: CardData, target, side:= SIDE_SELF) -> String:
 					% [el_drawn, el_opts.size()])
 			action.emit("eliminate_pending", {"count": el_opts.size(), "drawn": el_drawn})
 			return "抽 %d 张；从卡组选一张盟友或工事变成素体" % el_drawn
+		ENERGY_MATTER_ID:
+			# 能量物质（9299，R957h，机械之心 1 费普通技能）：
+			#   抽 1 张 → 从卡组选**最多两张**变成「聚能炮击」（面板接管）。
+			# ⚠️ 抽牌先结算、再开面板：取消面板只是放弃变形，不该把抽牌一起吞掉（同淘汰 9174）。
+			# ⚠️ 敌方 AI 不用这张（改玩家牌组是玩家侧决策）：只结算抽牌，不开面板。
+			var em_drawn := _draw_many(1)
+			if side != SIDE_SELF:
+				return "抽 %d 张" % em_drawn
+			if state.deck.is_empty():
+				_log("能量物质：卡组是空的，只剩抽牌")
+				return "抽 %d 张；卡组是空的" % em_drawn
+			energy_matter_pending = true
+			_log("能量物质：抽 %d 张 → 从卡组选最多 %d 张变成聚能炮击"
+					% [em_drawn, ENERGY_MATTER_PICK])
+			action.emit("energy_matter_pending",
+					{"count": state.deck.size(), "drawn": em_drawn, "max": ENERGY_MATTER_PICK})
+			return "抽 %d 张；从卡组选最多 %d 张变成聚能炮击" % [em_drawn, ENERGY_MATTER_PICK]
 		INVENTORY_ID:
 			# 库存整理（9184，R370，机械之心 1 费史诗技能）：
 			#   从卡组随机两张 → 各原位换成一张随机卡，直接结算、不开任何面板。
