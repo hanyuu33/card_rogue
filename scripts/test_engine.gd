@@ -84257,7 +84257,7 @@ func _test_r959() -> void :
 	var r959_from: int = r959_ge.find("func _grand_chorus(")
 	var r959_to: int = r959_ge.find("func _improv_tick(", r959_from)
 	var r959_body: String = r959_ge.substr(r959_from, r959_to - r959_from)
-	check(r959_from >= 0 and r959_to > r959_from
+	check_src(r959_from >= 0 and r959_to > r959_from
 			and r959_body.find("state.hand.clear()") > r959_body.find("var gone_n := 0"),
 			"R959 顺序锁：先数张数、再清手牌（反过来就只剩 0 张）")
 
@@ -84746,7 +84746,7 @@ func _test_r950() -> void:
 
 	# ── ⑤ 源码锁：正文印字的唯一口是 `RelicData.desc_display()` ──
 	var r950_dd := FileAccess.get_file_as_string("res://scripts/relic_data.gd")
-	check(r950_dd.contains("func desc_display() -> String:")
+	check_src(r950_dd.contains("func desc_display() -> String:")
 			and r950_dd.contains("RunState.relic_desc_live(id, desc)"),
 			"R950 唯一口：`RelicData.desc_display()` 转调 `RunState.relic_desc_live()`")
 	for r950_path in ["res://scripts/battle_scene.gd", "res://scripts/map_scene.gd",
