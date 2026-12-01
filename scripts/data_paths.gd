@@ -27,6 +27,13 @@ static var _root := ""
 static var _root_ready := false
 static var _mod_dirs := PackedStringArray()
 static var _mod_dirs_ready := false
+## R956：静态仓库缓存的内容代次。设置页改 mod / 热更根目录后 reset_root 会 +1，
+## CardRepo 等只读仓库据此整体失效；不靠文件时间戳，也不让 DataPaths 反向引用仓库类。
+static var _content_revision := 0
+
+
+static func content_revision() -> int:
+	return _content_revision
 
 
 ## 官方热更目录；空串 = 没有覆盖，一律走 pck 基线。
@@ -60,6 +67,7 @@ static func mod_dirs() -> PackedStringArray:
 
 static func reset_root() -> void:
 	## 仅供探针与「设置里改完 mod 后重扫」：改过环境变量或 mod 目录后重新解析。
+	_content_revision += 1
 	_root = ""
 	_root_ready = false
 	_mod_dirs = PackedStringArray()

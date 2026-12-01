@@ -221,10 +221,10 @@ const COL_ACTIVATABLE := Color(0.78, 1.0, 0.35)
 const COL_READY := Color(0.50, 0.90, 1.0)      ## R165「可行动」就绪光环（亮青，区别于黄绿「可发动」）
 ## R658：「可发动」邀请图标从卡框上沿正中「长大到卡心」的过渡时长（选中那一下的弹入）
 const ACT_CALLOUT_POP_MS := 240
-## R180：脉冲动画（呼吸/脉动光环）的重绘节流间隔。22fps 采样对 0.5s 周期的呼吸动画足够平滑，
-## 同时把安卓 GL Compatibility 上「每帧全量 _draw」降到约 1/3 的调用频率。仅驱动持续型脉冲动画，
-## 短时爆发特效（攻击/击破/飘字）不受影响、仍走正常帧率。
-const PULSE_FRAME_MS := 45
+## R180/R956：脉冲动画（呼吸/脉动光环）的重绘节流。PC 用 33ms（约 30fps），
+## 安卓保留 90ms（约 11fps），避免 GL Compatibility 的全量 _draw 负载反弹。
+## 仅驱动持续型脉冲动画；短时爆发特效（攻击/击破/飘字）不受影响、仍走正常帧率。
+const PULSE_FRAME_MS := 33     # PC：300Hz/100fps 下每 3 帧采样一次 = 33.3fps
 const LP_MS := 500              # R186：触屏长按判定时长（毫秒）—— 长按 = 右键等价
 const LP_SLOP := 18.0           # R186：长按允许的最大位移（px，超过视为拖拽）
 const COL_TAUNT := UiTheme.STATE_TAUNT              # 嘲讽：战场单位的橙色脉冲光环（必须优先打它）
@@ -753,13 +753,12 @@ var _dmg_edge_box: StyleBoxFlat = null
 const BUBBLE_MAX_ALIVE := 3
 var _bubbles: Array = []
 var _flashes := {}              # Placement -> {col, start, dur}              受击闪色覆盖
-## R180：脉冲动画重绘节流。呼吸/脉动类光环（就绪/嘲讽/冰封/沉睡/铸造/屏障/可发动/
-## 场地标记/取消环/地图绿环/棋盘双箭头）不再**每帧** queue_redraw，而是统一降到
-## 每 `PULSE_FRAME_MS` 一次 —— 呼吸动画周期约 0.5s，22fps 采样视觉上依然平滑，
-## 但把安卓 GL Compatibility 上的全量 _draw 调用从 60fps 砍到 22fps，CPU 负载降约 2/3。
+## R180/R956：脉冲动画重绘节流。呼吸/脉动类光环（就绪/嘲讽/冰封/沉睡/铸造/屏障/可发动/
+## 场地标记/取消环/地图绿环/棋盘双箭头）不再**每帧** queue_redraw：PC 每 33ms、
+## 安卓每 90ms 一次。动画相位取当前时间，降采样不会改变播放速度。
 ## ⚠️ 短时爆发动画（攻击/击破/飘字/手牌飞/数字滚动）**不**走这里，仍保正常帧率。
 var _pulse_redraw_at := 0
-var _pulse_ms := 0              # R187：实际节流窗口（懒初始化；安卓 = PULSE_FRAME_MS×2，PC 不变）
+var _pulse_ms := 0              # 实际节流窗口（懒初始化；PC 33ms，安卓固定 90ms）
 # R151 批 1（动效设计 §三）：手牌因果动画 —— 抽牌飞入（P0-1）/ 弃牌·消耗飞出（P0-2）
 var _hand_fly: Array = []       # {mode:"in"|"out_d"|"out_v"|"fade", card?, from/from_rect, slot?, start, dur}
 ## R625 独行（9189）专属演出：手卡被「吞掉」→ 数值并进这张卡 → 再打出伤害。
@@ -11627,15 +11626,12 @@ func _apply_ai_speed() -> void:
 
 
 func _pulse_redraw() -> void:
-	## R180：脉冲动画节流重绘。呼吸/脉动类光环不逐帧 queue_redraw，而是按
-	## `PULSE_FRAME_MS` 降频 —— 这些动画的相位都基于 `_now()`（重绘时自动取当前相位），
-	## 降频只是降采样、不会「卡住」，22fps 对 0.5s 周期的呼吸动画视觉上依然平滑。
+	## R180/R956：脉冲动画节流重绘。相位基于 `_now()`，降采样不会改变播放速度。
 	## 安卓 GL Compatibility 上这是「越打越卡」的关键缓解：己方回合 `_board_has_actable()`
 	## 恒真、棋盘 `_grid_scrollable()` 恒真，原来每帧触发全量 `_draw`（80+ 子绘制）。
 	if _pulse_ms <= 0:
-		# R187：安卓再把脉冲窗口 ×2（45→90ms，11fps 采样呼吸动画仍连续）——
-		# 稳态下全量 _draw 再砍一半。⚠️ OS 门控：PC 端保持 45ms 原样，行为零变化。
-		_pulse_ms = PULSE_FRAME_MS * (2 if OS.get_name() == "Android" else 1)
+		# R956：PC 22→30fps；安卓沿用 R187 的 90ms，不随 PC 常量提高负载。
+		_pulse_ms = 90 if OS.get_name() == "Android" else PULSE_FRAME_MS
 	var n := _now()
 	if n < _pulse_redraw_at:
 		return

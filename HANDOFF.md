@@ -1,3 +1,37 @@
+## 2026-12-01 R956 启动、切场景与帧节拍优化
+
+**店长口径**：「再想想有没有办法更加优化。尖塔运行起来比这个游戏流畅的多。」本轮只做有实测依据、
+不牺牲玩法 / 视觉 / 存档安全的低风险项；`GameEngine` 大拆分与二次启动跳过开场不在本批。
+
+### 一、落地内容
+
+| 项 | 改动 | 实测 / 约束 |
+|---|---|---|
+| 刷新节拍 | 桌面固定 99fps 改为按整数刷新周期对齐；300Hz→100fps、240Hz→80fps、144Hz→72fps | 300Hz 稳态 p95=10.0ms，避免 99fps 在 300Hz 上跨 3/4 个刷新周期 |
+| 静态卡库 | `CardRepo.load_json()` 按路径 + `DataPaths.content_revision()` 缓存 357 张原卡 | 首次 9.638ms，后续 0.000～0.003ms；原卡只读，实体仍走 `CardData.from_dict()` 复制 |
+| 缓存失效 | mod / 热更根重扫调 `DataPaths.reset_root()` 时递增内容代次 | 同根文件被外部改写后也须显式 `reset_root()`；坏 JSON / 空结构回落仍各 15 条全绿 |
+| 首屏预热 | 选人页预读地图场景、地图底图与全部房间图标；地图页预读战斗场景、当层背景 / 棋盘 / 按钮、卡背、徽章与首用特效 | 覆盖 `_ready()` / `_draw()` 动态读图，不再只预热 `.tscn` 外壳；仍限两条后台线程 |
+| 呼吸动画 | PC 战斗与地图 45ms→33ms（约 22→30fps） | 安卓固定 90ms，不随 PC 常量变成 66ms；攻击 / 击破 / 飘字仍走正常帧率 |
+| 性能取证 | `--perf-monitor` 默认关闭，输出 FPS、帧间隔 p95/max、process、draw call、节点 / 对象数 | 正常运行不逐帧采样；`--perf-fps` 仅诊断时覆盖上限 |
+
+### 二、性能结果（本机 RTX 5070 / 300Hz / GL Compatibility）
+
+- 发布脚本导出对照：开发版窗口首帧最快约 **3718ms**，Release 约 **2944ms**；无头首帧约 **1944→1183ms**。
+  二进制脚本导出有效，但不能替代场景与资源预热。
+- R956 后战斗稳态：**100.0fps / frame p95 10.0ms / max 10.0ms / process avg 1.28ms / draw 192**。
+- 地图稳态：**100.0fps / frame p95 10.0ms / max 10.0ms / process avg 1.29ms / draw 28**。
+- 两个场景首段都含约 150ms 初始化长帧；本次地图用隔离空档、不经过 `resume_battle`，没有复现旧续档探针的 817ms 混合长帧。
+- `tools/_probe_repo_cost.gd` 可复现卡库收益；`PerfBoot` 的 `--perf-monitor` 可复现帧数据。
+
+### 三、回归与边界
+
+`python _verify.py` **十三套全绿**：assets 0 硬禁 / assemble 0 失败 / mana PASS / engine 7587✓ /
+reward 28✓ / bgm 39✓ / traps 250✓ / trapinput 77✓ / content 15✓ / mod 37✓ / fortauto 55✓ /
+rngsplit 22✓ / smoke 77✓。
+
+热更探针在改写同根 `cards.json` 后补 `DataPaths.reset_root()`，验证的是新缓存契约下的真实回落，
+不是把失败断言删掉。所有性能运行使用独立 `APPDATA`，未读写玩家真实存档。
+
 ## 2026-11-29 R950 空故事书 6089 正文数字（回归用例补齐）
 
 **口径（店长）**：「空故事书：不能正确显示数字」。

@@ -34,6 +34,13 @@ func _init() -> void:
 	RunSave.set_test_mode()
 	print("== 肉鸽卡牌奖励测试（卡牌肉鸽版） ==")
 	var repo := CardRepo.load_json()
+	# R956：静态卡库重复取用走缓存；mod / 热更根变化必须让它失效重建。
+	check(repo == CardRepo.load_json(), "R956：同一代次重复读卡库复用同一静态仓库")
+	DataPaths.reset_root()
+	var refreshed_repo := CardRepo.load_json()
+	check(refreshed_repo != repo
+			and refreshed_repo.get_card(8001).to_dict() == repo.get_card(8001).to_dict(),
+			"R956：内容代次变化后重建，卡牌数据保持一致")
 
 	# ---- 稀有度字段（6 档：含事件） ----
 	var all := repo.all_cards()

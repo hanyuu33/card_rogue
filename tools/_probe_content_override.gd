@@ -52,11 +52,15 @@ func _initialize() -> void:
 
 	# ---- 3) 坏文件回落 ----
 	_write(tmp.path_join("cards.json"), "{ this is not json")
+	# R956：CardRepo 复用静态仓库；同一热更根里的文件被外部改写后，必须显式作废内容代次。
+	# 这与设置页改 mod / 热更目录的契约一致，也让本用例继续验证「重建后坏 JSON 会回落」。
+	DataPaths.reset_root()
 	var broken := CardRepo.load_json()
 	_check("坏 JSON 回落基线", broken.all_cards().size() == 357 and broken.get_card(CARD_ID).card_name == base_name,
 			"%d / %s" % [broken.all_cards().size(), broken.get_card(CARD_ID).card_name])
 
 	_write(tmp.path_join("cards.json"), "{\"cards\": []}")
+	DataPaths.reset_root()
 	var empty := CardRepo.load_json()
 	_check("空结构回落基线", empty.all_cards().size() == 357, str(empty.all_cards().size()))
 

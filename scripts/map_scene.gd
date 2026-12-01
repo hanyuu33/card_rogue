@@ -128,7 +128,7 @@ var _font_bold: Font
 var sfx: Sfx
 var _t := 0.0
 var _pulse_redraw_at := 0     # R186：呼吸/脉冲节流重绘的下次许可时刻（ms）
-var _pulse_ms := 0            # R187：实际节流窗口（懒初始化；安卓 ×2，PC 45ms 不变）
+var _pulse_ms := 0            # 实际节流窗口（懒初始化；PC 33ms，安卓固定 90ms）
 var _hover_id := -1
 
 # ── R447 冒险家的遗物：两件道具都要落在地图上 ──
@@ -522,7 +522,41 @@ func _ready() -> void:
 	# 初次体验的第一场战斗正好就是教程战，所以体感「一打开教程就黑屏」。
 	# 地图页是战斗的**直接前站**，玩家要在地图上点格子才进得去，这段缓冲足够后台读完
 	# （实测后台读 1334ms，主线程取成品 0.01ms、实例化 2.81ms，见 tools/_probe_warm_proof.gd）。
-	SceneWarm.warm("res://scenes/battle.tscn")
+	# R956：场景预热还要带上 `_ready()` 会同步读取的首屏贴图。源 PNG 合计约 3.4MB，
+	# 玩家看地图 / 教程时由两条后台线程读；否则 battle.tscn 虽读好了，进战斗仍会卡在贴图解码。
+	SceneWarm.warm_all([
+		"res://scenes/battle.tscn",
+		UiAssets.battle_bg_path("", RunState.current_layer),
+		UiAssets.path_for("adventure_shared/battlefield_%d" % clampi(RunState.current_layer, 1, 3)),
+		"res://assets/ui/adventure_shared/button_forest.png",
+		"res://assets/ui/card_back.png",
+		"res://assets/ui/grid_frame.png",
+		"res://assets/fx/fx_meteor.png",
+		"res://assets/fx/fx_beam.png",
+		"res://assets/fx/fx_shine.png",
+		"res://assets/fx/fx_knife.png",
+		"res://assets/fx/fx_glow.png",
+		"res://assets/fx/fx_laser.png",
+		"res://assets/fx/fx_hit_burst.png",
+		"res://assets/fx/fx_breath_cone.png",
+		"res://assets/fx/fx_breath_impact.png",
+		"res://assets/fx/fx_flame.png",
+		"res://assets/fx/fx_ember.png",
+		"res://assets/fx/fx_shield.png",
+		"res://assets/fx/fx_arc.png",
+		"res://assets/fx/fx_shockwave.png",
+		"res://assets/fx/fx_arc_elec.png",
+		"res://assets/fx/fx_lone_column.png",
+		"res://assets/fx/fx_lone_maw.png",
+		"res://assets/fx/fx_lone_ring.png",
+		"res://assets/ui/discard_icon.png",
+		"res://assets/ui/void_icon.png",
+		"res://assets/ui/icon_cost.png",
+		"res://assets/ui/icon_power.png",
+		"res://assets/ui/icon_range.png",
+		"res://assets/ui/icon_health.png",
+		"res://assets/ui/icon_speed.png",
+	])
 	# R744：新手教程（绑「初次体验」，不绑关卡）——延迟一帧，等舞台与地图都排好版，
 	# 否则高亮框会按还没定位的坐标算。
 	_tutorial_maybe.call_deferred()
@@ -958,7 +992,7 @@ func _process(delta: float) -> void:
 			_commit_enter(entered)
 	elif _boss_hold > 0.0:
 		_boss_hold = maxf(0.0, _boss_hold - delta)
-	_map_pulse_redraw()   # R186：呼吸/脉冲动画 45ms 节流（R180 同款，原来每帧全量重绘）
+	_map_pulse_redraw()   # R186/R956：PC 呼吸/脉冲动画 33ms 节流，不再每帧全量重绘
 	# 巧克力耗尽 → 等当前房间的内容结算完（进过场走完 / 奖励弹窗关掉 / 战斗与事件回来）
 	# 再开 Boss 战。R179：原来这里没排除「进场过场播放中」，于是最后一格的过场还在播时
 	# 入夜暗罩就已经盖上来了（用户报）；现在过场期间（`_anim_cell` 非空）与缓冲期内都不触发。
@@ -982,11 +1016,11 @@ func _process(delta: float) -> void:
 
 
 func _map_pulse_redraw() -> void:
-	## R186：呼吸/脉冲动画的节流重绘 —— 每 45ms 才真正 queue_redraw。
-	## 动画相位基于 _t（重绘时自动取当前相位），22fps 采样视觉依然平滑（R180 结论）。
+	## R186/R956：PC 每 33ms、安卓每 90ms 才 queue_redraw。
+	## 动画相位基于 _t（重绘时自动取当前相位），降采样不会改变播放速度。
 	if _pulse_ms <= 0:
-		# R187：安卓脉冲窗口 ×2（45→90ms）。⚠️ OS 门控：PC 端保持 45ms 原样。
-		_pulse_ms = 90 if OS.get_name() == "Android" else 45
+		# R956：PC 22→30fps；安卓沿用 R187 的 90ms，不增加移动端绘制负载。
+		_pulse_ms = 90 if OS.get_name() == "Android" else 33
 	var n := Time.get_ticks_msec()
 	if n < _pulse_redraw_at:
 		return

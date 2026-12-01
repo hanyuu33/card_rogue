@@ -5,8 +5,26 @@ extends RefCounted
 
 var _cards := {}  # id -> CardData
 
+## R956：cards.json 是静态规则表，不应在每次出牌 / 悬停 / 校验时重新解析建库。
+## 实测单次 JSON 3ms + 357 张 CardData 建表 5ms；全工程仅 GameEngine 就有 73 个调用点。
+## 卡库原卡按既有约定只读；进手牌 / 上场 / 附魔时走 CardData.from_dict 做独立副本。
+## mod / 热更根变化由 DataPaths.content_revision() 作废旧缓存，不把热更新卡在旧表里。
+static var _shared: Dictionary = {}       # path -> CardRepo
+static var _shared_revision := -1
+
+
+static func clear_cache() -> void:
+	_shared.clear()
+	_shared_revision = DataPaths.content_revision()
+
 
 static func load_json(path: String = "res://cards.json") -> CardRepo:
+	var revision := DataPaths.content_revision()
+	if revision != _shared_revision:
+		_shared.clear()
+		_shared_revision = revision
+	if _shared.has(path):
+		return _shared[path] as CardRepo
 	var repo := CardRepo.new()
 	## R789：`content/` 覆盖优先（热更），缺失或损坏时回落 pck 基线。
 	var data: Variant = DataPaths.read_json(path, "cards")
@@ -17,6 +35,7 @@ static func load_json(path: String = "res://cards.json") -> CardRepo:
 	for d: Dictionary in list:
 		var card := CardData.from_dict(d)
 		repo._cards[card.id] = card
+	_shared[path] = repo
 	return repo
 
 

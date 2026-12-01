@@ -74,6 +74,22 @@ func _ready() -> void:
 		"res://scenes/map.tscn",
 		"res://assets/ui/class_cg_rogue.png",
 		"res://assets/ui/class_cg_mech.png",
+		# R956：地图首屏用的图也一并读。只预热 map.tscn 不会覆盖 `_draw()` 里的
+		# 背景 / 房间图标，那些过去仍挤在地图出现的第一帧。
+		"res://assets/ui/map_bg_1.png",
+		"res://assets/ui/adventure_shared/map_forest.png",
+		"res://assets/ui/map_icons/start.png",
+		"res://assets/ui/map_icons/battle.png",
+		"res://assets/ui/map_icons/elite.png",
+		"res://assets/ui/map_icons/rest.png",
+		"res://assets/ui/map_icons/event.png",
+		"res://assets/ui/map_icons/chest.png",
+		"res://assets/ui/map_icons/bigchest.png",
+		"res://assets/ui/map_icons/shop.png",
+		"res://assets/ui/map_icons/unknown.png",
+		"res://assets/ui/map_icons/boss.png",
+		"res://assets/ui/map_bridge.png",
+		"res://assets/ui/chocolate.png",
 		# R945：battle_scene.gd 冷编译 1322ms，玩家在这页挑角色通常十几秒 ——
 		# 排最后，前面几项更要紧；读到了就一直留到进战斗（take 取走）。地图页也会再 warm 一次，
 		# 两条路幂等，谁先读到算谁的。
