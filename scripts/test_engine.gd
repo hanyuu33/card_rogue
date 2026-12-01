@@ -2950,11 +2950,11 @@ func _init() -> void:
 
 	var nc_bite := repo.get_card(9042)
 
-	check(nc_bite.is_spell() and nc_bite.cost == 1 and nc_bite.rarity == 0
+	check(nc_bite.is_spell() and nc_bite.cost == 0 and nc_bite.rarity == 0
 
 			and nc_bite.needs_target() and nc_bite.target_mode == "unit",
 
-			"撕咬：普通技能 1 费、需要选单位目标")
+			"撕咬：普通技能 0 费、需要选单位目标")
 
 	var eng_bite := _new_engine([], 20, 20, -1, false)
 
@@ -2972,9 +2972,9 @@ func _init() -> void:
 
 	eng_bite.use_spell(0, Vector2i(4, 0))
 
-	check(bite_ally.atk_buff_turn == 8 and bite_ally.effective_power() == 11,
+	check(bite_ally.atk_buff_turn == 5 and bite_ally.effective_power() == 8,
 
-			"撕咬：指定己方盟友 → 本回合 +8 力量（3 → 11）")
+			"撕咬：指定己方盟友 → 本回合 +5 力量（3 → 8）")
 
 	eng_bite.state.hand = [repo.get_card(9042)]
 
@@ -2982,9 +2982,9 @@ func _init() -> void:
 
 	eng_bite.use_spell(0, Vector2i(4, 0))
 
-	check(bite_ally.atk_buff_turn == 16 and bite_ally.effective_power() == 19,
+	check(bite_ally.atk_buff_turn == 10 and bite_ally.effective_power() == 13,
 
-			"撕咬：可叠加（再撕一次 +8 → 19）")
+			"撕咬：可叠加（再撕一次 +5 → 13）")
 
 	eng_bite.state.place(_card(8001, "木栅栏", "工事", 2, 0, 6), Vector2i(4, 2))
 
