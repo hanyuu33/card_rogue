@@ -7517,6 +7517,28 @@
       "target_mode": "none",
       "color": "火",
       "image": ""
+    },
+    {
+      "id": 9300,
+      "name": "聚能塔",
+      "kind": "工事",
+      "cost": 2,
+      "power": 0,
+      "health": 2,
+      "attack_range": 2,
+      "move_speed": 0,
+      "rarity": 1,
+      "group": "player",
+      "class": "机械之心",
+      "traits": [
+        "工事",
+        "机械"
+      ],
+      "affixes": [],
+      "effect_text": "入场时，将一张「聚能炮击」加入抽牌库。攻击时，作为代替，将抽牌库一张「聚能炮击」对目标打出。",
+      "target_mode": "none",
+      "color": "火",
+      "image": ""
     }
   ]
 }

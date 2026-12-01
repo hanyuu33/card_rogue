@@ -233,6 +233,13 @@ func _initialize() -> void:
 				RunState.pending_node = {"type": "battle"}
 				RunState.pending_level = RunState.next_level({"type": "battle"}),
 			_check_energy_matter_panel],
+		# R957i：聚能塔（9300）—— 攻击作为代替，把抽牌库一发炮击打出去（开火演出接线）。
+		["res://scenes/battle.tscn", func():
+				_reset()
+				RunState.start_run(_map())
+				RunState.pending_node = {"type": "battle"}
+				RunState.pending_level = RunState.next_level({"type": "battle"}),
+			_check_cannon_tower_fire],
 		# R697：同一次效果塞多张（生产订单 2 / 集束炮台 2 / 组合 N）时，入库演出必须逐张错开
 		# —— 卡背 / 金环 /「+1」共用同一组常量，同帧排进去就完全重合，只读到「加了 1 张」。
 		["res://scenes/battle.tscn", func():
@@ -737,6 +744,47 @@ func _check_energy_matter_panel(scene: Variant) -> void:
 		return
 	if scene.engine.state.deck[1].id != 8002:
 		_smoke_fail("R957h 能量物质：取消后卡组不该变")
+		return
+
+
+func _check_cannon_tower_fire(scene: Variant) -> void:
+	## R957i 聚能塔（9300）：**攻击作为代替** —— 把抽牌库里的一发「聚能炮击」打向目标。
+	## engine 侧已经由 `_test_r957i()` 覆盖，这条只管**演出接线**（engine 测不到 battle_scene）：
+	##   ① `cannon_tower_fire` 必须让目标格的落点时刻登记进 `_cannon_tower_lands`
+	##      （`fx_impact` 靠它把伤害数字推迟到炮弹飞到之后 —— 顺序反了就是「血先掉、弹后到」）；
+	##   ② 落点必须在**将来**（`_cannon_tower_land_for() > 0`），否则“等炮弹”等于没等；
+	##   ③ 弹道格序列不含起点、含终点，且每步只走一个轴（棋盘上没有斜线位移）。
+	var repo := CardRepo.load_json()
+	var tower: CardData = repo.get_card(GameEngine.CANNON_TOWER_ID)
+	if tower == null:
+		_smoke_fail("R957i 聚能塔：卡库缺少 9300")
+		return
+	var deck: Array[CardData] = []
+	for _i in 3:
+		deck.append(CardData.from_dict(repo.get_card(GameEngine.ENERGY_CANNON_ID).to_dict()))
+	scene.engine.state.deck = deck
+	scene.engine.state.hand.clear()
+	var src := Vector2i(4, 1)
+	var dst := Vector2i(2, 1)
+	scene.engine.state.place(CardData.from_dict(tower.to_dict()), src, GameEngine.SIDE_SELF)
+	var foe: Placement = scene.engine.state.place(
+			CardData.from_dict(repo.get_card(8034).to_dict()), dst, GameEngine.SIDE_OPPONENT)
+	var foe_hp: int = foe.health
+	scene.engine.attack(src, dst)
+	if foe.health != foe_hp - GameEngine.ENERGY_CANNON_DMG:
+		_smoke_fail("R957i 聚能塔：目标应掉 %d 血（炮击口径），实际 %d → %d"
+				% [GameEngine.ENERGY_CANNON_DMG, foe_hp, foe.health])
+		return
+	if not scene._cannon_tower_lands.has(dst):
+		_smoke_fail("R957i 聚能塔：开火事件没登记落点（fx_impact 会抢在炮弹前面落数字）")
+		return
+	if scene._cannon_tower_land_for(dst) <= 0:
+		_smoke_fail("R957i 聚能塔：落点必须是将来时刻，实际 %s"
+				% str(scene._cannon_tower_lands[dst]))
+		return
+	var line: Array = scene._cannon_tower_line(src, dst)
+	if line.is_empty() or line[line.size() - 1] != dst or line.has(src):
+		_smoke_fail("R957i 聚能塔：弹道应为「不含起点、含终点」的格序列（实际 %s）" % str(line))
 		return
 
 

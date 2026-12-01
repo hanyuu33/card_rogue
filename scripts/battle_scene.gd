@@ -909,6 +909,15 @@ const CANNON_BEAM_W := 168.0        # 主光柱全宽（比舰炮 118 更宽：�
 ## 读得出「两炮」而不是「一整片光」。
 var _laser_lands: Dictionary = {}   # {col: land}   这一轮两列各自的落地时刻（hp 分支对齐用）
 const LASER_SALVO_GAP_MS := 150     # 两列之间的错峰
+## R957i 聚能塔（9300，机械之心 2 费稀有工事）：**攻击作为代替** —— 把抽牌库里的一发
+## 「聚能炮击」朝目标打出去。与上面两种炮的区别：它打的是**技能卡**，炮口在塔自己身上，
+## 弹道是一串沿直线的火点（时间差冒充飞行，同 R856 金鸭蛋），命中仍交给
+## `fx_impact` 的火族爆点 —— 这里不另画第二张命中图。
+## `_cannon_tower_lands` = {目标格: 炮弹落地时刻}，给 `fx_impact` 查：
+## 伤害数字与爆点要等炮弹真的飞到才落，否则读起来是「血先掉、弹后到」（R361 那个毛病）。
+var _cannon_tower_lands: Dictionary = {}
+const CANNON_TOWER_FLY_GAP_MS := 70    # 弹道每格之间的错峰
+const CANNON_TOWER_LAND_PAD_MS := 90   # 最后一格火点之后再过多久算「命中」
 ## R433：弹跳飞刀（9160）—— 主刀 + 每一跳排成一条**飞行链**（刀从上一个目标飞向下一个）。
 ## 引擎同步算完所有伤害，节奏只能在演出侧排；伤害数字与掉血由 `_fx_retime_hit`
 ## 把那一格的通用受击推到刀落地那一刻（删掉会连生命冻结一起丢，数字就永远不动了）。
@@ -12667,6 +12676,13 @@ func _tick_anims() -> bool:
 		_naval_beam = {}   # R431：光柱淡出后收掉（留着会让 busy 永远为真、队列不走）
 	# R449：炮击同理 —— 必须自己收掉并计入 busy，否则不逐帧重绘、动画卡在中间一格
 	_cannon_beams = _cannon_beams.filter(func(cb): return n <= int(cb.get("end", 0)))
+	# R957i：聚能塔的落点表同理 —— 过期的必须自己收掉，否则同一格下一轮会被旧时刻抬坏。
+	if not _cannon_tower_lands.is_empty():
+		var ctl_keep := {}
+		for ctl_k: Vector2i in _cannon_tower_lands:
+			if n <= int(_cannon_tower_lands[ctl_k]) + 700:
+				ctl_keep[ctl_k] = _cannon_tower_lands[ctl_k]
+		_cannon_tower_lands = ctl_keep
 	if _cannon_beams.is_empty() and not _laser_lands.is_empty():
 		_laser_lands = {}   # 光柱都收完了 → 落地表一起清（留着只会让 hp 分支读到旧时刻）
 	_knives = _knives.filter(func(k): return n < int(k.land))   # R433：落地即交给火花
@@ -13082,6 +13098,55 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 					"text": "枭熊 X=%d → %d 攻 / %d 血" % [int(data.get("x", 0)),
 						int(data.get("power", 0)), int(data.get("health", 0))],
 					"col": Color("b06fd8"), "start": n, "dur": 1700, "size": 17})
+		"cannon_tower_fire":
+			# R957i 聚能塔 9300：**攻击作为代替** —— 从抽牌库抽出一发「聚能炮击」打向目标。
+			# 三拍：塔身充能一张 → 沿直线逐格推火点（时间差冒充飞行，同 R856 金鸭蛋）→
+			# 命中交给随后 `fx_impact` 的火族爆点（这里不另画，免得同一格炸两次）。
+			# ⚠️ 落点时刻必须登记进 `_cannon_tower_lands`：`fx_impact` 会查它，把伤害数字与
+			#    爆点一起推迟到炮弹真正飞到的时刻。引擎把这条事件排在 `use_spell` **之前**，
+			#    就是为了让登记赶在 `fx_impact` 排队之前 —— 顺序反了就是「血先掉、弹后到」。
+			var ctf_from: Vector2i = data.get("cell", Vector2i(-1, -1))
+			var ctf_to: Vector2i = data.get("dst", Vector2i(-1, -1))
+			var ctf_nm := "聚能炮击"
+			if data.get("card") is CardData:
+				ctf_nm = (data["card"] as CardData).card_name
+			sfx.play("spell")
+			_shake(2.0, 120)
+			if ctf_from.x >= 0:
+				_fx_push_cell(FxArt.SKILL_FIRE, ctf_from, n, 300, 118.0)   # 塔身充能
+			if ctf_from.x >= 0 and ctf_to.x >= 0:
+				var ctf_path := _cannon_tower_line(ctf_from, ctf_to)
+				var ctf_land := n
+				for ctf_i in ctf_path.size():
+					ctf_land = n + (ctf_i + 1) * CANNON_TOWER_FLY_GAP_MS
+					_fx_push_cell(FxArt.SKILL_FIRE, ctf_path[ctf_i], ctf_land, 320, 88.0)
+				_cannon_tower_lands[ctf_to] = ctf_land + CANNON_TOWER_LAND_PAD_MS
+			_say("◈ 聚能塔：抽出「%s」，打向 %s" % [
+					ctf_nm, "目标" if ctf_to.x < 0 else "(%d,%d)" % [ctf_to.x, ctf_to.y]])
+			queue_redraw()
+		"cannon_tower_result":
+			# 失败回执：炮弹被（夜行的）出牌上限之类挡下，牌已退回抽牌库。
+			# 成功不另播 —— 命中演出已经由 `fx_impact` 演完，再说一句只会变成刷屏。
+			if not bool(data.get("ok", false)):
+				sfx.play("click")
+				var ctr_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+				_say("◈ 聚能塔：这一发没能打出去，「聚能炮击」退回抽牌库")
+				if ctr_cell.x >= 0:
+					_floaters.append({"pos": _cell_center(ctr_cell) + Vector2(0, -30),
+							"sc": _grid_scroll, "text": "卡壳 · 退回牌库",
+							"col": Color("b26a00"), "size": 15, "start": n, "dur": 1500})
+				queue_redraw()
+		"cannon_tower_empty":
+			# 抽牌库里一张炮击都没有 → 这一下打空（0 伤），但塔照样横置。
+			# 必须说清楚：玩家看到「攻击了却没伤害」时，唯一的解释就靠这一句。
+			sfx.play("click")
+			var cte_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+			_say("◈ 聚能塔：抽牌库里没有「聚能炮击」—— 这一下打空")
+			if cte_cell.x >= 0:
+				_floaters.append({"pos": _cell_center(cte_cell) + Vector2(0, -30),
+						"sc": _grid_scroll, "text": "空仓 · 无炮弹",
+						"col": Color("8a8a8a"), "size": 15, "start": n, "dur": 1500})
+			queue_redraw()
 		"attack":
 			var src_c := _cell_center(data["src"])
 			var dst_c := _cell_center(data["dst"])
@@ -13420,6 +13485,11 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 					var fi_beam := _naval_beam_land_for(fc)
 					if fi_beam > fi_at:
 						fi_at = fi_beam
+					# R957i 聚能塔：这一发是「炮弹还没飞到」的技能伤害 → 数字/爆点跟着炮弹落地。
+					# 与舰炮光柱同一条口径（都是「等弹体到了再演」）。
+					var fi_ct := _cannon_tower_land_for(fc)
+					if fi_ct > fi_at:
+						fi_at = fi_ct
 					# R460：这一格正在滑行（移动触发的效果伤害）→ 跟着那几步一起落地
 					var fi_mv := _slide_floor_at(fc)
 					if fi_mv > fi_at:
@@ -16660,6 +16730,39 @@ func _draw_cannon_beams() -> void:
 				draw_texture_rect(_fx_ember_tex,
 						Rect2(ex - es * 0.5, ey - es * 0.5, es, es), false,
 						Color(0.74, 0.94, 1.0, pow(1.0 - et, 1.3) * 0.95))
+
+func _cannon_tower_line(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	## R957i：聚能塔的弹道格序列（**不含起点、含终点**）。逐格推火点用。
+	## 每步只走一个轴（先走差值大的那根轴，平手先横走）—— 棋盘上「斜线」不是合法位移，
+	## 走成斜的会让炮弹看起来穿过两个格子的夹角。
+	var out: Array[Vector2i] = []
+	var cur := from
+	var guard := 0
+	while cur != to and guard < 32:
+		guard += 1
+		var dx := to.x - cur.x
+		var dy := to.y - cur.y
+		if absi(dx) >= absi(dy):
+			if dx != 0:
+				cur = Vector2i(cur.x + signi(dx), cur.y)
+			else:
+				cur = Vector2i(cur.x, cur.y + signi(dy))
+		else:
+			if dy != 0:
+				cur = Vector2i(cur.x, cur.y + signi(dy))
+			else:
+				cur = Vector2i(cur.x + signi(dx), cur.y)
+		out.append(cur)
+	return out
+
+
+func _cannon_tower_land_for(cell: Vector2i) -> int:
+	## R957i：这一格是不是正挨聚能塔的炮弹？是 → 返回**落地时刻**（0 = 没有）。
+	## 给 `fx_impact` 用 —— 伤害数字与爆点要等炮弹飞到了才落。
+	## 过期的（已经落过、或上一轮的）一律返回 0：与 `_cannon_beam_land_for` 同一条判据。
+	var at := int(_cannon_tower_lands.get(cell, 0))
+	return at if at > _now() else 0
+
 
 func _cannon_beam_land_for(cell: Vector2i) -> int:
 	## R449：这一格是不是正挨充能巨炮的激光？是 → 返回激光**落地时刻**（0 = 没有）。

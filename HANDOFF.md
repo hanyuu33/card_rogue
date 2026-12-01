@@ -1,3 +1,90 @@
+## 2026-12-01 R957i 新增机械之心稀有工事「聚能塔」9300（攻击作为代替打炮击）
+
+**店长口径**：「新增机械之心稀有工事：聚能塔：2费0/2/2攻击距离。入场时：将1张聚能炮击加入抽牌库。
+攻击时：作为代替将卡组一张聚能炮击对目标打出。（打出聚能炮击需要有动画。这张卡和前面的卡都需要委托codex出图，注意风格）」
+
+### 一、数据（cards.json）
+
+| 字段 | 值 |
+|---|---|
+| id / 名字 | **9300 聚能塔** |
+| 类型 | 工事 · 机械之心 · **2 费** · **稀有**（rarity 1） |
+| 身材 | **0 攻 / 2 血 / 攻程 2 / 移速 0** |
+| traits | 工事、机械 |
+| 正文 | 入场时，将一张「聚能炮击」加入抽牌库。攻击时，作为代替，将抽牌库一张「聚能炮击」对目标打出。 |
+
+### 二、引擎（两件事都不是新机制，各拼一块现成骨架）
+
+**① 入场洗炮击** = 集束炮台 9166 的同一条口 `_cannon_tower_enter()`：
+`_deck_add_random()`（R932 唯一落点，随机位置混进牌库而不是塞牌库顶）+ `from_dict` 独立副本
+（卡库是共享实例，直接塞会让改造 / 附魔泄漏到图鉴与下一局）。敌方不入库（敌方只有抽象计数）。
+
+**② 攻击作为代替** = 全新的一条 `_cannon_tower_attack()`，挂在 `attack()` 里：
+* 位置在 `_assemble_execute(defender, dst, "attacked")` **之后**、`atk_power` 计算**之前**，
+  特判后 **`return`** —— 「作为代替」是**整次接管**，不是「普攻 + 追加一发」：
+  塔自身的 0 攻、背击、击退、践踏、溢出那条普攻链一律不参与。
+* 那一发炮击走 `use_spell(hi, dst, free_cast = true)`：把牌库那张炮击取出来、`_own_card`
+  独立化、临时进手牌末尾再打出。**这是刻意的**——卡的全部价值就在「它是把真炮击打出去」，
+  谟涅摩叙涅 8075 的 +7 与抽牌减费、代达罗斯 8060 的生命、聚能机兵 8073 全都挂在
+  `_run_spell_effect` → `_note_card_played` → `self_cannon_plays` 这条链上。
+  自己写一份 9 点伤害 = 同一张卡两套口径，日后加一条炮击协同就漏一半。
+* **打空与失败是两件事**：牌库没有炮击 → 这一下打空（0 伤）但**照样横置**（它已经宣布攻击，
+  只是没炮弹）；被（夜行的）出牌上限挡下 → 把那张炮击**原样插回牌库原位**，
+  不许因为一次失败的攻击让玩家的牌蒸发。
+
+### 三、动画（店长点名要的那条）
+
+`cannon_tower_fire` 事件 + `_draw` 侧三拍：**塔身充能 → 沿直线逐格推火点（时间差冒充飞行，
+同 R856 金鸭蛋）→ 命中交给 `fx_impact` 的火族爆点**（不另画第二张，免得同一格炸两次）。
+
+关键在**事件顺序**：引擎把 `cannon_tower_fire` 排在 `use_spell` **之前**发，界面收到就
+把目标格的落点时刻登记进 `_cannon_tower_lands`；随后 `use_spell` 内部发出的 `fx_impact`
+会查这张表（新增 `_cannon_tower_land_for()`，与舰炮 `_naval_beam_land_for` 同一条判据），
+把伤害数字与爆点一起**推迟到炮弹真正飞到的时刻**。
+⚠️ 顺序反了就是「血先掉、弹后到」（R361 那个老毛病）—— 这也是为什么伤害值不塞进这条事件：
+发它的时候还没结算，不知道谟涅摩叙涅会不会 +7。
+
+另两条回执：`cannon_tower_result`（`ok == false` → 「卡壳 · 退回牌库」）与
+`cannon_tower_empty`（「空仓 · 无炮弹」）—— 玩家看到「攻击了却没伤害」时，唯一的解释靠这两句。
+
+### 四、⚠️ 撞上组合规则 R567：这张卡**不能**当组合零件
+
+第一版给 9300 配了 `upper_effect.enter_effects`（想让组合产物也继承「入场洗炮击」），
+`test_assemble` 当场红：**R567 要求「有上半就必须有下半」**（`lower_effect` 文案不许为空）。
+
+给下半硬配一条？卡面只写了「入场洗炮击 / 攻击代替打炮击」，组合系统里**没有「攻击代替」
+这个动作**，硬配等于给产物发明一条卡面没写的规则。所以按城墙 8052 / 失控要塞 9161 的先例，
+**两个都不给** —— 它是一张纯本体卡，不参与组合。这一点在 HANDOFF 里留档，别以后被当成漏配。
+
+### 五、连带改动
+
+| 面 | 改动 |
+|---|---|
+| 计数连锁 | 全库 360 → **361**，波及 7 处断言 + 2 个探针：图鉴 361 / 玩家卡 279 / 机械之心 79 / 奖励池 214 / r45 累计池 214 / R846 总数 / `test_reward` 三处（361 + 池 214 + 注入后 232）；`_probe_mod_loader.gd` 361→362→363→364、`_probe_content_override.gd` 361 |
+| 新增测试 | `test_engine.gd` `_test_r957i()` **14 条**：数据 / 入场入库 / 伤害 = 炮击 9 点 / 横置 / 牌库 -2（消耗 + 抽 1）/ 炮击落在弃牌区 / `self_cannon_plays` 记账 / 炮击抽牌到手 / **谟涅摩叙涅 +7 协同** / 空仓打空 + 照样横置 + 牌库不少 / 程 2 之外打不到 |
+| 新增 smoke | `_check_cannon_tower_fire`（engine 测不到 battle_scene 的演出接线）：开火后目标格必须登记落点、落点必须是**将来**、弹道序列不含起点含终点 |
+| i18n 四份 | `zh_canonical` + `cards_en`（Cannon Tower）/ `cards_ja`（砲撃塔）/ `cards_es`（Torre de Bombardeo） |
+| 生成物 | `release/盟友与工事清单.md` 用 `tools/_build_ally_list.py` 重出（第 145 行 = 聚能塔） |
+
+### 六、卡图（codex，两张）
+
+批次目录 `art_src/2026-12-01_聚能塔与能量物质_R957i/`（README + 两份 prompt + `_run_codex.py`
++ `_finish.py` + `raw` + `_R957i_卡面验收.png`）。
+* **9299 能量物质**（anchor `9145.png` 聚能炮击）：六边形黄铜约束环 + 白热核心 + 青白电弧，
+  物质一半已凝成方形板、一半还在流 —— 读「可塑」；
+* **9300 聚能塔**（anchor `9166.png` 集束炮台）：矮胖固定炮塔 + 45° 炮管 + 炮口充能光球 + 黄铜导管，
+  读「正在取弹、还没打出去」。
+* 两张一次过、零重试（138s / 185s）。成品落 `assets/pics/_pending/9299.png`、`9300.png`
+  （448×404 RGBA），**未 approve**，等店长选版后再 `python tools/cardart.py approve <id>`。
+* ⚠️ codex 这轮顺手在 `assets/pics/` 留了两张同尺寸副产物（`charged_matter_containment.png` /
+  `charging_cannon_tower.png`）—— 已删，别当素材用。
+
+### 七、验证
+
+`_verify.py` 十三套全绿：engine **7652✓**（+14）/ reward 28 / assemble **0 failures** /
+content 15 / mod 37 / fortauto 56 / traps 250 / trapinput 77 / bgm 39 / rngsplit 22 /
+smoke **79✓**（+1），assets 3190 检查 0 硬禁。
+
 ## 2026-12-01 R957h 聚能炮击升稀有；新增机械之心「能量物质」9299
 
 **店长口径**：「聚能炮击：调整为稀有。新增机械之心普通技能：能量物质：1费：选抽牌库最多两张卡，将其变成聚能炮击。抽一张卡。」
@@ -5144,3 +5231,17 @@ trap_input 77 / fort_auto 55 全通过。
 - 已知问题：git status --short 执行被系统拒绝访问，无法核验外部修改、创建提交或推送。画面翼尖靠近边缘，暖光较强，作为候选待确认。
 - 下一步：如采用此候选，确认卡牌 ID 后接入并检查实际卡图裁切；恢复 Git 可执行权限后仅提交本轮明确文件。
 - 对应提交：无（Git 执行受阻）；未推送。
+
+## 2026-12-01 Charged matter illustration
+- Generated one square PNG using built-in imagegen: assets/pics/charged_matter_containment.png.
+- Visually inspected generated illustration: hexagonal brass ring, forming plates and flowing energy above an anvil.
+- No game integration changes. Git status/commit unavailable: git.exe execution denied by environment. No push performed.
+- Next: review asset for integration if desired.
+
+
+## 2026-12-01 Charging cannon illustration
+- Goal/scope: Generated one square PNG; assets/pics/charging_cannon_tower.png. No game references changed.
+- Validation: Visually inspected generated illustration: anchored brass pedestal, charging cyan-white sphere, workshop background.
+- Known issue: git.exe execution denied by environment; status and commit unavailable. Existing modifications not inspected or changed.
+- Next: Review asset and commit this PNG plus this handoff entry when Git is available.
+- Commit: none (Git execution denied).

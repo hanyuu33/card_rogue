@@ -1445,6 +1445,10 @@
   "9299": {
    "name": "Energy Matter",
    "effect_text": "Choose up to two cards in your deck; they become \"Charged Bombardment\". Draw a card."
+  },
+  "9300": {
+   "name": "Cannon Tower",
+   "effect_text": "When played, add one \"Charged Bombardment\" to your deck. When attacking, instead play one \"Charged Bombardment\" from your deck against the target."
   }
  }
 }

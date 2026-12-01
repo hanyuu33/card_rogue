@@ -2167,6 +2167,20 @@ const OUT_OF_CONTROL_MAX_CASTS:= 20
 const CLUSTER_TURRET_ID:= 9166
 const CLUSTER_TURRET_CANNON_COUNT:= 2
 const CLUSTER_TURRET_TRAIT:= "集束"   # 只做标记（与「废铁」/「拾荒」同套路），判据只认它
+# 「聚能塔」9300（R957i，机械之心 2 费**稀有工事** 0 攻 / 2 血 / 程 2 / 速 0）：
+#   ① 入场：往抽牌库洗入 1 张「聚能炮击」9145（与集束炮台 9166 同一口 `_deck_add_random`）；
+#   ② 攻击：**作为代替** —— 不按自身 0 攻打，而是把抽牌库里的一张炮击**对这次的目标**打出去。
+#   * 「作为代替」是**整次接管**（不是普攻 + 追加一发）：所以 `attack()` 里是特判后 `return`，
+#     不走 `atk_power` / 背击 / 践踏 / 溢出那条普攻链 —— 塔自身的力量与这些词条一概不参与；
+#   * 那一发炮击走 `use_spell(..., free_cast=true)` —— 与手牌打出**完全同一条**结算与收尾口，
+#     所以「你使用聚能炮击时」的协同一律生效（谟涅摩叙涅 8075 的 +7 与抽牌减费、代达罗斯
+#     8060 的生命、聚能机兵 8073…），`self_cannon_plays` 也照记（代达罗斯 / 失控要塞要用）；
+#   * 抽牌库里没有炮击 → 这一下**打空**（0 伤），但**照样横置**：卡面写的是「作为代替」，
+#     代替物不在就不成立，可它已经宣布攻击了 —— 与「打不到人」不同，这是打出去了没东西；
+#   * ⚠️ 炮击先从牌库取出、临时进手牌再走 `use_spell`，万一被（夜行的）出牌上限挡下，
+#     必须**原样插回牌库原位**：这张牌不是玩家的手牌，不许因为一次失败的攻击蒸发。
+const CANNON_TOWER_ID:= 9300
+const CANNON_TOWER_DECK_ADD:= 1   # 入场洗入抽牌库的「聚能炮击」张数
 # 「合体」（9167，1 费**史诗**技能，机械之心，目标 = 己方盟友或工事）：
 #   两段式，全靠 `cast_merge()` 这一口：
 #    ① 先在**场上**指定一张己方盟友或工事（`target_mode = "unit"`，拖拽 / 点选同一条路）；
@@ -6793,6 +6807,8 @@ func _play_from_hand_body(hand_index: int, cell: Vector2i) -> Placement:
 	# R585：组合产物不再走本体特判 —— 入场段由 assemble.enter_effects 结算，避免双重入库。
 	if card.id == CLUSTER_TURRET_ID and card.assemble.is_empty():
 		_cluster_turret_enter(p)        # R298 集束炮台：入场往抽牌库塞两张聚能炮击
+	if card.id == CANNON_TOWER_ID and card.assemble.is_empty():
+		_cannon_tower_enter(p)          # R957i 聚能塔：入场往抽牌库塞一张聚能炮击
 	if card.id == LIVING_FENCE_ID:
 		# R319（用户口径）：活体栅栏改成「入场时抽一张卡」。
 		# 走 `_draw_many` 统一口：手牌满时会 burn 进弃牌区并播动画，不会悄悄吞掉。
@@ -8212,6 +8228,93 @@ func _cluster_turret_enter(p: Placement) -> void :
 		added += 1
 	_log("集束炮台：%s 入场 → 卡组 +%d 张「聚能炮击」（牌库 %d 张）" % [
 			p.card.card_name, added, state.deck.size()])
+
+
+func _cannon_tower_enter(p: Placement) -> void :
+	## 「聚能塔」9300（R957i）的**入场**：往抽牌库洗入 CANNON_TOWER_DECK_ADD 张「聚能炮击」9145。
+	## 与集束炮台 `_cluster_turret_enter()` **同一条口径**（同一落点口 `_deck_add_random`，
+	## `from_dict` 复制成独立实例 —— 卡库是共享实例，直接塞进去会让改造 / 附魔泄漏到图鉴与下一局）。
+	## ⚠️ 敌方不入库：敌方没有真实牌库（只有抽象计数 `opp_deck_count`），塞进去只会污染玩家卡组。
+	if p == null or p.card == null:
+		return
+	if p.owner != SIDE_SELF:
+		_log("聚能塔：%s 入场（非我方，跳过入库）" % p.card.card_name)
+		return
+	var repo := CardRepo.load_json()
+	var proto: CardData = repo.get_card(ENERGY_CANNON_ID) if repo != null else null
+	if proto == null:
+		_log("聚能塔：卡库缺少「聚能炮击」(9145)，入场效果落空")
+		return
+	var added := 0
+	for _i in CANNON_TOWER_DECK_ADD:
+		var c := CardData.from_dict(proto.to_dict())
+		c.traits = (c.traits as Array).duplicate()
+		_deck_add_random(c)
+		action.emit("deck_added", {"card": c, "side": p.owner})
+		added += 1
+	_log("聚能塔：%s 入场 → 卡组 +%d 张「聚能炮击」（牌库 %d 张）" % [
+			p.card.card_name, added, state.deck.size()])
+
+
+func _cannon_tower_attack(attacker: Placement, dst: Vector2i, side: String) -> void :
+	## 「聚能塔」9300 的**攻击代替**结算口（R957i）。调用点只有 `attack()` 里那处特判。
+	##
+	## 流程：找牌库里的第一张炮击 → 取出（`_own_card` 独立化）→ 临时进手牌末尾 →
+	## `use_spell(hi, dst, true)` 打出去 → 收尾。
+	##
+	## 为什么让它走 `use_spell` 而不是自己算 9 点伤害：
+	##   这张卡的全部价值就在「它是把**真炮击**打出去」—— 谟涅摩叙涅 8075 的 +7 与抽牌减费、
+	##   代达罗斯 8060 的生命成长、聚能机兵 8073 的回收，全都挂在那条链上
+	##   （`_run_spell_effect` → `_note_card_played` → `self_cannon_plays`）。
+	##   自己写一份等于同一张卡两套口径，日后加一条炮击协同就会漏一半。
+	## ⚠️ 代价是它会像手牌里的牌一样按「打出一张牌」结算（含夜行的出牌上限）——
+	##   被挡下时**必须把这张炮击插回牌库原位**，不许因为一次失败的攻击把它蒸发掉。
+	if attacker == null or attacker.card == null:
+		return
+	# 与普攻同一置位口（R797 龟壳一类的「上一回合攻击过」判据）：塔确实宣布并执行了攻击。
+	attacker.attacked_prev_turn = true
+	var di := -1
+	for i in state.deck.size():
+		var dc: CardData = state.deck[i]
+		if dc != null and dc.id == ENERGY_CANNON_ID:
+			di = i
+			break
+	if di < 0:
+		# 代替物不在：打空。照样横置 —— 它已经宣布攻击，只是没东西可打。
+		_log("聚能塔：抽牌库里没有「聚能炮击」→ 这一下打空（不造成伤害）")
+		action.emit("cannon_tower_empty", {"cell": _cell_of(attacker), "card": attacker.card})
+		if state.board.has(_cell_of(attacker)):
+			_tap(attacker, "行动完毕")
+		return
+	var cannon: CardData = _own_card(state.deck[di])
+	state.deck.remove_at(di)
+	state.hand.append(cannon)
+	var hi := state.hand.size() - 1
+	# ── 开火事件必须在 `use_spell` **之前**发 ────────────────────────────────
+	# 界面靠它排「塔身充能 → 弹道 → 命中」这条演出，并且要把这一格的落点时刻登记下来
+	# （`_cannon_tower_land_for()`），让随后 `_hit_unit` 发出的 `fx_impact` 跟着炮弹一起落地。
+	# ⚠️ 顺序反了就是「血先掉、弹后到」：fx_impact 在 `use_spell` 内部就发出去了，
+	#    事后再补弹道已经赶不上（R361 那个毛病）。伤害值此刻还不知道（谟涅摩叙涅会 +7），
+	#    所以这里只报「谁开的火、打向哪一格」，数字仍归 fx_impact。
+	action.emit("cannon_tower_fire", {"cell": _cell_of(attacker), "dst": dst,
+			"card": cannon, "side": side})
+	var plays_before := state.self_cannon_plays
+	var msg := use_spell(hi, dst, true)
+	var fired: bool = state.self_cannon_plays > plays_before
+	if not fired:
+		# 打不出去（出牌上限 / 结算前置条件不满足）→ 原样插回牌库原位，别让玩家的牌蒸发。
+		while state.hand.has(cannon):
+			state.hand.erase(cannon)
+		state.deck.insert(clampi(di, 0, state.deck.size()), cannon)
+		_log("聚能塔：这一发没能打出去（%s）→ 「聚能炮击」已放回抽牌库" % msg)
+	else:
+		_log("聚能塔：从抽牌库取出「聚能炮击」对 %s 打出（%s）" % [
+				state.unit_at(dst).card.card_name if state.unit_at(dst) != null else "目标", msg])
+	# 结果回执：界面据 `ok` 决定「炮弹真的炸了」还是「枪机卡壳、牌退回牌库」。
+	action.emit("cannon_tower_result", {"cell": _cell_of(attacker), "dst": dst,
+			"ok": fired, "side": side})
+	if state.board.has(_cell_of(attacker)):
+		_tap(attacker, "行动完毕")
 
 
 func _cluster_turret_reload(p: Placement) -> void :
@@ -21376,6 +21479,16 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 		return
 	_assemble_execute(defender, dst, "attacked")
 	if state.unit_at(src) != attacker or state.unit_at(dst) != defender:
+		return
+	# ── R957i 聚能塔 9300：攻击**作为代替** ──────────────────────────────────
+	# 卡面「攻击时，作为代替，将抽牌库一张「聚能炮击」对目标打出」——
+	# 「作为代替」= 这一整次攻击改由那一发炮击结算，塔自身的力量不参与，
+	# 所以在这里**接管并 return**，不进入下面的普攻链（伤害加成 / 背击 / 击退 / 践踏 / 溢出）。
+	# 位置挑在 `_assemble_execute(..., "attacked")` **之后**：被攻击方的「被攻击时」组合
+	# 触发对这一发同样成立（炮弹确实打在这个目标身上）。
+	if attacker.card.id == CANNON_TOWER_ID:
+		_cannon_tower_attack(attacker, dst, side)
+		_check_game_over()
 		return
 	var atk_power:= attacker.effective_power() + _turn_dmg_bonus(side)\
 	+ _ally_dmg_bonus(attacker.card, side)

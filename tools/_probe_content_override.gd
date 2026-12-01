@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var base_name := ""
 	if base.get_card(CARD_ID) != null:
 		base_name = base.get_card(CARD_ID).card_name
-	_check("基线卡牌 360 张", base_count == 360, str(base_count))
+	_check("基线卡牌 361 张", base_count == 361, str(base_count))
 	_check("基线卡名非空", base_name != "", base_name)
 
 	# ---- 2) 覆盖 cards.json ----
@@ -48,7 +48,7 @@ func _initialize() -> void:
 	if ov.get_card(CARD_ID) != null:
 		ov_name = ov.get_card(CARD_ID).card_name
 	_check("覆盖生效（卡名）", ov_name == MARK_ZH, ov_name)
-	_check("覆盖后仍是 360 张", ov.all_cards().size() == 360, str(ov.all_cards().size()))
+	_check("覆盖后仍是 361 张", ov.all_cards().size() == 361, str(ov.all_cards().size()))
 
 	# ---- 3) 坏文件回落 ----
 	_write(tmp.path_join("cards.json"), "{ this is not json")
@@ -56,13 +56,13 @@ func _initialize() -> void:
 	# 这与设置页改 mod / 热更目录的契约一致，也让本用例继续验证「重建后坏 JSON 会回落」。
 	DataPaths.reset_root()
 	var broken := CardRepo.load_json()
-	_check("坏 JSON 回落基线", broken.all_cards().size() == 360 and broken.get_card(CARD_ID).card_name == base_name,
+	_check("坏 JSON 回落基线", broken.all_cards().size() == 361 and broken.get_card(CARD_ID).card_name == base_name,
 			"%d / %s" % [broken.all_cards().size(), broken.get_card(CARD_ID).card_name])
 
 	_write(tmp.path_join("cards.json"), "{\"cards\": []}")
 	DataPaths.reset_root()
 	var empty := CardRepo.load_json()
-	_check("空结构回落基线", empty.all_cards().size() == 360, str(empty.all_cards().size()))
+	_check("空结构回落基线", empty.all_cards().size() == 361, str(empty.all_cards().size()))
 
 	# ---- 4) 译文 JSON 覆盖 ----
 	var en: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://i18n/cards_en.json"))

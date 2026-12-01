@@ -1445,6 +1445,10 @@
   "9299": {
    "name": "Materia de Energía",
    "effect_text": "Elige hasta dos cartas de tu mazo; se convierten en «Bombardeo Cargado». Roba una carta."
+  },
+  "9300": {
+   "name": "Torre de Bombardeo",
+   "effect_text": "Al entrar, añade una «Bombardeo Cargado» a tu mazo. Al atacar, en su lugar juega una «Bombardeo Cargado» de tu mazo contra el objetivo."
   }
  }
 }
