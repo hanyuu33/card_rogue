@@ -116,7 +116,7 @@ ART = "".join(
 HTML = """<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>R957e 改动报告 · 撕咬调价 · 游隼 · 字段正文规则</title>
+<title>R957f 改动报告 · 撕咬调价 · 游隼 · 字段正文规则</title>
 <style>
 :root{
   --bg:#efe8d6; --panel:#fbf7ec; --panel2:#f6efdd;
@@ -248,11 +248,11 @@ footer{margin-top:70px;border-top:2px solid var(--ink);padding-top:18px;color:va
 
 <header><div class="wrap">
   <div class="kicker">DuckCardsRogue · Release Note</div>
-  <h1>R957e<span class="lite">　撕咬调价 · 游隼落地 · 字段正文规则</span></h1>
+  <h1>R957f<span class="lite">　撕咬调价 · 游隼落地 · 字段正文规则</span></h1>
   <p class="sub">一次调价、三处数值上调、一张新卡落地。森林精魄补的是「低费高频」与「一次性爆发回手」两种手感，游隼卡面已定版。</p>
   <div class="meta">
     <span class="chip">日期 <b>2026-12-01</b></span>
-    <span class="chip">基线 <b>R956 → R957e</b></span>
+    <span class="chip">基线 <b>R956 → R957f</b></span>
     <span class="chip">提交 <b>见 HANDOFF.md</b>（R957 ~ R957e）</span>
     <span class="chip">卡库 <b>359</b> 张</span>
     <span class="chip">回归 <b>十三套全绿</b></span>
@@ -293,10 +293,12 @@ footer{margin-top:70px;border-top:2px solid var(--ink);padding-top:18px;color:va
 <p>连带同步：<span class="mono">test_engine.gd</span> 撕咬四段断言（0 费 / 3→8 / 再撕一次 13 / 拒绝工事与敌方），以及 <span class="mono">tools/ai_play/memory</span> 里森林精魄的对战笔记——配犀牛 15→12 伤、配老虎 14→11 伤，P3 的「翻倍器」说法改成「稳定加伤」，否则 AI 出牌会照旧数字算。</p>
 
 <h2 id="tune">03 / 数值调整</h2>
-<p class="lead">三张上调成能打的，一张补回被字段吞掉的效果文本。</p>
+<p class="lead">三张上调成能打的，一张补回被字段吞掉的效果文本，一个职业多给 5 点命。</p>
 <table>
 <thead><tr><th style="width:14%">卡</th><th style="width:8%">ID</th><th style="width:28%">改动</th><th>理由</th></tr></thead>
 <tbody>
+<tr><td class="nm">吟游诗人（职业）</td><td class="mono">—</td><td class="mono nowrap">初始最大生命 64 → <b>69</b></td>
+<td class="eff">职业加成 14 → 19（基础 50）。隐藏职业的身板只有起手两张杜鹃，64 血在一层普通战斗里两回合就被打穿，常常还没等到「招募」把主力借出来。改完仍比森林精魄（70）薄 1 点。</td></tr>
 <tr><td class="nm">火元素</td><td class="mono">9236</td><td class="mono nowrap">4 力 / 6 血 → <b>7 力 / 3 血</b></td>
 <td class="eff">从「中等身材的清诅咒工具」变成「打得出伤害的脆皮法师」——2 费 7 攻逼着对手必须先处理它，代价是挨一下就倒。</td></tr>
 <tr><td class="nm">契约签订者</td><td class="mono">8024</td><td class="mono nowrap">3 力 / 程 1 → <b>5 力 / 程 2</b></td>
@@ -306,7 +308,7 @@ footer{margin-top:70px;border-top:2px solid var(--ink);padding-top:18px;color:va
 <tr><td class="nm">救援构装体</td><td class="mono">8056</td><td class="mono nowrap">字段「交换」→ <b>「交换 + 超负荷」</b><br>正文 <span class="mono">""</span> → <b>「交换。超负荷。」</b></td>
 <td class="eff">原来效果只写在字段上、正文是空串，任何只读正文的地方（报告、AI 视角、译文、搜索）都读成「没有效果」。R957d 起，带「交换」的卡正文一律要写「交换」，并加了全库回归锁。</td></tr>
 </tbody></table>
-<p style="font-size:13px;color:var(--soft)">回归断言同步：<span class="mono">test_engine.gd</span> 里火元素 4/6 → 7/3、契约签订者 3/9 程1 → 5/9 程2、救援构装体补「超负荷」（8057 没有数值断言，只随全库快照刷新清单）；另加一条 <b>全库锁</b>：带「交换」字段的卡，正文必须含「交换」。</p>
+<p style="font-size:13px;color:var(--soft)">回归断言同步：<span class="mono">test_engine.gd</span> 里吟游诗人初始生命 50+14 → 50+19、火元素 4/6 → 7/3、契约签订者 3/9 程1 → 5/9 程2、榴弹击手 4/6 → 7/3、救援构装体补「超负荷」；另加一条 <b>全库锁</b>：带「交换」字段的卡，正文必须含「交换」。</p>
 
 <h2 id="art">04 / 游隼卡面：定版 v1</h2>
 <p class="lead">都按 <span class="mono">9016.png</span> 的技法底走，已裁 448×404。</p>
@@ -371,7 +373,7 @@ _check_game_over()</pre>
 <div class="callout"><b>待确认口径。</b>「＋5 攻击力」目前按<b>本回合力量</b>实现；若要做成永久 +5 基础攻击，需另开一条通道。</div>
 
 <footer>
-  <div>DuckCardsRogue · R957e · 2026-12-01</div>
+  <div>DuckCardsRogue · R957f · 2026-12-01</div>
   <div>数据源 cards.json（359 张）· 回归 _verify.py 十三套</div>
 </footer>
 </div>
