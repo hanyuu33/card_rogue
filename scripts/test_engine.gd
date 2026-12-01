@@ -33253,13 +33253,13 @@ func _init() -> void:
 
 	check(r101_gren != null and r101_gren.kind == "盟友" and r101_gren.cost == 2
 
-			and r101_gren.power == 4 and r101_gren.health == 6
+			and r101_gren.power == 7 and r101_gren.health == 3
 
 			and r101_gren.rarity == 0 and r101_gren.card_class == "机械之心"
 
 			and r101_gren.traits.has("改造攻程"),
 
-		"R101 榴弹击手 8057：2 费普通盟友 4/6/1/1，机械之心，带 trait「改造攻程」（实际 kind=%s）"
+		"R101 榴弹击手 8057：2 费普通盟友 7/3/1/1，机械之心，带 trait「改造攻程」（R957e 由 4/6 上调为 7/3，实际 kind=%s）"
 
 		% [r101_gren.kind])
 

@@ -211,3 +211,7 @@ tools/ai_play/.runs.jsonl
 /release/store/header_capsule/_try/
 # 根目录调试截图（`shot_*.png` 上面已有规则，这里补 `_preview` 那批同族）
 /r*_preview*.png
+
+# 归档区（历史日志 / 一次性脚本 / 备份，只留档不进仓库）
+_archive/
+.perf_appdata/
