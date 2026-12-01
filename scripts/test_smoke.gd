@@ -226,6 +226,13 @@ func _initialize() -> void:
 				RunState.pending_node = {"type": "battle"}
 				RunState.pending_level = RunState.next_level({"type": "battle"}),
 			_check_eliminate_panel],
+		# R957h：能量物质（9299）—— 从卡组选**最多两张**变成「聚能炮击」（多选面板接线）。
+		["res://scenes/battle.tscn", func():
+				_reset()
+				RunState.start_run(_map())
+				RunState.pending_node = {"type": "battle"}
+				RunState.pending_level = RunState.next_level({"type": "battle"}),
+			_check_energy_matter_panel],
 		# R697：同一次效果塞多张（生产订单 2 / 集束炮台 2 / 组合 N）时，入库演出必须逐张错开
 		# —— 卡背 / 金环 /「+1」共用同一组常量，同帧排进去就完全重合，只读到「加了 1 张」。
 		["res://scenes/battle.tscn", func():
@@ -678,6 +685,59 @@ func _check_eliminate_panel(scene: Variant) -> void:
 	if scene.engine.state.deck[0].id != GameEngine.PROTO_ID:
 		_smoke_fail("R317 淘汰：卡组第 1 张应变成素体，实际 id=%d"
 				% scene.engine.state.deck[0].id)
+
+
+func _check_energy_matter_panel(scene: Variant) -> void:
+	## R957h 能量物质（9299）：从卡组选**最多两张**变成「聚能炮击」（多选面板）。
+	## 断言：① 面板 kind / max_sel=2 且 min_sel=0 / 候选 = 卡组全部；② 选两张确认 → 两张原位
+	## 变炮击、没选中的不动、pending 清；③ **空选确认等同取消** —— 这是本次唯一动到全局守卫的
+	## 地方（`_on_pick_confirmed` 原来的 `sel.is_empty()` 直接 return，会把 min_sel 0 的确认吞掉）。
+	var repo := CardRepo.load_json()
+	var deck: Array[CardData] = []
+	deck.append(CardData.from_dict(repo.get_card(8003).to_dict()))   # 树人
+	deck.append(CardData.from_dict(repo.get_card(8002).to_dict()))   # 攻击（技能）
+	deck.append(CardData.from_dict(repo.get_card(9001).to_dict()))   # 鸭子骑士
+	deck.append(CardData.from_dict(repo.get_card(9145).to_dict()))   # 聚能炮击（本来就对）
+	scene.engine.state.deck = deck
+	scene.engine.energy_matter_pending = true
+	scene._sync_pick()
+	if scene._pick == null or not scene._pick.is_picking():
+		_smoke_fail("R957h 能量物质：挂起后应弹出卡组选牌面板")
+		return
+	if scene._pick.kind() != "energymatter":
+		_smoke_fail("R957h 能量物质：面板 kind 应为 energymatter，实际 %s" % scene._pick.kind())
+		return
+	var cfg: Dictionary = scene._build_pick_cfg("energymatter")
+	var cfg_opts: Array = cfg.get("opts", []) as Array
+	if int(cfg.get("max_sel", -1)) != 2 or int(cfg.get("min_sel", -1)) != 0:
+		_smoke_fail("R957h 能量物质：面板应 max_sel 2 / min_sel 0（实际 %s / %s）"
+				% [str(cfg.get("max_sel")), str(cfg.get("min_sel"))])
+		return
+	if cfg_opts.size() != 4:
+		_smoke_fail("R957h 能量物质：候选应是卡组全部 4 张（实际 %d）" % cfg_opts.size())
+		return
+	# ② 选第 1、第 3 张 → 都变炮击，第 2 张不动
+	scene._on_pick_confirmed([0, 2])
+	if scene.engine.energy_matter_pending:
+		_smoke_fail("R957h 能量物质：确认后挂起状态应清空")
+		return
+	if scene.engine.state.deck[0].id != GameEngine.ENERGY_CANNON_ID 			or scene.engine.state.deck[2].id != GameEngine.ENERGY_CANNON_ID:
+		_smoke_fail("R957h 能量物质：选中的两张应变成聚能炮击（实际 %d / %d）"
+				% [scene.engine.state.deck[0].id, scene.engine.state.deck[2].id])
+		return
+	if scene.engine.state.deck[1].id != 8002:
+		_smoke_fail("R957h 能量物质：没选中的卡不该被动到")
+		return
+	# ③ 空选确认 = 取消（min_sel 0 的合法操作，不能把面板卡死）
+	scene.engine.energy_matter_pending = true
+	scene._sync_pick()
+	scene._on_pick_confirmed([])
+	if scene.engine.energy_matter_pending:
+		_smoke_fail("R957h 能量物质：空选确认应等同取消（pending 要清）")
+		return
+	if scene.engine.state.deck[1].id != 8002:
+		_smoke_fail("R957h 能量物质：取消后卡组不该变")
+		return
 
 
 func _check_relic_highlight(scene: Variant) -> void:

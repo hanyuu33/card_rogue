@@ -56,7 +56,8 @@ R345 明令「资源只有『费用』一种叫法」，`battle_scene.gd` + `gam
 
 `_verify.py` 十三套全绿：engine **7638✓**（+15 条）/ reward 28 / assemble 0 failures / content 15 / mod 37 /
 fortauto **56✓**（+1：新卡被 R870 的「机械之心技能全自动释放」探针扫到并跑通）/ traps 250 / trapinput 77 /
-bgm 39 / rngsplit 22 / smoke 77，assets 3190 检查 0 硬禁。
+bgm 39 / rngsplit 22 / smoke **78✓**（+1：`_check_energy_matter_panel` —— 面板 kind / max_sel 2 / min_sel 0 /
+多选确认 / **空选确认等同取消**，这条覆盖的是 `_on_pick_confirmed` 守卫那处改动），assets 3190 检查 0 硬禁。
 
 ## 2026-12-01 R957g 熊文案声明主语；无限装甲 3 费 4/13
 
