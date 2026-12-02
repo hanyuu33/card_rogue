@@ -82,7 +82,7 @@
     "hero": {
       "name": "Fantastic Five-for-One",
       "texts": {
-        "HERO_DESC": "A huge signboard stands in the middle of the road, emblazoned in flamboyant script: Fantastic Five-for-One!\nHand over 5 cards with \"different names\" from your Deck (the game chooses 5 distinct names without replacement, weighted by the square root of each name's copy count, taking 1 card of each),\nand you'll receive a \"Hero\" in return—5 Cost, 5 Power, 25 Health. But when you play it,\nyou must discard 4 additional cards from your Hand.\nIf your Deck has fewer than 5 different card names, this deal can't be made, and you have no choice but to leave.",
+        "HERO_DESC": "A huge signboard stands in the middle of the road, emblazoned in flamboyant script: Fantastic Five-for-One!\nHand over 5 cards with \"different names\" from your Deck (the game chooses 5 distinct names without replacement, weighted by the square root of each name's copy count, taking 1 card of each),\nand you'll receive a \"Hero\" in return—5 Cost, 25 Power, 21 Health. But when you play it,\nyou must discard 4 additional cards from your Hand.\nIf your Deck has fewer than 5 different card names, this deal can't be made, and you have no choice but to leave.",
         "HERO_TAKEN_DESC": "The writing on the signboard has faded.\nThe 5 cards you traded away are gone for good—but the \"Hero\" now stands among your ranks."
       }
     },

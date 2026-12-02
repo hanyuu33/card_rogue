@@ -82,7 +82,7 @@
     "hero": {
       "name": "Fantástico cinco por uno",
       "texts": {
-        "HERO_DESC": "Un enorme letrero se alza en mitad del camino con una llamativa inscripción: ¡Fantástico cinco por uno!\nEntrega 5 cartas con «nombres distintos» de tu mazo (el juego elige 5 nombres distintos sin reemplazo, ponderados por la raíz cuadrada del número de copias de cada nombre, y toma 1 carta de cada uno),\ny recibirás a cambio un «Héroe»: 5 Coste, 5 Poder, 25 Vida. Pero al jugarlo,\ndebes descartar 4 cartas adicionales de tu mano.\nSi tu mazo contiene menos de 5 nombres de carta diferentes, no podrás cerrar el trato y solo te quedará marcharte.",
+        "HERO_DESC": "Un enorme letrero se alza en mitad del camino con una llamativa inscripción: ¡Fantástico cinco por uno!\nEntrega 5 cartas con «nombres distintos» de tu mazo (el juego elige 5 nombres distintos sin reemplazo, ponderados por la raíz cuadrada del número de copias de cada nombre, y toma 1 carta de cada uno),\ny recibirás a cambio un «Héroe»: 5 Coste, 25 Poder, 21 Vida. Pero al jugarlo,\ndebes descartar 4 cartas adicionales de tu mano.\nSi tu mazo contiene menos de 5 nombres de carta diferentes, no podrás cerrar el trato y solo te quedará marcharte.",
         "HERO_TAKEN_DESC": "La inscripción del letrero se ha desvanecido.\nLas 5 cartas que entregaste se han perdido para siempre, pero el «Héroe» ahora ocupa un lugar entre tus filas."
       }
     },

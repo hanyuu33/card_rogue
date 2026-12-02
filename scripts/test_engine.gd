@@ -18497,15 +18497,15 @@ func _init() -> void:
 
 	check(hero_card != null and hero_card.card_name == "英雄" and hero_card.cost == 5
 
-			and hero_card.power == 5 and hero_card.health == 25
+			and hero_card.power == 25 and hero_card.health == 21
 
-			and hero_card.attack_range == 1 and hero_card.move_speed == 1
+			and hero_card.attack_range == 1 and hero_card.move_speed == 2
 
 			and hero_card.rarity == 5 and hero_card.rarity_name() == "事件"
 
 			and hero_card.traits.has("事件"),
 
-			"英雄：事件卡 5 费 5/25 程1 速1（稀有度 5 = 事件）")
+			"英雄：事件卡 5 费 25/21 程1 速2（稀有度 5 = 事件）")
 
 	check(not repo.reward_pool().any(func(c: CardData): return c.id == 9023),
 

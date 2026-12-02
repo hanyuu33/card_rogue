@@ -555,7 +555,7 @@ const DUCK_REVIVE_STEP := 25     # 每次复活后降低的百分点
 const DUCK_BLOOD_RELIC_ID := 6024
 const DUCK_BLOOD_MAX := 2
 
-# 二层事件「绝赞五换一」的奖励卡（cards.json）：5 费 5/25 程1 速1，须弃 4 张手牌才能使用
+# 二层事件「绝赞五换一」的奖励卡（cards.json）：5 费 25/21 程1 速2，须弃 4 张手牌才能使用
 const HERO_CARD_ID := 9023
 
 # 事件「鸭鸭工匠」（R110）：把卡组里选中的那张卡变成一张「铁栅栏」（FENCE_CARD_ID）。
