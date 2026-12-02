@@ -7,6 +7,11 @@ extends Node
 ##   var sfx := Sfx.new(); add_child(sfx)
 ##   sfx.play("attack")     # 播放（带轻微随机音高变化）
 ##   sfx.enabled = false    # 静音开关
+##
+## R960：PCM 波形是**进程级共享**的，播放器 / 开关 / 音量仍按场景实例独立。
+## 每个场景都重新逐样本合成同一批 10 个流，实测源码约 40.9ms、导出约 31.2ms。
+## 共享后首个实例付一次合成成本，后续场景只建播放器；不能共享播放器，
+## 否则 R764 的设置同步、8 路复音和跨场景生命周期都会互相串。
 
 const RATE := 22050
 const VOICES := 8
@@ -19,6 +24,8 @@ var enabled := true
 var volume := 1.0
 ## R764：进树那一刻的开关快照 —— `_exit_tree` 只在**本实例真被改过**时才写回设置。
 var _enabled_boot := true
+## R960：不可变 PCM 的进程级缓存；实例只持有同一份引用。
+static var _shared_streams: Dictionary = {}
 var _streams := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -35,18 +42,22 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
-	_streams = {
-		"click": _sfx_click(),
-		"place": _sfx_place(),
-		"attack": _sfx_attack(),
-		"spell": _sfx_spell(),
-		"heal": _sfx_heal(),
-		"destroy": _sfx_destroy(),
-		"win": _sfx_win(),
-		"lose": _sfx_lose(),
-		"turn": _sfx_turn(),
-		"coin": _sfx_coin(),
-	}
+	# R960：波形只合成一次；播放器必须逐实例创建（设置 / 复音 / 生命周期都按场景走）。
+	# 全部调用都发生在主线程，静态字典不存在并发写入。
+	if _shared_streams.is_empty():
+		_shared_streams = {
+			"click": _sfx_click(),
+			"place": _sfx_place(),
+			"attack": _sfx_attack(),
+			"spell": _sfx_spell(),
+			"heal": _sfx_heal(),
+			"destroy": _sfx_destroy(),
+			"win": _sfx_win(),
+			"lose": _sfx_lose(),
+			"turn": _sfx_turn(),
+			"coin": _sfx_coin(),
+		}
+	_streams = _shared_streams
 
 
 func _exit_tree() -> void:
@@ -163,12 +174,16 @@ func _sfx_place() -> AudioStreamWAV:
 
 func _sfx_attack() -> AudioStreamWAV:
 	# 打击感：噪声爆发 + 短促低频冲击
+	# R960：PCM 现在整进程只生成一次；用局部固定种子，避免合成消耗全局随机序列，
+	# 也让每次启动的攻击音色一致（不会因场景切换改变后续视觉随机的起点）。
+	var noise_rng := RandomNumberGenerator.new()
+	noise_rng.seed = 0x5F3A91
 	var s := _buf(0.2)
 	var phase := 0.0
 	for i in s.size():
 		var t := float(i) / RATE
 		phase += TAU * (60.0 + 110.0 * exp(-t * 12.0)) / RATE
-		var noise := randf_range(-1.0, 1.0) * exp(-t * 24.0) * 0.55
+		var noise := noise_rng.randf_range(-1.0, 1.0) * exp(-t * 24.0) * 0.55
 		s[i] = noise + 0.5 * sin(phase) * exp(-t * 15.0)
 	return _wav(s)
 
@@ -206,12 +221,15 @@ func _sfx_heal() -> AudioStreamWAV:
 
 func _sfx_destroy() -> AudioStreamWAV:
 	# 击破：碎裂噪声 + 深沉低音坠落
+	# R960：与 attack 同理，使用合成专用固定种子，不碰全局随机序列。
+	var noise_rng := RandomNumberGenerator.new()
+	noise_rng.seed = 0x2C71D3
 	var s := _buf(0.55)
 	var phase := 0.0
 	for i in s.size():
 		var t := float(i) / RATE
 		phase += TAU * (45.0 + 40.0 * exp(-t * 8.0)) / RATE
-		var noise := randf_range(-1.0, 1.0) * exp(-t * 8.0) * 0.5
+		var noise := noise_rng.randf_range(-1.0, 1.0) * exp(-t * 8.0) * 0.5
 		s[i] = noise + 0.55 * sin(phase) * exp(-t * 6.0)
 	return _wav(s)
 

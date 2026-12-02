@@ -70,8 +70,12 @@ static func small_icon(name: String, edge := 128) -> Texture2D:
 		# R596g：卡图改成 VRAM 压缩（astc/bptc）后 get_image() 拿到的是压缩图，
 		# 直接 resize 会报 "Cannot resize in compressed or custom image formats"。
 		# 与 test_smoke 的 _ribbon_opaque_ratio 同口径：先解压再处理。
-		if img.is_compressed():
-			img.decompress()
+		# R960：导出版对 BPTC 调 decompress() 会返回 ERR_UNAVAILABLE；旧代码忽略返回值，
+		# 继续 resize 仍会报错且拿不到目标尺寸。失败时缓存原纹理并退出，
+		# 既保证画面正确，也避免每次取图都重试一次解压。
+		if img.is_compressed() and img.decompress() != OK:
+			_cache[key] = source
+			return source
 		var scale := minf(1.0, float(edge) / maxf(img.get_width(), img.get_height()))
 		img.resize(maxi(1, roundi(img.get_width() * scale)), maxi(1, roundi(img.get_height() * scale)), Image.INTERPOLATE_LANCZOS)
 		img.fix_alpha_edges()
@@ -92,8 +96,10 @@ static func filtered(tex: Texture2D, edge: int) -> Texture2D:
 		# R613：驱动读回失败时退回原纹理，不能继续对空图取宽高。
 		if img == null or img.is_empty():
 			return tex
-		if img.is_compressed():
-			img.decompress()
+		# R960：与 small_icon() 同一回退口径；缓存失败结果，避免绘制帧反复解压报错。
+		if img.is_compressed() and img.decompress() != OK:
+			_cache[key] = tex
+			return tex
 		var ratio := float(target) / maxf(img.get_width(), img.get_height())
 		img.resize(maxi(1, roundi(img.get_width() * ratio)), maxi(1, roundi(img.get_height() * ratio)), Image.INTERPOLATE_LANCZOS)
 		img.fix_alpha_edges()

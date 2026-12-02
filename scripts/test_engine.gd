@@ -45532,6 +45532,80 @@ func _init() -> void:
 
 	GameSettings.set_sfx_volume(r764_vol0)
 
+	# ---- R960：PCM 进程级共享；播放器 / 音量仍按实例隔离 ----
+
+	var r960_src := FileAccess.get_file_as_string("res://scripts/sfx.gd")
+
+	check_src(r960_src.contains("static var _shared_streams")
+
+			and r960_src.contains("if _shared_streams.is_empty():")
+
+			and r960_src.contains("_streams = _shared_streams")
+
+			and r960_src.contains("noise_rng.seed = 0x5F3A91")
+
+			and r960_src.contains("noise_rng.seed = 0x2C71D3"),
+
+			"R960 源码：PCM 只合成一次，噪声合成不消耗全局随机序列")
+
+	var r960_a := Sfx.new()
+
+	root.add_child(r960_a)
+	if r960_a._streams.is_empty():
+
+		r960_a._ready()   # SceneTree 脚本运行时 root 尚未发 READY；测试内显式补一次
+
+
+	var r960_b := Sfx.new()
+
+	root.add_child(r960_b)
+	if r960_b._streams.is_empty():
+
+		r960_b._ready()
+
+
+	var r960_ids := {}
+
+	for r960_key: String in r960_a._streams:
+
+		r960_ids[r960_a._streams[r960_key].get_instance_id()] = true
+
+	check(r960_a._streams.size() == 10 and r960_ids.size() == 10
+
+			and is_same(r960_a._streams, r960_b._streams),
+
+			"R960 PCM：10 个波形按进程共享同一份字典")
+
+	check(is_same(r960_a._streams["click"], r960_b._streams["click"])
+
+			and not is_same(r960_a._players[0], r960_b._players[0])
+
+			and r960_a._players.size() == 8 and r960_b._players.size() == 8,
+
+			"R960 实例：AudioStreamWAV 复用，8 路播放器各自独立")
+
+	r960_a.volume = 0.31
+
+	r960_b.volume = 0.47
+
+	check(is_equal_approx(r960_a.volume, 0.31) and is_equal_approx(r960_b.volume, 0.47),
+
+			"R960 实例：音量上限不随共享波形串值")
+
+	r960_a.free()
+
+	r960_b.free()
+
+	var r960_ui_src := FileAccess.get_file_as_string("res://scripts/ui_assets.gd")
+
+	check_src(r960_ui_src.count("img.decompress() != OK") == 2
+
+			and r960_ui_src.contains("_cache[key] = source")
+
+			and r960_ui_src.contains("_cache[key] = tex"),
+
+			"R960 源码：两处缩图都检查解压失败并缓存原纹理回退")
+
 	# ---- 起手附魔：50 → 30 金（价格真源在 shop_scene.ENCHANTS）----
 
 	var r246_shop_map: Dictionary = (load("res://scripts/shop_scene.gd") as Script) 			.get_script_constant_map()
