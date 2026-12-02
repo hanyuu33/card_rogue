@@ -1,0 +1,330 @@
+{
+ "version": 1,
+ "updated": "2026-12-03",
+ "source": "i18n/event_ui_zh_canonical.json",
+ "options": {
+  "common": {
+   "LEAVE": "Sair"
+  },
+  "rest": {
+   "REST_HEAL": "Descansar +%d",
+   "ADD_FIREWOOD": "Pôr lenha",
+   "BBQ_AVAILABLE": "Assar carne",
+   "BBQ_OWNED_DISABLED": "Carne pronta",
+   "BBQ_NO_SLOT_DISABLED": "Sem espaço",
+   "LEAVE_WITHOUT_BBQ": "Sair sem assar"
+  },
+  "whisper": {
+   "TAKE_WHISPER": "Ouvir sussurro",
+   "DECLINE_WHISPER": "Dispensar"
+  },
+  "gaze": {
+   "TAKE_RICE": "Pegar o saco",
+   "LOOK_AWAY": "Virar o rosto"
+  },
+  "pear": {
+   "TAKE_PEAR": "Aceitar a pera",
+   "PUSH_PEAR_AWAY": "Afastar a pera"
+  },
+  "apple_doctor": {
+   "TAKE_APPLE": "Aceitar a maçã",
+   "LEAVE_WITHOUT_APPLE": "Sair"
+  },
+  "moon": {
+   "TAKE_MOON_FOR_GOLD": "Lua: %d ouro",
+   "TAKE_MOON_NO_GOLD_DISABLED": "Sem ouro",
+   "TAKE_COIN": "Pegar a Moeda"
+  },
+  "furnace": {
+   "INVEST_RELIC": "Oferecer %s",
+   "INVEST_LEGENDARY_RELIC": "Dar %s por 2",
+   "LEAVE_NO_RELICS": "Sair",
+   "LEAVE_WITHOUT_INVESTING": "Sair"
+  },
+  "core_contract": {
+   "SIGN_CONTRACT": "Assinar pacto",
+   "CONTRACT_SIGNED_DISABLED": "Pacto assinado",
+   "TAKE_CORE": "Pegar Núcleo",
+   "CORE_FORMED_DISABLED": "Núcleo pronto",
+   "CORE_CHARGING_DISABLED": "Núcleo %d/%d",
+   "CORE_NO_PAIR_DISABLED": "Sem par válido",
+   "LEAVE_WITHOUT_TOUCHING": "Sair"
+  },
+  "hero": {
+   "TRADE_FIVE_FOR_HERO": "Dar 5 cartas",
+   "TRADE_INSUFFICIENT_DISABLED": "Exige %d tipos",
+   "LEAVE_WITHOUT_HERO_TRADE": "Sair",
+   "LEAVE_INSUFFICIENT": "Sair do evento"
+  },
+  "arcane": {
+   "TAKE_CHARM": "Pegar amuleto",
+   "TAKE_CHARM_OWNED_DISABLED": "Continuar",
+   "DRINK_SPRING": "Beber: 3 → 1",
+   "LEAVE_WITH_OWNED_CHARM": "Sair",
+   "LEAVE_WITHOUT_ARCANE_REWARD": "Sair"
+  },
+  "divination": {
+   "START_DIVINATION": "Prever: −%d",
+   "LEAVE_WITHOUT_DIVINATION": "Sair",
+   "LEAVE_WITHOUT_INTERPRETING": "Sair",
+   "WHALE_FIGHT": "Luto por ela!",
+   "WHALE_COMMAND": "Ela me obedece",
+   "LIQUID_NEED": "Vai precisar",
+   "LIQUID_DANGER": "É perigoso",
+   "THORN_PATH": "Seguir adiante",
+   "THORN_EMBRACE": "Abraçar a dor",
+   "FEAST_GENEROUS": "Generosidade",
+   "FEAST_MERCY": "Piedade final"
+  },
+  "card_merchant": {
+   "TRANSFORM_CARD": "Trocar carta",
+   "BARTER_FOR_BIG_CHEST": "Dar 5+ (sem X)",
+   "BARTER_NO_ELIGIBLE_DISABLED": "Sem custo 5+",
+   "SELL_RANDOM_CARD": "Vender: %d",
+   "SELL_NO_ELIGIBLE_DISABLED": "Só maldições",
+   "LEAVE_WITHOUT_MERCHANT_TRADE": "Sair"
+  },
+  "lake_lady": {
+   "LIE_LOSE_CARD": "Mentir: −%s",
+   "LIE_NO_ELIGIBLE_DISABLED": "Sem carta",
+   "TRUTH_RANDOM_EPIC": "Ser sincero",
+   "LEAVE_WITHOUT_SPEAKING": "Sair em paz"
+  },
+  "oblivion": {
+   "FORGET_CARD": "Remover carta",
+   "LEAVE_WITHOUT_DELETING": "Sair"
+  },
+  "smith": {
+   "FORGE_CARD": "Forjar: 2",
+   "LEAVE_WITHOUT_FORGING": "Sair"
+  },
+  "delivery": {
+   "ACCEPT_CARGO": "Levar 1–%d",
+   "DECLINE_CARGO": "Recusar"
+  },
+  "delivery_done": {
+   "SETTLE_CARGO": "Entregar %d",
+   "LEAVE_WITHOUT_DELIVERY_REWARD": "Dispensar"
+  },
+  "relic_chest": {
+   "OPEN_RELIC_CHEST": "Baú: 1 prêmio",
+   "LEAVE_EMPTY_HANDED": "Sair sem nada"
+  },
+  "snow_leopard": {
+   "SILENCE_FOR_PIPE": "Silêncio!",
+   "FEED_CHEESE_FOR_CARD": "Dar queijo"
+  },
+  "adventurer": {
+   "READ_NOTE": "Ler o diário",
+   "TAKE_FLINT": "Pederneira"
+  },
+  "martial": {
+   "LEARN_BRAWL": "O básico",
+   "LEARN_KICK": "Chute após 2",
+   "LEARN_PUNCH": "Soco após 2",
+   "LEAVE_WITHOUT_LEARNING": "Sair"
+  },
+  "flyer": {
+   "USE_FLYER": "Voar",
+   "LEAVE_WITHOUT_MOVING": "Sair"
+  },
+  "cave": {
+   "EXPLORE_CAVE": "Explorar"
+  },
+  "treasure": {
+   "OPEN_CARD_CHEST": "Abrir baú",
+   "LEAVE_WITHOUT_OPENING": "Sair"
+  },
+  "sword": {
+   "TAKE_SWORD": "Sacar: −%d",
+   "MAX_HP_LOW_DISABLED": "Requer %d",
+   "ALREADY_OWNED_DISABLED": "Já tem a arma",
+   "LEAVE_THE_SWORD": "Sair"
+  },
+  "dragon_slab": {
+   "MIGHT": "Força +8",
+   "NOBLE": "Dragão nobre",
+   "NO_ALLY_DISABLED": "Sem alvo",
+   "LETHAL_DISABLED": "Seria fatal",
+   "LEAVE": "Sair"
+  },
+  "factory": {
+   "FACTORY_STAGE_1": "Provar 1",
+   "FACTORY_STAGE_2": "Mais 1: −%d",
+   "FACTORY_STAGE_3": "Só mais 1: −%d",
+   "FACTORY_STAGE_4": "Comprar: −%d",
+   "FACTORY_DISABLED": "Requer %d",
+   "FACTORY_LEAVE": "Sair"
+  },
+  "struggle": {
+   "ACCEPT_STRUGGLE": "Lutar: −%d",
+   "LEAVE_UNCHANGED": "Sair"
+  },
+  "statue": {
+   "PRAY": "Rezar",
+   "SMASH": "Destruir",
+   "LEAVE": "Contornar"
+  },
+  "haunted_house": {
+   "EXPLORE": "Entrar",
+   "LEAVE": "Sair"
+  }
+ },
+ "results": {
+  "whisper": {
+   "WHISPER_ALREADY_HEARD": "Você já ouviu o sussurro. O destino ainda dita o caminho.",
+   "WHISPER_RELIC_GAINED": "“Sussurro do pato” entrou para suas relíquias: %s"
+  },
+  "gaze": {
+   "GAZE_ALREADY_HAVE_RICE": "Você já carrega o saco de arroz no ombro. O olho do pato continua a observar você, mas não lhe dá mais nada.",
+   "GAZE_RELIC_GAINED": "“Um saco de arroz e dor” entrou para suas relíquias: %s"
+  },
+  "pear": {
+   "PEAR_ALREADY_HAVE": "A Pera de pressão já pesa no seu ombro. De agora em diante, cada ferimento vai deixar você um pouco mais “forte”.",
+   "PEAR_RELIC_GAINED": "“Pera de pressão” entrou para suas relíquias: %s"
+  },
+  "apple_doctor": {
+   "APPLE_DOCTOR_ALREADY_HAVE": "Você já aceitou a Maçã. O médico nem olha mais na sua direção.",
+   "APPLE_DOCTOR_RELIC_GAINED": "“Maçã” entrou para suas relíquias: %s"
+  },
+  "moon": {
+   "MOON_ALREADY_TAKEN": "O pedestal ficou vazio para você. Dos dois objetos, só resta um, e você só podia levar um deles.",
+   "MOON_CARD_GAINED": "“%s” entrou no seu baralho. Você deixou %d de ouro no pedestal.",
+   "MOON_COIN_GAINED": "“%s” entrou no seu baralho."
+  },
+  "hero": {
+   "HERO_TRADE_RESTORE": "Troca concluída. “Herói” entrou no seu baralho em troca de %d cartas.",
+   "HERO_TRADE_AVAILABLE": "Seu baralho tem %d cartas de nomes diferentes. Dá para fazer a troca.",
+   "HERO_TRADE_UNAVAILABLE": "Seu baralho só tem %d cartas de nomes diferentes. O negócio não vai sair. Só resta ir embora.",
+   "HERO_TRADE_COMPLETED": "Você entregou %d cartas (%s). “%s” entrou no seu baralho."
+  },
+  "card_merchant": {
+   "CARD_MERCHANT_ALREADY_TRADED": "Você já fez negócio aqui.",
+   "CARD_MERCHANT_NO_SELLABLE_CARD": "Seu baralho não tem cartas para vender com desconto. Maldições não contam.",
+   "CARD_MERCHANT_CARD_SOLD": "O mercador levou “%s” com desconto e pagou %d de ouro."
+  },
+  "lake_lady": {
+   "LAKE_LADY_ALREADY_DONE": "As águas já se acalmaram.",
+   "LAKE_LADY_LIE_RESULT": "A mentira se tornou verdade. “%s” foi removida do seu baralho.",
+   "LAKE_LADY_TRUTH_RESULT": "Um presente pela sua sinceridade. “%s” entrou no seu baralho."
+  },
+  "oblivion": {
+   "OBLIVION_ALREADY_DONE": "Você já esqueceu uma carta nesta fonte."
+  },
+  "smith": {
+   "SMITH_ALREADY_DONE": "Você já forjou uma carta com o artesão."
+  },
+  "delivery": {
+   "DELIVERY_ACCEPTED_RESTORE": "Você aceitou %d cartas de Carga. O dono pagará por carta na primeira sala de evento do segundo andar.",
+   "DELIVERY_ACCEPTED": "Você aceitou %d cartas de Carga (Estrutura de custo 3, 0/6/0). Receba o pagamento na primeira sala de evento do segundo andar."
+  },
+  "delivery_done": {
+   "DELIVERY_DONE_CARGO_SETTLED": "O pagamento pelas %d cartas de Carga foi concluído",
+   "DELIVERY_DONE_CARD_REWARDS": "Carta como recompensa ×%d",
+   "DELIVERY_DONE_GOLD_REWARD": "%d de ouro",
+   "DELIVERY_DONE_RELIC_REWARDS": "Relíquia aleatória ×%d",
+   "DELIVERY_DONE_CHOCOLATE_REWARD": "Prêmio secreto: Chocolate ×%d!",
+   "DELIVERY_DONE_CARGO_REMOVED": "%d cartas de Carga removidas do baralho",
+   "DELIVERY_DONE_RESULT_PREFIX": "Pagamento:",
+   "DELIVERY_DONE_PENDING_SUFFIX": "(confira as recompensas pendentes no painel flutuante no canto superior direito)"
+  },
+  "snow_leopard": {
+   "SNOW_LEOPARD_PIPE_RESTORE": "“Cachimbo” entrou para suas relíquias. O efeito vale no primeiro turno do próximo combate. Depois, o cachimbo volta a acender sempre que você passa por uma fogueira.",
+   "SNOW_LEOPARD_CAT_RESTORE": "“Leopardo-das-neves” entrou no seu baralho. Quando ataca, ele reduz o custo de uma carta da sua mão por um turno.",
+   "SNOW_LEOPARD_PIPE_GAINED": "“Cachimbo” entrou para suas relíquias: %s",
+   "SNOW_LEOPARD_CAT_GAINED": "“%s” entrou no seu baralho: %s"
+  },
+  "adventurer": {
+   "ADVENTURER_NOTE_SUCCESS": "“Diário de aventuras” entrou para suas relíquias. Uma sala inexplorada se transformou em um baú grande. Ao voltar ao mapa, procure a casa que brilha em dourado.",
+   "ADVENTURER_NOTE_NO_UNEXPLORED_ROOM": "“Diário de aventuras” entrou para suas relíquias. Como não resta nenhuma sala inexplorada no mapa, as páginas estão em branco.",
+   "ADVENTURER_FLINT_GAINED": "“Pederneira” entrou para suas relíquias. Ao voltar ao mapa, escolha uma casa para acender a chama."
+  },
+  "martial": {
+   "MARTIAL_BRAWL_GAINED": "“Rajada de golpes” entrou no seu baralho. Custa 2 e atinge 2 inimigos aleatórios, causando 10 de dano a cada um.",
+   "MARTIAL_PUNCH_DELAYED": "Seu nome está na lista para aprender “Soco de investida”. Vença mais %d combates contra elites ou chefes para que a carta entre automaticamente no seu baralho.",
+   "MARTIAL_KICK_DELAYED": "Seu nome está na lista para aprender “Chute voador”. Vença mais %d combates para que a carta entre automaticamente no seu baralho."
+  },
+  "flyer": {
+   "FLYER_READY": "A máquina voadora está pronta. Ao voltar ao mapa, escolha uma sala inexplorada, e ela levará você até lá."
+  },
+  "rest": {
+   "REST_BANDAGE_HEAL_RESULT": "Bandagem hemostática: você recuperou %d de vida",
+   "REST_HEAL_RESULT": "O calor da fogueira aquece seu coração… Você recuperou %d de vida (agora %d / %d)%s",
+   "REST_ENCHANT_MASTER_SUFFIX": ". O Mestre do encantamento encantou “%s” com “%s”",
+   "REST_BBQ_RESULT": "“Assar carne” entrou na sua barra de ferramentas. Durante o combate, toque na carne para comê-la e recuperar 25% da vida máxima."
+  },
+  "arcane": {
+   "ARCANE_CHARM_GAINED": "“Amuleto arcano” entrou para suas relíquias: %s (a fonte só concede uma recompensa por visita).",
+   "ARCANE_CHARM_ALREADY_OWNED": "Você já está usando o Amuleto arcano. Ainda pode beber da fonte, mas ela só concede uma recompensa por visita.",
+   "ARCANE_DRINK_REWARD_PENDING": "Você bebeu a água de nascente. No painel de recompensas, escolha uma das 3 cartas de efeito ou habilidade. A fonte só concede uma recompensa por visita."
+  },
+  "relic_chest": {
+   "RELIC_CHEST_EMPTY": "O baú está vazio. Você já tem todas as relíquias de recompensa.",
+   "RELIC_CHEST_REWARD_PENDING": "Você encontrou a relíquia “%s”. Resgate-a no painel de recompensas."
+  },
+  "treasure": {
+   "TREASURE_CARD_REWARD_PENDING": "Você encontrou uma carta como recompensa. Resgate-a no painel de recompensas."
+  },
+  "sword": {
+   "SWORD_GAINED": "Você perdeu %d de vida máxima (agora %d / %d) e guardou a Espada sagrada na mochila de viagem."
+  },
+  "dragon_slab": {
+   "MIGHT_GAINED": "O encantamento “Força +8” ficou gravado a fogo na carta escolhida (Força %d → %d).",
+   "NOBLE_GAINED": "“Valor raro” entrou para suas relíquias. Você rasgou %d cartas de mesmo nome e perdeu %d de vida (agora %d / %d).",
+   "NOBLE_NONE": "“Valor raro” entrou para suas relíquias. Nenhuma carta tinha mais de 3 cópias, então você não rasgou nenhuma."
+  },
+  "factory": {
+   "FACTORY_FREE": "Que doce! Chocolate +1 (total: %d).",
+   "FACTORY_PAID": "Você trocou %d de vida máxima por um pedaço de Chocolate (vida: %d / %d, pedaços: %d).",
+   "FACTORY_CARD": "Você perdeu %d de vida máxima (agora %d / %d). “Fábrica de chocolate” entrou no seu baralho."
+  },
+  "struggle": {
+   "STRUGGLE_CARD_GAINED": "Você perdeu %d de vida (agora %d/%d). “%s” entrou no seu baralho."
+  },
+  "furnace": {
+   "FURNACE_NO_OPTIONS": "A fornalha encara suas mãos vazias e não diz nada.",
+   "FURNACE_RELIC_MISSING": "“%s” já não está entre suas relíquias.",
+   "FURNACE_NO_REWARD": "Você jogou “%s” na fornalha. Ela soltou apenas um bafo quente. Acabaram as relíquias que ela podia oferecer.",
+   "FURNACE_REWARDS_PENDING": "Você jogou “%s” na fornalha, e ela cuspiu %d relíquias: %s. Resgate-as no painel de recompensas."
+  },
+  "core_contract": {
+   "CORE_CONTRACT_CURSE_GAINED": "Você obteve a relíquia “Grilhão maldito”, e uma carta “%s” entrou no seu baralho. (Grilhão maldito: %s)",
+   "CORE_CONTRACT_CORE_GAINED": "“Núcleo” entrou para suas relíquias. Ele toma forma quando a perda de vida em combate chega a %d. Ao fim desse combate, a tela de recompensas oferece uma troca extra. Sacrifique uma carta de habilidade que causa dano para aplicar o dano do primeiro golpe como encantamento a outra carta de habilidade que causa dano e ainda não foi encantada. O Núcleo perde o efeito após o uso."
+  },
+  "divination": {
+   "DIVINATION_COST_PAID": "(Preço da adivinhação: você perdeu %d de vida máxima → %d / %d)",
+   "DIVINATION_CARD_GAINED": "“%s” entrou no seu baralho.",
+   "DIVINATION_RELIC_GAINED": "“%s” entrou para suas relíquias."
+  },
+  "statue": {
+   "STATUE_PRAY": "Você fez sua prece. Nos próximos %d combates, cada vitória garante uma ferramenta.",
+   "STATUE_SMASH": "A estátua desabou. Sua barra de ferramentas recebeu %d pedras. Arraste uma pedra até um inimigo para causar 15 de dano.",
+   "STATUE_SMASH_FULL": "A estátua desabou, mas sua barra de ferramentas está cheia. Os fragmentos ficam onde caíram."
+  },
+  "haunted_house": {
+   "EXPLORED": "“Boneca amaldiçoada” entrou no seu baralho. Ela não vai embora. Escolha suas recompensas acima: uma relíquia lendária e um grupo de cartas épicas.",
+   "EXPLORED_NO_RELIC": "“Boneca amaldiçoada” entrou no seu baralho. Ela não vai embora. Você já obteve todas as relíquias lendárias. Acima, só resta um grupo de cartas épicas."
+  }
+ },
+ "pickers": {
+  "delivery": {
+   "title": "Pedido de entrega · Escolha a carga",
+   "note": "Selecione as cartas de Carga que deseja transportar (de %d a %d). Cada Carga destruída é removida do baralho.",
+   "confirm_label": "Aceitar a carga",
+   "cancel_label": "Recusar e fechar",
+   "short": "Pedido de entrega"
+  },
+  "dragon_slab": {
+   "title": "Laje do dragão · Escolha um aliado ou uma estrutura",
+   "note": "Escolha um aliado ou uma estrutura que ainda não tenha encantamento. Cada carta só tem espaço para um encantamento.",
+   "confirm_label": "Encantar com “Força +8”",
+   "cancel_label": "Pensar melhor",
+   "short": "Laje do dragão"
+  }
+ },
+ "rest_dynamic": {
+  "REST_DYNAMIC_SACRAMENT_HEAL": "\n\n[Santa ceia] Você recuperou %d de vida (agora %d / %d).",
+  "REST_DYNAMIC_BANDAGE_HEAL": "\n\n[Bandagem hemostática] Você recuperou %d de vida (agora %d / %d).",
+  "REST_DYNAMIC_PIPE_RELIGHT": "\n\n[Cachimbo] A brasa pisca e o cachimbo volta a acender. O efeito volta a valer no primeiro turno do próximo combate."
+ }
+}

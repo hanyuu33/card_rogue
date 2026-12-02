@@ -64,5 +64,16 @@ func _init() -> void:
 		if one_text != "":
 			if not _hit("narrative", GameI18n.source(one_text), one_text): bad += 1
 
+		# 事件界面：选项/结果与叙事同走 source 口，但文件独立，必须单独钉
+		var eui: Variant = JSON.parse_string(
+			FileAccess.get_file_as_string("res://i18n/event_ui_zh_canonical.json"))
+		var one_res := ""
+		if eui is Dictionary:
+			var res_all: Dictionary = (eui as Dictionary).get("results", {})
+			var whisper: Dictionary = res_all.get("whisper", {})
+			one_res = str(whisper.get("WHISPER_ALREADY_HEARD", ""))
+		if one_res != "":
+			if not _hit("event_ui", GameI18n.source(one_res), one_res): bad += 1
+
 	print("== 失败 %d ==" % bad)
 	quit(0 if bad == 0 else 1)
