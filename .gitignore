@@ -215,3 +215,15 @@ tools/ai_play/.runs.jsonl
 # 归档区（历史日志 / 一次性脚本 / 备份，只留档不进仓库）
 _archive/
 .perf_appdata/
+
+# R956 翻译流水线的中间产物：提示词、codex 原始输出、分批结果。
+# 输入（源底本 / 术语表 / 成品译文）全部入库，只有这些可重跑的东西不进。
+/i18n/_terms_tasks/
+/i18n/_text_tasks/
+/i18n/_ui_tasks/
+/i18n/_long_tasks/
+/i18n/_l10n_tasks/
+/i18n/_trap_tasks/
+# 翻译审阅页：由 `i18n/_make_*_review.py` 从译文实时生成，不入库
+/i18n/_cards_review.html
+/i18n/_terms_review.html

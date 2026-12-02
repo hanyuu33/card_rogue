@@ -21,6 +21,8 @@ const LANGUAGES := [
 	{"code": "en", "native": "English", "en": "English"},
 	{"code": "ja", "native": "日本語", "en": "Japanese"},
 	{"code": "es", "native": "Español", "en": "Spanish"},
+	{"code": "ru", "native": "Русский", "en": "Russian"},
+	{"code": "pt", "native": "Português (Brasil)", "en": "Portuguese (Brazil)"},
 ]
 
 const TEXT := {

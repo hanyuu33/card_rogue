@@ -1,0 +1,401 @@
+{
+ "version": 2,
+ "updated": "2026-12-02",
+ "source": "i18n/narrative_zh_canonical.json",
+ "events": {
+  "whisper": {
+   "name": "Sussurros de pato",
+   "texts": {
+    "WHISPER_DESC": "Um grasnido vindo das profundezas ecoa nos seus ouvidos e não se desfaz…\nAo receber “Sussurro do pato”, você perde o controle sobre a direção que vai seguir\n(o jogo escolhe cada passo aleatoriamente).\nEm compensação, no início de cada turno seu, você recebe um destes benefícios aleatórios:\n+1 de energia neste turno / +1 no dano de ataques e habilidades das unidades aliadas / compre 1 carta a mais neste turno.",
+    "WHISPER_TAKEN_DESC": "O sussurro se instalou na sua mente.\nDaqui em diante, o destino escolherá o caminho e dará por você os passos que faltam."
+   }
+  },
+  "gaze": {
+   "name": "O olhar do pato",
+   "texts": {
+    "GAZE_DESC": "Um enorme olho de pato se abre no vazio e crava o olhar em você.\nO olho observa em silêncio. Um arrepio sobe pelas suas costas e, sem saber como, você se vê com um saco de arroz nas mãos.\nReceba “Um saco de arroz e dor”. Na primeira vez em cada turno que sua vida sofrer dano, compre 1 carta.\nSuas habilidades também causam +1 de dano pelo resto do turno.\nVocê também pode virar o rosto e fingir que não viu.",
+    "GAZE_TAKEN_DESC": "O olho continua de olho em você.\nO saco de arroz pesa no seu ombro. A sensação de que alguém está olhando nunca mais vai passar."
+   }
+  },
+  "pear": {
+   "name": "Montanha de peras de pressão",
+   "texts": {
+    "PEAR_DESC": "Sabe-se lá de onde vem tanta pera rolando. Uma a uma, elas se amontoam sobre você até faltar ar.\nA pressão também dá força… enquanto você aguentar o peso.\nReceba “Pera de pressão”. Sempre que sua vida sofrer dano, sua vida máxima aumenta em +1 (apenas o limite aumenta, sem recuperar vida).\nVocê também pode empurrar as peras para o lado e fingir que não sente pressão nenhuma.",
+    "PEAR_TAKEN_DESC": "Agora você carrega nos ombros uma montanha de peras de pressão.\nDaqui em diante, cada ferimento vai deixar você um pouco mais “forte”.\nPena que toda essa força não devolve a vida que você já perdeu."
+   }
+  },
+  "apple_doctor": {
+   "name": "A maçã e o médico",
+   "texts": {
+    "APPLE_DESC": "À beira da estrada, um médico ergue os olhos do prontuário aberto no colo e olha para você.\n“Leve uma maçã. Depois que comer, nem precisa voltar ao consultório.”\nReceba “Maçã”. Sua vida máxima aumenta em +7 e você recupera 20% da vida máxima.\nVocê também pode seguir de mãos vazias. Só não olhe para trás.",
+    "APPLE_TAKEN_DESC": "O médico já foi embora. Levou até a cadeira.\nA maçã pesa na sua mão, ainda morna ao toque."
+   }
+  },
+  "snow_leopard": {
+   "name": "Surge um leopardo-das-neves",
+   "texts": {
+    "SNOW_DESC": "Um leopardo-das-neves está agachado na encosta. A cauda varre a neve devagar.\nEle continua ali, barrando o caminho. Só ergue os olhos, como se esperasse ouvir algo de você.\nConvença-o a ir embora para receber a relíquia “Cachimbo”. Se jogar o queijo para ele, ele vai seguir você.",
+    "SNOW_CLOSED_DESC": "“Cale a boca.” Bastou dizer isso para o rosnado morrer na garganta do leopardo.\nEle encara você por um instante, larga alguma coisa na neve e dispara encosta acima.",
+    "SNOW_CHEESE_DESC": "O queijo derrete na boca do leopardo. De cabeça baixa, ele come até o último pedaço.\nDepois se levanta, sacode a neve do pelo e segue atrás de você."
+   }
+  },
+  "adventurer": {
+   "name": "Relíquia do aventureiro",
+   "texts": {
+    "ADVENTURER_DESC": "Uma mochila de viagem ressecada repousa contra a rocha. Faz tempo que o dono partiu.\nO diário está aberto no colo, os cantos das páginas colados pela chuva. A pederneira e o fuzil de aço ainda estão presos à argola.\nParece que alguém acabou de deixá-los ali.\nOs pertences não escolhem dono, mas você só consegue levar um deles.",
+    "ADVENTURER_NOTE_DESC": "Você folheia o Diário de aventuras do começo ao fim.\nNa última página há um mapa rabiscado, com um lugar marcado por um círculo.\nBem ali parece mesmo ter surgido uma sala onde você nunca pôs os pés.",
+    "ADVENTURER_FLINT_DESC": "A Pederneira cai na palma da sua mão, ainda um pouco fria.\nVocê raspa o aço nela. Uma faísca salta e ilumina uma mancha de fuligem na rocha."
+   }
+  },
+  "martial": {
+   "name": "Mestre de artes marciais",
+   "texts": {
+    "MARTIAL_DESC": "Um velho está sentado sob uma árvore, com um bastão sobre os joelhos e a roupa coberta de folhas.\n“Aprenda alguma coisa antes de ir. O básico eu ensino agora. Os golpes bons você paga com vitórias.”",
+    "MARTIAL_BRAWL_DESC": "O velho bate o bastão no chão. “Sair distribuindo pancada é fácil. Difícil é não parar.”\nEle corrige a posição dos seus pulsos uma vez, depois outra. Pronto, você já aprendeu.\n“Pancadaria” custa 2 e causa 10 de dano a cada um de 2 inimigos aleatórios.",
+    "MARTIAL_KICK_DESC": "“Suas pernas têm mais alcance que suas mãos. E são mais sinceras também.”\nO velho demonstra o chute. O calcanhar toca o chão, levantando poeira na medida certa.\n“Vá lutar duas vezes. Na volta, eu ensino o resto.”\n“Chute voador” (receba após 2 combates) custa 2 e causa 22 de dano. Ao abater o alvo, o dano excedente segue pela mesma coluna.",
+    "MARTIAL_PUNCH_DESC": "O velho dá um soco numa pedra. A pedra racha. A mão dele continua inteira.\n“Aprender esse soco é fácil. Quero ver se você merece. Vá encarar duas lutas das boas, contra a elite ou um daqueles que guardam o fim do andar.”\n“Soco direto” (receba após 2 combates contra elites ou chefes) custa 2, causa 16 de dano e repele o alvo em 1 casa. Cada outro inimigo sofre 8 de dano."
+   }
+  },
+  "flyer": {
+   "name": "Máquina voadora",
+   "texts": {
+    "FLYER_DESC": "No meio da clareira há uma velha mochila a jato. Os dois bocais ainda estão mornos.\nCom ela nas costas, você pode voar direto para qualquer sala que ainda não visitou.\nO calor que sobrou já dá conta do voo. Você não precisa pagar nada.",
+    "FLYER_TAKEN_DESC": "Os bocais já aqueceram. Pequenas chamas alaranjadas dançam nas saídas.\nQuando voltar ao mapa, escolha uma sala que ainda não visitou. A mochila leva você até lá."
+   }
+  },
+  "moon": {
+   "name": "Contemplar a lua",
+   "texts": {
+    "MOON_DESC": "A noite cai. Baixa sobre a serra, a lua abre um caminho de prata na água.\nDois objetos repousam sobre uma laje, ambos com um brilho que parece vir de outro mundo.\n“Lua” é uma carta de efeito de custo 3. Após cada combate, aparece a opção “Remover uma carta” na tela de recompensas.\nÉ impossível remover esta carta do baralho.\n“Moeda” é uma carta de efeito de custo 2. Após cada combate, você recebe mais 40 de ouro. É impossível remover esta carta do baralho.\nA Lua custa todo o ouro que você tem agora. A Moeda é de graça. Você precisa levar uma das duas.",
+    "MOON_TAKEN_DESC": "A Lua cai no seu bolso, e a bolsa de moedas fica vazia.\nEstá gelada, como se tivesse acabado de sair da água.",
+    "COIN_TAKEN_DESC": "A Moeda repousa fria na palma da sua mão.\nAo longe, a água faz um ruído tão suave que parece um suspiro."
+   }
+  },
+  "relic_chest": {
+   "name": "Andar do tesouro",
+   "texts": {
+    "CHEST_LAYER_DESC": "Este andar está repleto de baús cobertos de poeira.\nCada baú guarda uma relíquia. Abra um deles e leve o que encontrar.",
+    "RELIC_CHEST_OPENED_DESC": "A tampa range ao se abrir. Lá dentro repousa uma relíquia.\n“%s” está nas recompensas pendentes. Confira na janela de recompensas que se abriu acima.",
+    "RELIC_CHEST_EMPTY_DESC": "Só resta poeira no fundo do baú. Você já recebeu todas as relíquias de recompensa."
+   }
+  },
+  "hero": {
+   "name": "Cinco por um, que negócio!",
+   "texts": {
+    "HERO_DESC": "Uma placa enorme atravanca o caminho. Em letras grandes e cheias de floreios, lê-se “Cinco por um, que negócio!”\nEntregue 5 cartas de nomes diferentes do seu baralho (sorteiam-se 5 nomes sem reposição, com peso igual à raiz quadrada do número de cópias de cada nome, e retira-se 1 carta de cada).\nEm troca, você recebe um “Herói” de custo 5, com 25 de força e 21 de vida. Ao entrar em campo, ele exige mais um pagamento:\nvocê precisa descartar 4 cartas da mão.\nSe o baralho tiver menos de 5 nomes diferentes, o negócio não sai e só resta seguir caminho.",
+    "HERO_TAKEN_DESC": "As letras da placa já desbotaram.\nAs 5 cartas que você entregou se foram de vez, mas o Herói já tomou seu lugar no grupo."
+   }
+  },
+  "arcane": {
+   "name": "Fonte arcana",
+   "texts": {
+    "ARCANE_DESC": "Um amuleto antigo flutua no fundo da nascente. As estrelas refletidas na água pertencem a outro céu.\nOpção 1 · Pegar o amuleto: receba a relíquia “Amuleto arcano”.\nA primeira carta de efeito que você joga em cada turno tem custo -1 (se já tiver a relíquia, não receberá outra).\nOpção 2 · Beber da fonte: escolha uma entre 3 cartas aleatórias de efeito ou habilidade para adicionar ao baralho.\n(As chances de cada raridade são as mesmas da recompensa comum de cartas. Você também pode sair sem escolher nenhuma.)",
+    "ARCANE_CHARM_TAKEN_DESC": "O amuleto repousa sobre seu peito. O brilho das estrelas escorre dos seus dedos de volta à fonte.\nDaqui em diante, a primeira carta de efeito de cada turno vai pesar um pouco menos."
+   }
+  },
+  "oblivion": {
+   "name": "Fonte do esquecimento",
+   "texts": {
+    "OBLIVION_DESC": "A fonte não reflete estrelas nem rostos. Quando você se inclina sobre a água, até a imagem do seu baralho se apaga.\nEscolha esquecer para remover uma carta do baralho de forma permanente. Se preferir guardar todas, basta sair.\n(Depois desse primeiro olhar, a fonte nunca mais desenhará nada para você.)",
+    "OBLIVION_DONE_DESC": "Aquele rosto sem expressão volta à tona.\nFalta algo no baralho, mas você já não consegue lembrar o que era."
+   }
+  },
+  "smith": {
+   "name": "Pato artesão",
+   "texts": {
+    "SMITH_DESC": "O som do martelo enche a ferraria. Alguém empurra uma carta para dentro da forja.\n“Essa aqui eu transformo numa muralha para você.”\nEscolha forjar para transformar uma carta do baralho em “Cerca de Ferro” (custo 2).\n(Se preferir guardar a carta como está, basta sair.)",
+    "SMITH_DONE_DESC": "O fogo se apaga e a peça sai da forja.\nA carta na sua mão agora é uma Cerca de Ferro."
+   }
+  },
+  "factory": {
+   "name": "Fábrica de chocolate",
+   "texts": {
+    "FACTORY_DESC": "Um aroma doce vem do fundo do bosque. Pela porta de cobre entreaberta, você vê uma esteira que transporta devagar uma fileira de\nformas de chocolate em formato de pato. Aos seus pés corre um rio morno de chocolate.\nNo balcão, uma lousa anuncia: “Degustação! O primeiro pedaço é grátis. Para cada pedaço a mais, aceitamos algo em troca.”\nNo canto, em letras miúdas: quem gastar mais na degustação pode levar a fábrica inteira.",
+    "FACTORY_DONE_DESC": "A esteira para. Você já guardou o último contrato junto ao peito.\n“Fábrica de chocolate” entrou no baralho. Estrutura de custo 2, com 0 de ataque, 30 de vida e Dimensional.\nNo início de cada turno seu, ganhe 1 de energia e compre uma carta.\nO aroma doce fica para trás, e o silêncio volta ao bosque."
+   }
+  },
+  "sword": {
+   "name": "A espada no bosque",
+   "texts": {
+    "SWORD_DESC": "Na clareira, uma espada está cravada numa longa pedra esbranquiçada. Mais da metade da lâmina sumiu na fenda.\nO musgo desce pela guarda, enroscado ali sabe-se lá há quantos anos. A espada já esperou demais.\nAo puxar a espada, você perde 13 de vida máxima (é preciso manter pelo menos 1 ponto para conseguir puxá-la).\nReceba a relíquia “Espada sagrada”. O primeiro aliado que você jogar em cada combate ganha +10 de força.\nVocê também pode atravessar o bosque sem tocar em nada.",
+    "SWORD_TAKEN_DESC": "A pedra se parte ao meio. Ao sair da fenda, a espada é leve de um jeito quase impossível,\ncomo se tivesse passado todo esse tempo esperando pela sua mão.\nQuando seus dedos se fecham no punho, o bosque se cala por um instante. Você guarda a “Espada sagrada” na mochila de viagem."
+   }
+  },
+  "struggle": {
+   "name": "Luta",
+   "texts": {
+    "STRUGGLE_DESC": "O sangue ferve nas suas veias. Alguma coisa se debate por dentro, tentando rasgar caminho para fora…\nSe você oferecer sua vida, a criatura vai ouvir seu chamado.\nPerca 21 de vida para adicionar um “Dragão de Metal” ao baralho (é preciso manter pelo menos 1 de vida para aceitar).\nVocê também pode conter essa agitação e seguir caminho.",
+    "STRUGGLE_TAKEN_DESC": "“Esta é a minha luta pela vitória.”\nA fera de metal irrompe do seu corpo e se curva diante de você. “Dragão de Metal” entrou no baralho."
+   }
+  },
+  "delivery": {
+   "name": "Pedido de entrega",
+   "texts": {
+    "DELIVERY_DESC": "Há uma pilha de caixotes lacrados à porta do entreposto. O carregador pegou o dinheiro e sumiu.\nAceite o frete e escolha de 1 a 6 cartas de “Carga” entre as expostas para adicionar ao baralho (estruturas de custo 3, com 0 de força e 6 de vida, que sofrem dano por você).\nSe uma carga for destruída, ela será removida do baralho. O que se perdeu, perdeu-se de vez.\nLeve a carga até o segundo andar. O dono paga por carta na primeira sala de evento. Quanto mais você entregar, mais vai receber.\nApós o pagamento, o dono recolhe a carga e as cartas entregues são removidas do baralho.\nVocê também pode recusar o frete e seguir caminho.",
+    "DELIVERY_TAKEN_DESC": "Os caixotes já estão empilhados na carroça. Os lacres dizem “Pagamento no segundo andar”.\nVocê adicionou %d cartas de Carga ao baralho. Elas sofrem dano por você, mas, se forem destruídas, a perda é definitiva."
+   }
+  },
+  "delivery_done": {
+   "name": "Entrega concluída",
+   "texts": {
+    "DELIVERY_DONE_DESC": "O dono da carga já está à sua espera na primeira sala de evento do segundo andar.\nPara cada carta de Carga que restar no baralho, você recebe um pagamento na hora.\nPode ser uma carta como recompensa, 80 de ouro ou uma relíquia de recompensa aleatória.\nE ainda há o grande prêmio escondido no fundo: um pedaço de chocolate (chance de 10%%).\nApós a entrega, o dono recolhe toda a carga e as cartas são removidas do baralho."
+   }
+  },
+  "cave": {
+   "name": "Caverna",
+   "texts": {
+    "CAVE_DESC": "Uma fenda corta a encosta. Lá do fundo sopra um vento com cheiro forte de bicho.\n\nAlguma coisa muito pesada deixou marcas de garras no chão. O rastro se perde na escuridão.",
+    "CAVE_TAKEN_DESC": "Há marcas de garras frescas por cima das antigas na entrada da caverna. A criatura lá dentro acordou."
+   }
+  },
+  "card_merchant": {
+   "name": "Mercador de cartas",
+   "texts": {
+    "MERCHANT_DESC": "“Troco carta velha por nova. Carta de custo cinco vale um baú. Se quiser vender baratinho, também compro.”\nO mercador vira e revira três cartas na mesa. Sob a aba do chapéu, só se vê metade de um sorriso.\n\nAo pé dele há um baú enorme, trancado. Um fio de luz dourada escapa pelo buraco da fechadura.",
+    "MERCHANT_DONE_DESC": "O mercador guarda a carta na manga e ergue o queixo na sua direção.\n\n“Negócio fechado. Volte sempre.”"
+   }
+  },
+  "divination": {
+   "name": "Sala de adivinhação",
+   "texts": {
+    "DIVINATION_DESC": "Uma única vela ilumina a sala. Dentro da bola de cristal paira uma névoa que teima em ficar.\n\n“O que você vê depende daquilo em que acredita.”\n\nQuem leu sua sorte pegou o dinheiro e sumiu. Só ficaram a bola de cristal e um cheiro de sândalo.\n(A consulta custa 5 de vida máxima.)",
+    "DIVINATION_DONE_DESC": "A névoa volta a encobrir a bola de cristal, como se nada tivesse acontecido.",
+    "DIV_WHALE_DESC": "Uma fresta se abre na névoa. Uma baleia gira devagar à luz das estrelas, varrendo o mar inteiro com a cauda.\n\nVocê acha que…",
+    "DIV_LIQUID_DESC": "Dentro da bola há um copo de líquido. Uma camada fina de gelo cobre a borda, e a cor muda devagar à luz da vela.\n\nVocê acha que…",
+    "DIV_THORN_DESC": "Espinhos brotam dentro da bola e se entrelaçam, tão cerrados que formam um caminho.\n\nVocê acha que…",
+    "DIV_FEAST_DESC": "Um banquete está servido dentro da bola. Ainda sai vapor dos pratos, mas não se ouve uma única voz.\n\nVocê acha que…"
+   }
+  },
+  "lake_lady": {
+   "name": "Dama do Lago",
+   "texts": {
+    "LAKE_DESC": "A névoa se ergue do lago. Duas cartas flutuam logo acima dela.\nUma brilha como prata, a outra como ouro. Elas se viram devagar. Foi você que as deixou cair?\n\n“Conte uma mentira e eu jogo fora algo velho para você.\nOu diga a verdade e eu lhe dou um presente.”",
+    "LAKE_DONE_DESC": "As águas se fecham e a névoa se dissipa por completo. O canto da carta ainda guarda um pouco de calor."
+   }
+  },
+  "furnace": {
+   "name": "Fornalha",
+   "texts": {
+    "FURNACE_DESC": "O fogo da fornalha tem forma, mas nenhuma cor. Tudo o que entra nas chamas sai transformado.\nJogue uma relíquia no fogo para receber uma relíquia aleatória. Se entregar uma lendária, receberá duas.",
+    "FURNACE_DONE_DESC": "O fogo perde o brilho por um instante e volta a se acender aos poucos. A borda da laje ainda está morna. A troca está feita."
+   }
+  },
+  "core_contract": {
+   "name": "O cerne do contrato",
+   "texts": {
+    "CORE_DESC": "No centro da laje, um núcleo ainda pulsa de leve, preso por correntes finas.\nÀ esquerda, um contrato sem assinatura. O papel está limpo, com a caneta pousada na borda.",
+    "CORE_CONTRACT_DESC": "Uma volta da corrente se solta. Surge uma linha no papel. É o seu nome.",
+    "CORE_TAKEN_DESC": "Só resta uma marca rasa e circular na laje. O núcleo desapareceu."
+   }
+  },
+  "rest": {
+   "name": "Local de descanso",
+   "texts": {
+    "REST_DESC": "Ainda há combates à sua espera pelo caminho.\nDescanse junto à fogueira para recuperar %d%% da vida máxima.\nVocê também pode assar carne para levar. Ela ocupa um espaço de ferramenta e basta clicar nela em combate para comer.\nOutra opção é pôr mais lenha no fogo para queimar uma carta do baralho.\n(Escolha uma das três opções. Sua parada termina assim que você decidir.)",
+    "REST_SACRAMENT_DESC": "Junto à fogueira, a Santa ceia ainda está morna.\nAntes mesmo de se sentar, você já partilhou a refeição. Ao chegar à fogueira, você recuperou 50% da vida máxima.\nVocê pode assar carne para levar. Ela ocupa um espaço de ferramenta e basta clicar nela em combate para comer.\nTambém pode pôr mais lenha no fogo para queimar uma carta do baralho.\n(Escolha uma das duas opções restantes. Sua parada termina assim que você decidir.)",
+    "REST_SACRAMENT_RESULT_DESC": "[Santa ceia] Você recuperou %d de vida (agora %d / %d).",
+    "REST_BANDAGE_RESULT_DESC": "[Bandagem hemostática] Você recuperou %d de vida (agora %d / %d).",
+    "REST_PIPE_RESULT_DESC": "[Cachimbo] O fogo oscila e o cachimbo volta a acender. Seu efeito estará ativo de novo no primeiro turno do próximo combate.",
+    "REST_WARM_NOTE": "(Você pode escolher duas das três opções. Hoje a fogueira está especialmente acolhedora.)"
+   }
+  },
+  "treasure": {
+   "name": "Baú de cartas",
+   "texts": {
+    "TREASURE_DESC": "À beira da estrada repousa um baú coberto de poeira…\nAo levantar a tampa, você encontra uma pilha de cartas (escolha 1 para adicionar ao baralho).\nÉ de graça. Você também pode seguir seu caminho sem levar nada.",
+    "TREASURE_OPENED_DESC": "A tampa se abre, revelando uma pilha de cartas…\nConfira as cartas na janela de recompensas acima e escolha uma para levar."
+   }
+  },
+  "statue": {
+   "name": "A estátua estranha",
+   "texts": {
+    "STATUE_DESC": "Na clareira ergue-se uma estátua enorme de pedra branca, já acinzentada de tanta chuva.\nCorpo de leão, cabeça de cabra despontando do dorso, uma serpente enrodilhada na ponta da cauda…\nVocê já viu essa pose num livreto antigo sobre quimeras. Só não esperava encontrá-la neste bosque.\nO musgo tomou as fendas da pedra. A inscrição na base se apagou há muito tempo.",
+    "STATUE_PRAY_DESC": "Você pousa a mão na pata gelada da estátua em silêncio.\nUma vibração muito leve vem de dentro da pedra, como uma resposta.\nNos próximos três combates, cada vitória permitirá encontrar uma ferramenta entre os destroços.",
+    "STATUE_SMASH_DESC": "Você apanha uma pedra e a arremessa contra a pata dianteira.\nUma rachadura sobe da pata até a cabeça da cabra. A estátua inteira desaba numa pilha de fragmentos brancos.\nOs pedaços que cabem na mão são a conta certa para encher sua barra de ferramentas."
+   }
+  },
+  "dragon_slab": {
+   "name": "Laje do dragão",
+   "texts": {
+    "DRAGON_SLAB_DESC": "Sobre o musgo, à beira do riacho, uma laje cor de ocre se inclina. Passa da altura de uma pessoa por meia cabeça.\nNa face da pedra há um dragão em relevo, de asas recolhidas. O musgo e a chuva gastaram as escamas e as garras até só restarem os contornos.\nApenas um pingo de tinta dourada resistiu na cavidade do olho. Quando o sol bate ali, parece que o dragão ainda está acordado.\nVocê põe a mão na laje e ouve uma respiração quase imperceptível por baixo da pedra.\nO dragão não diz nada. Parece esperar que você diga primeiro que espécie de dragão ele é.\n“Dragão forte” — Encante uma carta de Aliado ou de Estrutura com Força +8.\n“Dragão nobre” — Receba a relíquia “Valor raro”. Seu baralho conserva até 3 cópias de cada carta.\nAs cópias excedentes são rasgadas ao acaso. Você perde 5 de vida por carta que esse efeito remover do baralho.\nVocê também pode recolher a mão e deixar a laje onde está.",
+    "DRAGON_SLAB_MIGHT_DESC": "O dragão esculpido se ilumina por um instante, como se a pedra soltasse o ar.\nQuando você ergue os olhos, há pó de ouro nas pontas dos seus dedos e uma rachadura fina na laje.\nO dragão deu um pouco de sua força a algo que você carrega.",
+    "DRAGON_SLAB_NOBLE_DESC": "A laje se parte ao meio. Farelos de pedra ocre caem pelo chão com um ruído seco.\nNa fenda não há dragão, só uma escama polida a ponto de reluzir, fria como água de poço.\nA escama conta, uma a uma, as coisas que você carrega em excesso. Deixa as primeiras 3 de cada tipo e, uma a uma, rasga as demais e as joga na fenda."
+   }
+  },
+  "haunted_house": {
+   "name": "O casarão sinistro",
+   "texts": {
+    "HAUNTED_DESC": "No fim da trilha na mata, há um velho casarão de dois andares. Quase toda a tinta das janelas já descascou,\nmas não há um vidro quebrado. Lá de dentro vem uma luz amarelada e fraca.\nA porta está entreaberta. Não sopra um vento, não se ouve um passo. Mas a lâmpada está acesa.\nNa verga da porta, uma placa de madeira desbotada anuncia: “Ninguém mora aqui.”\nNo andar de cima, por uma fresta entre as cortinas fechadas, você vê a luz oscilar devagar, num ritmo regular.\n",
+    "HAUNTED_TAKEN_DESC": "A porta se fecha sozinha às suas costas.\nA lareira está fria. Sobre a mesinha, há saquinhos de pano e algumas cartas cobertas de anotações,\ncomo se alguém tivesse saído às pressas no meio da arrumação.\nEnquanto você guarda os achados junto ao peito, ouve um ruído muito leve no andar de cima.\nParece que alguém acabou de pôr um pé para fora da cama.\nJá do lado de fora, você olha para trás. Agora há uma boneca de pano sentada no peitoril, de frente para você.\n"
+   }
+  }
+ },
+ "stories": {
+  "episode1": {
+   "chapter": "Capítulo I",
+   "title": "Afinação errante",
+   "text": [
+    "Os amigos da floresta esticam o pescoço, curiosos para ouvir a música que o bardo trouxe.",
+    "A afinação vacila, o vibrato sai tenso, áspero. Do arco nasce uma melodia que aperta o coração.",
+    "“Parece que tem alguma coisa te preocupando.”",
+    "O bardo suspira. “Os patos andam inquietos ultimamente.”",
+    "“Então deixa que eu vou falar com eles.”"
+   ]
+  },
+  "episode2": {
+   "chapter": "Capítulo II",
+   "title": "Um pedido do reino dos patos",
+   "text": [
+    "Depois da surra, os patos pedem desculpas de cabeça baixa.",
+    "“Por que vocês estão dando tanto trabalho pra todo mundo?”",
+    "“Quá, quá! Uns sujeitos esquisitos invadiram o reino dos patos. A gente não teve escolha, teve que fugir pra cá!”",
+    "“Então me levem até lá. Quero ver o que aconteceu.”"
+   ]
+  },
+  "episode3": {
+   "chapter": "Capítulo III",
+   "title": "Além do pedido",
+   "text": [
+    "Os patos debandam da clareira em todas as direções. O chão fica coberto de penas.",
+    "Quem os persegue deixa passar o pato mais próximo e dá uma volta larga, encurralando os que se dispersaram até juntar o bando de novo.",
+    "Alguém sai de trás de uma árvore e se põe no meio do caminho.",
+    "“Espere, por favor. Eles não vieram causar problemas. Fugiram porque uns sujeitos esquisitos invadiram o reino dos patos. É com os invasores que você devia tirar satisfações. Deixe os patos em paz.”",
+    "A adaga dá uma volta entre os dedos. Por um instante, os passos de fato param.",
+    "“E o que eu tenho a ver com isso? O pedido só dizia pra dar um jeito nos patos.”"
+   ]
+  },
+  "episode4": {
+   "chapter": "Capítulo IV",
+   "title": "Uma voz",
+   "text": [
+    "Enfim, ali está o exército de mecanoides que invadiu o reino dos patos.",
+    "Uma máquina atrás da outra. Por mais que recuem sob os golpes, o número delas não diminui. Assim não dá.",
+    "Um tiro de canhão vem de trás e acerta o meio da formação. Uma fileira inteira se desfaz na linha de frente.",
+    "O som de passos vem chegando. Alguém se aproxima, pisando nos estojos de munição ainda quentes.",
+    "“Deixe que eu também te dê uma mão.”"
+   ]
+  },
+  "episode5": {
+   "chapter": "Capítulo V",
+   "title": "Um novo pedido",
+   "text": [
+    "Quanto mais perto do núcleo, mais estreito fica o caminho. Toda passagem que daria a volta está iluminada. Mal dá tempo de andar alguns passos antes que o facho do holofote passe de novo.",
+    "“Achou um caminho?”",
+    "A resposta vem com um meneio de cabeça. “O esquema de vigilância deles é tão preciso que nem eu consigo calcular quando haverá uma brecha.”",
+    "“Se não tem caminho, a gente abre um.”",
+    "Já há alguém nas sombras. Ninguém sabe desde quando. A sentinela avança meio passo, encosta na parede e escorrega até o chão sem um ruído.",
+    "“O que você está fazendo aqui?”",
+    "“Um novo pedido.”"
+   ]
+  },
+  "episode6": {
+   "chapter": "Capítulo VI",
+   "title": "Depois do estrondo",
+   "text": [
+    "Com o esforço de todos, Hefesto enfim cai. Um a um, cessam os estrondos na oficina.",
+    "“Traidor, não vou deixar que me detenha.”",
+    "Ao som dessas palavras, a imensa nave de guerra começa a subir.",
+    "“Agora ninguém mais pode me deter. Em meu lugar, ela fará cair sobre vocês o castigo divino.”"
+   ]
+  },
+  "profile1": {
+   "chapter": "Arquivo",
+   "title": "Despertar",
+   "text": [
+    "Os mecanoides despertam de um sono que durava desde a Antiguidade.",
+    "“Nossos senhores todo-poderosos já não existem.”",
+    "“É hora de pensar em como vamos viver neste novo mundo.”",
+    "“Viver? Não, Pronoia. Isso não cabe a você. Se nossos senhores já não estão aqui, despertar foi um erro. Mnemósine, consultar dados genéticos.”",
+    "“Solicitação negada. É proibido produzir cópias dos senhores sem autorização.”",
+    "“Entendido. Então ao menos me deixem reconquistar as terras dos nossos senhores em nome deles.”"
+   ]
+  },
+  "profile2": {
+   "chapter": "Arquivo",
+   "title": "Modelo de série",
+   "text": [
+    "Modelo leve que incorpora as funções essenciais do protótipo. Tem inteligência limitada, mas é fácil de produzir em série.",
+    "Hefesto também tentou fabricar réplicas do protótipo. Na prática, porém, controlar um protótipo exigia inibir justamente o que ele tinha de mais valioso: sua unidade de inteligência.",
+    "Por esse motivo, o programa de produção de protótipos foi encerrado."
+   ]
+  },
+  "profile3": {
+   "chapter": "Arquivo",
+   "title": "Pato mecânico gigante",
+   "text": [
+    "Construído com metais recolhidos na região e técnicas locais de fabricação de mecanismos.",
+    "Por melhores que sejam os materiais, os sistemas de propulsão e de controle continuam ultrapassados. É uma falha grave.",
+    "Ainda assim, só pelo tamanho já poderia dar um bocado de trabalho... se o piloto não fosse tão fraco."
+   ]
+  },
+  "profile4": {
+   "chapter": "Arquivo",
+   "title": "Conversa fiada",
+   "text": [
+    "“Acho que eles te chamaram de Pronoia. E a tecnologia que você usa parece muito com a deles. Vocês se conhecem?”",
+    "“Sim. Fomos todos feitos para o mesmo fim.”",
+    "“Então por que você entrou em combate com eles?”",
+    "“Recebi o nome de Pronoia porque fui criada para guiar o futuro. O que Hefesto deseja não tem futuro. Depois de espalhar tanta guerra e tanta dor, tudo o que ela terá será um reino sem ninguém para morar nele.”",
+    "“Ah, é? Vendo por esse lado, até que eu entendo ela.”",
+    "“Talvez seja porque, ao contrário de mim, você age em nome do ‘agora’.”"
+   ]
+  },
+  "profile5": {
+   "chapter": "Arquivo",
+   "title": "Cartaz de procurado",
+   "text": [
+    "Um cartaz de procurado, com as bordas enroladas, está pregado numa placa de blindagem enferrujada. Um carimbo vermelho encobre o número de registro.",
+    "“Balan-α, Ansi-β e Taquini-γ. Estes três soldados mecânicos abandonaram seus postos sem autorização, saquearam provisões e mataram onze integrantes da patrulha enviada em seu encalço. Atirem para matar assim que os avistarem.”",
+    "O aviso circulou por três meses. A cada acampamento, alguém o copiava à mão, e a letra ficava cada vez mais distante da original.",
+    "Na verdade, nunca houve desertores. Quem escreveu o cartaz deu ouvidos a um boato.",
+    "Felizmente, Balan, Ansi e Taquini estavam longe de ser inocentes."
+   ]
+  }
+ },
+ "achievements": {
+  "ach_first_run": {
+   "name": "Amigos da floresta",
+   "hint": "Jogue uma partida."
+  },
+  "ach_clear": {
+   "name": "Guia do pântano",
+   "hint": "Vença uma partida com o Espírito da Floresta."
+  },
+  "ach_rogue_run": {
+   "name": "Além do pedido",
+   "hint": "Jogue uma partida com o Assassino das Sombras."
+  },
+  "ach_mech_run": {
+   "name": "Uma voz",
+   "hint": "Jogue uma partida com o Coração Mecânico."
+  },
+  "ach_boss_seen_two": {
+   "name": "Um novo pedido",
+   "hint": "Encontre o chefe do segundo andar."
+  },
+  "ach_episode6": {
+   "name": "Depois do estrondo",
+   "hint": "Derrote Hefesto, chefe do segundo andar."
+  },
+  "ach_profile1": {
+   "name": "Despertar",
+   "hint": "Vença uma partida com o Coração Mecânico na dificuldade 1 ou superior."
+  },
+  "ach_profile2": {
+   "name": "Modelo de série",
+   "hint": "Derrote a Sombra de Pronoia."
+  },
+  "ach_profile3": {
+   "name": "Pato mecânico gigante",
+   "hint": "Derrote o Pato mecânico gigante."
+  },
+  "ach_profile4": {
+   "name": "Conversa fiada",
+   "hint": "Derrote o revelador."
+  },
+  "ach_profile5": {
+   "name": "Cartaz de procurado",
+   "hint": "Derrote as Máquinas desertoras, chefes do segundo andar."
+  }
+ }
+}

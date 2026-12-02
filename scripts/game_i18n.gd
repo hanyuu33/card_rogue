@@ -3,10 +3,10 @@ extends RefCounted
 ## 运行时 JSON 翻译桥（R668）。
 ##
 ## 权威中文与战斗逻辑保持原样；本模块只在显示层按稳定 ID / scope.key 取译文。
-## 支持 zh / en / ja / es，目标语言缺条目时回退 en，再回退调用方给的中文。
+## 支持 zh / en / ja / es / ru / pt（以 `LANGS` 为准），缺条目时回退 en，再回退调用方给的中文。
 ## `source()` 另供旧场景做原文查找与已格式化模板匹配，不把 %d 已代入的提示漏回中文。
 
-const LANGS := ["zh", "en", "ja", "es"]
+const LANGS := ["zh", "en", "ja", "es", "ru", "pt"]
 static var _domains := {}
 static var _source_maps := {}
 static var _source_templates := {}
@@ -294,13 +294,14 @@ static func _collect_glossary(lang: String, out: Dictionary) -> void:
 	## 已按稳定 ID / scope.key 翻译的条目优先，不被这里的通用词覆盖。
 	var glossary: Variant = _json("res://i18n/glossary.json")
 	for code in _lang_chain(lang):
-		if code == "es":
-			var spanish: Variant = _json("res://i18n/glossary_es.json")
-			if spanish is Dictionary:
-				for source_text in (spanish as Dictionary).get("terms", {}):
-					var target := str((spanish as Dictionary)["terms"][source_text])
-					if target != "" and not out.has(source_text):
-						out[str(source_text)] = target
+		# R956：逐语术语表 `glossary_<code>.json` 优先。原先是 `es` 硬编码特例，
+		# 新加语言必须同时改这里，否则术语短词整段回退中文（卡名/特性读的是同一张 source_map）。
+		var per_lang: Variant = _json("res://i18n/glossary_%s.json" % code)
+		if per_lang is Dictionary and (per_lang as Dictionary).has("terms"):
+			for source_text in (per_lang as Dictionary).get("terms", {}):
+				var target := str((per_lang as Dictionary)["terms"][source_text])
+				if target != "" and not out.has(source_text):
+					out[str(source_text)] = target
 		elif glossary is Dictionary:
 			for section in (glossary as Dictionary).values():
 				if not (section is Dictionary):

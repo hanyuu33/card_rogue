@@ -1,0 +1,330 @@
+{
+ "version": 1,
+ "updated": "2026-12-02",
+ "source": "i18n/event_ui_zh_canonical.json",
+ "options": {
+  "common": {
+   "LEAVE": "Уйти"
+  },
+  "rest": {
+   "REST_HEAL": "Отдохнуть +%d",
+   "ADD_FIREWOOD": "Добавить дров",
+   "BBQ_AVAILABLE": "Пожарить мясо",
+   "BBQ_OWNED_DISABLED": "Мясо уже есть",
+   "BBQ_NO_SLOT_DISABLED": "Нет места",
+   "LEAVE_WITHOUT_BBQ": "Уйти"
+  },
+  "whisper": {
+   "TAKE_WHISPER": "Утиный шёпот",
+   "DECLINE_WHISPER": "Отказаться"
+  },
+  "gaze": {
+   "TAKE_RICE": "Взять рис",
+   "LOOK_AWAY": "Отвернуться"
+  },
+  "pear": {
+   "TAKE_PEAR": "Взять грушу",
+   "PUSH_PEAR_AWAY": "Отодвинуть"
+  },
+  "apple_doctor": {
+   "TAKE_APPLE": "Взять яблоко",
+   "LEAVE_WITHOUT_APPLE": "Уйти"
+  },
+  "moon": {
+   "TAKE_MOON_FOR_GOLD": "Луна: −%d зол.",
+   "TAKE_MOON_NO_GOLD_DISABLED": "Нет золота",
+   "TAKE_COIN": "Взять монету"
+  },
+  "furnace": {
+   "INVEST_RELIC": "В печь: %s",
+   "INVEST_LEGENDARY_RELIC": "%s в печь → 2",
+   "LEAVE_NO_RELICS": "Уйти",
+   "LEAVE_WITHOUT_INVESTING": "Уйти"
+  },
+  "core_contract": {
+   "SIGN_CONTRACT": "Дать согласие",
+   "CONTRACT_SIGNED_DISABLED": "Уже подписан",
+   "TAKE_CORE": "Взять ядро",
+   "CORE_FORMED_DISABLED": "Ядро готово",
+   "CORE_CHARGING_DISABLED": "Заряд: %d/%d",
+   "CORE_NO_PAIR_DISABLED": "Нет пары карт",
+   "LEAVE_WITHOUT_TOUCHING": "Уйти"
+  },
+  "hero": {
+   "TRADE_FIVE_FOR_HERO": "5 карт → Герой",
+   "TRADE_INSUFFICIENT_DISABLED": "Нужно %d видов",
+   "LEAVE_WITHOUT_HERO_TRADE": "Отказаться",
+   "LEAVE_INSUFFICIENT": "Выйти"
+  },
+  "arcane": {
+   "TAKE_CHARM": "Тайный амулет",
+   "TAKE_CHARM_OWNED_DISABLED": "Амулет надет",
+   "DRINK_SPRING": "Выпить: 3 → 1",
+   "LEAVE_WITH_OWNED_CHARM": "Уйти",
+   "LEAVE_WITHOUT_ARCANE_REWARD": "Уйти"
+  },
+  "divination": {
+   "START_DIVINATION": "Гадать: −%d",
+   "LEAVE_WITHOUT_DIVINATION": "Уйти",
+   "LEAVE_WITHOUT_INTERPRETING": "Уйти",
+   "WHALE_FIGHT": "Защищу его",
+   "WHALE_COMMAND": "Повелю ему",
+   "LIQUID_NEED": "Пригодится",
+   "LIQUID_DANGER": "Это опасно",
+   "THORN_PATH": "Идти вперёд",
+   "THORN_EMBRACE": "Принять боль",
+   "FEAST_GENEROUS": "Щедрый дар",
+   "FEAST_MERCY": "Акт милосердия"
+  },
+  "card_merchant": {
+   "TRANSFORM_CARD": "Обменять карту",
+   "BARTER_FOR_BIG_CHEST": "5+ кроме X",
+   "BARTER_NO_ELIGIBLE_DISABLED": "Нет карт за 5+",
+   "SELL_RANDOM_CARD": "Продать за %d",
+   "SELL_NO_ELIGIBLE_DISABLED": "Лишь проклятия",
+   "LEAVE_WITHOUT_MERCHANT_TRADE": "Уйти"
+  },
+  "lake_lady": {
+   "LIE_LOSE_CARD": "Солгать: −%s",
+   "LIE_NO_ELIGIBLE_DISABLED": "Нечего терять",
+   "TRUTH_RANDOM_EPIC": "Сказать правду",
+   "LEAVE_WITHOUT_SPEAKING": "Уйти"
+  },
+  "oblivion": {
+   "FORGET_CARD": "Забыть карту",
+   "LEAVE_WITHOUT_DELETING": "Уйти"
+  },
+  "smith": {
+   "FORGE_CARD": "Ковка: 2 эн.",
+   "LEAVE_WITHOUT_FORGING": "Уйти"
+  },
+  "delivery": {
+   "ACCEPT_CARGO": "Взять 1–%d",
+   "DECLINE_CARGO": "Отказаться"
+  },
+  "delivery_done": {
+   "SETTLE_CARGO": "Сдать груз: %d",
+   "LEAVE_WITHOUT_DELIVERY_REWARD": "Уйти"
+  },
+  "relic_chest": {
+   "OPEN_RELIC_CHEST": "1 реликвия",
+   "LEAVE_EMPTY_HANDED": "Уйти"
+  },
+  "snow_leopard": {
+   "SILENCE_FOR_PIPE": "Тихо, барс!",
+   "FEED_CHEESE_FOR_CARD": "Дать сыру"
+  },
+  "adventurer": {
+   "READ_NOTE": "Читать заметки",
+   "TAKE_FLINT": "Взять кремень"
+  },
+  "martial": {
+   "LEARN_BRAWL": "Освоить азы",
+   "LEARN_KICK": "Пинок: 2 боя",
+   "LEARN_PUNCH": "Кулак: 2 элиты",
+   "LEAVE_WITHOUT_LEARNING": "Уйти"
+  },
+  "flyer": {
+   "USE_FLYER": "Взлететь",
+   "LEAVE_WITHOUT_MOVING": "Уйти"
+  },
+  "cave": {
+   "EXPLORE_CAVE": "Войти в пещеру"
+  },
+  "treasure": {
+   "OPEN_CARD_CHEST": "Открыть сундук",
+   "LEAVE_WITHOUT_OPENING": "Уйти"
+  },
+  "sword": {
+   "TAKE_SWORD": "Взять меч: −%d",
+   "MAX_HP_LOW_DISABLED": "Нужно %d макс.",
+   "ALREADY_OWNED_DISABLED": "Меч уже есть",
+   "LEAVE_THE_SWORD": "Уйти"
+  },
+  "dragon_slab": {
+   "MIGHT": "Сила +8",
+   "NOBLE": "Знатный дракон",
+   "NO_ALLY_DISABLED": "Некого усилить",
+   "LETHAL_DISABLED": "Это смертельно",
+   "LEAVE": "Уйти"
+  },
+  "factory": {
+   "FACTORY_STAGE_1": "Шоколад +1",
+   "FACTORY_STAGE_2": "−%d за 1",
+   "FACTORY_STAGE_3": "−%d за 1 ещё",
+   "FACTORY_STAGE_4": "Фабрика за %d",
+   "FACTORY_DISABLED": "Нужно %d макс.",
+   "FACTORY_LEAVE": "Уйти"
+  },
+  "struggle": {
+   "ACCEPT_STRUGGLE": "Борьба: −%d",
+   "LEAVE_UNCHANGED": "Уйти"
+  },
+  "statue": {
+   "PRAY": "Помолиться",
+   "SMASH": "Разбить",
+   "LEAVE": "Обойти"
+  },
+  "haunted_house": {
+   "EXPLORE": "Войти в дом",
+   "LEAVE": "Уйти"
+  }
+ },
+ "results": {
+  "whisper": {
+   "WHISPER_ALREADY_HEARD": "Этот шёпот вам уже знаком. Куда приведёт дорога, по-прежнему решает судьба.",
+   "WHISPER_RELIC_GAINED": "Теперь среди ваших реликвий есть «Утиный шёпот»: %s"
+  },
+  "gaze": {
+   "GAZE_ALREADY_HAVE_RICE": "Мешок риса уже у вас на плече. Утиный глаз всё ещё следит за вами, но больше ничего не даст.",
+   "GAZE_RELIC_GAINED": "Теперь среди ваших реликвий есть «Познай боль мешка риса»: %s"
+  },
+  "pear": {
+   "PEAR_ALREADY_HAVE": "«Груша под прессом» уже у вас на плече. Отныне каждая рана сделает вас чуточку «сильнее».",
+   "PEAR_RELIC_GAINED": "Теперь среди ваших реликвий есть «Груша под прессом»: %s"
+  },
+  "apple_doctor": {
+   "APPLE_DOCTOR_ALREADY_HAVE": "Вы уже взяли яблоко. Доктор больше не обращает на вас внимания.",
+   "APPLE_DOCTOR_RELIC_GAINED": "Теперь среди ваших реликвий есть «Яблоко»: %s"
+  },
+  "moon": {
+   "MOON_ALREADY_TAKEN": "Каменный постамент опустел. Из двух вещей осталась одна, а взять вы могли лишь что-то одно.",
+   "MOON_CARD_GAINED": "«%s» теперь в колоде. На каменном постаменте осталось %d золота.",
+   "MOON_COIN_GAINED": "«%s» теперь в колоде."
+  },
+  "hero": {
+   "HERO_TRADE_RESTORE": "Сделка состоялась. «Герой» теперь в колоде. Карт отдано: %d.",
+   "HERO_TRADE_AVAILABLE": "Разных карт в колоде: %d. Для обмена хватает.",
+   "HERO_TRADE_UNAVAILABLE": "Разных карт в колоде всего %d. Для обмена мало. Остаётся только уйти.",
+   "HERO_TRADE_COMPLETED": "Карт отдано: %d (%s). Ваша новая карта — «%s»."
+  },
+  "card_merchant": {
+   "CARD_MERCHANT_ALREADY_TRADED": "Здесь вы уже заключили одну сделку.",
+   "CARD_MERCHANT_NO_SELLABLE_CARD": "В колоде нет карт на продажу. Проклятия торговец не берёт.",
+   "CARD_MERCHANT_CARD_SOLD": "За карту «%s» торговец дал вам %d золота."
+  },
+  "lake_lady": {
+   "LAKE_LADY_ALREADY_DONE": "Водная гладь уже успокоилась.",
+   "LAKE_LADY_LIE_RESULT": "Ложь сбылась. В колоде больше нет карты «%s».",
+   "LAKE_LADY_TRUTH_RESULT": "Подарок за правду — карта «%s». Теперь она в вашей колоде."
+  },
+  "oblivion": {
+   "OBLIVION_ALREADY_DONE": "У этого родника вы уже предали забвению одну карту."
+  },
+  "smith": {
+   "SMITH_ALREADY_DONE": "У этого кузнеца одна из ваших карт уже прошла ковку."
+  },
+  "delivery": {
+   "DELIVERY_ACCEPTED_RESTORE": "Принято карт груза: %d. Хозяин заплатит за каждую в первой комнате с событием на втором этаже.",
+   "DELIVERY_ACCEPTED": "Принято карт груза: %d (сооружения стоимостью 3, с характеристиками 0/6/0). Награду выдадут в первой комнате с событием на втором этаже."
+  },
+  "delivery_done": {
+   "DELIVERY_DONE_CARGO_SETTLED": "Оплачены все карты груза: %d",
+   "DELIVERY_DONE_CARD_REWARDS": "Карта в награду ×%d",
+   "DELIVERY_DONE_GOLD_REWARD": "%d золота",
+   "DELIVERY_DONE_RELIC_REWARDS": "Случайная реликвия ×%d",
+   "DELIVERY_DONE_CHOCOLATE_REWARD": "Тайный главный приз — шоколад ×%d!",
+   "DELIVERY_DONE_CARGO_REMOVED": "Удалено из колоды карт груза: %d",
+   "DELIVERY_DONE_RESULT_PREFIX": "Итог доставки:",
+   "DELIVERY_DONE_PENDING_SUFFIX": " (неполученные награды — в окне справа вверху)"
+  },
+  "snow_leopard": {
+   "SNOW_LEOPARD_PIPE_RESTORE": "Теперь среди ваших реликвий есть «Курительная трубка». Она подействует в первый ход следующего боя. Затем у каждого костра трубка будет загораться вновь.",
+   "SNOW_LEOPARD_CAT_RESTORE": "«Снежный барс» теперь в колоде. При атаке он на один ход снижает стоимость одной карты в руке.",
+   "SNOW_LEOPARD_PIPE_GAINED": "Теперь среди ваших реликвий есть «Курительная трубка»: %s",
+   "SNOW_LEOPARD_CAT_GAINED": "«%s» теперь в колоде: %s"
+  },
+  "adventurer": {
+   "ADVENTURER_NOTE_SUCCESS": "Теперь среди ваших реликвий есть «Заметки о приключениях». Одна из неисследованных комнат превратилась в большой сундук. Когда вернётесь на карту, вы увидите, как эта клетка сияет золотом.",
+   "ADVENTURER_NOTE_NO_UNEXPLORED_ROOM": "Теперь среди ваших реликвий есть «Заметки о приключениях». На карте уже не осталось неисследованных комнат, и лист оказался пуст.",
+   "ADVENTURER_FLINT_GAINED": "Теперь среди ваших реликвий есть «Кремень». Вернувшись на карту, выберите любую клетку, чтобы разжечь там огонь."
+  },
+  "martial": {
+   "MARTIAL_BRAWL_GAINED": "«Град ударов» теперь в колоде. Стоимость: 2. Наносит 2 случайным противникам по 10 урона.",
+   "MARTIAL_PUNCH_DELAYED": "«Прямой удар» уже в списке. Одержите ещё %d побед в боях с элитными противниками или боссами, и карта сама появится в колоде.",
+   "MARTIAL_KICK_DELAYED": "«Удар в прыжке» уже в списке. Одержите ещё %d побед в боях, и карта сама появится в колоде."
+  },
+  "flyer": {
+   "FLYER_READY": "Летательный аппарат готов. Когда вернётесь на карту, выберите неисследованную комнату, и он доставит вас туда."
+  },
+  "rest": {
+   "REST_BANDAGE_HEAL_RESULT": "Кровоостанавливающий бинт: +%d к здоровью",
+   "REST_HEAL_RESULT": "Тепло костра согревает душу… Вы восстановили %d здоровья (сейчас %d / %d)%s",
+   "REST_ENCHANT_MASTER_SUFFIX": ". Мастер зачарования зачаровал карту «%s», наделив её свойством «%s»",
+   "REST_BBQ_RESULT": "Жареное мясо теперь среди ваших инструментов. Нажмите на него в бою, чтобы съесть и восстановить 25% от максимума здоровья."
+  },
+  "arcane": {
+   "ARCANE_CHARM_GAINED": "Теперь среди ваших реликвий есть «Тайный амулет»: %s (родник дарует лишь одну награду за посещение).",
+   "ARCANE_CHARM_ALREADY_OWNED": "Вы уже носите тайный амулет, но можете выпить родниковой воды. Родник одарит вас лишь раз.",
+   "ARCANE_DRINK_REWARD_PENDING": "Вы выпили родниковой воды. В окне наград выберите одну из 3 карт эффектов или навыков. Родник дарует лишь одну награду за посещение."
+  },
+  "relic_chest": {
+   "RELIC_CHEST_EMPTY": "Сундук пуст. У вас уже есть все наградные реликвии.",
+   "RELIC_CHEST_REWARD_PENDING": "В сундуке — реликвия «%s». Заберите её в окне наград."
+  },
+  "treasure": {
+   "TREASURE_CARD_REWARD_PENDING": "В сундуке — карта в награду. Заберите её в окне наград."
+  },
+  "sword": {
+   "SWORD_GAINED": "Максимум здоровья снизился на %d (сейчас %d / %d). «Священный меч» теперь в вашем дорожном ранце."
+  },
+  "dragon_slab": {
+   "MIGHT_GAINED": "В выбранную карту огнём вписаны чары «Сила +8» (сила: %d → %d).",
+   "NOBLE_GAINED": "Теперь среди ваших реликвий есть «Редкая ценность». Разорвано повторяющихся карт: %d. Вы потеряли %d здоровья (сейчас %d / %d).",
+   "NOBLE_NONE": "Теперь среди ваших реликвий есть «Редкая ценность». Ни у одной карты нет больше 3 экземпляров. Все карты целы."
+  },
+  "factory": {
+   "FACTORY_FREE": "Сладко. Шоколад +1 (всего плиток: %d).",
+   "FACTORY_PAID": "За плитку шоколада вы отдали %d максимума здоровья (сейчас %d / %d, всего плиток: %d).",
+   "FACTORY_CARD": "Максимум здоровья снизился на %d (сейчас %d / %d). «Шоколадная фабрика» теперь в колоде."
+  },
+  "struggle": {
+   "STRUGGLE_CARD_GAINED": "Вы потеряли %d здоровья (сейчас %d/%d). «%s» теперь в колоде."
+  },
+  "furnace": {
+   "FURNACE_NO_OPTIONS": "Печь смотрит на ваши пустые руки и молчит.",
+   "FURNACE_RELIC_MISSING": "Среди ваших реликвий больше нет «%s».",
+   "FURNACE_NO_REWARD": "Вы бросаете «%s» в печь. В ответ — лишь горячий выдох. У печи больше нет для вас реликвий.",
+   "FURNACE_REWARDS_PENDING": "Вы бросаете «%s» в печь. Она выплёвывает реликвии (%d): %s. Заберите их в окне наград."
+  },
+  "core_contract": {
+   "CORE_CONTRACT_CURSE_GAINED": "Вы получили реликвию «Узы проклятия». Карта «%s» теперь в вашей колоде. Эффект уз проклятия: %s.",
+   "CORE_CONTRACT_CORE_GAINED": "Теперь среди ваших реликвий есть «Ядро». Оно обретёт форму, когда вы суммарно потеряете в боях %d здоровья. По окончании того боя на экране наград появится обмен. Пожертвуйте картой навыка, наносящего урон, чтобы перенести урон от её первого удара на другую такую карту без чар. После обмена ядро утратит силу."
+  },
+  "divination": {
+   "DIVINATION_COST_PAID": "(Цена гадания — снижение максимума здоровья на %d → %d / %d.)",
+   "DIVINATION_CARD_GAINED": "«%s» теперь в колоде.",
+   "DIVINATION_RELIC_GAINED": "Теперь среди ваших реликвий есть «%s»."
+  },
+  "statue": {
+   "STATUE_PRAY": "Молитва услышана. В следующих боях (%d) за каждую победу вы гарантированно получите инструмент.",
+   "STATUE_SMASH": "Статуя рухнула. Среди ваших инструментов появились камни (%d шт.). Перетащите камень на противника, чтобы нанести 15 урона.",
+   "STATUE_SMASH_FULL": "Статуя рухнула, но места для инструментов больше нет. Осколки так и останутся здесь."
+  },
+  "haunted_house": {
+   "EXPLORED": "«Проклятая кукла» теперь в вашей колоде. Она уже не уйдёт. Наверху вас ждут легендарная реликвия и набор эпических карт на выбор.",
+   "EXPLORED_NO_RELIC": "«Проклятая кукла» теперь в вашей колоде. Она уже не уйдёт. Все легендарные реликвии вы уже получили. Наверху остался лишь набор эпических карт."
+  }
+ },
+ "pickers": {
+  "delivery": {
+   "title": "Заказ на доставку · Выбор груза",
+   "note": "Выберите карты груза: от %d до %d. Если груз уничтожат, его карта будет удалена из колоды.",
+   "confirm_label": "Принять груз",
+   "cancel_label": "Отказаться",
+   "short": "Заказ на доставку"
+  },
+  "dragon_slab": {
+   "title": "Плита с изображением дракона · Выберите союзника или сооружение",
+   "note": "Можно выбрать только союзника или сооружение без чар. У каждой карты есть место лишь для одних чар.",
+   "confirm_label": "Наложить чары «Сила +8»",
+   "cancel_label": "Ещё подумать",
+   "short": "Плита с изображением дракона"
+  }
+ },
+ "rest_dynamic": {
+  "REST_DYNAMIC_SACRAMENT_HEAL": "\n\n«Причастие» восстанавливает %d здоровья (сейчас %d / %d).",
+  "REST_DYNAMIC_BANDAGE_HEAL": "\n\n«Кровоостанавливающий бинт» восстанавливает %d здоровья (сейчас %d / %d).",
+  "REST_DYNAMIC_PIPE_RELIGHT": "\n\n«Курительная трубка». Огонёк мигнул, и табак снова затлел. Трубка вновь подействует в первый ход следующего боя."
+ }
+}

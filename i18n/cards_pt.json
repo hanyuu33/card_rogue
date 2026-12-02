@@ -1,0 +1,1452 @@
+{
+ "version": 1,
+ "lang": "pt",
+ "source": "i18n/zh_canonical.json",
+ "count": 361,
+ "cards": {
+  "1011": {
+   "name": "Guarda da Muralha de Ferro",
+   "effect_text": ""
+  },
+  "1013": {
+   "name": "Dragão das Cinzas",
+   "effect_text": ""
+  },
+  "1014": {
+   "name": "Dragão Jovem",
+   "effect_text": "Morte: invoque uma Cria de Dragão."
+  },
+  "1031": {
+   "name": "Feiticeiro do Gelo",
+   "effect_text": ""
+  },
+  "1050": {
+   "name": "Carniçal Corrompido",
+   "effect_text": "Morte: cause 5 de dano à Vida inimiga."
+  },
+  "1051": {
+   "name": "Senhor dos Mortos-vivos",
+   "effect_text": "Morte: invoque dois Esqueletos."
+  },
+  "1053": {
+   "name": "Soldado Esqueleto",
+   "effect_text": ""
+  },
+  "1054": {
+   "name": "Soldado Esqueleto",
+   "effect_text": "Morte: invoque um Esqueleto."
+  },
+  "1055": {
+   "name": "Soldado Esqueleto",
+   "effect_text": ""
+  },
+  "1061": {
+   "name": "Mecha Explosivo",
+   "effect_text": "Morte: cause 8 de dano a todas as outras unidades em campo, aliadas e inimigas."
+  },
+  "1071": {
+   "name": "Gigante de Lava",
+   "effect_text": "Recebe no máximo 3 de dano por Habilidade."
+  },
+  "8001": {
+   "name": "Cerca de Madeira",
+   "effect_text": ""
+  },
+  "8002": {
+   "name": "Ataque",
+   "effect_text": "Cause 5 de dano a um alvo."
+  },
+  "8003": {
+   "name": "Ent",
+   "effect_text": ""
+  },
+  "8004": {
+   "name": "Urso",
+   "effect_text": "Ative uma vez enquanto estiver em campo: em vez de agir, esta carta recupera 6 de Vida e fica virada."
+  },
+  "8005": {
+   "name": "Sombra",
+   "effect_text": ""
+  },
+  "9001": {
+   "name": "Pato Cavaleiro",
+   "effect_text": "Ganhe +2 de Força por inimigo abatido."
+  },
+  "9002": {
+   "name": "Eco das Profundezas",
+   "effect_text": "Ao jogar, adicione um Eco das Profundezas à Pilha de compra. No início do turno, cause 8 de dano a um inimigo aleatório. Repita X vezes. X é o número de cópias desta carta na área de Efeito."
+  },
+  "9003": {
+   "name": "Flecha de Fogo",
+   "effect_text": "Cause 17 de dano a um alvo."
+  },
+  "9004": {
+   "name": "Repelir",
+   "effect_text": "Repila uma unidade inimiga 2 casas. Se um obstáculo impedir o recuo de 2 casas, cause 8 de dano a ela."
+  },
+  "9005": {
+   "name": "Sabedoria",
+   "effect_text": "Compre 2 cartas. Se houver pelo menos 2 cartas na sua área de Efeito, recupere 1 ponto de Custo."
+  },
+  "9006": {
+   "name": "Relâmpago em Cadeia",
+   "effect_text": "Cause 11 de dano ao alvo. O relâmpago se propaga entre unidades adjacentes e causa o mesmo dano a cada unidade atingida, aliada ou inimiga."
+  },
+  "9007": {
+   "name": "Bola de Fogo",
+   "effect_text": "Escolha uma casa. Cause 20 de dano a todas as unidades nessa casa e nas casas ao redor, aliadas e inimigas."
+  },
+  "9008": {
+   "name": "Pato Feiticeiro",
+   "effect_text": "No início do seu turno, se não houver um Pato Familiar em campo, invoque um e vire esta carta. Ela não poderá mais agir neste turno."
+  },
+  "9009": {
+   "name": "Pato Familiar",
+   "effect_text": ""
+  },
+  "9010": {
+   "name": "Enfraquecer",
+   "effect_text": "Uma unidade recebe -9 de Força no próximo turno."
+  },
+  "9011": {
+   "name": "Flecha de Gelo",
+   "effect_text": "Cause 3 de dano a uma unidade e aplique Congelado. Ela não poderá agir no próximo turno."
+  },
+  "9012": {
+   "name": "Pato Capitão",
+   "effect_text": ""
+  },
+  "9013": {
+   "name": "Força dos Patos",
+   "effect_text": "No início do combate, todas as unidades aliadas ganham +1 de Força. Depois, a cada 2 turnos, elas ganham +1 de Força no início do turno, até um total de +4 por unidade."
+  },
+  "9014": {
+   "name": "Dragão ancestral de ossos ocos",
+   "effect_text": "No início do turno, cause 5 de dano a uma unidade inimiga aleatória. Se não houver unidades inimigas em campo, cause o dano à Vida inimiga."
+  },
+  "9015": {
+   "name": "Trompa dos Patos",
+   "effect_text": "A cada 3 turnos, invoque um Pato Cavaleiro."
+  },
+  "9016": {
+   "name": "Rinoceronte",
+   "effect_text": "Reduza em 1 o dano recebido, até um mínimo de 1. No fim de cada turno, recupere 2 de Vida."
+  },
+  "9017": {
+   "name": "Pato Arqueiro",
+   "effect_text": ""
+  },
+  "9018": {
+   "name": "Dragão de Metal",
+   "effect_text": ""
+  },
+  "9019": {
+   "name": "Torre de Flechas",
+   "effect_text": ""
+  },
+  "9020": {
+   "name": "Pato Explosivo",
+   "effect_text": "Morte: cause 10 de dano a cada unidade nas casas ao redor, aliada ou inimiga."
+  },
+  "9021": {
+   "name": "Pato da Magia Branca",
+   "effect_text": "No início do seu turno, restaure 5 de Vida da unidade aliada mais ferida. No início de cada turno, ganhe +1 de Força."
+  },
+  "9022": {
+   "name": "Ovo de Pato",
+   "effect_text": "No início de cada turno aliado após entrar em campo, se ainda estiver vivo, transforma-se em um Pato de Estimação com 3 de Ataque e 15 de Vida. Ele recebe o dano destinado à sua Vida."
+  },
+  "9023": {
+   "name": "Herói",
+   "effect_text": "Para entrar em campo, exige o descarte adicional de 4 cartas da Mão."
+  },
+  "9024": {
+   "name": "Bufada",
+   "effect_text": "No início dos seus turnos 3, 5 e 7, conceda Ação dupla por 1 turno à unidade aliada com mais Vida atual entre as que ainda não podem agir duas vezes."
+  },
+  "9025": {
+   "name": "Forno dos patos",
+   "effect_text": "No início do seu turno, se houver menos de 3 Patos de Cerâmica em campo, invoque um em cada casa adjacente vazia. Com 3 ou mais, escolha 1 casa adjacente vazia aleatória, invoque apenas 1 Pato de Cerâmica nela e conceda +1 de Vida a todos os Patos de Cerâmica. Os recém-criados ganham +1 de Vida a cada 2 turnos."
+  },
+  "9026": {
+   "name": "Pato de Cerâmica",
+   "effect_text": "Ganha +1 de Vida a cada 2 turnos."
+  },
+  "9027": {
+   "name": "Pato Noturno",
+   "effect_text": "No início de cada turno, ganhe +1 de Força. Nos **turnos ímpares**, receba -1 de Velocidade de movimento e -1 de Alcance de ataque."
+  },
+  "9028": {
+   "name": "Cria de Dragão",
+   "effect_text": ""
+  },
+  "9029": {
+   "name": "Esqueleto",
+   "effect_text": "Invocado pela Morte de um Senhor dos Mortos-vivos ou de um Soldado Esqueleto."
+  },
+  "9031": {
+   "name": "Lobo Branco",
+   "effect_text": ""
+  },
+  "9032": {
+   "name": "Lebre",
+   "effect_text": "Após jogar, adicione uma cópia temporária desta carta à Mão."
+  },
+  "9033": {
+   "name": "Lince",
+   "effect_text": "Ao ser destruído, volta para a Mão com Custo 1."
+  },
+  "9034": {
+   "name": "Raposa Vermelha",
+   "effect_text": "Após jogar, compre uma carta de Habilidade aleatória da Pilha de compra. Ela tem -1 de Custo neste turno."
+  },
+  "9035": {
+   "name": "Ataque Coordenado",
+   "effect_text": "Cause 14 de dano a um alvo. Esta carta tem -1 de Custo por Aliado no seu campo."
+  },
+  "9036": {
+   "name": "Coração da Fera",
+   "effect_text": "Seus Aliados causam +X de dano. Ao jogar um Aliado da Mão, ele ganha +2X de Vida. X é o número de cópias desta carta na área de Efeito."
+  },
+  "9037": {
+   "name": "Proteção da Floresta",
+   "effect_text": "Escolha um Aliado para receber o dano destinado à sua Vida. A mesma unidade só pode receber este efeito uma vez. Morte: compre uma carta."
+  },
+  "9038": {
+   "name": "Tigre",
+   "effect_text": "Esta carta tem -1 de Custo por Aliado na sua Pilha de descarte. Ao jogar, seus outros Aliados em campo ganham +2 de Força."
+  },
+  "9039": {
+   "name": "Corvo",
+   "effect_text": "Após jogar, devolva à Mão um Aliado à sua escolha da Pilha de descarte, exceto Corvo."
+  },
+  "9040": {
+   "name": "Cão de Caça",
+   "effect_text": "Ao jogar, ganhe +2 de Força por outro Aliado no seu campo."
+  },
+  "9041": {
+   "name": "Investida Rápida",
+   "effect_text": "Os Aliados na Mão têm -1 de Custo neste turno."
+  },
+  "9042": {
+   "name": "Mordida",
+   "effect_text": "Escolha um Aliado seu. Ele ganha +5 de Força neste turno."
+  },
+  "9043": {
+   "name": "Conjurar Muralhas de Gelo",
+   "effect_text": "Crie três Muralhas de Gelo em uma fileira horizontal. Elas derretem no início do seu turno."
+  },
+  "9044": {
+   "name": "Muralha de Gelo",
+   "effect_text": "Muralha criada por Conjurar Muralhas de Gelo."
+  },
+  "9045": {
+   "name": "Força da Ventania",
+   "effect_text": "Sempre que um Aliado seu entrar em campo ou você jogar uma carta de Efeito, cause 4 de dano a um inimigo aleatório. Cópias na área de Efeito não acumulam este efeito."
+  },
+  "9046": {
+   "name": "Rato Gigante",
+   "effect_text": "Após jogar, adicione à Mão um dos Aliados de menor Custo da Pilha de compra."
+  },
+  "9047": {
+   "name": "Pato mecânico gigante",
+   "effect_text": "No início de cada turno, invoque Patos de Corda até haver 2 em campo."
+  },
+  "9048": {
+   "name": "Pato de Corda",
+   "effect_text": ""
+  },
+  "9049": {
+   "name": "Ascensão das Engrenagens",
+   "effect_text": "No início do combate, todas as unidades aliadas ganham +1 de Força. Depois, a cada 2 turnos, elas ganham +2 de Força no início do turno pelo restante da partida."
+  },
+  "9050": {
+   "name": "Fúria da Baleia",
+   "effect_text": "Cause 11 de dano. Escolha 2 cartas da Pilha de descarte e adicione-as à Mão."
+  },
+  "9051": {
+   "name": "Força da Natureza",
+   "effect_text": "Recupere 1 ponto de Custo e mais 1 por Aliado no seu campo."
+  },
+  "9052": {
+   "name": "Rolinha",
+   "effect_text": "Após jogar, o próximo Aliado jogado neste turno tem -1 de Custo."
+  },
+  "9053": {
+   "name": "Resiliência",
+   "effect_text": "Todos os seus Aliados em campo ganham +3 de Vida."
+  },
+  "9054": {
+   "name": "Sopro de Dragão",
+   "effect_text": "Cause 4 de dano a uma unidade inimiga. Repita 5 vezes."
+  },
+  "9055": {
+   "name": "Frenesi",
+   "effect_text": "Escolha um Aliado seu. Ele pode atacar duas vezes até sair de campo. Se já tiver um efeito equivalente, nada acontece. Esta carta tem -2 de Custo se houver 3 ou mais Aliados no seu campo."
+  },
+  "9056": {
+   "name": "Imagem Espelhada",
+   "effect_text": "Nas primeiras X vezes por turno que jogar uma carta de Efeito, adicione uma cópia dela à Pilha de compra e compre uma carta. X é o número de cópias desta carta na área de Efeito."
+  },
+  "9057": {
+   "name": "Intimidação",
+   "effect_text": "Nas primeiras X vezes por turno que jogar uma carta de Efeito, um inimigo aleatório recebe -10 de Força até o início do seu próximo turno. X é o número de cópias desta carta na área de Efeito."
+  },
+  "9058": {
+   "name": "Maestria dos Segredos",
+   "effect_text": "Após jogar uma carta de Efeito, recupere X pontos de Custo. X é o número de cópias desta carta na área de Efeito."
+  },
+  "9059": {
+   "name": "Torrente de Sabedoria",
+   "effect_text": "No início do turno, compre X cartas. As cartas de Efeito compradas assim têm -1 de Custo. X é o número de cópias desta carta na área de Efeito."
+  },
+  "9060": {
+   "name": "Barreira da Tempestade",
+   "effect_text": "Reduza a 1 o dano das próximas X vezes que receber dano neste turno. X é o número de cartas de Efeito jogadas neste turno antes de ativar esta carta. Só a primeira cópia tem efeito a cada turno."
+  },
+  "9061": {
+   "name": "Bênção Infinita",
+   "effect_text": "No início do turno, adicione X cartas de Efeito aleatórias à Mão. X é o número de cópias desta carta na área de Efeito."
+  },
+  "9062": {
+   "name": "Noite dos Familiares",
+   "effect_text": "Sempre que jogar uma carta de Efeito, adicione X cópias de Corvo à Mão. Elas têm Custo 0 neste turno. X é o número de cópias desta carta na área de Efeito."
+  },
+  "9063": {
+   "name": "Rugido do Furacão",
+   "effect_text": "Sempre que jogar uma carta de Efeito, cause 4 de dano a todos os inimigos. Repita X vezes. Jogar esta carta não ativa o efeito. X é o número de cópias desta carta na área de Efeito."
+  },
+  "9064": {
+   "name": "Proteção da Brisa",
+   "effect_text": "Nas primeiras X vezes por turno que jogar uma carta de Efeito, faça recuar 2 casas um inimigo escolhido aleatoriamente entre os mais próximos da sua Vida. Jogar esta carta não ativa o efeito. X é o número de cópias desta carta na área de Efeito."
+  },
+  "9065": {
+   "name": "Autocura",
+   "effect_text": "Após o combate, recupere 8 de Vida. Cópias na área de Efeito não acumulam este efeito."
+  },
+  "9066": {
+   "name": "Pele de Pedra",
+   "effect_text": "Nas próximas X vezes que sua Vida receber dano, reduza a 1 qualquer dano de 2 ou mais. X é o número de cópias desta carta na área de Efeito ×2."
+  },
+  "9067": {
+   "name": "Guarda da Grande Árvore",
+   "effect_text": "Recebe o dano destinado à sua Vida. Ao jogar, ganha +1 de Força e +2 de Vida por carta de Efeito no seu campo, até 5 vezes."
+  },
+  "9068": {
+   "name": "Elemental da Água",
+   "effect_text": "Esta carta tem -1 de Custo por carta de Efeito no seu campo. Ao jogar, adicione um Redemoinho à Mão com Custo 0."
+  },
+  "9069": {
+   "name": "Ninho de Patos",
+   "effect_text": "Adicione um Ovo de Pato à Mão. Nas primeiras X vezes por turno que jogar uma carta de Efeito, adicione um Ovo de Pato à Mão. X é o número de cópias desta carta na área de Efeito."
+  },
+  "9070": {
+   "name": "Ataque em Bando",
+   "effect_text": "Ao atacar, uma unidade aliada com **Vínculo protetor** pode iniciar o ataque da posição de outra unidade aliada com a qual compartilhe o vínculo. Cópias na área de Efeito não acumulam este efeito."
+  },
+  "9071": {
+   "name": "Cerca Reforçada",
+   "effect_text": "Invoque uma Cerca de Ferro com 0 de Força e 12 de Vida na casa escolhida. Ela recebe o dano destinado à sua Vida. Enquanto estiver em campo, sua Vida não sofre dano. Esta carta tem -1 de Custo por carta de Efeito jogada neste turno."
+  },
+  "9072": {
+   "name": "Cerca de Ferro",
+   "effect_text": "Recebe o dano destinado à sua Vida."
+  },
+  "9073": {
+   "name": "Coruja",
+   "effect_text": "Ao jogar, adicione à Mão uma carta de Efeito aleatória da Pilha de compra."
+  },
+  "9074": {
+   "name": "Fadinha",
+   "effect_text": "Após jogar, reduza em 2 o Custo da próxima carta de Efeito que jogar."
+  },
+  "9075": {
+   "name": "Torre Mágica",
+   "effect_text": "Enquanto estiver em campo, as Habilidades de dano causam +1 de dano por 1 ponto de Custo original."
+  },
+  "8006": {
+   "name": "Gato das Sombras",
+   "effect_text": "Ao jogar, se já tiver usado 3 outras cartas neste turno, compre 2 cartas."
+  },
+  "8007": {
+   "name": "Demônio das Sombras",
+   "effect_text": "Ao usar, as Habilidades na Mão recebem Custo -1 neste turno. Para cada Habilidade de Custo 0 na Mão, esta carta ganha +3 de Vida."
+  },
+  "8008": {
+   "name": "Fantasma",
+   "effect_text": "Destrua esta carta no início do seu turno. Quando for destruída, adicione à Mão uma Habilidade aleatória da Pilha de compra."
+  },
+  "8009": {
+   "name": "Espreitador das Sombras",
+   "effect_text": "Enquanto estiver em campo, esta carta ganha +1 de Força a cada carta usada. O bônus termina ao atacar ou sair de campo."
+  },
+  "8010": {
+   "name": "Erva Luminosa",
+   "effect_text": "Enquanto estiver em campo, suas Habilidades causam +1 de Dano."
+  },
+  "8018": {
+   "name": "Cerca Viva",
+   "effect_text": "Ao entrar em campo, compre uma carta."
+  },
+  "8019": {
+   "name": "Gato Infernal",
+   "effect_text": "No fim do seu turno, para cada 1 ponto de Custo restante, esta carta ganha 1 de Força e 2 de Vida."
+  },
+  "8020": {
+   "name": "Bastião de Sangue",
+   "effect_text": "No fim do seu turno, para cada 1 ponto de Custo restante, esta carta ganha 1 de Força e 3 de Vida."
+  },
+  "8021": {
+   "name": "Senhor das Trevas",
+   "effect_text": "Após o uso, ganhe 5 pontos de Custo no fim deste turno. Resolva este efeito primeiro."
+  },
+  "8022": {
+   "name": "Cantor Infernal",
+   "effect_text": "Ao atacar, recupere 1 ponto de Custo."
+  },
+  "8023": {
+   "name": "Altar Sombrio",
+   "effect_text": "Ao atacar, recupere 1 ponto de Custo."
+  },
+  "8024": {
+   "name": "Signatário do Pacto",
+   "effect_text": "Ao entrar em campo, recupere 4 pontos de Custo. Todas as cartas na Mão recebem Custo +4 neste turno."
+  },
+  "8025": {
+   "name": "Chassi",
+   "effect_text": "Permanece na Mão no fim do turno. Sempre que for alvo de Modificar, ganha +1 de Vida adicional."
+  },
+  "8026": {
+   "name": "Constructo",
+   "effect_text": ""
+  },
+  "8027": {
+   "name": "Reequipar",
+   "effect_text": "Modificar um Aliado ou Estrutura sob seu controle. O alvo ganha +2 de Força e +10 de Vida. Se for um Chassi, ganha mais +1 de Vida."
+  },
+  "8028": {
+   "name": "Fonte Cristalina",
+   "effect_text": "Efeito de Campo. A unidade nesta casa recupera 3 de Vida **no fim do próprio turno**, seja aliada ou inimiga."
+  },
+  "8029": {
+   "name": "Esqueleto de Combate",
+   "effect_text": "Sempre que for alvo de Modificar, ganha +2 de Força e +2 de Vida."
+  },
+  "8030": {
+   "name": "Sobrecarga de Circuito",
+   "effect_text": "Escolha na Pilha de compra um Aliado aleatório **sem “Agir duas vezes por turno”** e conceda essa habilidade a ele. Sem um Aliado válido, nada acontece."
+  },
+  "8031": {
+   "name": "Modificação Coletiva",
+   "effect_text": "Na **Mão e na Pilha de compra**, aplique Modificar a todos os **Aliados e Estruturas** para conceder +3 de Vida. Sem alvos válidos, nada acontece."
+  },
+  "8032": {
+   "name": "Torre de Vigia",
+   "effect_text": "Para cada aplicação de Modificar nesta carta, os inimigos em seu Alcance de ataque recebem +1 de Dano de qualquer fonte."
+  },
+  "8033": {
+   "name": "Barreira de Energia",
+   "effect_text": "Na Pilha de compra, aplique Modificar a um Aliado ou Estrutura aleatório **sem Barreira de Energia** para **reduzir a 0 o primeiro Dano que receber**. Depois, compre 3 cartas."
+  },
+  "8034": {
+   "name": "Fortaleza",
+   "effect_text": "Para cada aplicação de Modificar nesta carta, ela ganha **+3 de Vida**."
+  },
+  "8035": {
+   "name": "Autorreparo",
+   "effect_text": "Aplique Modificar a **um Aliado sob seu controle em campo**. Ele ganha +2 de Vida máxima e **recupera 4 de Vida no fim de cada turno**."
+  },
+  "8036": {
+   "name": "Oficina de Reparos",
+   "effect_text": "Efeito de Campo. **Um Aliado ou Estrutura sob seu controle** nesta casa recupera 4 de Vida **no fim do seu turno**."
+  },
+  "8037": {
+   "name": "Fábrica de Modificações",
+   "effect_text": "Efeito de Campo. **Um Aliado ou Estrutura sob seu controle** nesta casa recebe Modificar **no fim do seu turno** e ganha +1 de Força e +1 de Vida. **Repete-se a cada turno e acumula sem limite**."
+  },
+  "8038": {
+   "name": "Blindagem Infinita",
+   "effect_text": "**Uma vez por turno**, quando esta carta em campo for alvo de Modificar, adicione Reequipar à Mão. Essa carta tem **Custo 0** enquanto estiver na Mão."
+  },
+  "8039": {
+   "name": "Atualização do Sistema",
+   "effect_text": "Escolha um Aliado ou Estrutura **na Mão** e aplique Modificar para conceder **Custo +1, Força +3 e Vida +6**."
+  },
+  "8040": {
+   "name": "Transmissão em Lote",
+   "effect_text": "Aplique Modificar a **todos os Aliados e Estruturas na Mão**. Eles recebem **Força +1 e Vida +4, sem alterar o Custo**. **Depois, compre 1 carta**."
+  },
+  "8041": {
+   "name": "Carregador",
+   "effect_text": "Aliados e Estruturas sob seu controle com **Vínculo protetor** recuperam 2 de Vida **no fim do seu turno**."
+  },
+  "8042": {
+   "name": "Gerador de Escudo",
+   "effect_text": "Quando uma unidade aliada com **Vínculo protetor** **receber Dano**, esta carta o recebe em seu lugar. **Ignore o Dano excedente**."
+  },
+  "8043": {
+   "name": "Imitador",
+   "effect_text": "Quando um Aliado com **Vínculo protetor** a esta carta **for alvo de Modificar**, esta carta recebe **a mesma modificação**."
+  },
+  "8044": {
+   "name": "Blindagem Reforçada",
+   "effect_text": "Aplique Modificar a **um Aliado sob seu controle em campo**. Ele ganha +4 de Vida e recebe -1 de Dano, até o mínimo de 1 por vez."
+  },
+  "8045": {
+   "name": "Atualização Autônoma",
+   "effect_text": "**No início do turno**, aplique Modificar a um Aliado ou Estrutura aleatório **na Mão** para conceder +1 de Força e +3 de Vida. O efeito de várias cópias na área de efeitos não se acumula."
+  },
+  "8046": {
+   "name": "Recuperador de Peças",
+   "effect_text": "Quando um Aliado ou Estrutura sob seu controle com **Vínculo protetor** a esta carta, **exceto Chassi**, for **destruído**, esta carta ganha Força igual à Força dele. Adicione um Chassi à Mão."
+  },
+  "8047": {
+   "name": "Tirano Quimérico",
+   "effect_text": "**Provocar**. **Ao usar**, destrua todas as cartas **aliadas** com **Vínculo protetor** a esta carta. Some a Força e a Vida delas às desta carta."
+  },
+  "8048": {
+   "name": "Ordem de Produção",
+   "effect_text": "Adicione dois Chassis à Pilha de compra. Aplique Modificar a ambos para conceder +1 de Força e +4 de Vida."
+  },
+  "8049": {
+   "name": "Desmontagem",
+   "effect_text": "Escolha um Aliado ou Estrutura sob seu controle e **destrua o alvo**. Recupere 3 pontos de Custo e adicione um Chassi à Mão. Se o alvo **já tiver recebido Modificar**, adicione também Reequipar à Mão."
+  },
+  "8050": {
+   "name": "Soldado Mecânico Antigo",
+   "effect_text": "**Sobrecarga**."
+  },
+  "8051": {
+   "name": "Recomposição",
+   "effect_text": "Restaure toda a Vida de uma unidade aliada."
+  },
+  "8052": {
+   "name": "Muralha",
+   "effect_text": "**Provocar**. **Sobrecarga**."
+  },
+  "8053": {
+   "name": "Além do Limite",
+   "effect_text": "Aplique Modificar a um Aliado ou Estrutura sob seu controle para conceder Sobrecarga."
+  },
+  "8054": {
+   "name": "Reinicialização",
+   "effect_text": "Devolva uma unidade aliada em campo à Mão. Seu Custo passa a 0."
+  },
+  "8055": {
+   "name": "Guarda de Aço",
+   "effect_text": "Sobrecarga. Provocar."
+  },
+  "8056": {
+   "name": "Constructo de Resgate",
+   "effect_text": "**Trocar**. **Sobrecarga**."
+  },
+  "8057": {
+   "name": "Granadeiro",
+   "effect_text": "Sempre que for alvo de Modificar, ganha +1 de Alcance de ataque."
+  },
+  "8058": {
+   "name": "Carro de Guerra Blindado",
+   "effect_text": "**Provocar**. Para cada aplicação de Modificar nesta carta, ela recebe -1 de Dano, até o mínimo de 1 por vez."
+  },
+  "8059": {
+   "name": "Ave Mecânica",
+   "effect_text": "Sempre que esta carta for alvo de Modificar, compre uma carta."
+  },
+  "8060": {
+   "name": "Dédalo",
+   "effect_text": "Provocar. Ao entrar em campo, ganha +3 de Vida para cada Bombardeio Carregado usado neste combate. Neste turno, cada Bombardeio Carregado na Mão tem Custo 0."
+  },
+  "8061": {
+   "name": "Teletransporte Duplo",
+   "effect_text": "Escolha **duas unidades** em campo, aliadas ou inimigas. **Troque suas posições**. Cada unidade leva seus estados consigo."
+  },
+  "8064": {
+   "name": "Reciclagem",
+   "effect_text": "Escolha uma carta **na Mão** e **transforme-a** em Chassi. Aplique Modificar ao Chassi para conceder **Vida +8**."
+  },
+  "8084": {
+   "name": "Ensinamento",
+   "effect_text": "Monte uma carta com opções de todas as classes."
+  },
+  "8085": {
+   "name": "Grilhão das Sombras",
+   "effect_text": "Monte uma carta com opções de todas as classes."
+  },
+  "8086": {
+   "name": "Reconstrução",
+   "effect_text": "Monte uma carta com opções de todas as classes."
+  },
+  "9076": {
+   "name": "Núcleo de Mana",
+   "effect_text": "A primeira Habilidade usada a cada turno recebe Custo -1 e causa +1 de Dano. O efeito de várias cópias na área de efeitos não se acumula."
+  },
+  "9077": {
+   "name": "Meteoro",
+   "effect_text": "Permanece na Mão no fim do turno. Cause 40 de Dano em uma área em cruz, atingindo aliados e inimigos. Sempre que uma Habilidade causar Dano, esta carta recebe Custo -1 pelo restante da partida."
+  },
+  "9078": {
+   "name": "Memória Herdada",
+   "effect_text": "A cada turno, os primeiros X Aliados sob seu controle que morrerem e forem para a Pilha de descarte voltam à Mão com Custo -1. Enquanto estiver na Mão, esta carta recebe Custo -1 para cada 1 Aliado sob seu controle em campo. X é o número de cópias desta carta na área de efeitos."
+  },
+  "9079": {
+   "name": "Invocação de Golem",
+   "effect_text": "Invoque um Golem na sua metade do campo. Ao usar a primeira Habilidade de cada turno, esta carta recebe Custo -1 neste turno se estiver na Mão."
+  },
+  "9080": {
+   "name": "Golem",
+   "effect_text": ""
+  },
+  "9082": {
+   "name": "Elemental do Vento",
+   "effect_text": "Enquanto estiver em campo, suas Habilidades recebem Custo -1. Sempre que uma Habilidade sua causar Dano a um inimigo neste combate, esta carta recebe Custo -1."
+  },
+  "9083": {
+   "name": "Chuva de Meteoros",
+   "effect_text": "Cause 8 de Dano a um inimigo aleatório. Repita X vezes, escolhendo o alvo a cada vez. Gaste todos os pontos de Custo disponíveis para determinar X. Pode ser usada sem pontos de Custo (X vale 0)."
+  },
+  "9084": {
+   "name": "Muralha de Fogo",
+   "effect_text": "Cause 14 de Dano a todas as unidades de uma linha horizontal, aliadas ou inimigas. Até o início do seu próximo turno, cada unidade que entrar nessa linha ou passar por ela recebe 7 de Dano, até o máximo de 14 por unidade."
+  },
+  "9085": {
+   "name": "Concentração",
+   "effect_text": "A próxima Habilidade usada surte efeito 2 vezes."
+  },
+  "9086": {
+   "name": "Golpe Final",
+   "effect_text": "Cause 2+X de Dano a um alvo. X é o número de cartas já usadas neste turno."
+  },
+  "9087": {
+   "name": "Estocadas Sucessivas",
+   "effect_text": "Cause 5 de Dano ao alvo. Adicione à Mão uma Habilidade aleatória de Custo 0 da Pilha de compra."
+  },
+  "9088": {
+   "name": "Atordoamento",
+   "effect_text": "Cause 2 de Dano ao alvo. Ele perde 3 de Força neste turno."
+  },
+  "9089": {
+   "name": "Giro",
+   "effect_text": "Cause X de Dano a um alvo e compre X cartas. X é o número de outras cartas já usadas neste turno. As cartas compradas assim permanecem na Mão no fim deste turno."
+  },
+  "9090": {
+   "name": "Ataque Furtivo",
+   "effect_text": "Cause 4 de Dano. Se o alvo estiver com a Vida cheia, cause 10 de Dano em vez disso."
+  },
+  "9091": {
+   "name": "Vendaval",
+   "effect_text": "A cada 3 cartas usadas no mesmo turno, cause 8 de Dano a um inimigo aleatório e reduza sua Força em 1. O efeito de várias cópias na área de efeitos não se acumula."
+  },
+  "9092": {
+   "name": "Espreita",
+   "effect_text": "No início do turno, compre 1 carta adicional. Se esta carta tiver Custo 0, compre mais 1 carta. O efeito de várias cópias na área de efeitos não se acumula."
+  },
+  "9093": {
+   "name": "Truques em Cadeia",
+   "effect_text": "Cause 4 de Dano ao alvo. Se já tiver usado 2 outras cartas neste turno, compre 1 carta. Se já tiver usado 4 outras cartas neste turno, o Dano passa a 10."
+  },
+  "9094": {
+   "name": "Preparação",
+   "effect_text": "Compre 2 cartas. Se alguma delas tiver Custo 0, compre mais 1 carta."
+  },
+  "9095": {
+   "name": "Fúria das Ondas",
+   "effect_text": "Cause 10 de Dano ao alvo. Devolva à Mão todas as cartas de Custo 0 da Pilha de descarte."
+  },
+  "9096": {
+   "name": "Corte Giratório",
+   "effect_text": "Cause 17 de Dano às unidades inimigas em uma área em cruz. Só pode ser usada após usar pelo menos 4 outras cartas neste turno."
+  },
+  "9097": {
+   "name": "Antecipação",
+   "effect_text": "Escolha um efeito. Adicione à Mão uma Habilidade de Custo 0 à sua escolha da Pilha de descarte ou uma Habilidade aleatória de Custo diferente de 0 da Pilha de compra."
+  },
+  "9098": {
+   "name": "Recusa do Destino",
+   "effect_text": "Descarte toda a Mão. Depois, adicione à Mão **todas as cartas de Custo 0 e de Custo 1** da Pilha de descarte, na ordem em que estão, até o limite da Mão."
+  },
+  "9099": {
+   "name": "Brilho Espectral",
+   "effect_text": "No início do turno, adicione uma Erva Luminosa à Mão. O efeito de várias cópias na área de efeitos não se acumula."
+  },
+  "9100": {
+   "name": "Infiltração",
+   "effect_text": "Mova um Aliado para qualquer casa vazia. Ele ganha +4 de Força neste turno."
+  },
+  "9101": {
+   "name": "Insônia",
+   "effect_text": "Durante seu turno, sempre que a Mão estiver vazia, compre 1 carta. Se a carta comprada assim tiver Custo 0, ela recebe Custo +1 neste turno. O efeito de várias cópias na área de efeitos não se acumula."
+  },
+  "9102": {
+   "name": "Eco",
+   "effect_text": "Cause 2 de Dano a todos os inimigos. Todos perdem 1 de Força neste turno. Após o uso, devolva esta carta à Mão. Seu Custo mínimo é 1."
+  },
+  "9103": {
+   "name": "Esquiva",
+   "effect_text": "Uma unidade inimiga recebe -X de Força. X é o número de cartas jogadas neste turno."
+  },
+  "9104": {
+   "name": "Arremate",
+   "effect_text": "Cause 6 de Dano. Se esta for a única carta na Mão, cause 22 de Dano em vez disso."
+  },
+  "9110": {
+   "name": "Transferência de Vigor",
+   "effect_text": "No fim do seu turno, para cada 2 pontos de Custo restantes, ganhe 1 ponto de Custo adicional no início do próximo turno. O efeito de várias cópias na área de efeitos não se acumula."
+  },
+  "9111": {
+   "name": "Lâmina das Sombras",
+   "effect_text": "No fim do seu turno, cause X de Dano a um inimigo aleatório. X é o número de cartas usadas neste turno. O efeito de várias cópias na área de efeitos não se acumula."
+  },
+  "9112": {
+   "name": "Correntes das Sombras",
+   "effect_text": "No fim do seu turno, para cada 3 pontos de Custo restantes, repila um inimigo aleatório por 2 casas. O efeito de várias cópias na área de efeitos não se acumula."
+  },
+  "9113": {
+   "name": "Propagação das Trevas",
+   "effect_text": "No fim do seu turno, para cada 1 ponto de Custo restante, cause 2 de Dano a todos os inimigos. O efeito de várias cópias na área de efeitos não se acumula."
+  },
+  "9114": {
+   "name": "Trevas Infinitas",
+   "effect_text": "Após comprar cartas a cada turno, escolha obrigatoriamente 1 carta da Mão para descartar. Depois, ganhe 2 pontos de Custo. O efeito de várias cópias na área de efeitos não se acumula."
+  },
+  "9115": {
+   "name": "Poder do Familiar",
+   "effect_text": "No início de cada turno, todos os Patos Familiares ganham +1 de Força pelo restante da partida."
+  },
+  "9116": {
+   "name": "Pato demoníaco",
+   "effect_text": "Começa Dormente 2, sem poder agir, e ganha 10 de Armadura no início da partida. Essa Armadura não se renova. Enquanto a Armadura resistir, receber Dano não reduz Dormente. Reduza Dormente em 1 a cada turno próprio e, após a quebra da Armadura, também em 1 sempre que receber Dano. Ao chegar a zero, perde toda a Armadura e pode agir imediatamente. Enquanto estiver acordado, sempre que receber Dano, causa 2 de Dano a uma unidade aliada aleatória. Se não houver nenhuma em campo, causa 2 de Dano ao jogador aliado. Quando esta carta é destruída, o oponente vence."
+  },
+  "9117": {
+   "name": "Familiar Demoníaco",
+   "effect_text": "No início de cada turno, todos os Patos Familiares ganham +1 de Força pelo restante da partida. A cada 2 turnos, invoque um Pato Familiar em uma casa vazia aleatória fora da fileira de trás do jogador."
+  },
+  "9118": {
+   "name": "Pato demoníaco (vingança)",
+   "effect_text": "Começa a partida pronto para agir e nunca fica Dormente. Para cada 1 de Dano recebido, ganha +1 de Força neste turno (acumulável, volta a zero no fim do turno) e +1 de Força pelo restante da partida. Quando esta carta é destruída, o oponente vence."
+  },
+  "8065": {
+   "name": "Carga",
+   "effect_text": "Carga do pedido de entrega: recebe o dano destinado ao seu HP. Remover do baralho se for destruída ou **após a entrega**."
+  },
+  "8066": {
+   "name": "Alívio de carga",
+   "effect_text": "Escolha uma carta do Baralho para **Banir**. **Compre uma carta a mais no início do próximo turno**."
+  },
+  "8067": {
+   "name": "Sombra dividida",
+   "effect_text": "No início do turno, compre uma carta."
+  },
+  "8068": {
+   "name": "Redução de peso",
+   "effect_text": "Escolha um Aliado **na Mão**. Modificar: **Custo -1 e Velocidade de movimento +1**."
+  },
+  "8069": {
+   "name": "Escudo compartilhado",
+   "effect_text": "Escolha **um Aliado em campo**. Modificar: Escudo compartilhado. A partir de agora, **ele recebe o dano destinado ao HP aliado**."
+  },
+  "8070": {
+   "name": "Inventividade",
+   "effect_text": "No início do turno, transforme X cartas à escolha na Mão em cartas aleatórias **com efeitos extras ao serem modificadas**. Modificar essas cartas: Vida +2. X é o número de cópias desta carta na área de efeitos."
+  },
+  "8071": {
+   "name": "Sucateamento",
+   "effect_text": "Transforme **todas as outras cartas** da Mão em Bombardeio Carregado. Elas têm Custo 0 neste turno."
+  },
+  "8072": {
+   "name": "Mnemósine",
+   "effect_text": "Em campo, **cada acúmulo de Modificar desta unidade dá Força -1 a todos os inimigos**. Se esta carta surgir por **transformação aleatória** **durante o combate**, Custo -2."
+  },
+  "8073": {
+   "name": "Soldado mecânico carregado",
+   "effect_text": "Ao entrar em campo, ganha Força +1 por Bombardeio Carregado usado neste combate."
+  },
+  "8074": {
+   "name": "Dédalo de Série",
+   "effect_text": "Ao entrar em campo, transforme uma carta à escolha na Mão em Bombardeio Carregado. Se esta carta surgir por **transformação aleatória** **durante o combate**, Força +2 e Vida +2."
+  },
+  "8075": {
+   "name": "Mnemósine de Série",
+   "effect_text": "**Uma vez por turno**: ao usar Bombardeio Carregado, ele causa +7 de dano e a carta comprada pelo efeito dele recebe Custo -1."
+  },
+  "8076": {
+   "name": "Modificador",
+   "effect_text": "Ao entrar em campo, aplica Modificar aos Aliados na Mão: Vida +4."
+  },
+  "9143": {
+   "name": "Inventor especialista",
+   "effect_text": "A cada carta que **transformar**, recupere **2** de Custo. Transformar: mudar uma carta em outra durante o combate. Cópias desta carta na área de efeitos não se acumulam."
+  },
+  "9144": {
+   "name": "Montagem livre",
+   "effect_text": "Transforme todas as cartas da Mão em cartas aleatórias. As **cartas de Aliado** geradas recebem Custo -1 neste turno."
+  },
+  "9145": {
+   "name": "Bombardeio Carregado",
+   "effect_text": "Cause **9** de dano e compre uma carta."
+  },
+  "9147": {
+   "name": "Montagem em série",
+   "effect_text": "A cada 3 turnos, invoque Ônia de Série ou Hélio de Série, ao acaso, na metade aliada do campo."
+  },
+  "9148": {
+   "name": "Renascimento",
+   "effect_text": "No início do turno, escolha X cartas da Mão para Banir e adicione X cartas aleatórias à Mão. X é o número de cópias desta carta na área de efeitos."
+  },
+  "9149": {
+   "name": "Fadiga",
+   "effect_text": "Sem efeito ao jogar. Enquanto estiver na Mão, todas as cartas de Habilidade recebem Custo +1."
+  },
+  "9150": {
+   "name": "Ciclo da vida",
+   "effect_text": "Ao usar, todos os Aliados ganham Dimensional e Morte: quando forem destruídos, adicione uma Semente à Mão por Aliado destruído. Cópias desta carta na área de efeitos não se acumulam."
+  },
+  "9151": {
+   "name": "Catador de sucata",
+   "effect_text": "No início do turno, escolha uma unidade aliada que não seja Catador de sucata. Modificar: Força +3 e Vida +5."
+  },
+  "9152": {
+   "name": "Robô sucateado",
+   "effect_text": "Sempre que for modificado, causa 1 de dano a todas as unidades inimigas."
+  },
+  "9248": {
+   "name": "Semente",
+   "effect_text": "No início do turno, destrua esta carta. Ao acaso, ganhe 1 de Custo ou adicione uma carta aleatória à Mão. X é o número de cópias desta carta na área de efeitos. Resolva cada cópia uma vez."
+  },
+  "9249": {
+   "name": "Escolhido",
+   "effect_text": "Copie e jogue uma carta de Efeito aleatória da Pilha de compra. Recupere Custo igual ao número de cartas de Efeito na Pilha de compra."
+  },
+  "9154": {
+   "name": "Brecha",
+   "effect_text": "Sem efeito ao jogar."
+  },
+  "9146": {
+   "name": "Recarga",
+   "effect_text": "Transforme uma carta da Mão em Bombardeio Carregado."
+  },
+  "8062": {
+   "name": "Eclipse noturno",
+   "effect_text": "No fim do seu turno, cause X de dano a todos os inimigos. X é o Custo restante."
+  },
+  "9119": {
+   "name": "Postura inicial",
+   "effect_text": "Cause 5 de dano ao alvo e compre 1 carta."
+  },
+  "9120": {
+   "name": "Ataque das sombras",
+   "effect_text": "Cause 8 de dano ao alvo. Se já tiver jogado 3 cartas neste turno, **incluindo esta**, recupere 1 de Custo."
+  },
+  "9121": {
+   "name": "Passo sombrio",
+   "effect_text": "Cause 13 de dano ao alvo. Depois, devolva à Mão **uma carta à escolha da Pilha de descarte**."
+  },
+  "9122": {
+   "name": "Foco",
+   "effect_text": "**Escolha 2 cartas** da Pilha de compra. **Banir** essas 2 cartas neste combate."
+  },
+  "9123": {
+   "name": "Pato assassino",
+   "effect_text": "Enquanto houver uma unidade aliada em campo que não seja Pato assassino, não pode atacar o HP inimigo. Em vez disso, pode gastar uma ação para **se teletransportar** para qualquer casa vazia do campo."
+  },
+  "9124": {
+   "name": "O lado sombrio do pato",
+   "effect_text": "Ao se mover, pode **ignorar o bloqueio de unidades**: pode atravessar qualquer unidade, mas não parar na casa dela. Para cada Pato assassino vivo, recebe **Força +3 e Velocidade de movimento +1**."
+  },
+  "9125": {
+   "name": "Invocação sombria",
+   "effect_text": "**No início** do combate e **a cada 3 turnos**, invoque um Pato assassino."
+  },
+  "9127": {
+   "name": "Reparo",
+   "effect_text": "Escolha um Aliado ou uma Estrutura na Pilha de descarte e devolva a carta à Mão. Modificar neste combate: Vida +3."
+  },
+  "9130": {
+   "name": "Hélio",
+   "effect_text": "Enquanto estiver em campo, as cartas Modelo de série em campo podem agir duas vezes por turno e recebem -2 de dano de Habilidades (mínimo de 1)."
+  },
+  "9131": {
+   "name": "Ônia de Série",
+   "effect_text": "No início do turno, adicione uma Brecha ao Baralho inimigo."
+  },
+  "9132": {
+   "name": "Ônia",
+   "effect_text": "No início do turno, adicione uma Brecha ao Baralho inimigo."
+  },
+  "9133": {
+   "name": "Hecatônquiro de Série",
+   "effect_text": "No início de cada turno, concede 10 de Armadura a outra unidade aliada aleatória."
+  },
+  "9134": {
+   "name": "Fortaleza de aço",
+   "effect_text": ""
+  },
+  "9135": {
+   "name": "Hefesto",
+   "effect_text": "Forjar: ao abater pessoalmente um inimigo, invoca uma Ônia de Série numa casa vazia aleatória da metade aliada do campo. A cada turno em que não abater nenhum inimigo, ganha Alcance de ataque +1 e Força +1. Esses bônus se acumulam neste combate."
+  },
+  "9136": {
+   "name": "Hecatônquiro",
+   "effect_text": "No início do turno, se não houver outra unidade aliada em campo, ganha Força +2 e passa a receber metade do dano de ataques."
+  },
+  "9137": {
+   "name": "Hélio de Série",
+   "effect_text": "Enquanto estiver em campo, as unidades aliadas que não sejam Hélio de Série recebem metade do dano de Habilidades, arredondada para cima."
+  },
+  "9138": {
+   "name": "Hefesto de Série",
+   "effect_text": "Forjar em série: ao abater pessoalmente uma unidade inimiga, forja uma Ônia de Série numa casa vazia aleatória da metade aliada do campo."
+  },
+  "9139": {
+   "name": "Canhão pesado carregado",
+   "effect_text": "No início de cada turno aliado, destrói uma unidade inimiga aleatória."
+  },
+  "9140": {
+   "name": "Hermes",
+   "effect_text": "A cada 3 turnos, ganha +1 ação. Recebe no máximo 20 de dano por turno."
+  },
+  "9141": {
+   "name": "Asclépio",
+   "effect_text": "A cada turno, ganha 20 de Armadura. Se já tinha Armadura antes do ganho, zera a Armadura e causa dano igual ao valor zerado a uma unidade inimiga aleatória. Depois, ganha Força +1."
+  },
+  "9142": {
+   "name": "Argos de Série",
+   "effect_text": "Uma única vez enquanto estiver em campo: ao atacar uma unidade, invoca uma Ônia de Série na retaguarda aliada e concede a ela Velocidade de movimento +1."
+  },
+  "9155": {
+   "name": "Marcha noturna",
+   "effect_text": "Neste turno, jogue cartas sem pagar o Custo. O limite é de 5 cartas no turno inteiro, contando esta e todas as cartas jogadas antes ou depois dela."
+  },
+  "9156": {
+   "name": "Acúmulo de poder",
+   "effect_text": "Cause 0 de dano. No fim do turno, se esta carta estiver na Mão, ela ganha +3 de dano neste combate para cada 1 de Custo não gasto."
+  },
+  "9157": {
+   "name": "Pote",
+   "effect_text": "Sem efeito ao jogar. Se ainda estiver na Mão no fim do turno, Banir esta carta e invocar um inimigo numa casa aleatória da metade inimiga do campo. Não é possível remover esta carta do Baralho."
+  },
+  "9160": {
+   "name": "Faca ricocheteante",
+   "effect_text": "Cause 5 de dano a um inimigo. A faca ricocheteia duas vezes entre inimigos diferentes ao acaso, causando 1 de dano a menos a cada salto."
+  },
+  "9161": {
+   "name": "Fortaleza descontrolada",
+   "effect_text": "Ao entrar em campo, joga uma carta de Habilidade aleatória do Coração Mecânico para cada carta transformada neste combate. Os alvos e as casas são aleatórios; não há Custo."
+  },
+  "9162": {
+   "name": "Ruptura concentrada",
+   "effect_text": "Cause **10** de dano a um inimigo. Para cada acúmulo de Modificar nas unidades aliadas em campo, dano +4."
+  },
+  "9163": {
+   "name": "Canhão de impacto",
+   "effect_text": "Cause **10** de dano a um inimigo e repila esse inimigo em 1 casa."
+  },
+  "9164": {
+   "name": "Lâmina auxiliar",
+   "effect_text": "Escolha um Aliado. Modificar: **Força +2**. Ele também ganha Morte: ao ser destruído, adicione uma Lâmina auxiliar à Mão."
+  },
+  "9165": {
+   "name": "Magia de cópia",
+   "effect_text": "Escolha um Aliado ou uma Estrutura no seu campo e adicione duas cópias à Mão. As cópias têm Custo 0 enquanto estiverem na Mão."
+  },
+  "9166": {
+   "name": "Torre de feixes",
+   "effect_text": "Ao entrar em campo, adicione duas cartas Bombardeio Carregado à Pilha de compra. Sempre que esta unidade for modificada, adicione um Bombardeio Carregado da Pilha de compra à Mão."
+  },
+  "9167": {
+   "name": "Fundir",
+   "effect_text": "Escolha um Chassi do Baralho para **Banir**. Escolha um Aliado ou uma Estrutura no seu campo. Modificar: some a Força e a Vida do Chassi aos respectivos atributos da carta escolhida."
+  },
+  "8077": {
+   "name": "Ativação",
+   "effect_text": "Sempre que uma de suas cartas for modificada, cause **3** de dano a **2** inimigos aleatórios. Resolva esse dano X vezes. X é o número de cópias desta carta na área de efeitos."
+  },
+  "8078": {
+   "name": "Energia oculta",
+   "effect_text": "Ao entrar em campo, cada unidade aliada recebe Modificar e ganha Morte: ao ser destruída, causa **8** de dano a um inimigo aleatório a uma distância de 1 casa. Cópias desta carta na área de efeitos não se acumulam."
+  },
+  "8079": {
+   "name": "Entrega surpresa",
+   "effect_text": "No início do turno, escolha X cartas da Pilha de compra, transforme-as em cartas aleatórias e adicione-as à Mão. X é o número de cópias desta carta na área de efeitos."
+  },
+  "9168": {
+   "name": "Desejo",
+   "effect_text": "Escolha uma carta da Pilha de compra e adicione-a à Mão."
+  },
+  "9169": {
+   "name": "Espada de fogo",
+   "effect_text": "Cause 10 de dano ao inimigo mais à frente de cada coluna."
+  },
+  "9170": {
+   "name": "Fonte de emergência",
+   "effect_text": "Ganhe 1 de Custo e compre 1 carta. Todas as unidades aliadas em campo recuperam 2 de Vida."
+  },
+  "9171": {
+   "name": "Velocidade extrema",
+   "effect_text": "Compre 2 cartas. Para cada carta de Custo 0 comprada assim, todos os inimigos recebem +1 de dano neste turno."
+  },
+  "9172": {
+   "name": "Varredura a laser",
+   "effect_text": "Cause 9 de dano a todos os inimigos."
+  },
+  "9173": {
+   "name": "Agilidade",
+   "effect_text": "Compre 4 cartas. Até o fim deste turno, não é possível jogar cartas de Aliado nem de Estrutura."
+  },
+  "9174": {
+   "name": "Triagem",
+   "effect_text": "Escolha uma carta de Aliado ou de Estrutura na Pilha de compra e transforme-a em Chassi. Compre 4 cartas."
+  },
+  "9175": {
+   "name": "Cortejo fúnebre",
+   "effect_text": "Sempre que uma unidade em campo for destruída, compre 1 carta. Cópias desta carta na área de efeitos não se acumulam."
+  },
+  "9176": {
+   "name": "Instinto",
+   "effect_text": "Reduza a 1 o próximo dano maior que 1 que receber. Depois, compre 2 cartas."
+  },
+  "9177": {
+   "name": "Pato de estimação",
+   "effect_text": "Recebe o dano destinado ao seu HP."
+  },
+  "9178": {
+   "name": "Noite eterna",
+   "effect_text": "Os patos noturnos deixam de sofrer os efeitos de Fotofobia: não perdem Alcance de ataque, Velocidade de movimento nem Força nos turnos ímpares."
+  },
+  "9179": {
+   "name": "Caixa de surpresas",
+   "effect_text": "Ao sofrer um ataque, deixa o atacante Atordoado no próximo turno (não pode agir)."
+  },
+  "9180": {
+   "name": "Lua",
+   "effect_text": "Após este combate, a tela de recompensas oferece uma opção extra: remover uma carta do Baralho. Não é possível remover esta carta do Baralho. Cópias desta carta na área de efeitos não se acumulam."
+  },
+  "9181": {
+   "name": "Moeda",
+   "effect_text": "Após este combate, ganhe mais 40 de Ouro. Não é possível remover esta carta do Baralho. Cópias desta carta na área de efeitos não se acumulam."
+  },
+  "9182": {
+   "name": "Canção de ninar",
+   "effect_text": "Nenhuma unidade, aliada ou inimiga, pode agir por 1 turno."
+  },
+  "9183": {
+   "name": "Amigos da floresta",
+   "effect_text": "Adicione à Mão um Aliado aleatório do Espírito da Floresta. Ele recebe Custo -2 neste turno."
+  },
+  "9184": {
+   "name": "Organização do estoque",
+   "effect_text": "Escolha ao acaso duas cartas da Pilha de compra. Transforme cada uma em outra carta aleatória."
+  },
+  "9185": {
+   "name": "Paralisia",
+   "effect_text": "Não pode ser jogada. Se ainda estiver na Mão no fim do turno, Banir esta carta."
+  },
+  "9186": {
+   "name": "Redemoinho",
+   "effect_text": "Efeito de Campo. Ao usar, se esta casa estiver vazia, mova para ela uma unidade aleatória a uma distância de 1 casa. **No fim do turno aliado**, a unidade nesta casa sofre 15 de dano e passa a receber +1 de dano de Redemoinho."
+  },
+  "9187": {
+   "name": "Ganso",
+   "effect_text": "Após atacar um inimigo, repele o alvo em 1 casa na direção do ataque e avança 1 casa (não avança se houver um bloqueio)."
+  },
+  "9200": {
+   "name": "O Revelador",
+   "effect_text": ""
+  },
+  "9201": {
+   "name": "Canhão naval",
+   "effect_text": "Primeira fase. A cada turno, bombardeia uma coluna aleatória: causa 5 de dano a todas as unidades inimigas nela. Se a coluna estiver vazia, atinge diretamente o HP do jogador. O Revelador ganha Força +1 por turno e tem Imunidade a deslocamento. Ao cair para 2/3 da Vida, entra na segunda fase, recua para o centro da retaguarda e substitui esta carta."
+  },
+  "9202": {
+   "name": "Barreira eletromagnética",
+   "effect_text": "Segunda fase. Unidades que atacam O Revelador sofrem 2 de dano. Sempre que ele sofre dano de Habilidade, adicione uma Paralisia à sua Pilha de descarte (Maldição de Custo 0; não pode ser jogada; Banir se ainda estiver na Mão no fim do turno). O Revelador ganha Atropelar, ignora o primeiro dano recebido a cada turno, recebe metade do dano de Habilidades, tem Velocidade de movimento -1, pode agir duas vezes por turno e tem Imunidade a deslocamento. Ao cair para 1/3 da Vida, entra na terceira fase, recua para o centro da retaguarda e substitui esta carta."
+  },
+  "9203": {
+   "name": "Chamada de emergência",
+   "effect_text": "Terceira fase (final). No início de cada turno do jogador, invoca um Modelo de série com Força +10. Ao entrar nesta fase, O Revelador destrói todas as outras unidades em campo. Pode agir duas vezes por turno, tem Alcance de ataque +2, Velocidade de movimento 0 e Imunidade a deslocamento. Enquanto houver outra unidade aliada em campo, só recebe dano de ataques. Unidades aliadas com Vínculo protetor com O Revelador recebem metade do dano no lugar dele."
+  },
+  "8080": {
+   "name": "Robô de pintura",
+   "effect_text": "Ao entrar em campo, escolha outra unidade aliada em campo e transforme-a em uma unidade aleatória do Coração Mecânico."
+  },
+  "9188": {
+   "name": "Hermes de Série",
+   "effect_text": "Recebe no máximo 20 de dano por turno."
+  },
+  "9189": {
+   "name": "Jornada solitária",
+   "effect_text": "Cause 7 de dano a um inimigo. Ele perde 1 de Força neste turno. Escolha ao acaso um Aliado ou uma Estrutura da Mão para Banir. Neste combate, some a Vida dessa carta ao dano de Jornada solitária e a Força dela à redução de Força de Jornada solitária."
+  },
+  "9204": {
+   "name": "Caçador de recompensas",
+   "effect_text": "Ao abater o primeiro inimigo em cada combate, ganha +1 de Força permanentemente. Após o combate, ganhe 20 de Ouro."
+  },
+  "9205": {
+   "name": "Caçada",
+   "effect_text": "Cause 22 de dano a um alvo. Se esta carta abater um inimigo, seu dano aumenta permanentemente em +4."
+  },
+  "9206": {
+   "name": "Abutre",
+   "effect_text": "Ao abater um inimigo pela primeira vez em cada combate, ganha permanentemente +3 de Força e +6 de Vida."
+  },
+  "8081": {
+   "name": "Leopardo-das-neves",
+   "effect_text": "Ao atacar, uma carta aleatória da Mão recebe Custo -1 neste turno."
+  },
+  "8082": {
+   "name": "Pântano venenoso",
+   "effect_text": "Efeito de Campo. **No fim do seu turno**, a unidade nesta casa recebe Envenenado e sofre 10 de dano no fim de cada turno subsequente por 2 turnos. Reaplicar apenas renova a duração. Entre vários efeitos de veneno, aplica-se o de maior dano."
+  },
+  "9207": {
+   "name": "Asclépio, Modelo de série",
+   "effect_text": "Ganha 10 de Armadura a cada turno. Se já tinha Armadura, ganha +1 de Força."
+  },
+  "9208": {
+   "name": "Nave-mãe",
+   "effect_text": "Imune a todo dano. Sempre que uma unidade aliada em campo é destruída, invoque uma unidade idêntica ao lado desta carta. Esta carta perde 10 de Vida. Se for destruída, o oponente vence."
+  },
+  "9209": {
+   "name": "Ataque aéreo",
+   "effect_text": "No início do turno do jogador, marque 5 casas aleatórias. Antes da ação inimiga, as unidades do jogador nas casas marcadas sofrem 5 de dano. Esse dano aumenta em 1 a cada turno."
+  },
+  "9210": {
+   "name": "Barreira de geada",
+   "effect_text": "A cada 2 turnos, no início do turno, todas as unidades aliadas ganham +1 de Força, até +4 por unidade."
+  },
+  "9211": {
+   "name": "Canhão de refração",
+   "effect_text": "Ao jogar, adicione um Bombardeio Carregado à Mão. A partir de então, cada Bombardeio Carregado também causa o mesmo dano a outra unidade inimiga aleatória além do alvo principal. Cópias na área de Efeitos não acumulam este efeito."
+  },
+  "9212": {
+   "name": "Fúria do Urso-coruja",
+   "effect_text": "Acima da metade da Vida, o Urso-coruja sofre 1 de dano a menos. Com metade da Vida ou menos, ganha Atropelar. Ao abater uma unidade, o dano excedente prossegue pela mesma coluna. Requer atingir uma unidade."
+  },
+  "9213": {
+   "name": "Urso-coruja",
+   "effect_text": "Custo X. Ao jogar, gaste todo o Custo. Ao entrar em campo, fixa a Força em X e a Vida em 9X neste combate. Se X for 0, cai imediatamente. Ao agir, salta para uma casa vazia e causa dano igual à sua Força a cada unidade inimiga a uma distância de 1 casa. Não realiza ataques normais."
+  },
+  "9214": {
+   "name": "Urso-coruja",
+   "effect_text": "Não realiza ataques normais. Ao agir, salta para uma casa vazia e causa dano igual à sua Força a cada unidade inimiga a uma distância de 1 casa."
+  },
+  "9215": {
+   "name": "Rajada de golpes",
+   "effect_text": "Escolha 2 inimigos aleatórios e cause 10 de dano a cada um. Se houver menos de 2, atinja todos os disponíveis."
+  },
+  "9216": {
+   "name": "Chute voador",
+   "effect_text": "Cause 22 de dano a um inimigo. Se o abater, o dano excedente prossegue pela mesma coluna (Atropelar)."
+  },
+  "9217": {
+   "name": "Soco de investida",
+   "effect_text": "Cause 16 de dano a um inimigo e repila-o 1 casa. Ao mesmo tempo, cause 8 de dano a cada outro inimigo."
+  },
+  "9219": {
+   "name": "Mina de pressão",
+   "effect_text": "**Sobrecarga**. Morte: se a Vida desta carta for negativa, cause a todas as unidades inimigas dano igual ao valor absoluto dessa Vida."
+  },
+  "9220": {
+   "name": "Defensor da posição",
+   "effect_text": "Quando um Aliado com Sobrecarga morre por Sobrecarga, coloque no lugar dele uma cópia desta carta da Pilha de compra, da Mão ou da Pilha de descarte."
+  },
+  "9221": {
+   "name": "Assimilador",
+   "effect_text": "**Sobrecarga**. Pode ser colocado sobre uma unidade aliada. Destrua essa unidade. Esta carta ganha a Força e a Vida impressas na carta destruída."
+  },
+  "9222": {
+   "name": "Máquina de Teseu",
+   "effect_text": "**Sobrecarga**. Sempre que a Vida desta carta cai para 0 ou menos, adicione um Bombardeio Carregado à Mão."
+  },
+  "9223": {
+   "name": "Executor",
+   "effect_text": "Enquanto houver uma Ônia de Série no seu campo, esta carta sofre metade do dano. Quando uma Ônia de Série no seu campo sofre dano, esta carta ganha +1 de Força neste turno."
+  },
+  "9224": {
+   "name": "Marca",
+   "effect_text": "Efeito de Campo. Só pode haver uma Marca em campo. Inimigos nesta casa sofrem +1 de dano, independentemente do turno. Marcar outra casa substitui a Marca anterior."
+  },
+  "9225": {
+   "name": "Prenúncio de morte",
+   "effect_text": "Cause 6 de dano ao alvo e marque a casa dele."
+  },
+  "9226": {
+   "name": "Letalidade",
+   "effect_text": "Inimigos marcados sofrem 50% a mais de todo dano. Esse bônus substitui o da Marca. Ao jogar, se não houver Marca em campo, marque uma casa aleatória. Cópias na área de Efeitos não acumulam este efeito."
+  },
+  "9227": {
+   "name": "Advento da Morte",
+   "effect_text": "Cause 14 de dano ao alvo. Se estiver marcado, cause 20 de dano em vez disso e compre 2 cartas."
+  },
+  "9228": {
+   "name": "Sombra do medo",
+   "effect_text": "Inimigos marcados causam metade do dano a esta carta."
+  },
+  "9229": {
+   "name": "Projeção do medo",
+   "effect_text": "Marque a casa do alvo. Ele perde 11 de Força neste turno. Se já estiver marcado, cause 8 de dano a ele em vez disso."
+  },
+  "9230": {
+   "name": "Encarnação do medo",
+   "effect_text": "Ao causar dano a um inimigo marcado, reduza a Força dele em X neste turno. Se não houver Marca em campo, marque a casa de um inimigo aleatório. X é o número de cópias desta carta na área de Efeitos."
+  },
+  "9231": {
+   "name": "Mau presságio",
+   "effect_text": "Ao jogar, se não houver Marca em campo, marque uma casa aleatória. No fim do seu turno, o inimigo na casa marcada sofre 4X de dano. X é o número de cópias desta carta na área de Efeitos."
+  },
+  "9232": {
+   "name": "Arauto da desgraça",
+   "effect_text": "Ao atacar um inimigo marcado, recupera 3 de Vida."
+  },
+  "9233": {
+   "name": "Ceifador de almas",
+   "effect_text": "Sempre que causar dano a um inimigo marcado, esta carta recebe Custo -1 nesta partida. Quando esta carta abate uma unidade, recupere 2 de Custo e compre 2 cartas."
+  },
+  "9234": {
+   "name": "Colheita do medo",
+   "effect_text": "Cause 15 de dano ao alvo. Ao causar dano a um alvo marcado pela 3ª vez no mesmo turno, adicione uma Colheita do medo da Pilha de compra ou da Pilha de descarte à Mão com Custo -1. O dano desta carta não conta."
+  },
+  "9235": {
+   "name": "Elemental de terra",
+   "effect_text": "Permanece na Mão no fim do turno. Ao entrar em campo, distribua 3X de dano entre as unidades inimigas (X = número de Aliados jogados neste combate, incluindo esta carta). Comece pela mais próxima e passe o dano restante à próxima após cada abate. Na Mão, esta carta recebe Custo -2 para cada 1 Aliado no seu campo."
+  },
+  "9236": {
+   "name": "Elemental de fogo",
+   "effect_text": "Ao entrar em campo, elimine todas as Maldições da Pilha de compra, da Mão e da Pilha de descarte. Para cada 1 eliminada, cause 2 de dano a um inimigo aleatório."
+  },
+  "9237": {
+   "name": "Balan-α",
+   "effect_text": "Quando uma unidade aliada morre, esta carta ganha Agir duas vezes por turno."
+  },
+  "9238": {
+   "name": "Ansi-β",
+   "effect_text": "Quando uma unidade aliada morre, esta carta ganha +1 de Alcance de ataque e de Velocidade de movimento. Ativa apenas uma vez e não acumula."
+  },
+  "9239": {
+   "name": "Takini-γ",
+   "effect_text": "Quando uma unidade aliada morre, ganha o seguinte efeito: no início de cada turno aliado, destrua uma unidade inimiga aleatória. Se não houver unidades inimigas em campo, cause 10 de dano ao HP do oponente."
+  },
+  "9240": {
+   "name": "Cartaz de procurado",
+   "effect_text": "Todas as unidades no campo inimigo ganham Dimensional. No fim do seu 12º turno, destrua todas as unidades no seu campo."
+  },
+  "9241": {
+   "name": "Supercanhão laser",
+   "effect_text": "Não realiza ataques normais. Começa Dormente por 2 turnos e com 10 de Armadura. A dormência não reinicia, e sofrer dano enquanto a Armadura estiver intacta não reduz sua duração. A cada turno, sinaliza duas colunas aleatórias. Ao agir, causa dano igual à sua Força à primeira unidade inimiga de cada coluna. Se não houver alvo na coluna, atinge o HP do oponente. Ganha +1 de Força a cada 2 turnos."
+  },
+  "9242": {
+   "name": "Sombra de Pronoia",
+   "effect_text": "No início de cada turno, assume uma forma conforme o tipo de carta mais jogado pelo oponente neste turno: Aliado ou Estrutura, Constructo de Bombardeio. Habilidade ou Campo, Constructo de Escudo. Outros tipos, Constructo de Agilidade. Se estiver só em campo, perde 10 de Vida e invoca um Constructo. Caso contrário, transforma o Constructo atual na forma correspondente."
+  },
+  "9243": {
+   "name": "Constructo de Bombardeio",
+   "effect_text": "No início de cada turno, outra unidade aliada ganha +1 de Força."
+  },
+  "9244": {
+   "name": "Constructo de Escudo",
+   "effect_text": "Enquanto esta carta estiver em campo, as outras unidades aliadas sofrem metade do dano."
+  },
+  "9245": {
+   "name": "Constructo de Agilidade",
+   "effect_text": ""
+  },
+  "9246": {
+   "name": "Fera de cristal",
+   "effect_text": "Ao morrer, monte uma carta."
+  },
+  "9247": {
+   "name": "Fábrica de montagem",
+   "effect_text": "No início do turno, monte uma carta."
+  },
+  "9271": {
+   "name": "Fábrica de chocolate",
+   "effect_text": "No início do turno, ganhe 1 de Custo e compre uma carta."
+  },
+  "9190": {
+   "name": "Jogo de gato e rato",
+   "effect_text": "Descarte toda a Mão. No próximo turno, dobre o dano das suas Habilidades. Esse multiplicador se aplica aos demais bônus."
+  },
+  "9191": {
+   "name": "Quimera sombria",
+   "effect_text": "Monte uma carta e conceda Conservar a ela. Cause a todos os inimigos dano igual à Força dessa carta."
+  },
+  "9192": {
+   "name": "Bombardeio de cobertura",
+   "effect_text": "Cause 8 de dano. O alvo perde 8 de Força neste turno."
+  },
+  "9193": {
+   "name": "Integração técnica",
+   "effect_text": "Monte uma carta usando um Constructo como base."
+  },
+  "9250": {
+   "name": "Mamãe pata",
+   "effect_text": "Ao jogar, invoque um Patinho de cada lado desta carta, se possível."
+  },
+  "9251": {
+   "name": "Patinho",
+   "effect_text": "Ao entrar em campo, uma carta de Efeito aleatória na Mão recebe Custo -1."
+  },
+  "9252": {
+   "name": "Compensação",
+   "effect_text": "Enquanto esta carta estiver na Mão, as outras cartas na Mão recebem Custo +1."
+  },
+  "9260": {
+   "name": "Medidor de constantes",
+   "effect_text": "Em vez de agir, distribui 16 de dano entre as unidades inimigas, da mais próxima à mais distante. Após cada abate, passa o dano restante à próxima. Unidades com Sobrecarga recebem apenas o necessário para zerar a Vida. O excedente atinge o HP do oponente. Se o HP do oponente não sofrer dano, fica Atordoado por um turno."
+  },
+  "9261": {
+   "name": "Calculista de precisão",
+   "effect_text": "Após a entrada de um Aliado ou de uma Estrutura inimiga em campo, reduza sua Vida para 15 se ela superar 15. Aplique este efeito após todos os bônus de entrada."
+  },
+  "9262": {
+   "name": "Operador de sobrecarga",
+   "effect_text": "No início do turno, adicione um Ataque e uma Cerca de madeira à Pilha de compra do oponente."
+  },
+  "9263": {
+   "name": "Cuco",
+   "effect_text": ""
+  },
+  "9264": {
+   "name": "Recrutamento",
+   "effect_text": "Escolha um entre três Aliados de outras classes e adicione-o à Mão."
+  },
+  "9265": {
+   "name": "Remorso",
+   "effect_text": "Escolha uma carta de outra classe na Pilha de descarte para banir."
+  },
+  "9266": {
+   "name": "Chamado",
+   "effect_text": "Esta carta recebe Custo +1 nesta partida. Adicione à Mão um Aliado aleatório de outra classe com Custo 1 acima do desta carta. O Custo dele passa a 0 nesta partida."
+  },
+  "9267": {
+   "name": "Movimento inspirador",
+   "effect_text": "Neste turno, todos os Aliados em campo ganham +4 de Força. Aliados cuja classe original difere da sua ganham +6 em vez disso."
+  },
+  "9268": {
+   "name": "Órgão de tubos",
+   "effect_text": "Ao atacar, adicione uma Habilidade aleatória do Baralho à Mão com Custo -1 neste turno. Enquanto esta carta estiver em campo, cada Habilidade jogada causa 3 de dano a todos os inimigos."
+  },
+  "9269": {
+   "name": "Poema do arco-íris",
+   "effect_text": "Para cada uma de 3 outras classes distintas escolhidas ao acaso, adicione à Mão uma carta aleatória de Aliado ou Habilidade dessa classe com Custo -1 nesta partida."
+  },
+  "9270": {
+   "name": "Movimento da ventania",
+   "effect_text": "Todos os Aliados ganham +1 de Velocidade de movimento. Em vez disso, Aliados de outras classes passam a agir duas vezes por turno."
+  },
+  "9272": {
+   "name": "Cortes sucessivos",
+   "effect_text": "Custo X. Ao jogar, gaste todo o Custo. Cause 7 de dano a um alvo X vezes. Se ele cair, perca os golpes restantes. Pode ser jogada sem Custo (X = 0)."
+  },
+  "9273": {
+   "name": "Artilharia a postos",
+   "effect_text": "Custo X. Ao jogar, gaste todo o Custo. Adicione X cópias de Bombardeio Carregado à Pilha de compra e cause 3 de dano a todos os inimigos X vezes. Pode ser jogada sem Custo (X = 0)."
+  },
+  "9274": {
+   "name": "Eco",
+   "effect_text": "Custo X. Ao jogar, gaste todo o Custo. Adicione X cópias de Nota musical à Pilha de compra. Pode ser jogada sem Custo (X = 0)."
+  },
+  "9275": {
+   "name": "Nota musical",
+   "effect_text": "Ganhe 2 de Custo e compre 2 cartas."
+  },
+  "9277": {
+   "name": "Dó",
+   "effect_text": "Compre 2 cartas. No início do próximo turno, ganhe 1 de Custo e compre 1 carta."
+  },
+  "9278": {
+   "name": "Ré",
+   "effect_text": "Cause 4 de dano a todos os inimigos. Adicione outra nota musical aleatória à Pilha de compra."
+  },
+  "9279": {
+   "name": "Mi",
+   "effect_text": "Dois inimigos aleatórios perdem 6 de Força neste turno. Compre 1 carta."
+  },
+  "9280": {
+   "name": "Fá",
+   "effect_text": "Cause 18 de dano a um inimigo e 5 de dano a cada outro inimigo."
+  },
+  "9281": {
+   "name": "Sol",
+   "effect_text": "Deixe o alvo Atordoado por 1 turno e cause 6 de dano a todos os inimigos."
+  },
+  "9282": {
+   "name": "Lá",
+   "effect_text": "Compre 4 cartas. Elas recebem Custo -1 nesta partida. Entre elas, Aliados e Estruturas ganham +2 de Força."
+  },
+  "9283": {
+   "name": "Si",
+   "effect_text": "Cause 7 de dano a uma unidade inimiga aleatória. Execute esse efeito 7 vezes."
+  },
+  "9276": {
+   "name": "Boneca amaldiçoada",
+   "effect_text": "Não pode ser jogada. No fim do turno, sofra 3 de dano. No início do turno, se esta carta estiver na Pilha de descarte, devolva-a à Mão."
+  },
+  "9284": {
+   "name": "Arremessador de ovos de pato",
+   "effect_text": "Enquanto tiver o Ovo de pato dourado, em vez de agir, lança o ovo para a frente na mesma coluna com Atropelar. O ovo para na primeira unidade atingida e causa dano igual à Força do arremessador. Sem unidades no caminho, atinge o HP diretamente. Sem o ovo, sua Velocidade de movimento passa a 3 e ele ganha +3 de Força no início do turno."
+  },
+  "9285": {
+   "name": "Ovo de pato dourado",
+   "effect_text": "Cada ocorrência de dano que não seja de ataque causa no máximo 1 de dano a esta unidade. Morte: adicione uma carta Épica aleatória à Mão do oponente. O Arremessador de ovos de pato recupera o Ovo de pato dourado."
+  },
+  "9286": {
+   "name": "Encontro fortuito",
+   "effect_text": "Adicione ao Baralho 2 cartas aleatórias de nota musical e 2 cartas aleatórias de Aliados de outras classes."
+  },
+  "9287": {
+   "name": "Improviso",
+   "effect_text": "Ao jogar e no início de cada um dos próximos dois turnos, adicione uma carta aleatória de nota musical à Mão."
+  },
+  "9288": {
+   "name": "Bateria reserva",
+   "effect_text": "Ajuste o Custo atual para 2. Se estiver acima de 2, reduza-o para 2."
+  },
+  "9289": {
+   "name": "Semeadura",
+   "effect_text": "No início do próximo turno, ganhe 2 de Custo e compre 1 carta."
+  },
+  "9290": {
+   "name": "Imagem residual",
+   "effect_text": "Na Mão, transforma-se na última Habilidade jogada, copiando seu Custo, aparência e efeito. Até que uma Habilidade seja jogada após sua entrada na Mão, não pode ser jogada."
+  },
+  "9291": {
+   "name": "Mercenário vil",
+   "effect_text": "Ataque pelas costas: ao atacar um inimigo por trás na mesma coluna, causa 2 vezes o dano e reduz a Força do alvo em 2 neste turno."
+  },
+  "9292": {
+   "name": "Carrasco das correntes",
+   "effect_text": "Ataque pelas costas: ao atacar um inimigo por trás na mesma coluna, causa 2 vezes o dano e reduz a Velocidade de movimento do alvo em 1 neste turno."
+  },
+  "9293": {
+   "name": "Lâmina noturna",
+   "effect_text": "Emboscada: pode ser colocada diretamente na metade inimiga do campo, exceto na última fileira. Ataque pelas costas: ao atacar um inimigo por trás na mesma coluna, pode agir mais uma vez neste turno."
+  },
+  "9294": {
+   "name": "Víbora",
+   "effect_text": "Ataque pelas costas: ao atacar um inimigo por trás na mesma coluna, deixa-o Envenenado (3 de dano por turno durante 2 turnos). Em seguida, se possível, passa de trás do alvo para a frente dele."
+  },
+  "9295": {
+   "name": "Guarda do malho",
+   "effect_text": "Após cada ataque, perde 1 de Força, até um mínimo de 5. Abaixo da metade da Vida, ganha +1 de Velocidade de movimento."
+  },
+  "9296": {
+   "name": "Mecha a jato",
+   "effect_text": "Ao agir, após mover 1 casa, pode avançar mais 1 casa na mesma direção. Ao atacar uma unidade, primeiro a repele 1 casa, se possível. Depois, causa dano e deixa o alvo Atordoado por 1 turno. Após atacar, esta carta sofre 15 de dano."
+  },
+  "9297": {
+   "name": "Falcão-peregrino",
+   "effect_text": "Ataque pelas costas: ao atacar um inimigo por trás na mesma coluna, causa 2 vezes o dano e volta à Mão."
+  },
+  "9298": {
+   "name": "Grande coro",
+   "effect_text": "Bana todas as cartas da Mão. Adicione à Mão o mesmo número de Aliados aleatórios de outras classes. O Custo deles passa a 0 nesta partida."
+  },
+  "9299": {
+   "name": "Matéria energética",
+   "effect_text": "Escolha até duas cartas da Pilha de compra e transforme-as em Bombardeio Carregado. Compre uma carta."
+  },
+  "9300": {
+   "name": "Torre Acumuladora",
+   "effect_text": "Ao entrar em campo, adicione uma carta Bombardeio Carregado à Pilha de compra. Em vez de realizar um ataque, jogue uma carta Bombardeio Carregado da Pilha de compra contra o alvo."
+  }
+ }
+}

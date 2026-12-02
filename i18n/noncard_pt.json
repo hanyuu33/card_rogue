@@ -1,0 +1,361 @@
+{
+ "version": 1,
+ "updated": "2026-12-02",
+ "source": "i18n/noncard_zh_canonical.json",
+ "relics": {
+  "6001": {
+   "name": "Esteroide",
+   "desc": "Ao obter esta relíquia, ganhe +10 de Vida máxima e +10 de Vida atual."
+  },
+  "6002": {
+   "name": "Força de Numeron",
+   "desc": "Ao obter esta relíquia, perca até 5 de Vida máxima (mantendo pelo menos 1). Depois, escolha uma carta que possa ser removida do Baralho e transforme-a em uma carta de recompensa aleatória. A carta perde o encantamento original."
+  },
+  "6004": {
+   "name": "Poção de amnésia",
+   "desc": "Ao obter esta relíquia, escolha uma carta que possa ser removida do seu Baralho e remova-a dele."
+  },
+  "6005": {
+   "name": "Pata de pato",
+   "desc": "No início de cada um dos seus dois primeiros turnos de cada combate, compre 1 carta extra."
+  },
+  "6006": {
+   "name": "Bico de pato",
+   "desc": "Após aplicar as demais reduções de dano, para cada 5 pontos de dano restantes, reduza o dano recebido em 2. Você ainda sofre pelo menos 1 de dano."
+  },
+  "6007": {
+   "name": "Asa de pato",
+   "desc": "No seu 3º turno de cada combate, ganhe 3 de Energia extra."
+  },
+  "6008": {
+   "name": "Penugem de pato",
+   "desc": "A primeira unidade que você jogar em cada um dos seus turnos ganha +2 de Vida atual. A Vida máxima indicada na carta permanece a mesma."
+  },
+  "6009": {
+   "name": "Olho do pato",
+   "desc": "Suas habilidades causam +X de dano, sendo X o Custo original da carta de Habilidade usada."
+  },
+  "6010": {
+   "name": "Sussurro do pato",
+   "desc": "Enquanto tiver esta relíquia, seu caminho no mapa é escolhido ao acaso. Você continua avançando até entrar em uma sala inexplorada. No início de cada turno seu, receba um bônus aleatório para aquele turno: +1 de Energia, +1 de dano nos ataques das suas unidades e nas suas habilidades, ou uma compra extra de 1 carta."
+  },
+  "6012": {
+   "name": "Um saco de arroz e dor",
+   "desc": "“Sinta a dor.” Na primeira vez em cada turno que você sofrer dano à Vida, compre 1 carta. Suas habilidades causam +1 de dano até o fim do turno."
+  },
+  "6013": {
+   "name": "Pato em superposição",
+   "desc": "Quando sua Vida chega a zero, você tem 100% de chance de reviver com 1 de Vida. Cada vez que revive, essa chance cai permanentemente em 25 pontos percentuais (100 → 75 → 50 → 25 → 0). Ao chegar a 0, você deixa de reviver."
+  },
+  "6014": {
+   "name": "Pêssego amarelo em calda",
+   "desc": "Ao vencer um combate, recupere 6 de Vida e ganhe +1 de Vida máxima."
+  },
+  "6015": {
+   "name": "Brinco da língua dos patos",
+   "desc": "Ganhe +1 de Energia por turno. No seu primeiro turno de cada combate, após a compra normal, as cartas da sua Mão são jogadas automaticamente da esquerda para a direita, com alvos e posições aleatórios. As cartas que não puderem ser jogadas são puladas. O processo se repete até que nenhuma carta possa ser jogada ou que 20 cartas tenham sido jogadas automaticamente."
+  },
+  "6016": {
+   "name": "Sorvete com refrigerante",
+   "desc": "No início de cada combate, perca até 3 de Vida (mantendo pelo menos 1). No seu primeiro turno, ganhe 2 de Energia extra e compre 3 cartas extras."
+  },
+  "6017": {
+   "name": "Pato pesado",
+   "desc": "Ao obter esta relíquia, ganhe +6 de Vida máxima e +6 de Vida atual. Enquanto tiver esta relíquia, qualquer distância de movimento inimiga superior a 1 fica limitada a 1 casa."
+  },
+  "6018": {
+   "name": "Pata poedeira",
+   "desc": "No início do seu primeiro turno, coloque a Estrutura “Ovo de Pato”, com 0 de Força e 1 de Vida, no centro da sua linha de frente. No início de cada turno seu a partir de então, se o ovo ainda estiver em campo, ele se transforma em um Pato de estimação com 3 de Força e 15 de Vida, que sofre o dano à Vida no seu lugar."
+  },
+  "6019": {
+   "name": "Pera de pressão",
+   "desc": "Sempre que você sofrer dano à Vida, ganhe +1 de Vida máxima. Isso aumenta o limite sem recuperar Vida."
+  },
+  "6020": {
+   "name": "Amuleto arcano",
+   "desc": "A primeira carta de Efeito que você jogar a cada turno tem Custo -1."
+  },
+  "6021": {
+   "name": "Reparo de cerca",
+   "desc": "Você pode jogar uma carta de Cerca em uma casa que já tenha uma Cerca aliada. As duas se tornam uma só, com a soma dos valores de Vida máxima e a Vida totalmente recuperada. Ela reúne as características de ambas, sem repetir as de mesmo nome."
+  },
+  "6022": {
+   "name": "Forma selvagem",
+   "desc": "Em cada combate, na primeira vez que um ataque normal de uma unidade inimiga atingir sua Vida diretamente, reduza o dano em 4 (mínimo de 1) e cause 4 de dano ao atacante."
+  },
+  "6023": {
+   "name": "Manto de ilusões",
+   "desc": "A cada duas cartas que você jogar, uma unidade inimiga aleatória perde 1 de Força até o início do seu próximo turno."
+  },
+  "6024": {
+   "name": "Sangue de pato",
+   "desc": "Ao obter esta relíquia, escolha até 2 cartas do seu Baralho e acrescente a ele uma cópia de cada uma, incluindo os encantamentos. Você mantém as originais e pode escolher apenas 1 carta ou nenhuma."
+  },
+  "6025": {
+   "name": "Núcleo mecânico",
+   "desc": "No início de cada combate, adicione 2 cartas de Chassi à sua Mão. Cada Chassi é um Aliado com Custo 1, Força 1 e Vida 3 que permanece na Mão ao fim do turno."
+  },
+  "6026": {
+   "name": "Apito de águia",
+   "desc": "Enquanto tiver esta relíquia, você pode ver o conteúdo de todas as casas do mapa. Os caminhos já são sempre visíveis. O que esta relíquia revela não fica registrado como exploração permanente."
+  },
+  "6027": {
+   "name": "Maçã",
+   "desc": "Ao obter esta relíquia, ganhe +7 de Vida máxima e recupere 20% da sua Vida máxima."
+  },
+  "6028": {
+   "name": "Leite",
+   "desc": "Ao obter esta relíquia, sorteie dois encantamentos diferentes. Aplique cada um a uma carta do seu Baralho que possa ser encantada e ainda esteja sem encantamento. Cada carta continua limitada a um encantamento."
+  },
+  "6029": {
+   "name": "Bandagem hemostática",
+   "desc": "Ao vencer um combate em que sua Vida tenha sofrido mais de 20 de dano no total, recupere 8 de Vida extra na próxima vez que chegar a um local de descanso neste andar. O bônus se acumula no mesmo andar, respeitando sua Vida máxima."
+  },
+  "6030": {
+   "name": "Mochila de viagem",
+   "desc": "Ao obter esta relíquia, ganhe +100 de Ouro e adicione uma Cerca de Madeira ao Baralho."
+  },
+  "6031": {
+   "name": "Insígnia da coragem",
+   "desc": "No seu 1º turno de cada combate de elite ou combate contra chefe, ganhe 1 de Energia extra."
+  },
+  "6032": {
+   "name": "Pote de barro",
+   "desc": "Ao obter esta relíquia, receba até 2 relíquias de recompensa aleatórias diferentes e adicione uma carta “Pote” ao Baralho."
+  },
+  "6033": {
+   "name": "Treinamento duplo",
+   "desc": "Ganhe 1 de Energia extra por turno. Cartas de todas as classes podem aparecer nas recompensas e nas lojas."
+  },
+  "6034": {
+   "name": "Mestre do encantamento",
+   "desc": "Sempre que escolher descansar em uma Fogueira, uma carta aleatória que possa ser encantada e ainda esteja sem encantamento recebe um encantamento aleatório compatível."
+  },
+  "6035": {
+   "name": "Água de nascente",
+   "desc": "As unidades na sua retaguarda (a última linha) recuperam 4 de Vida no início de cada turno."
+  },
+  "6036": {
+   "name": "Marca na mente",
+   "desc": "Em cada combate, a primeira unidade aliada elegível a ser destruída volta para a sua Mão e evita a morte. Unidades com “Dimensional” ou “Banir ao sair de campo”, assim como fichas, ficam de fora e não consomem o efeito."
+  },
+  "6037": {
+   "name": "Anel de espinhos",
+   "desc": "Na primeira vez em cada turno que você sofrer dano à Vida, compre 2 cartas."
+  },
+  "6038": {
+   "name": "Santa ceia",
+   "desc": "Ao chegar a uma Fogueira, recupere 50% da sua Vida máxima, arredondando para cima e respeitando o limite de Vida. O efeito ocorre uma vez por Fogueira."
+  },
+  "6039": {
+   "name": "Estátua",
+   "desc": "A cada 10 cartas jogadas, recupere 1 de Energia. A contagem continua entre turnos e combates. O total atual aparece ao lado do nome da relíquia."
+  },
+  "6040": {
+   "name": "Dado de cristal",
+   "desc": "Fora do terceiro andar, todas as salas do mapa se tornam salas “?”, exceto o Ponto de partida, o Baú grande, a loja no canto superior direito e os locais de descanso. Ao entrar em combate em uma sala “?”, role um dado de 1 a 6. Nos seus primeiros X turnos, ganhe 1 de Energia extra por turno, sendo X o resultado do dado."
+  },
+  "6041": {
+   "name": "Bacia de aço inox",
+   "desc": "Esta relíquia começa com 10 cargas. Cada ponto de dano que você sofreria consome uma carga em seu lugar. Ao esgotar as cargas, você perde a relíquia. Na loja, ela tem prioridade como pagamento: ao comprar um item, você entrega a relíquia e não gasta Ouro."
+  },
+  "6042": {
+   "name": "Fada do vento",
+   "desc": "Ao jogar a 5ª carta em um turno seu, cause 4 de dano a todas as unidades inimigas. O número de cartas jogadas neste turno aparece ao lado do nome da relíquia."
+  },
+  "6043": {
+   "name": "Runa da rapidez",
+   "desc": "Cada carta que você joga acrescenta +5% ao bônus de dano das suas habilidades neste turno. A própria carta ainda não conta para esse bônus. Descarte a parte fracionária do dano. O bônus percentual dobra contra unidades inimigas impedidas de agir no próximo turno."
+  },
+  "6044": {
+   "name": "Baú de armazenamento",
+   "desc": "Ao fim do seu turno, pule o descarte habitual e conserve sua Mão até o próximo turno. Cartas com uma regra expressa de banimento ao fim do turno continuam seguindo essa regra."
+  },
+  "6045": {
+   "name": "7 da sorte",
+   "desc": "A cada 7 turnos seus, contando inclusive entre combates, você fica imune a todo dano à Vida e suas habilidades causam +7 de dano. Ambos os efeitos duram do início desse turno até o início do seu próximo turno."
+  },
+  "6046": {
+   "name": "Pipoca",
+   "desc": "Se neste turno você não usar nenhuma Habilidade que tenha como alvo um inimigo ou a casa que ele ocupa, compre 1 carta no início do próximo turno."
+  },
+  "6047": {
+   "name": "Caixa de surpresas",
+   "desc": "Ao obter esta relíquia, adicione uma carta “Caixa de surpresas” ao Baralho."
+  },
+  "6048": {
+   "name": "Corda de espeleologia",
+   "desc": "O botão “Fugir” fica disponível nos combates, exceto contra chefes. Ao fugir 1 vez, você perde esta relíquia, abre mão da recompensa e recebe 1 Chocolate de volta. A casa conta como explorada."
+  },
+  "6049": {
+   "name": "Cabeça de cervo empalhada",
+   "desc": "No início de cada turno seu, suas habilidades passam a causar +1 de dano. O bônus vale desde o primeiro turno e se acumula até o fim do combate."
+  },
+  "6050": {
+   "name": "Faca de coleta",
+   "desc": "Ao vencer um combate, receba um grupo extra na recompensa habitual de cartas aleatórias. Escolha uma carta de cada grupo separadamente."
+  },
+  "6051": {
+   "name": "Palito de fósforo",
+   "desc": "Na tela de cartas como recompensa, use “Sortear de novo” para substituir as três cartas atuais por um novo grupo. Você tem 3 usos no total, compartilhados entre todos os grupos de recompensa."
+  },
+  "6052": {
+   "name": "Harpa",
+   "desc": "Todos os Aliados recebem +2 de Força. O efeito é contínuo e não se acumula."
+  },
+  "6053": {
+   "name": "Espada de cavaleiro",
+   "desc": "Após o primeiro abate de um inimigo em cada combate, todos os seus Aliados ganham +1 de Força e suas habilidades causam +1 de dano até o fim do combate."
+  },
+  "6054": {
+   "name": "Propulsor sombrio",
+   "desc": "Compre uma carta extra no início de cada turno. Você precisa escolher uma carta para fechar a tela de cartas como recompensa. Você também perde a opção de remover cartas do Baralho nas lojas."
+  },
+  "6055": {
+   "name": "Cachimbo",
+   "desc": "Se o cachimbo estiver aceso, no seu primeiro turno do próximo combate, ganhe 1 de Energia, compre 1 carta extra e perca até 1 de Vida (mantendo pelo menos 1). O cachimbo então se apaga e volta a acender sempre que você chega a uma Fogueira."
+  },
+  "6056": {
+   "name": "Diário de aventuras",
+   "desc": "Ao obter esta relíquia, uma sala inexplorada elegível do mapa é escolhida ao acaso e se transforma em um Baú grande. Um anel de luz dourada indica a casa."
+  },
+  "6057": {
+   "name": "Pederneira",
+   "desc": "Ao obter esta relíquia, escolha uma sala elegível no mapa e transforme-a em uma Fogueira. Se já tiver explorado a sala, ela volta a ficar inexplorada, com o conteúdo revelado."
+  },
+  "6058": {
+   "name": "Grilhão maldito",
+   "desc": "Em cada combate, a primeira carta que você jogar cujo Custo seja diferente de X tem Custo -3 (mínimo de 0). O desconto continua disponível nos turnos seguintes até ser usado."
+  },
+  "6059": {
+   "name": "Núcleo",
+   "desc": "A Vida que você efetivamente perde nos combates que vence se acumula entre combates. Ao atingir um total de 15 pontos, “Núcleo” aparece na tela de recompensas da vitória. Remova permanentemente do Baralho uma Habilidade de dano que possa ser removida. O dano base do primeiro golpe dela se torna um encantamento para outra Habilidade de dano ainda sem encantamento. Após o uso, a relíquia perde o efeito."
+  },
+  "6060": {
+   "name": "Três robôs",
+   "desc": "A cada três Aliados seus destruídos, compre uma carta. A contagem recomeça a cada combate."
+  },
+  "6064": {
+   "name": "Punhalada justa pelas costas",
+   "desc": "Você causa o dobro de dano a unidades inimigas com a Vida cheia. O efeito não se aplica ao dano direto à Vida do oponente."
+  },
+  "6065": {
+   "name": "Braço mecânico",
+   "desc": "No início de cada combate, adicione um Aliado aleatório à sua Mão. Ele tem Custo -1 neste turno."
+  },
+  "6066": {
+   "name": "Pata de macaco",
+   "desc": "No início de cada um dos três primeiros turnos de cada combate, adicione à sua Mão uma carta aleatória de outra classe, com Custo -2 neste turno, e adicione uma carta “Remorso” ao seu Baralho."
+  },
+  "6067": {
+   "name": "Poção de memória",
+   "desc": "No início de cada combate, jogue uma carta de Efeito aleatória diretamente da Pilha de compra, sem passar pela Mão nem pagar seu Custo. Se não houver carta de Efeito na Pilha de compra, pule esta etapa."
+  },
+  "6068": {
+   "name": "Caixa de ferramentas",
+   "desc": "Receba imediatamente uma Ferramenta aleatória. Sempre que entrar em um novo andar, receba outra Ferramenta aleatória."
+  },
+  "6069": {
+   "name": "Poema",
+   "desc": "Na primeira vez em cada turno que você jogar um Aliado de outra classe, recupere 1 de Energia. Aliados de outras classes recebem +2 de Força. Esse bônus é contínuo e não se acumula."
+  },
+  "6070": {
+   "name": "Armadura de placas",
+   "desc": "O primeiro Aliado que você jogar em cada combate ganha Vida adicional igual ao número do andar atual × 3, mas sua Velocidade de movimento passa a ser 1. O bônus de Vida não se acumula."
+  },
+  "6071": {
+   "name": "Peão",
+   "desc": "O terceiro Aliado que você jogar em cada combate pode agir duas vezes por turno. O efeito não se acumula."
+  },
+  "6072": {
+   "name": "Tijolo de muro",
+   "desc": "Suas cartas de Estrutura ganham +4 de Vida. O efeito é contínuo e não se acumula."
+  },
+  "6073": {
+   "name": "Muro de espinhos",
+   "desc": "Uma vez por turno, quando um ataque atingir uma Estrutura sua ou sua Vida, cause 4 de dano ao atacante."
+  },
+  "6074": {
+   "name": "Blindagem de emergência",
+   "desc": "Você sofre no máximo 20 de dano por turno."
+  },
+  "6075": {
+   "name": "Espada sagrada",
+   "desc": "O primeiro Aliado que você jogar em cada combate ganha +10 de Força. O efeito não se acumula."
+  },
+  "6076": {
+   "name": "Pé de coelho",
+   "desc": "Ao vencer um combate, ganhe 10 de Ouro extra. Some +10% à chance de obter uma Ferramenta como recompensa de combate."
+  },
+  "6077": {
+   "name": "Broca",
+   "desc": "Quando você jogar uma carta de Custo X, se X for igual ou superior a 6, dobre o valor de X."
+  },
+  "6078": {
+   "name": "Casco de tartaruga",
+   "desc": "Suas unidades que não atacaram no seu turno anterior sofrem 2 de dano a menos por golpe (mínimo de 1)."
+  },
+  "6079": {
+   "name": "Mel",
+   "desc": "Todos os seus Aliados ganham +1 de Velocidade de movimento."
+  },
+  "6080": {
+   "name": "Pergaminho de magia",
+   "desc": "Na primeira vez que você jogar uma carta de Habilidade em cada combate, adicione à sua Mão uma cópia dessa carta com “Dimensional”."
+  },
+  "6081": {
+   "name": "Brinco de lua crescente",
+   "desc": "A cada 3 combates, ganhe 1 de Energia."
+  },
+  "6082": {
+   "name": "Anel do sol",
+   "desc": "Uma vez por combate, cause 3 de dano a todas as unidades inimigas."
+  },
+  "6083": {
+   "name": "Arpão da sereia",
+   "desc": "Sempre que você causar dano 3 vezes ao mesmo inimigo em um único turno, cause 4 de dano a ele."
+  },
+  "6084": {
+   "name": "Relógio defeituoso",
+   "desc": "Ao jogar a 12ª carta de cada combate, encerre o turno atual e inicie imediatamente um novo turno seu. Pule por completo o turno inimigo."
+  },
+  "6085": {
+   "name": "Despertador de pato",
+   "desc": "No 5º turno de cada combate, cause 33 de dano a todos os inimigos."
+  },
+  "6086": {
+   "name": "Caixinha de música",
+   "desc": "No início de cada combate, adicione 3 tipos aleatórios de notas musicais à Pilha de compra."
+  },
+  "6087": {
+   "name": "Isto é uma cartola",
+   "desc": "Seus Aliados e suas Estruturas ganham “Morte: embaralhe esta carta de volta na sua Pilha de compra. Ela recebe Custo -2 pelo restante da partida e ganha Dimensional”."
+  },
+  "6088": {
+   "name": "Porta-joias",
+   "desc": "Adicione uma carta épica aleatória ao seu Baralho."
+  },
+  "6089": {
+   "name": "Livro de histórias em branco",
+   "desc": "No início de cada combate, cause 0 de dano a todos os inimigos. A cada Evento ou combate contra chefe pelo qual você passar, esse dano aumenta em +1."
+  },
+  "6090": {
+   "name": "Valor raro",
+   "desc": "Ao obter esta relíquia, mantenha no máximo 3 cópias de cada carta no Baralho. Se houver mais, remova cópias do Baralho ao acaso até restarem apenas 3 de cada nome. Perca 5 de Vida por carta removida dessa forma."
+  }
+ },
+ "classes": {
+  "森林精魄": {
+   "subtitle": "Força da natureza · Ao lado de ursos e ents",
+   "desc": "Conquiste terreno com Estruturas e Aliados de Vida alta. Tire proveito do Crescimento e da recuperação de Vida para ditar o ritmo do combate.\nDemora a partir para a ofensiva, mas dificilmente cai de um só golpe."
+  },
+  "暗影刺客": {
+   "subtitle": "Golpes velozes · Com sombras e lâminas ligeiras",
+   "desc": "Tome a iniciativa. Use habilidades de baixo Custo e enfraqueça o oponente turno após turno para reduzir sua Vida. Finalize o combate com uma sequência de golpes antes que ele se firme.\nO ritmo é rápido e há pouca margem para erros. Agir primeiro e jogar as cartas na ordem certa faz a diferença."
+  },
+  "机械之心": {
+   "subtitle": "Desmonte e reconstrua · Use Reequipar para fortalecer suas unidades",
+   "desc": "Comece aos poucos. Você inicia cada combate com 2 cartas de Chassi de Custo 1 na Mão. Como elas permanecem na Mão ao fim do turno, você pode esperar a hora certa de usar Reequipar em cada Chassi até formar unidades difíceis de derrubar.\nO início é lento, mas, quando a formação está pronta, até uma unidade isolada é difícil de destruir."
+  }
+ }
+}

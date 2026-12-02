@@ -1,0 +1,83 @@
+{
+ "version": 1,
+ "lang": "pt",
+ "source": "traps.json",
+ "traps": {
+  "7001": {
+   "name": "Bomba alquímica",
+   "desc": "Arraste para uma casa vazia do campo de batalha. O inimigo que pisar nela sofre 18 de dano. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7002": {
+   "name": "Armadilha de gelo",
+   "desc": "Arraste para uma casa vazia do campo de batalha. O inimigo que pisar nela sofre 2 de dano e fica congelado por um turno. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7003": {
+   "name": "Frasco de veneno",
+   "desc": "Arraste para uma casa vazia do campo de batalha. O inimigo que pisar nela sofre 8 de dano e fica Envenenado. Depois, sofre mais 8 de dano ao fim de cada turno inimigo, por 3 vezes, como no pântano venenoso. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7004": {
+   "name": "Armadilha perfurante",
+   "desc": "Arraste para uma casa vazia do campo de batalha. O inimigo que pisar nela sofre 10 de dano e fica Enraizado por um turno. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7005": {
+   "name": "Minipoção de vida",
+   "desc": "Toque duas vezes para usar, sem arrastar para o campo de batalha. Recupere imediatamente 20% de Vida, sem exceder a Vida máxima. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7006": {
+   "name": "Poção de mana",
+   "desc": "Toque duas vezes para usar, sem arrastar para o campo de batalha. Recupere 2 pontos de Custo imediatamente. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7007": {
+   "name": "Assar carne",
+   "desc": "Toque duas vezes para usar, sem arrastar para o campo de batalha. Recupere imediatamente 25% da Vida máxima. A cura é arredondada para cima e não pode elevar a Vida acima do máximo. Asse a carne apenas em locais de descanso. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7008": {
+   "name": "Totem da Selvageria",
+   "desc": "Toque duas vezes para usar, sem arrastar para o campo de batalha. Conceda +2 de Força a todos os aliados neste combate. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7009": {
+   "name": "Carta curinga",
+   "desc": "Toque duas vezes para usar, sem arrastar para o campo de batalha. Escolha uma carta da sua Pilha de compra e adicione uma cópia efêmera dela à sua Mão. O Custo da cópia passa a ser 0. A cópia é banida ao fim do turno. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7010": {
+   "name": "Pato entregador",
+   "desc": "Toque duas vezes para usar, sem arrastar para o campo de batalha. Encha sua barra de ferramentas com ferramentas aleatórias da loja. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7011": {
+   "name": "Carta misteriosa",
+   "desc": "Toque duas vezes para usar, sem arrastar para o campo de batalha. Escolha uma entre 3 cartas aleatórias e adicione-a à sua Mão. O Custo da carta escolhida é 0 neste turno. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7012": {
+   "name": "Pedra",
+   "desc": "Arraste até uma unidade inimiga. Cause 15 de dano ao alvo. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7013": {
+   "name": "Pacote de cartas",
+   "desc": "Toque duas vezes para usar, sem arrastar para o campo de batalha. Encha sua Mão com cartas aleatórias. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7014": {
+   "name": "Poção de sabedoria",
+   "desc": "Toque duas vezes para usar, sem arrastar para o campo de batalha. Compre 3 cartas imediatamente. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7015": {
+   "name": "Baiacu",
+   "desc": "Arraste para uma casa vazia do campo de batalha. O inimigo que pisar nela é empurrado uma casa para trás e sofre 3 de dano. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7016": {
+   "name": "Cogumelo explosivo",
+   "desc": "Arraste para uma casa vazia do campo de batalha. Quando um inimigo pisa nela, o cogumelo explode e causa 15 de dano a todas as unidades em um raio de uma casa, sejam aliadas ou inimigas. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7017": {
+   "name": "Alho",
+   "desc": "Arraste para uma casa vazia do campo de batalha. A casa fica bloqueada por 3 dos seus turnos. Nenhuma unidade pode entrar nela ou passar por ela. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7018": {
+   "name": "Martelo",
+   "desc": "Arraste até uma unidade inimiga. O alvo fica Atordoado por um turno e não pode agir no próximo turno. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  },
+  "7019": {
+   "name": "Óleo lubrificante",
+   "desc": "Toque duas vezes para usar, sem arrastar para o campo de batalha. Escolha uma carta da sua Mão. Ela recebe -3 de Custo neste combate. Após o uso, esta ferramenta é removida da barra de ferramentas."
+  }
+ }
+}
