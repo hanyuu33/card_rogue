@@ -1,3 +1,42 @@
+## 2026-12-02 R960 打包：Windows exe + Android APK
+
+构建类型：**测试版（全解锁）**，源码基线 `668e1cb3`（R960 加载优化第一批）。构建时跟踪文件无未提交改动。
+
+### 一、Windows（测试版单文件，pck 内嵌）
+
+| 项 | 值 |
+|---|---|
+| 产物 | `E:/work/卡牌肉鸽_测试版/Quackill.exe` |
+| 大小 | 434.80 MB（455,916,032 B），md5 `7aefaf1e0ba5ebe3b9c9c73f90825e67` |
+| 来源 | `_release.py` 默认流程（回归 → 导出 → 覆盖 → 包内自检），与 `dist/Quackill.exe` 逐字节一致 |
+| 源码回归 | 十四套全绿：`engine 7681✓ / smoke 79✓ / traps 250✓ / trapinput 77✓ / rngsplit 22✓ / fortauto 56✓ / mod 37✓ / content 15✓ / bgm 39✓ / reward 28✓`，assemble 与 mana 均 0✗ |
+| 包内自检 | `engine 6680✓ / reward 28✓ / bgm 31✓ / smoke 78 通过`（源码锁在包内按设计跳过） |
+
+### 二、Android（测试版）
+
+| 项 | 值 |
+|---|---|
+| 产物 | `dist/Quackill_R960.apk` |
+| 大小 | 396.58 MB（415,848,906 B），md5 `9e8e4736e253be46edc1010a5244448d` |
+| 签名 | SHA-256 `59651c9b…ec6e5baa`（canonical keystore，可覆盖安装） |
+| 校验 | v1 / v2 / v3 通过，v3.1 / v4 false（与历史各版一致） |
+| 包信息 | `com.hanyuu.cardrogue` / versionCode 1 / versionName 1.0.0 / minSdk 21 / targetSdk 34 / arm64-v8a + armeabi-v7a |
+| 导入缓存 | ctex 944 / orphan 0（构建前清掉 2 个孤儿 blob） |
+| 数据核对 | 包内 `cards.json`(199,686B) / `relics.json`(22,642B) / `stories.json`(9,481B) 与工作区 **SHA-256 一致** |
+
+APK 导出仍报 `No suitable library found for GDExtension: godotsteam` —— **预期**，Android 端无 Steam 扩展。
+
+### 三、三个需要知晓的边界
+
+1. **测试版单文件包不带 GodotSteam 的 Windows DLL**：`dist/` 里已生成 `steam_api64.dll` 与
+   `libgodotsteam.windows.template_release.x86_64.dll`，但 `_release.py` 只在双文件（发布版）
+   形态才复制它们。测试版不接 Steam，属既有形态差异，未在本轮改动。
+2. **并发会话的未提交素材进了包**：`export_filter=all_resources` + 现有 `exclude_filter` 不挡
+   `i18n/_terms_tasks/`、`i18n/_text_tasks/`（约 1.3 MB 临时任务 JSON）与
+   `assets/fx/bx_demon_retaliate.png`（94 KB ctex）。均为未被代码引用的惰性数据，不影响运行；
+   如需干净包，应把 `i18n/_*`、`i18n/_*_tasks/*` 加进四个预设的 `exclude_filter` 后重出。
+3. 无 adb 设备连接，**未做真机安装与启动复测**。
+
 ## 2026-12-02 R960 加载优化第一批（Sfx 共享 + BPTC 缩图回退）
 
 按 `reports/loading_optimization_20261202.md` 的第一批落地：
