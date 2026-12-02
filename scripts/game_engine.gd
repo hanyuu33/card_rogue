@@ -293,6 +293,13 @@ var tool_pick_kind := ""
 var tool_pick_id := 0
 var _tool_pick_deck: Array[int] = []
 var _tool_pick_cards: Array = []
+## R958：`random3` 的**跨开合缓存** —— 键（槽位；无槽位时退回工具 id）→ 抽定的卡池下标。
+## 上面那句「必须在开面板那一刻就定下来」只做到了「一次打开内固定」：取消会走
+## `tool_pick_cancel()` 把候选清空，再打开就重新 `rng.randi()`。于是同一件工具能免费换到
+## 满意为止，还顺手把战斗随机链往前推（同种子重跑的下一次结果因此改变）。
+## 存**下标**不存卡对象：重开要重新 `_new_own_card()`，否则第二次会拿到一张已经进了
+## 手牌 / 弃牌堆的旧实例。
+var _tool_pick_offer: Dictionary = {}
 var _three_bots_destroyed:= 0  # R534 三个机器人：本场战斗已破坏的己方盟友数
 ## R393：本场战斗里，哪些**卡 id** 的「首次击杀」成长已经结算过。
 ## 每个新 GameEngine = 一场新战斗，`start_game()` 清空 → 「每场战斗首次」自然成立。
@@ -20349,12 +20356,14 @@ func use_tool(id: int, slot := -1) -> bool:
 	return true
 
 
-func begin_tool_pick(id: int) -> bool:
+func begin_tool_pick(id: int, slot := -1) -> bool:
 	## R752：**选卡型工具**（万能牌 7009 / 神秘牌 7011）的入口 —— 界面点工具时调这里。
 	## 返回 true = 已经在等玩家选卡（界面别再摘槽）；false = 用不了（界面照常提示原因）。
 	## 候选在**这一刻**就定下来并缓存（尤其 random3 的随机结果），面板只是把它画出来：
 	## 开一次面板摇一次的话，同一份存档读两次会出现两组不同的候选。
 	## 随机源走引擎 `rng` → 同种子同结果、回放可复现（与新生 9148 / 随心组装同一口径）。
+	## R958：`slot` 是工具栏槽位 —— random3 的候选按槽缓存到 `_tool_pick_offer`，
+	## 「取消 → 再开」不会再摇一次（那是免费换候选 + 白推随机链）。demo 调用可不传。
 	var t: TrapData = TrapRepo.load_json().get_trap(id)
 	if t == null or state == null:
 		return false
@@ -20394,17 +20403,26 @@ func begin_tool_pick(id: int) -> bool:
 				_log("工具「%s」：本职业奖励卡池是空的" % t.trap_name)
 				return false
 			_tool_pick_cards.clear()
-			var used: Array[int] = []
-			for k in mini(3, pool.size()):
-				var idx := rng.randi() % pool.size()
-				var guard := 0
-				while used.has(idx) and guard < pool.size() * 4:
-					idx = rng.randi() % pool.size()
-					guard += 1
-				used.append(idx)
-				# **独立副本**：面板里要显示「抽到的是哪张」，而 `turn_free` 以卡对象为键，
-				# 直接挂卡库共享实例会让整把牌都变 0 费（R281 的教训）。
-				_tool_pick_cards.append(_new_own_card(pool[idx]))
+			# R958：这个槽摇过就直接复用 —— 取消再开不会换一批，也不再消耗随机链。
+			var offer_key: Variant = slot if slot >= 0 else id
+			var picked: Array = _tool_pick_offer.get(offer_key, [])
+			if picked.is_empty():
+				var used: Array[int] = []
+				for k in mini(3, pool.size()):
+					var idx := rng.randi() % pool.size()
+					var guard := 0
+					while used.has(idx) and guard < pool.size() * 4:
+						idx = rng.randi() % pool.size()
+						guard += 1
+					used.append(idx)
+				picked = used
+				_tool_pick_offer[offer_key] = used.duplicate()
+			for raw_idx: Variant in picked:
+				var pi := int(raw_idx)
+				if pi >= 0 and pi < pool.size():
+					# **独立副本**：面板里要显示「抽到的是哪张」，而 `turn_free` 以卡对象为键，
+					# 直接挂卡库共享实例会让整把牌都变 0 费（R281 的教训）。
+					_tool_pick_cards.append(_new_own_card(pool[pi]))
 			_tool_pick_deck.clear()
 		_:
 			return false
@@ -20487,10 +20505,19 @@ func tool_pick_confirm(index: int) -> bool:
 
 func tool_pick_cancel() -> void:
 	## 取消（面板「放弃」/ Esc）：**什么都不发生** —— 工具还在工具栏里（界面没摘槽）。
+	## ⚠️ R958：这里**故意不清** `_tool_pick_offer` —— 清了就等于允许「取消再开重摇」。
+	## 候选缓存只在工具真的用掉时由 `clear_tool_offer()` 作废。
 	tool_pick_kind = ""
 	tool_pick_id = 0
 	_tool_pick_deck.clear()
 	_tool_pick_cards.clear()
+
+
+func clear_tool_offer(slot: int) -> void:
+	## R958：这件工具用掉了（界面在 `consume_trap()` 之后调）→ 它的候选缓存一起作废。
+	## 不作废的话，同一槽位换上一件新的神秘牌会直接继承上一件的三张候选。
+	if slot >= 0:
+		_tool_pick_offer.erase(slot)
 
 
 func cell_sealed(cell: Vector2i) -> bool:

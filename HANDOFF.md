@@ -5526,3 +5526,31 @@ trap_input 77 / fort_auto 55 全通过。
 - Known issue: git.exe execution denied by environment; status and commit unavailable. Existing modifications not inspected or changed.
 - Next: Review asset and commit this PNG plus this handoff entry when Git is available.
 - Commit: none (Git execution denied).
+
+
+## 2026-12-02 R958 审查修复：续局身份 / 火堆额度 / 神秘牌重抽 / 卡面缓存 / 标题轮询
+- 目标：把 codex `gpt-6.2-astra`（medium 思考，只读沙箱）审查报告 `reports/codex_audit_20261202.md` 里的问题**全部落地修复**。
+- 改动范围（9 个脚本，无数据文件变更）：
+  - **P0 续局身份**：新增 `RunState.run_id`（`start_run` 生成，**不碰** `run_rng` / `battle_rng`）；
+    通关墓碑改按 `run_id` 记账（行格式 `run_id,seed`，兼容旧的裸 seed 行）；
+    `run_save._resumable()` / `load_run()` 优先认 run_id，老档没有 run_id 才退回 seed 判据。
+    现场：通关后抄同一串 10 位种子再开一局 → 新局被当成旧局，「继续游戏」消失，从读档口进去还会 `clear_save()` 删档。
+  - **P1 火堆额度**：新增 `rest_open_node` 重进窗口（照抄商店 `shop_revisit_id` 的范式）——
+    `event_scene._claim_rest_firewood()` 跳删卡前开窗；`map_scene._is_available()` / `_commit_enter()` 放行同格重进；
+    移动 / 换层 / 收尾关窗。
+    **另修掉一个报告里没写的洞**：`rest_pick_node` / `rest_pick_used` 原先根本没进存档，
+    「选一份 → 存档 → 读档」就把额度洗回满额；现随 `snapshot` / `apply` 持久化。
+  - **P1 神秘牌重抽**：`begin_tool_pick(id, slot)` 的候选按槽位缓存到 `_tool_pick_offer`；
+    取消只清本次展开的 `_tool_pick_cards`，不再清缓存；工具真的用掉才 `clear_tool_offer()`。
+  - **P2 卡面缓存**：`CardFace._sync_cache_rev()` 跟 `DataPaths.content_revision()` 清
+    `_art_cache` / `_base_cache` / `_repo_cache`（art_for / _base_repo / _base_vals 三个入口）。
+  - **P2 标题轮询**：`title_scene` 续局检查从每帧改为 0.5s 轮询 + 窗口获焦立即自查；
+    首帧仍由 `_ready()` 里那次 `has_save()` 兜住，按钮不会闪。
+- 验证：`python _verify.py` → **全部通过**（engine 7675✓ / 0✗，其余十二套 0 失败）。
+  新增 34 条 R958 断言：P0 现场复现、火堆额度跨读档、神秘牌候选一致，外加三条源码守卫。
+  换行符逐文件核对：`game_engine.gd` / `battle_scene.gd` / `test_engine.gd` 仍为 CRLF，其余 LF。
+- 已知问题 / 未做：
+  - 加载速度只做量化与可行性结论，**没有改实现**。`assets/audio/_audition` 的 830M 有 `.gdignore`、不进导出；
+    `pics` 只有 7 张超大图（1254² / 1322×1190）。首屏耗时尚未量化，先埋点。
+  - 旧档（无 run_id）仍走 seed 判据：历史上「同种子已通关」的旧档无法区分，行为不变。
+- 下一步：补首屏四时点埋点（片头 `_ready` / 下一页资源就绪 / 下一页首帧 / 首次可交互）后，再决定要不要调预热顺序。

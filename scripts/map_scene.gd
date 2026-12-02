@@ -681,6 +681,9 @@ func _is_available(cell: Dictionary) -> bool:
 	## 「当前所在格」一律返回 false，不补这一条就永远点不动自己站的店。
 	if RunState.shop_revisit_ok(int(cell["id"])):
 		return true
+	# R958：火堆同理 ——「温暖」修饰下删卡要跳场景，回来得靠这个窗口才点得动脚下这格。
+	if RunState.rest_revisit_ok(int(cell["id"])):
+		return true
 	return RunState.can_reach(int(cell["id"]))
 
 
@@ -851,6 +854,15 @@ func _commit_enter(cell: Dictionary) -> void:
 			and RunState.shop_revisit_ok(id) and RunState.run_active):
 		RunState.pending_node = cell
 		SceneFx.goto("res://scenes/shop.tscn")
+		return
+	# R958：火堆「原地重进」，与商店同一套形状。删完卡回到地图时这一格还欠一份选择，
+	# 而 `can_reach()` 对当前所在格恒为 false —— 没有这个分支，R781 的第二份永远用不掉。
+	# 进一次就关窗；若这一支又跳去删卡，事件页会按剩余额度重新开。
+	if (RogueMap.display_type(cell) == "rest"
+			and RunState.rest_revisit_ok(id) and RunState.run_active):
+		RunState.close_rest_open()
+		RunState.pending_node = cell
+		SceneFx.goto("res://scenes/event.tscn")
 		return
 	var res := RunState.advance(id)
 	if not bool(res.get("ok", false)):

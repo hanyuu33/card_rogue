@@ -3561,12 +3561,17 @@ func _claim_rest_firewood() -> void:
 	## ⚠️ 不在这里调 `_collapse_to_leave()`：马上跳场景了，它只会白闪一帧。
 	## R781：这一支要跳场景（`deck_edit` 选完只会回地图），所以**还剩配额时不完成节点** ——
 	## 从地图再进这间火堆，第二份还在；配额用尽才照旧把节点收掉。
+	## ⚠️ R958：光「不完成节点」不够 —— 地图不让点脚下的格子，人根本回不来。
+	## 跳走之前必须 `RunState.rest_open()` 开窗，`map_scene` 才肯放行同格重进。
 	if _reward_claimed or RunState.deck_ids.is_empty():
 		return
 	var used := RunState.rest_pick_mark()
 	_claim_reward(alt_btn)
 	if used >= RunState.rest_pick_quota():
 		RunState.complete_current()
+	else:
+		# R958：还欠一份 → 开「原地重进」窗口（真的挪去别的格子会被 `advance()` 关掉）。
+		RunState.rest_open(RunState.current_node_id)
 	RunState.pending_deck_edit = "delete"
 	SceneFx.goto("res://scenes/deck_edit.tscn")
 

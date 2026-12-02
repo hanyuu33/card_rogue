@@ -7178,6 +7178,9 @@ func _on_pick_confirmed(sel: Array) -> void:
 			if engine.tool_pick_confirm(tp_pick):
 				if tp_slot >= 0:
 					RunState.consume_trap(tp_slot)
+					# R958：这件工具用掉了 → 它的候选缓存一起作废，
+					# 免得同一槽位换上新的一件神秘牌时继承旧的三张候选。
+					engine.clear_tool_offer(tp_slot)
 				# R841：hand_down（润滑油）不是「加入手卡」——照抄万能牌那句会告诉玩家
 				# 「加入手卡（费用 0）」，其实什么都没加，只是把手里那张改便宜了。
 				if tp_kind == "hand_down":
@@ -10696,7 +10699,7 @@ func _use_tool_slot(slot: int, td: TrapData) -> void:
 	if id <= 0:
 		return
 	if td.pick_kind != "":
-		if not engine.begin_tool_pick(id):
+		if not engine.begin_tool_pick(id, slot):
 			_say("「%s」现在用不了（手牌已满，或抽牌库里没有可复制的卡）" % td.trap_name)
 			return
 		_tool_pick_slot = slot

@@ -116,6 +116,22 @@ static var _art_cache := {}   # "id[_职业后缀][_sleep]" -> Texture2D / null�
 ## ⚠️ 存的是**原始数值**而不是 CardData 引用：卡库是共享实例，持有四个 int 更省也更快。
 static var _repo_cache: CardRepo = null
 static var _base_cache := {}   # id -> {power, health, range, speed}
+## R958：上面三个缓存的「内容代次」。切模组（覆盖卡图 / 改基础属性）会让
+## `DataPaths.content_revision()` +1，这里跟着清空 —— 不清的话，切完模组回到图鉴，
+## 那张卡还挂旧插画、增减色还按旧基准算，玩家以为模组没生效。
+static var _cache_rev := -1
+
+
+static func _sync_cache_rev() -> void:
+	## R958：缓存代次同步。**唯一口** —— 所有读 `_art_cache` / `_base_cache` / `_repo_cache`
+	## 的路径都先过这里。卡面每帧都在画，所以这里必须只是一次 int 比较。
+	var rev := DataPaths.content_revision()
+	if rev == _cache_rev:
+		return
+	_cache_rev = rev
+	_art_cache.clear()
+	_base_cache.clear()
+	_repo_cache = null
 ## R292：折行算法搬到 `scripts/text_wrap.gd`（唯一口：断行禁则 / 引号成对 / 西文成词），
 ## 缓存也一并搬过去 —— 这里不再自己攒表（R187 那张 `_wrap_cache` 已删）。
 
@@ -278,6 +294,8 @@ static func paper_tint(card: CardData) -> Color:
 
 
 static func art_for(id: int, sleeping := false, phase := 0) -> Texture2D:
+	# R958：模组换过 → 旧图缓存（含「这里没有图」的否定结果）先作废，否则永远显示旧插画。
+	_sync_cache_rev()
 	# sleeping=true 时优先取沉睡专用图 `<id>_sleep.png`（R182 恶魔鸭沉睡状态）；
 	# 沉睡图缺失则回退普通卡图 —— 不空白、不报错。
 	# 公用初始卡（8001 木栅栏 / 8002 攻击）按 RunState.player_class 换图；
@@ -1685,6 +1703,7 @@ static func badge_shown(cur: int, override: int) -> int:
 
 static func _base_repo() -> CardRepo:
 	## 卡库单例（懒加载）：`CardRepo.load_json()` 每次都会读盘，卡面绘制不能那么干。
+	_sync_cache_rev()   # R958：模组换过 → 这份 repo 也要重读（基础属性可能被覆盖）
 	if _repo_cache == null:
 		_repo_cache = CardRepo.load_json()
 	return _repo_cache
@@ -1710,6 +1729,8 @@ static func _base_vals(card: CardData) -> Dictionary:
 	## 找不到（动态生成的衍生物 / 卡库没有的 id）→ 空字典 = 一律按「没变」处理（不染色）。
 	if card == null:
 		return {}
+	# R958：查 `_base_cache` 之前先同步代次 —— 否则切模组后返回的还是旧基准。
+	_sync_cache_rev()
 	# R637：染色基准认 `pic_id()` —— 产物 id 归 0，但它的身材来自属性槽那张，基准还是它。
 	if _base_cache.has(card.pic_id()):
 		return _base_cache[card.pic_id()]

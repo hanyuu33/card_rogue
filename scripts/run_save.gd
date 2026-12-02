@@ -156,7 +156,7 @@ static func _resumable() -> bool:
 	## **不做完整 `validate()`**（那是 `load_run()` 的活，它还要说清失败原因）：
 	## 这里只认两条「按了也白按」的死条件：
 	##   ① 档里 `run_finished` 已真（这一局已经收尾）；
-	##   ② 档里的 `run_seed` 在通关墓碑名单里（这一局已经打通）。
+	##   ② 档里的 `run_id` 在通关墓碑名单里（这一局已经打通）；老档没有 `run_id` 时退回看 `run_seed`。
 	## 解不开的档**仍然算有档**（返回 true）—— 保持老行为：让玩家点进去，
 	## 由 `load_run()` 告诉他「存档已损坏 / 版本太旧」，比按钮凭空消失清楚得多。
 	if not _readable(SAVE_PATH):
@@ -169,6 +169,11 @@ static func _resumable() -> bool:
 		return true
 	if bool((d as Dictionary).get("run_finished", false)):
 		return false
+	# R958：先认 `run_id` —— 它才是「这一局」。老档（没有 run_id）才退回 seed 口径，
+	# 免得升级之后把还能玩的进度判死。
+	var _resume_run := int((d as Dictionary).get("run_id", 0))
+	if _resume_run != 0:
+		return not is_run_cleared(_resume_run)
 	if is_cleared(int((d as Dictionary).get("run_seed", 0))):
 		return false
 	return true
@@ -183,46 +188,93 @@ static func protects_save() -> bool:
 
 # ------------------------------------------------------------ R640 通关墓碑
 
-static func mark_cleared(seed_id: int) -> void:
-	## 这一局打通了 → 把 seed 记进名单（幂等，同一 seed 只留一条，只留最近 `CLEARED_KEEP` 条）。
+static func mark_cleared(seed_id: int, run_id: int = 0) -> void:
+	## 这一局打通了 → 记进墓碑（幂等，只留最近 `CLEARED_KEEP` 条）。
 	## 调用点唯一：`RunState.mark_run_won()`（通关那一瞬，比删档晚不了几毫秒）。
-	## 为什么按 seed 认而不是按「层数 / 时间」猜：seed 是这一局的唯一身份，
-	## 同一 seed = 同一局，没有例外 —— 猜层数会把「第二层刚进第三层」的合法档误杀。
+	##
+	## R958：主键是 `run_id` —— 一局的唯一身份。以前只有 seed，可 seed 是玩家能抄回来
+	## 复现的，「通关 → 抄同一串种子再开一局」⇒ 新局被当成旧局按死、连档一起删。
+	## seed 仍然一并写入：旧档迁移与 `is_cleared()` 的老调用点（含回归用例）都要读它。
 	## ⚠️ 写失败不影响通关：最坏退化成老行为（只靠删档），不会有额外的错误路径。
-	if seed_id == 0:
+	if seed_id == 0 and run_id == 0:
 		return
-	var seeds := cleared_seeds()
-	var at := seeds.find(seed_id)
-	if at >= 0:
-		seeds.remove_at(at)
-	seeds.append(seed_id)
-	while seeds.size() > CLEARED_KEEP:
-		seeds.remove_at(0)
+	var rows := _cleared_rows()
+	# 幂等：同一个 run_id 只留一条；旧格式（run=0）按 seed 去重。
+	for i in range(rows.size() - 1, -1, -1):
+		var r: Dictionary = rows[i]
+		var r_run := int(r.get("run", 0))
+		if run_id != 0:
+			if r_run == run_id:
+				rows.remove_at(i)
+		elif r_run == 0 and int(r.get("seed", 0)) == seed_id:
+			rows.remove_at(i)
+	rows.append({"run": run_id, "seed": seed_id})
+	while rows.size() > CLEARED_KEEP:
+		rows.remove_at(0)
 	var f := FileAccess.open(CLEARED_PATH, FileAccess.WRITE)
 	if f == null:
 		push_warning("RunSave：通关墓碑写不进去 " + CLEARED_PATH)
 		return
-	for s: int in seeds:
-		f.store_line(str(s))
+	# 行格式 `run_id,seed`（R958）。R640~R957k 是裸 seed 一行，`_cleared_rows()` 读成 run=0。
+	for r: Dictionary in rows:
+		f.store_line("%d,%d" % [int(r.get("run", 0)), int(r.get("seed", 0))])
 	f.close()
 	_resume_stamp = ""       # 通关之后一律不该再有「继续游戏」，缓存立刻作废
-	_trace("CLEARED seed=%d（名单 %d 局）" % [seed_id, seeds.size()])
+	_trace("CLEARED run=%d seed=%d（名单 %d 局）" % [run_id, seed_id, rows.size()])
 
 
-static func cleared_seeds() -> Array[int]:
-	## 通关墓碑名单（新 → 旧）。文件不存在 = 一局都没通过（老玩家 / 首次启动）。
-	var out: Array[int] = []
+static func _cleared_rows() -> Array:
+	## 墓碑原始行（新 → 旧）。每项 `{"run": run_id, "seed": seed}`。
+	## 兼容 R640~R957k 的裸 seed 格式：那种行没有身份，读成 run=0。
+	var out: Array = []
 	if not FileAccess.file_exists(CLEARED_PATH):
 		return out
 	for line: String in FileAccess.get_file_as_string(CLEARED_PATH).split("\n", false):
 		var t := line.strip_edges()
-		if t.is_valid_int():
-			out.append(int(t))
+		if t == "":
+			continue
+		if t.contains(","):
+			var parts := t.split(",")
+			if parts.size() >= 2:
+				var a := parts[0].strip_edges()
+				var b := parts[1].strip_edges()
+				if a.is_valid_int() and b.is_valid_int():
+					out.append({"run": int(a), "seed": int(b)})
+		elif t.is_valid_int():
+			out.append({"run": 0, "seed": int(t)})
 	return out
 
 
+static func cleared_seeds() -> Array[int]:
+	## 通关墓碑里出现过的种子（新 → 旧）。文件不存在 = 一局都没通过（老玩家 / 首次启动）。
+	var out: Array[int] = []
+	for r: Dictionary in _cleared_rows():
+		var s := int(r.get("seed", 0))
+		if s != 0 and not out.has(s):
+			out.append(s)
+	return out
+
+
+static func cleared_runs() -> Array[int]:
+	## R958：墓碑里出现过的**局身份**（新 → 旧）。「哪一局通过了」的权威就这一份。
+	var out: Array[int] = []
+	for r: Dictionary in _cleared_rows():
+		var v := int(r.get("run", 0))
+		if v != 0 and not out.has(v):
+			out.append(v)
+	return out
+
+
+static func is_run_cleared(run_id: int) -> bool:
+	## R958：这一局（按 `run_id`）是不是已经打通过。`load_run()` / `has_save()` 认这个。
+	if run_id == 0:
+		return false
+	return cleared_runs().has(run_id)
+
+
 static func is_cleared(seed_id: int) -> bool:
-	## 这一局的 seed 是不是已经打通过。`load_run()` / `has_save()` 都靠它把复活档按死。
+	## 老口径：按 seed 判。留给旧档迁移与既有调用点（含回归用例）。
+	## 新逻辑请用 `is_run_cleared()` —— 同一种子可以被玩很多局，seed 不是一局的身份。
 	if seed_id == 0:
 		return false
 	return cleared_seeds().has(seed_id)
@@ -320,6 +372,9 @@ static func snapshot() -> Dictionary:
 		"skipped_relics": RunState.skipped_relics,
 		"duck_revive_chance": RunState.duck_revive_chance,
 		"run_seed": RunState.run_seed,
+		# R958：本局身份。**必须进档** —— 不存的话读档后 `run_id` 归 0，判定又退回 seed，
+		# 「同种子新局」会在玩家读一次档之后原地复活成那个 P0。
+		"run_id": RunState.run_id,
 		# R871：战斗链序号。存档只恢复到**地图检查点**（战斗中关掉 → 那场重打），所以
 		# 只存序号就能让「重打这一场」拿回同一个战斗种子；`battle_rng` 的瞬时状态
 		# 不进存档（战斗内没有中途存档，见文件头「续档只恢复到地图层」）。
@@ -355,6 +410,11 @@ static func snapshot() -> Dictionary:
 		"delayed_cards": RunState.delayed_cards,
 		# R473：圣餐结算过的那一间休息处（漏存 → 续档重进同一间还能再回一次 50%）
 		"sacrament_node": RunState.sacrament_node,
+		# R958：火堆「这一间已经用掉几份」**必须进档**。R781 起它是「温暖」修饰的唯一记账，
+		# 可它一直漏在存档外 —— 「选一份 → 存档 → 读档」会把额度洗回满额，等于白拿。
+		"rest_pick_node": RunState.rest_pick_node,
+		"rest_pick_used": RunState.rest_pick_used,
+		"rest_open_node": RunState.rest_open_node,
 		"reward_type": RunState.reward_type,
 		"reward_context": RunState.reward_context,
 		"difficulty": RunState.difficulty,
@@ -480,17 +540,23 @@ static func load_run() -> bool:
 		push_warning("RunSave：存档是已收尾的一局，隔离不继续")
 		_fail("finished", GameI18n.ui("shared", "RUN_SAVE_FINISHED", "这一局已经结束，不能继续"), true, "已收尾")
 		return false
-	# R640：**通关过的种子一律作废**（用户报「通关后继续游戏又回到打过的母舰空袭」）。
+	# R640：**通关过的这一局一律作废**（用户报「通关后继续游戏又回到打过的母舰空袭」）。
 	# 上面那条只管「档里自己写着收尾」，而复活的那份档写的是 `run_finished: false`
-	# —— 它看起来完全合法。真正的权威是**这一局的 seed 有没有打通过**：
-	# 通关那一刻 `mark_cleared()` 已经把 seed 记进墓碑，于是哪怕档被别的实例 /
+	# —— 它看起来完全合法。真正的权威是**这一局有没有打通过**：
+	# 通关那一刻 `mark_cleared()` 已经把这一局记进墓碑，于是哪怕档被别的实例 /
 	# 迟到的检查点 / `.prev` 回滚写回来，也读不进去。
+	# R958：判据从 seed 换成 `run_id`。以前按 seed 记账，害得「通关后抄同一串种子再开
+	# 一局」一进来就被当成旧局、连档一起 `clear_save()` 删掉。老档没有 run_id 才退回 seed。
+	# ⚠️ 两条判据**不能同时**用：同时用会把「同种子但没通的新局」又按死一次。
 	# ⚠️ 这里**直接删**（不隔离成 .bad）：这份档没有任何取证价值，它就是一局已经打完的进度；
 	# 留着只会在目录里越积越多，还让 `_recover_tmp()` 有东西可捡。
 	var _cleared_seed := int(d.get("run_seed", 0))
-	if _cleared_seed != 0 and is_cleared(_cleared_seed):
-		push_warning("RunSave：存档属于已通关的一局（seed=%d），作废" % _cleared_seed)
-		_trace("LOAD-DROP(cleared) seed=%d 已通关，续档作废" % _cleared_seed)
+	var _cleared_run := int(d.get("run_id", 0))
+	var _dead := ((_cleared_run != 0 and is_run_cleared(_cleared_run))
+			or (_cleared_run == 0 and _cleared_seed != 0 and is_cleared(_cleared_seed)))
+	if _dead:
+		push_warning("RunSave：存档属于已通关的一局（run=%d seed=%d），作废" % [_cleared_run, _cleared_seed])
+		_trace("LOAD-DROP(cleared) run=%d seed=%d 已通关，续档作废" % [_cleared_run, _cleared_seed])
 		clear_save()
 		_fail("finished", GameI18n.ui("shared", "RUN_SAVE_CLEARED", "这一局已经通关，不能继续"), false, "已通关种子")
 		return false
@@ -645,6 +711,9 @@ static func apply(d: Dictionary) -> bool:
 	RunState.skipped_relics = _int_array(d.get("skipped_relics", []))
 	RunState.duck_revive_chance = int(d.get("duck_revive_chance", 100))
 	RunState.run_seed = int(d.get("run_seed", 0))
+	# R958：本局身份。老档（R957k 之前）没有这个键 → 0，判定自动退回旧的 seed 口径，
+	# 不会因为升级而把还能玩的档判死。
+	RunState.run_id = int(d.get("run_id", 0))
 	# R871：老档没有这个键 → 0 = 还没打过战斗，下一场从 seq 1 起，行为与旧档一致。
 	RunState.battle_seq = int(d.get("battle_seq", 0))
 	var rng := RandomNumberGenerator.new()
@@ -662,6 +731,11 @@ static func apply(d: Dictionary) -> bool:
 	var dc_raw: Variant = d.get("delayed_cards", [])
 	RunState.delayed_cards = []
 	RunState.sacrament_node = int(d.get("sacrament_node", -1))
+	# R958：火堆配额与重进窗口。老档没有这两个键 → -1 / 0 / -1，等同「这一间还没记过账」，
+	# 与 R957k 之前的行为一致，不会把老档判成「已经选过」。
+	RunState.rest_pick_node = int(d.get("rest_pick_node", -1))
+	RunState.rest_pick_used = maxi(0, int(d.get("rest_pick_used", 0)))
+	RunState.rest_open_node = int(d.get("rest_open_node", -1))
 	if dc_raw is Array:
 		for e: Variant in dc_raw:
 			if e is Dictionary and (e as Dictionary).has("id"):

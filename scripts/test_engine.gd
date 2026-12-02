@@ -56934,9 +56934,9 @@ func _init() -> void:
 	var r640_save_src := FileAccess.get_file_as_string("res://scripts/run_save.gd")
 	check_src(r640_save_src.find("if RunState.run_finished:") >= 0,
 			"R640 源码：save_run 有 run_finished 守卫")
-	check_src(r640_save_src.find("RunSave.mark_cleared(run_seed)") >= 0
+	check_src(r640_save_src.find("RunSave.mark_cleared(run_seed, run_id)") >= 0
 			or FileAccess.get_file_as_string("res://scripts/run_state.gd").find(
-					"RunSave.mark_cleared(run_seed)") >= 0,
+					"RunSave.mark_cleared(run_seed, run_id)") >= 0,
 			"R640 源码：通关时立墓碑")
 	check_src(r640_save_src.find("is_cleared(_cleared_seed)") >= 0,
 			"R640 源码：读档口认墓碑")
@@ -56946,6 +56946,92 @@ func _init() -> void:
 			RunSave.SAVE_PATH + ".prev", RunSave.SAVE_PATH + ".bad"]:
 		if FileAccess.file_exists(r640_p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(r640_p))
+
+	# ── R958：一局的身份是 run_id，不是 seed ──────────────────────────────
+	# 现场（codex 只读审查报的 P0）：通关之后抄同一串 10 位种子再开一局，新局会被墓碑
+	# 当成「已通关的旧局」按死 —— 「继续游戏」消失；从读档口进去还会 clear_save() 删掉新档。
+	# 而 `class_pick_scene` 的注释恰恰在教玩家「把那 10 位码抄回来复现同一局」。
+	for r958_p: String in [RunSave.CLEARED_PATH, RunSave.SAVE_PATH,
+			RunSave.SAVE_PATH + ".tmp", RunSave.SAVE_PATH + ".prev",
+			RunSave.SAVE_PATH + ".bad"]:
+		if FileAccess.file_exists(r958_p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(r958_p))
+	var r958_seed := 20261202
+	RunState.start_run([], GameLayers.LAYER_DEFAULT, PlayerClass.default_id(), r958_seed)
+	var r958_id_a := RunState.run_id
+	check(r958_id_a != 0, "R958 开局必须生成 run_id")
+	RunState.current_layer = GameLayers.LAYER_THREE
+	check(RunSave.save_run(), "R958 第一局存档成功")
+	RunState.mark_run_won()
+	check(RunSave.is_run_cleared(r958_id_a), "R958 通关墓碑按 run_id 记账")
+	check(RunSave.is_cleared(r958_seed), "R958 墓碑同时写 seed（旧档 / 旧调用点兼容）")
+	check(not RunSave.has_save(), "R958 通关之后仍然没有续档（R640 原口径不倒）")
+
+	# 同一个种子再开一局：种子一样、身份不一样 → 必须能存、能续
+	RunState.start_run([], GameLayers.LAYER_DEFAULT, PlayerClass.default_id(), r958_seed)
+	check(RunState.run_id != r958_id_a, "R958 同种子第二局必须拿到新的 run_id")
+	check(RunState.run_seed == r958_seed, "R958 种子仍然相同（玩家要的是复现同一张图）")
+	RunState.current_layer = GameLayers.LAYER_THREE
+	check(RunSave.save_run(), "R958 同种子新局存档成功")
+	check(RunSave.has_save(), "R958 同种子新局：「继续游戏」必须亮")
+	check(RunSave.load_run(), "R958 同种子新局：读档必须成功")
+	check(FileAccess.file_exists(RunSave.SAVE_PATH), "R958 同种子新局的档不能被误删")
+	RunState.end_run()
+
+	# ── R958：火堆配额必须进档（原先漏存 → 选一份、存档、读档就洗回满额）──
+	RunState.start_run([], GameLayers.LAYER_DEFAULT, PlayerClass.default_id(), 20261203)
+	# 修饰只在「每日局」里恢复（`apply()` 的判据是 daily_date 非空），测试得把身份一起带上。
+	RunState.daily_date = "2026-12-02"
+	RunState.daily_fx = {"rest_pick": 1}
+	RunState.current_node_id = 5
+	check(RunState.rest_pick_quota() == 2, "R958 「温暖」修饰下火堆额度 = 2")
+	RunState.rest_pick_mark()
+	check(RunState.rest_pick_used_here() == 1, "R958 火堆用掉一份")
+	check(RunSave.save_run(), "R958 火堆额度存档成功")
+	RunState.rest_pick_used = 99          # 打乱内存，验证确实是从档里读回来的
+	RunState.rest_pick_node = -1
+	check(RunSave.load_run(), "R958 火堆额度：读档成功")
+	check(RunState.rest_pick_used_here() == 1, "R958 火堆额度跨读档保留（不再洗回满额）")
+	check(RunState.rest_pick_quota() - RunState.rest_pick_used_here() == 1,
+			"R958 读档之后仍然只剩一份")
+
+	# ── R958：神秘牌取消再开不换候选 ──────────────────────────────────────
+	var r958_deck: Array[CardData] = []
+	var r958_pool := CardRepo.load_json().starter_deck(PlayerClass.default_id())
+	for i in mini(10, r958_pool.size()):
+		r958_deck.append(r958_pool[i])
+	var r958_e := _new_engine(r958_deck)
+	check(r958_e.begin_tool_pick(7011, 0), "R958 神秘牌可以开始选卡")
+	var r958_first: Array = []
+	for c: CardData in r958_e.tool_pick_cards():
+		r958_first.append(c.card_name)
+	r958_e.tool_pick_cancel()
+	check(r958_e.begin_tool_pick(7011, 0), "R958 取消之后还能再开")
+	var r958_second: Array = []
+	for c2: CardData in r958_e.tool_pick_cards():
+		r958_second.append(c2.card_name)
+	check(r958_first == r958_second, "R958 取消再开：候选必须原样（不能免费重抽）")
+	r958_e.tool_pick_cancel()
+	# 源码守卫：界面必须把槽位传下去、消耗后必须清缓存
+	var r958_bs := FileAccess.get_file_as_string("res://scripts/battle_scene.gd")
+	check_src(r958_bs.find("engine.begin_tool_pick(id, slot)") >= 0,
+			"R958 源码：界面把槽位传给 begin_tool_pick")
+	check_src(r958_bs.find("engine.clear_tool_offer(tp_slot)") >= 0,
+			"R958 源码：工具消耗后清候选缓存")
+	# 源码守卫：卡面缓存跟着内容代次走；标题页不再每帧开档
+	var r958_cf := FileAccess.get_file_as_string("res://scripts/card_face.gd")
+	check_src(r958_cf.find("DataPaths.content_revision()") >= 0,
+			"R958 源码：卡面缓存按内容代次失效")
+	var r958_ts := FileAccess.get_file_as_string("res://scripts/title_scene.gd")
+	check_src(r958_ts.find("CONT_POLL_SEC") >= 0,
+			"R958 源码：标题页续局检查改为低频轮询")
+
+	# 收尾：R958 的档清掉
+	for r958_end: String in [RunSave.CLEARED_PATH, RunSave.SAVE_PATH,
+			RunSave.SAVE_PATH + ".tmp", RunSave.SAVE_PATH + ".prev",
+			RunSave.SAVE_PATH + ".bad"]:
+		if FileAccess.file_exists(r958_end):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(r958_end))
 
 
 	# ---- R378：测试进程的存档路径必须与玩家那份隔离 ----

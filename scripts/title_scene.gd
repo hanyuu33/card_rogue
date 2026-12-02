@@ -15,6 +15,10 @@ var sfx: Sfx
 var _t := 0.0
 var _petals: Array = []         # {x, y, spd, ph, sc, rot, kind}  R154 飘落花瓣 / 光尘（换掉漂浮白方块）
 var _cont_btn: Button = null    # 「继续游戏」按钮（R359：读档失败时要能立刻藏掉 + 提示）
+## R958：续局按钮的轮询间隔。`RunSave.has_save()` 每次都要开文件（受保护档还会读全文），
+## 以前挂在 `_process` 里就是每秒 60 次。标题页停留期间的可见性变化，半秒足够。
+const CONT_POLL_SEC := 0.5
+var _cont_t := 0.0
 var _toast := ""                # 底部一次性提示（读档失败）
 var _toast_t := 0.0
 var _title_fs := GameBrand.TITLE_FONT_SIZE   # R578：大标题实际字号（名字长时自动缩）
@@ -157,6 +161,15 @@ func _ready() -> void:
 		t.start()
 
 
+func _notification(what: int) -> void:
+	## R958：窗口重新拿到焦点（切回游戏 / 从别的程序回来）立刻自查一次。
+	## 只靠半秒轮询的话，「另一台机器同步了档 / 另一个实例刚退出」要等半拍按钮才亮，
+	## 玩家会以为进度没了。
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_cont_t = 0.0
+		_refresh_continue()
+
+
 func _refresh_continue() -> void:
 	## R359：「继续游戏」只在**真的有可用档**时出现。
 	## 存档可能被别处清掉（坏档自愈 / 开新局），别让一个旧状态挂在屏幕上。
@@ -168,7 +181,12 @@ func _refresh_continue() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_refresh_continue()
+	# R958：续局按钮改成**低频轮询**，不再每帧开档。
+	# 首帧由 `_ready()` 里那次 `has_save()` 兜住，所以按钮不会先闪一下再出现。
+	_cont_t += delta
+	if _cont_t >= CONT_POLL_SEC:
+		_cont_t = 0.0
+		_refresh_continue()
 	if _toast_t > 0.0:
 		_toast_t = maxf(0.0, _toast_t - delta)
 		if _toast_t <= 0.0:

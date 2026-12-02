@@ -101,6 +101,12 @@ static var sacrament_node: int = -1
 ## `rest_pick_node == -1` 表示这一局还没在火堆上记过账。
 static var rest_pick_node: int = -1
 static var rest_pick_used := 0
+## R958：火堆「原地重进」窗口 —— `_claim_rest_firewood()` 跳 `deck_edit` 之前登记。
+## 为什么需要：删卡要跳场景，选完只能回地图；而地图一律不让点**脚下的**格子
+## （`can_reach` 对当前节点返回 false），于是「温暖」修饰下的第二份额度永远用不掉。
+## R781 的注释写着「从地图再进这间火堆，第二份还在」—— 这一步当时没落地。
+## -1 = 没窗口。真的挪去别的格子 / 换层时清掉，与 `shop_revisit_id` 同一口径。
+static var rest_open_node := -1
 ## R234 止血绷带（6029）：本层累计的「下次休息额外回血」点数。换层 / 开新局 / 结束局清零。
 static var bandage_pending := 0
 static var pending_level: Dictionary = {}    # 即将进入的战斗关卡（地图 → 战斗）
@@ -344,6 +350,20 @@ static var fatigue_granted_layer := -1
 
 # ---- 本局种子：run 层随机源 ----
 static var run_seed: int = 0                 # 本局种子（run 层全部随机由它派生；同一种子重跑必然一致）
+
+# ---- R958：本局身份 run_id（与种子分离）--------------------------------------------
+## 一局的**唯一身份**，每次 `start_run` 都新生成。种子只表达「随机口径」，可以被人抄下来复现；
+## `run_id` 表达「这一局这一次」，永不复用。
+##
+## 为什么必须分开：R640 的墓碑把 `run_seed` 当成一局的唯一身份，于是「通关之后抄同一个种子
+## 再开一局」会被当成**已通关的旧局**按死 —— 标题的「继续游戏」凭空消失，从读档入口进去
+## 还会把这份新档 `clear_save()` 掉，等于替玩家删了进度。而 `class_pick_scene` 的注释恰恰在
+## 教玩家「把记录详情里那 10 位码抄回来即可」—— 这条路是我们自己指给他的。
+## ⚠️ 它**不参与任何玩法随机**（不碰 `run_rng` / `battle_rng`），否则「同种子必然一致」就破了。
+static var run_id: int = 0
+## 进程级盐：同一次运行内所有 run_id 共享它，避免两次启动恰好落在同一串微秒值上。
+## 只在第一次开局时取一次，不消耗任何玩法随机源。
+static var _run_id_salt: int = 0
 ## **非战斗**随机链（地图 / 房间 / 商店 / 事件 / 奖励 / 掉落 / 五换一）。
 ## R871 起它**不再**负责给战斗播种 —— 战斗有自己的一条链，见下面的 battle_*。
 static var run_rng := RandomNumberGenerator.new()
@@ -888,6 +908,30 @@ static func rest_pick_mark() -> int:
 		rest_pick_used = 0
 	rest_pick_used += 1
 	return rest_pick_used
+
+
+static func rest_open(node_id: int) -> void:
+	## R958：登记「这一间火堆还欠一份选择，删完卡回来还能再进」。
+	## 唯一写入口：`event_scene._claim_rest_firewood()` 跳 `deck_edit` 之前。
+	rest_open_node = node_id
+
+
+static func close_rest_open() -> void:
+	## R958：关窗。进事件页时 / 真的挪去别处时 / 换层时都要关，
+	## 免得同一间火堆被反复当成「可重进」。
+	rest_open_node = -1
+
+
+static func rest_revisit_ok(node_id: int) -> bool:
+	## R958：这一格火堆现在能不能从地图**原地重进**。三条同时成立才行：
+	##   ① 正是登记的那一间（刚跳出去删卡的那次）；
+	##   ② 玩家还站在这格上（没移动过 —— 移动时 `advance()` 会清窗口）；
+	##   ③ 这一间的配额确实还没用完（用完了 `complete_current()` 已经把节点收掉）。
+	if node_id < 0 or node_id != current_node_id:
+		return false
+	if node_id != rest_open_node:
+		return false
+	return rest_pick_used_here() < rest_pick_quota()
 
 
 static func rest_to_battle() -> bool:
@@ -1474,6 +1518,18 @@ static func _tele_src() -> String:
 	return "demo"
 
 
+static func _new_run_id() -> int:
+	## R958：本局身份。进程内单调递增（微秒）打底，再叠一个进程级盐。
+	## **不读不写 `run_rng` / `battle_rng`** —— 身份与运气必须互不相干。
+	if _run_id_salt <= 0:
+		_run_id_salt = int(Time.get_unix_time_from_system() * 1000.0) & 0xFFFFF
+		if _run_id_salt <= 0:
+			_run_id_salt = 1
+	var v := (int(Time.get_ticks_usec()) << 20) | _run_id_salt
+	# 极端情况下（同一微秒内重复开局）也要换一个数，绝不两局共用一个身份。
+	return v if v != run_id else v + 1
+
+
 static func start_run(map: Array, layer := GameLayers.LAYER_DEFAULT,
 		cid: String = "", seed_override := 0, seed_code := "", daily: Dictionary = {}) -> void:
 	## 新 run：满血、初始卡组、载入地图、定位起点（第 0 列唯一节点）。
@@ -1514,6 +1570,9 @@ static func start_run(map: Array, layer := GameLayers.LAYER_DEFAULT,
 		run_seed = seed_value_of(random_seed_text())
 	run_rng = RandomNumberGenerator.new()
 	run_rng.seed = run_seed
+	# R958：本局身份。**必须在 run_seed 落定之后**取（同一行代码里两者一一对应，
+	# 但 run_id 不复用：同一个种子开第二局，种子相同、身份不同）。
+	run_id = _new_run_id()
 	# R871：战斗链也必须**跟着这条种子重新起步** —— 上一局的序号 / 流状态不能漏进新局。
 	battle_seq = 0
 	battle_seed = 0
@@ -1664,8 +1723,10 @@ static func mark_run_won() -> void:
 	_tele_outcome = "win"     # R757：落章时记结果，等 `end_run()` 交出一条 run_end
 	# R640：**先立墓碑，再删档**。两件事都可能失败（墓碑文件写不进 / 档被占用删不掉），
 	# 顺序反了就有一半概率让这一局复活；先立墓碑的话，最坏也只是盘上多一份**读不进去**的档。
-	# 墓碑 = 「这个 seed 已经打通」的权威记录，读档口认它（见 `RunSave.is_cleared`）。
-	RunSave.mark_cleared(run_seed)
+	# 墓碑 = 「这一局已经打通」的权威记录，读档口认它（见 `RunSave.is_run_cleared`）。
+	# R958：按 `run_id` 记账 —— 种子可以被玩家抄回来复现同一局，但「已通关」只属于
+	# 打通的那**一次**。seed 仍然一并写进墓碑，给旧档迁移与源码守卫留兼容。
+	RunSave.mark_cleared(run_seed, run_id)
 	RunSave.clear_save("run_won")
 
 
@@ -1743,6 +1804,7 @@ static func end_run(clear_save: bool = true) -> void:
 	sacrament_node = -1         # R473：圣餐的「已结算房间」跟着一局走
 	rest_pick_node = -1         # R781：火堆配额同样不跨局
 	rest_pick_used = 0
+	rest_open_node = -1         # R958：火堆「原地重进」窗口不跨局
 	used_levels = []
 	map_strokes = []              # R177：本局结束 → 标记随之清掉
 	map_flags = []
@@ -1799,6 +1861,7 @@ static func advance_layer(layer: int) -> int:
 	# 本层 Boss 开局摇定（换层要重摇：第二层只有机械巨鸭）
 	boss_pick = _roll_boss(layer)
 	reset_shop_session()          # R390：换层 = 新地图 → 上一层的店全部作废
+	rest_open_node = -1           # R958：换层 = 新地图 → 上一层火堆的重进窗口同样作废
 	cleared_ids = []
 	seen_ids = []                 # R207：换层 = 新地图 → 上一层记得的格子全部作废
 	story_book_new_layer()        # R835：节点 id 每层重号 → 记页账本也要换层作废
@@ -3994,6 +4057,8 @@ static func advance(node_id: int) -> Dictionary:
 	# ⚠️ 放在 `can_move_to` 之后：那条路压根没动，不该关窗。
 	if node_id != current_node_id:
 		shop_revisit_id = -1
+		# R958：火堆的「原地重进」窗口同理 —— 只在下一次移动之前有效。
+		rest_open_node = -1
 	var is_new: bool = not cleared_ids.has(node_id)
 	var cost := 0
 	var revealed := false
