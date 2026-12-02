@@ -263,7 +263,7 @@
   },
   "8061": {
    "name": "Teletransporte Bidireccional",
-   "effect_text": "Elige **dos unidades** del campo de batalla e **intercambia sus posiciones** (pueden ser de cualquier bando; sus estados también se intercambian)."
+   "effect_text": "Elige **dos unidades** del campo de batalla e **intercambia sus posiciones** (pueden ser de cualquier bando; sus estados también se intercambian). Luego obtén 1 de Coste."
   },
   "8062": {
    "name": "Eclipse Nocturno",
@@ -387,7 +387,7 @@
   },
   "9008": {
    "name": "Pato Hechicero",
-   "effect_text": "Al comienzo de tu turno, si no hay ningún Pato Familiar en el campo, invoca uno y gira esta carta (no puede volver a actuar este turno)."
+   "effect_text": "En lugar de actuar: si no hay ningún Pato Familiar en el campo, invoca uno."
   },
   "9009": {
    "name": "Pato Familiar",
@@ -824,7 +824,7 @@
   },
   "9124": {
    "name": "Lado Oscuro del Pato",
-   "effect_text": "Al moverse, puede **ignorar el bloqueo de unidades** (puede atravesar cualquier unidad, pero no detenerse sobre ella); cada Pato Asesino vivo otorga a esta carta **+3 de Poder y +1 de velocidad de movimiento**."
+   "effect_text": "Al moverse, puede **ignorar el bloqueo de unidades** (puede atravesar cualquier unidad, pero no detenerse sobre ella); cada Pato Asesino vivo otorga a esta carta **+3 de Poder y +1 de velocidad de movimiento**. **Al morir, el enemigo gana.**"
   },
   "9125": {
    "name": "Invocación de Sombras",
@@ -864,7 +864,7 @@
   },
   "9137": {
    "name": "Helios de Producción en Serie",
-   "effect_text": "Mientras esté en el campo, las unidades aliadas que no sean Helios de Producción en Serie obtienen: el daño de Habilidad recibido se reduce a la mitad (redondeando hacia arriba)."
+   "effect_text": "Mientras esté en el campo, las unidades aliadas que no sean Helios de Producción en Serie obtienen: el daño de Habilidad recibido se reduce a la mitad (redondeando hacia arriba). **Muere si no hay otros aliados en el campo.**"
   },
   "9138": {
    "name": "Hefesto de Producción en Serie",
@@ -1444,7 +1444,7 @@
   },
   "9299": {
    "name": "Materia de Energía",
-   "effect_text": "Elige hasta dos cartas de tu mazo; se convierten en «Bombardeo Cargado». Roba una carta."
+   "effect_text": "Elige una carta de tu mazo; se convierte en «Bombardeo Cargado». Luego roba una carta."
   },
   "9300": {
    "name": "Torre de Bombardeo",

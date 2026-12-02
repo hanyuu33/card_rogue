@@ -608,6 +608,23 @@ func _init() -> void:
 			and RunState.trap_at(1) == full_id,
 			"腾出位置后同一条奖励立刻能领进来（补的就是刚空出来的槽）")
 	RunState.pending_rewards.remove_at(full_idx)
+	# R968：满栏 + **必定掉**（祭拜祝福）—— 确定性验证「满栏照样掉」并一路走到换装条，
+	# 上面那条 200 场统计是概率性的，这条不靠运气。
+	RunState.traps = [7001, 7002, 7003]
+	RunState.pending_rewards = []
+	RunState.tool_drop_pledge = 0
+	RunState.bless_tool_drops(1)
+	var fr_id := RunState.roll_battle_tool_drop()
+	check(fr_id > 0, "R968 满栏（3/3）时「必定掉」的工具照样掉出来（%d）" % fr_id)
+	check(RunState.queue_tool_reward(fr_id), "R968 满栏掉出来的工具能入待领队列")
+	var fr_idx := RunState.pending_rewards.size() - 1
+	check(not RunState.claim_pending_reward(fr_idx),
+			"R968 满栏直接领 → 拒绝（界面据此摊开换装条，不是静默吞掉）")
+	check(RunState.discard_trap(2) == 7003 and RunState.claim_pending_reward(fr_idx),
+			"R968 丢一个旧槽后新工具能领进来")
+	check(RunState.trap_at(2) == fr_id and RunState.trap_free_slots() == 0,
+			"R968 新工具补进刚空出来的槽，栏位仍 3/3")
+	RunState.pending_rewards.remove_at(fr_idx)
 	# 丢弃不产生任何退款 / 记录：`discard_trap` 只搬栏位（与 `consume_trap` 同形不同义）。
 	RunState.traps = [7001, -1, -1]
 	check(RunState.discard_trap(0) == 7001 and RunState.trap_at(0) == -1,

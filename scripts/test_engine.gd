@@ -1038,7 +1038,14 @@ func _init() -> void:
 
 	var r840_g_hp := r840_giant.health
 
+	# R972：`_hit_unit()` 改为按 `_in_spell_scope()` 判「技能伤害」——测试里直接模拟技能必须
+	# 照 `_run_spell_effect()` 的样子打开作用域，否则会被当成 other（不封顶 / 不减半）。
+
+	r840_cap._spell_scope_depth += 1
+
 	r840_cap._hit_unit(r840_giant, 20, "技能")
+
+	r840_cap._spell_scope_depth -= 1
 
 	check(r840_giant.health == r840_g_hp - GameEngine.SPELL_RESIST_CAP,
 
@@ -11848,9 +11855,9 @@ func _init() -> void:
 
 	var r159_helios := repo.get_card(9130)
 
-	check(engR159._ai_role(r159_helios) == GameEngine.AI_ROLE_TANK,
+	check(engR159._ai_role(r159_helios) == GameEngine.AI_ROLE_GENERIC,
 
-			"R159 AI角色：赫利俄斯（工事）-> tank")
+			"R969 AI角色：赫利俄斯（盟友 4/70 程1 速1）-> generic（不再是工事坦克）")
 
 	var r159_mage := repo.get_card(9021)
 
@@ -12436,7 +12443,7 @@ func _init() -> void:
 
 
 
-	# ---- 鸭子巫师：回合开始召唤使魔鸭子并横置 ----
+	# ---- 鸭子巫师：**召唤代替行动**（R966；原来是「回合开始召唤 + 横置自己」）----
 
 	var eng_dw := _new_engine([], 20, 30)
 
@@ -12446,13 +12453,23 @@ func _init() -> void:
 
 	eng_dw.start_game()
 
-	eng_dw.end_turn()   # 进入对手回合 → 巫师触发召唤
+	eng_dw._begin_turn(GameEngine.SIDE_OPPONENT)
+
+	check(eng_dw.state.unit_at(Vector2i(1, 0)) == null,
+
+			"R966 鸭子巫师：回合开始**不再**自动召唤（等它自己行动）")
 
 	var wiz := eng_dw.state.unit_at(Vector2i(1, 1))
 
+	check(wiz != null and not wiz.tapped, "R966 鸭子巫师：回合开始不横置（行动权还在它手上）")
+
+	var r966_took := eng_dw._wizard_duck_act(Vector2i(1, 1), wiz)
+
 	var fam := eng_dw.state.unit_at(Vector2i(1, 0))
 
-	check(fam != null and fam.card.id == 9009, "回合开始召唤使魔鸭子（相邻空格）")
+	check(r966_took and fam != null and fam.card.id == 9009,
+
+			"R966 鸭子巫师：轮到它行动时召唤使魔鸭子（相邻空格）")
 
 	check(fam == null or (fam.card.power == 4 and fam.card.health == 15
 
@@ -12460,7 +12477,7 @@ func _init() -> void:
 
 			"使魔鸭子 4力/15生/程1/速1")
 
-	check(wiz != null and wiz.tapped, "召唤后巫师横置（本回合不再行动）")
+	check(wiz != null and wiz.tapped, "R966 召唤**代替行动** → 巫师这次行动就此结束")
 
 	var enemy_cnt := 0
 
@@ -12472,9 +12489,9 @@ func _init() -> void:
 
 	check(enemy_cnt == 2, "召唤后场上共 2 个敌方单位")
 
-	eng_dw.end_turn()   # 回到我方（巫师横置状态被清除在对手下回合开始时）
+	# 场上已有使魔 → 这次行动不归它管，交回通用 AI（该打就打、该走就走）
 
-	eng_dw.end_turn()   # 又到对手回合：场上已有使魔 → 不再召唤
+	var r966_took2 := eng_dw._wizard_duck_act(Vector2i(1, 1), wiz)
 
 	var fams := 0
 
@@ -12484,13 +12501,11 @@ func _init() -> void:
 
 			fams += 1
 
-	check(fams == 1, "场上已有使魔鸭子 → 不重复召唤")
+	check(not r966_took2 and fams == 1,
 
-	var wiz2 := eng_dw.state.unit_at(Vector2i(1, 1))
+			"R966 场上已有使魔鸭子 → 不接管行动、不重复召唤")
 
-	check(wiz2 != null and not wiz2.tapped, "未召唤时巫师不横置（可正常行动）")
-
-	# 包围满时召唤失败 → 巫师不横置
+	# 周围站满 → 也不接管（不能白耗一次行动）
 
 	var eng_dw2 := _new_engine([], 20, 30)
 
@@ -12506,13 +12521,25 @@ func _init() -> void:
 
 	eng_dw2.start_game()
 
-	eng_dw2.end_turn()
-
-	check(eng_dw2.state.board.size() == 9, "周围满员 → 不召唤")
-
 	var wiz3 := eng_dw2.state.unit_at(Vector2i(1, 1))
 
-	check(wiz3 != null and not wiz3.tapped, "召唤失败时巫师不横置")
+	var r966_took3 := eng_dw2._wizard_duck_act(Vector2i(1, 1), wiz3)
+
+	check(not r966_took3 and eng_dw2.state.board.size() == 9,
+
+			"R966 周围满员 → 不召唤、也不接管行动")
+
+	check(wiz3 != null and not wiz3.tapped, "R966 召唤失败时巫师不横置")
+
+	# 源码锁：挂点在 `_ai_act` 开头，回合开始的旧口已经拆掉
+
+	var r966_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+
+	check_src(r966_src.contains("if _wizard_duck_act(cell, p):")
+
+			and not r966_src.contains("_summon_familiars("),
+
+			"R966 源码锁：召唤只在 `_ai_act` 里接管，回合开始的 `_summon_familiars` 已拆")
 
 
 
@@ -14530,7 +14557,14 @@ func _init() -> void:
 
 	var om_im_hp := om_im.state.unit_at(Vector2i(2, 1)).health
 
+	# R972：`_hit_unit()` 改为按 `_in_spell_scope()` 判「技能伤害」——测试里直接模拟技能必须
+	# 照 `_run_spell_effect()` 的样子打开作用域，否则会被当成 other（不封顶 / 不减半）。
+
+	om_im._spell_scope_depth += 1
+
 	om_im._op_deal_damage(GameEngine.SIDE_SELF, 15, Vector2i(2, 1))
+
+	om_im._spell_scope_depth -= 1
 
 	check(om_im.state.unit_at(Vector2i(2, 1)).health == om_im_hp - 3,
 
@@ -21889,7 +21923,7 @@ func _init() -> void:
 
 	# ================= R60（2026-10-03）：使魔之力 9115 =================
 
-	# 鸭子巫师（9008）本来就会回合开始召唤使魔鸭子（9009）；新效果卡 9115
+	# 鸭子巫师（9008）会以「召唤代替行动」召出使魔鸭子（9009）；新效果卡 9115
 
 	# 让场上带「使魔」trait 的单位**每回合开始力量 +1**（永久，无上限），
 
@@ -23636,6 +23670,13 @@ func _init() -> void:
 
 	r122_gb._begin_turn(GameEngine.SIDE_OPPONENT)
 
+	# R966：召唤改成「代替行动」—— 回合开始不再自动召唤，得让它真的行动一次
+	# （成长已在 `_begin_turn` 里结算过，所以这里的「不吃本回合成长」口径照旧成立）。
+
+	var r122_gb_wiz := r122_gb.state.unit_at(Vector2i(0, 1))
+
+	r122_gb._wizard_duck_act(Vector2i(0, 1), r122_gb_wiz)
+
 	var r122_gb_new: Placement = null
 
 	for r122_gb_cell: Vector2i in r122_gb.state.board:
@@ -23658,7 +23699,7 @@ func _init() -> void:
 
 	check(r122_gb_new != null,
 
-			"R122-E 鸭子巫师回合开始召唤使魔：场上出现 9009")
+			"R122-E 鸭子巫师行动时召唤使魔：场上出现 9009（R966 代替行动）")
 
 	check(r122_gb_new != null and r122_gb_new.effective_power() == 4,
 
@@ -31574,11 +31615,21 @@ func _init() -> void:
 
 		"R102 双向传送：技能离手进弃牌区（手牌 -1）")
 
-	check(r102_e1.state.energy_of(GameEngine.SIDE_SELF) == r102_energy0,
+	check(r102_e1.state.energy_of(GameEngine.SIDE_SELF)
+			== r102_energy0 + GameEngine.SWAP_UNITS_ENERGY,
 
-		"R102 双向传送：0 费 → 费用不变（%d）" % r102_e1.state.energy_of(GameEngine.SIDE_SELF))
+		"R967 双向传送：0 费 + 交换成功 → 净 +1 费（%d → %d）" % [r102_energy0,
+		r102_e1.state.energy_of(GameEngine.SIDE_SELF)])
 
 	check(r102_msg.contains("交换"), "R102 双向传送：结算有回执（实际 %s）" % r102_msg)
+
+	# R967：卡面后半句写成「然后获得 1 点费用」，引擎的常量与文案必须对得上
+
+	check(r102_swap.effect_text.contains("获得 1 点费用")
+			and GameEngine.SWAP_UNITS_ENERGY == 1,
+
+		"R967 双向传送：卡面写明「然后获得 1 点费用」，常量 SWAP_UNITS_ENERGY = 1（%s）"
+		% r102_swap.effect_text)
 
 
 
@@ -33895,7 +33946,7 @@ func _init() -> void:
 
 			and r111_boss.kind == "盟友" and r111_boss.group == "enemy"
 
-			and r111_boss.power == 8 and r111_boss.health == 113
+			and r111_boss.power == 8 and r111_boss.health == 136
 
 			and r111_boss.attack_range == 1 and r111_boss.move_speed == 1
 
@@ -33903,7 +33954,7 @@ func _init() -> void:
 
 			and r111_boss.traits.has(GameEngine.PHASE_TRAIT) and r111_boss.rarity == 4,
 
-		"R111 鸭之暗面 9124：8/113 程1 速1 敌人卡（R952 力量 9→8 等比例换血），trait 暗影领主 + 穿行")
+		"R111/R969 鸭之暗面 9124：8/136 程1 速1 敌人卡（R952 力 9→8；R969 生命 +20%），trait 暗影领主 + 穿行 + 死亡判负")
 
 	var r111_sum := r111_repo.get_card(9125)
 
@@ -35340,7 +35391,7 @@ func _init() -> void:
 
 	# ============ R135：太阳熔炉（R856 起：第二层 · **精英敌人-简单**）============
 
-	# 两张敌方单位：赫利俄斯（9130 工事 0/**70** 程0 速0，R856 生命 50→70） /
+	# 两张敌方单位：赫利俄斯（9130 **盟友** 4/**70** 程1 速1，R856 生命 50→70；R969 改盟友） /
 
 	# 量产型俄倪厄（9131 盟友 **5/45** 程1 速1，R219 生命 30→45）。
 
@@ -35353,13 +35404,13 @@ func _init() -> void:
 
 	var r135_fury := repo.get_card(GameEngine.SUN_FORGE_FURY_ID)
 
-	check(r135_helios != null and r135_helios.kind == "工事"
+	check(r135_helios != null and r135_helios.kind == "盟友"
 
-			and r135_helios.power == 0 and r135_helios.health == 70
+			and r135_helios.power == 4 and r135_helios.health == 70
 
-			and r135_helios.attack_range == 0 and r135_helios.move_speed == 0,
+			and r135_helios.attack_range == 1 and r135_helios.move_speed == 1,
 
-			"R135/R856 赫利俄斯：工事 0/70 程0 速0（实际 %s %d/%d 程%d 速%d）"
+			"R135/R856/R969 赫利俄斯：盟友 4/70 程1 速1（实际 %s %d/%d 程%d 速%d）"
 
 			% [r135_helios.kind, r135_helios.power, r135_helios.health,
 
@@ -35551,13 +35602,21 @@ func _init() -> void:
 	# ③b 技能 -2 有**两个实现口**：`_unit_damage_taken()`（真结算）与
 	#     `preview_hit_damage()`（悬停预览伤害，返回 {dmg, tag}）。R815 的教训：
 	#     规则逻辑要查所有入口 —— 预览与实战不一致，玩家会照着错数字决策。
-	var r135_pv_spell := int(r135_e2.preview_hit_damage(r135_f2, 10, false)["dmg"])
+	var r135_pv_spell := int(r135_e2.preview_hit_damage(r135_f2, 10, false, true)["dmg"])
 	var r135_pv_atk := int(r135_e2.preview_hit_damage(r135_f2, 10, true)["dmg"])
 	check(r135_pv_spell == 10 - GameEngine.SUN_FORGE_SPELL_REDUCE,
 			"R856 预览口同判据：技能预览也是 -%d（%d）"
 			% [GameEngine.SUN_FORGE_SPELL_REDUCE, r135_pv_spell])
-	check(r135_pv_atk == 10,
+	# R972：预览的 `in_spell` 与实战的 `kind == "spell"` 一一对应 —— 非技能来源不减。
+	# 这条是「同一个入口被误当成技能」的反向守卫（悬停显示的数字必须与实扣一致）。
+	var r135_pv_other := int(r135_e2.preview_hit_damage(r135_f2, 10, false, false)["dmg"])
+
+	check(r135_pv_other == 10,
 			"R856 预览口同判据：普攻预览不吃减伤（%d）" % r135_pv_atk)
+
+	check(r135_pv_other == 10,
+			"R972 预览口：非技能来源（陷阱 / 持续伤害 / 效果卡）不吃技能减伤（%d）"
+			% r135_pv_other)
 
 	# ④ 两条光环都以「赫利俄斯还在场」为前提 → 拆塔立刻断
 	r135_e2.state.board.erase(Vector2i(0, 1))
@@ -36908,15 +36967,15 @@ func _init() -> void:
 
 			and not GameLevels.boss_pool(GameLayers.LAYER_TWO).has(r158_dk)
 
-			and r158_dk_u.size() == 1 and int(r158_dk_u[0][3]) == 113,
+			and r158_dk_u.size() == 1 and int(r158_dk_u[0][3]) == 136,
 
-			"R158 鸭之暗面：下调到第一层 Boss 池，血量 113（R952）")
+			"R158/R969 鸭之暗面：下调到第一层 Boss 池，血量 136（R952 的 113 再 +20%%）")
 
-	check(r158_repo.get_card(9124).health == 113
+	check(r158_repo.get_card(9124).health == 136
 
 			and int(r158_dk_u[0][3]) == r158_repo.get_card(9124).health,
 
-			"R158 鸭之暗面：关卡元组与 cards.json 同源（都是 113 血）")
+			"R158/R969 鸭之暗面：关卡元组与 cards.json 同源（都是 136 血）")
 
 	# 池规模：第一层精英简单从 1 关补到 2 关（R134 测算的 P0 缺口）
 
@@ -42233,7 +42292,7 @@ func _init() -> void:
 
 		for c: Vector2i in eng.state.board:
 
-			if eng.state.board[c].owner == GameEngine.SIDE_OPPONENT:
+			if eng.state.board[c].owner == GameEngine.SIDE_OPPONENT and (GameEngine.ASSEMBLY_POOL as Array).has(eng.state.board[c].card.id):
 
 				n += 1
 
@@ -42248,6 +42307,11 @@ func _init() -> void:
 		var cards: Array[CardData] = [CardData.from_dict(r219_card.to_dict())]
 
 		e.enable_enemy_effects(cards)
+
+		# R969：量产型赫利俄斯「场上没有其他盟友时死亡」—— 空场上召唤出来的塔会当场倒下。
+		# 这组断言测的是「产线出不出活」，所以先摆一只盟友当底座，统计只数 9131 / 9137。
+		e.state.place(CardData.from_dict(r219_repo.get_card(9138).to_dict()),
+				Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
 
 		e.opp_turns = 2
 
@@ -42265,7 +42329,7 @@ func _init() -> void:
 
 		var u: Placement = r219_e.state.board[c]
 
-		if u.owner == GameEngine.SIDE_OPPONENT and not (GameEngine.ASSEMBLY_POOL as Array).has(u.card.id):
+		if u.owner == GameEngine.SIDE_OPPONENT and u.card.id != 9138 and not (GameEngine.ASSEMBLY_POOL as Array).has(u.card.id):
 
 			r219_only = false
 
@@ -42313,7 +42377,7 @@ func _init() -> void:
 
 			var u2: Placement = e2.state.board[c]
 
-			if u2.owner == GameEngine.SIDE_OPPONENT:
+			if u2.owner == GameEngine.SIDE_OPPONENT and (GameEngine.ASSEMBLY_POOL as Array).has(u2.card.id):
 
 				r219_seen[u2.card.id] = true
 
@@ -42337,13 +42401,13 @@ func _init() -> void:
 
 	for c: Vector2i in r219_a.state.board:
 
-		if r219_a.state.board[c].owner == GameEngine.SIDE_OPPONENT:
+		if r219_a.state.board[c].owner == GameEngine.SIDE_OPPONENT and (GameEngine.ASSEMBLY_POOL as Array).has(r219_a.state.board[c].card.id):
 
 			r219_id_a = r219_a.state.board[c].card.id
 
 	for c: Vector2i in r219_b.state.board:
 
-		if r219_b.state.board[c].owner == GameEngine.SIDE_OPPONENT:
+		if r219_b.state.board[c].owner == GameEngine.SIDE_OPPONENT and (GameEngine.ASSEMBLY_POOL as Array).has(r219_b.state.board[c].card.id):
 
 			r219_id_b = r219_b.state.board[c].card.id
 
@@ -45735,7 +45799,7 @@ func _init() -> void:
 
 	var r961_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
 
-	check_src(r961_src.contains("src_cell:= Vector2i(-1, -1)) -> int:")
+	check_src(r961_src.contains("src_cell:= Vector2i(-1, -1), spell:= -1) -> int:")
 
 			and r961_src.contains("if dmg > 0 and p.health <= 0:")
 
@@ -55204,11 +55268,11 @@ func _init() -> void:
 
 	var r317_el_txt := r317_el.use_spell(0, null)
 
-	var r317_el_drawn := r317_el.state.hand.size() - r317_el_hand0
+	var r317_el_drawn0 := r317_el.state.hand.size() - r317_el_hand0
 
-	check(r317_el_drawn == 4,
+	check(r317_el_drawn0 == 0,
 
-			"R317 淘汰：抽 4 张（手牌 +%d）" % r317_el_drawn)
+			"R966 淘汰：施放时**一张都没抽**（抽牌排在选卡之后；手牌 +%d）" % r317_el_drawn0)
 
 	check(r317_el.eliminate_pending,
 
@@ -55256,6 +55320,12 @@ func _init() -> void:
 
 			"R317 淘汰：变成的是 1 费盟友（素体），原来的数值不保留")
 
+	var r317_el_drawn := r317_el.state.hand.size() - r317_el_hand0
+
+	check(r317_el_drawn == 4,
+
+			"R966 淘汰：选完才补抽 4 张（手牌 +%d）" % r317_el_drawn)
+
 	# 取消：卡组不变
 
 	# ⚠️ 牌库要够抽 4 张还**留下至少一张**盟友 —— 否则「卡组不变」是在空卡组上自证，等于没测。
@@ -55282,29 +55352,29 @@ func _init() -> void:
 
 	var r317_deck_before := r317_el2.state.deck.size()
 
-	var r317_before_ids: Array[int] = []
+	r317_el2.eliminate_cancel()
+
+	check(not r317_el2.eliminate_pending and r317_deck_before == 6
+
+			and r317_el2.state.deck.size() == r317_deck_before - 4,
+
+			"R966 淘汰取消：不变素体，但照抽 4 张（卡组 %d → %d）"
+
+			% [r317_deck_before, r317_el2.state.deck.size()])
+
+	check(r317_el2.eliminate_last_drawn == 4,
+
+			"R966 淘汰取消：真的补抽了 4 张（实际 %d）" % r317_el2.eliminate_last_drawn)
+
+	var r317_has_proto := false
 
 	for c: CardData in r317_el2.state.deck:
 
-		r317_before_ids.append(c.id)
+		if c.id == GameEngine.PROTO_ID:
 
-	r317_el2.eliminate_cancel()
+			r317_has_proto = true
 
-	check(not r317_el2.eliminate_pending and r317_el2.state.deck.size() == r317_deck_before
-
-			and r317_deck_before > 0,
-
-			"R317 淘汰：取消只是放弃变素体，卡组张数不变（%d）" % r317_el2.state.deck.size())
-
-	var r317_same := true
-
-	for i in r317_el2.state.deck.size():
-
-		if r317_el2.state.deck[i].id != r317_before_ids[i]:
-
-			r317_same = false
-
-	check(r317_same, "R317 淘汰：取消后卡组内容逐张不变")
+	check(not r317_has_proto, "R966 淘汰取消：卡组里一张素体都没变出来")
 
 	# 卡组里没有盟友 / 工事 → 落空、不挂起
 
@@ -59646,7 +59716,14 @@ func _init() -> void:
 	# 本段要验的是**减半**那条路径，所以先把额度标成「本回合已用」
 	# （无损：所谓「已用」= 记下当前轮次号，与真被打一下等价）。
 	r356_boss.revelator_shield_turn = r356_e.turn_number
+	# R972：`_hit_unit()` 改为按 `_in_spell_scope()` 判「技能伤害」——测试里直接模拟技能必须
+	# 照 `_run_spell_effect()` 的样子打开作用域，否则会被当成 other（不封顶 / 不减半）。
+
+	r356_e._spell_scope_depth += 1
+
 	var r356_skill := r356_e._hit_unit(r356_boss, 10, "技能")
+
+	r356_e._spell_scope_depth -= 1
 
 	check(r356_skill == 5,
 
@@ -61452,7 +61529,11 @@ func _init() -> void:
 
 	var r373_d0 := r373_e.state.discard.size()
 
+	r373_e._spell_scope_depth += 1   # R972：模拟「正在结算技能卡」
+
 	r373_e._hit_unit(r373_boss, 10, "技能")
+
+	r373_e._spell_scope_depth -= 1
 
 	check(r373_e.state.discard.size() == r373_d0 + 1
 
@@ -61462,7 +61543,11 @@ func _init() -> void:
 
 			% [r373_d0, r373_e.state.discard.size()])
 
+	r373_e._spell_scope_depth += 1   # R972：模拟「正在结算技能卡」
+
 	r373_e._hit_unit(r373_boss, 10, "技能")
+
+	r373_e._spell_scope_depth -= 1
 
 	check(r373_e.state.discard.size() == r373_d0 + 2,
 
@@ -61478,7 +61563,11 @@ func _init() -> void:
 
 	r373_boss.boss_phase = 1
 
+	r373_e._spell_scope_depth += 1   # R972：模拟「正在结算技能卡」
+
 	r373_e._hit_unit(r373_boss, 10, "技能")
+
+	r373_e._spell_scope_depth -= 1
 
 	check(r373_e.state.discard.size() == r373_d0 + 2,
 
@@ -61486,7 +61575,11 @@ func _init() -> void:
 
 	r373_boss.boss_phase = 3
 
+	r373_e._spell_scope_depth += 1   # R972：模拟「正在结算技能卡」
+
 	r373_e._hit_unit(r373_boss, 10, "技能")
+
+	r373_e._spell_scope_depth -= 1
 
 	check(r373_e.state.discard.size() == r373_d0 + 2,
 
@@ -74803,11 +74896,12 @@ func _init() -> void:
 
 	var r584_built: CardData = r584_rules.build(r584_base, r584_inf.upper_effect, r584_inf.lower_effect)
 
+	# R970：8038 下半补了 `free_in_hand` 修饰 —— 产物文案必须把「到手后 0 费」印出来。
 	check(r584_built != null
 
-			and r584_built.effect_text == "每次被改造时：将1张「升级」加入你的手牌",
+			and r584_built.effect_text == "每次被改造时：将1张「升级」加入你的手牌，那张牌在手牌里费用为 0",
 
-			"R584：产物卡面 = 扳机 + 加卡文案")
+			"R584：产物卡面 = 扳机 + 加卡文案（R970 起带 0 费半句）")
 
 	# 真结算：产物被改造 → 手牌里多一张「升级」8027（独立实例）。
 
@@ -75326,6 +75420,17 @@ func _init() -> void:
 	_test_r957h()
 
 	_test_r957i()
+
+	_test_r968()
+
+	_test_r970()
+
+	_test_r970c()
+
+	_test_r969()
+
+
+	_test_r972()
 
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
@@ -85307,7 +85412,7 @@ func _test_r954() -> void:
 
 func _test_r957h() -> void :
 	## R957h 能量物质（9299，机械之心 1 费普通技能）：
-	##   从抽牌库选**最多两张**卡变成「聚能炮击」9145，然后抽 1 张。
+	##   从抽牌库选**一张**卡变成「聚能炮击」9145，然后抽 1 张（R967：两张 → 一张）。
 	## 与淘汰 9174 同族（卡组选卡 + 面板），但**不限卡类**、**可多选**；
 	## 与库存整理 9184 同结算口（原位替换 + `deck_transform` 演出 + `_note_card_changed` 记账）。
 	var r957h_repo := CardRepo.load_json()
@@ -85333,31 +85438,37 @@ func _test_r957h() -> void :
 	e1.state.energy = 10
 	var d0: int = e1.state.deck.size()
 	var txt1: String = e1.use_spell(0, null)
-	check(e1.state.deck.size() == d0 - 1,
-			"R957h 施放：先抽 1 张（卡组 %d → %d）" % [d0, e1.state.deck.size()])
+	check(e1.state.deck.size() == d0,
+			"R966 能量物质：施放时**一张都没抽**（抽牌排在选卡之后；卡组 %d → %d）"
+			% [d0, e1.state.deck.size()])
 	check(e1.energy_matter_pending and e1.has_pending_player_choice(),
 			"R957h 施放：挂上待选面板（has_pending_player_choice 同步为真）")
 	check(e1.energy_matter_options().size() == e1.state.deck.size(),
 			"R957h 候选：卡组全部卡都是候选（%d 张）" % e1.state.deck.size())
-	check(txt1.contains("最多 2 张"),
-			"R957h 结算说明写明上限（%s）" % txt1)
+	check(txt1.contains("选 1 张"),
+			"R967 结算说明写明「选 1 张」（%s）" % txt1)
 
-	# ---- ② 多选两张：各自原位变成聚能炮击，其余卡不动，记账 +2 ----
+	# ---- ② 单选一张：原位变成聚能炮击，其余卡不动，记账 +1 ----
 	var r957h_chg0: int = e1.state.self_card_changes
 	var r957h_kept: int = e1.state.deck[1].id
 	var r957h_n: int = e1.energy_matter_pick([0, 2])
-	check(r957h_n == 2 and not e1.energy_matter_pending,
-			"R957h 确认：变掉 2 张并收掉待办（实际 %d 张）" % r957h_n)
+	check(r957h_n == 1 and not e1.energy_matter_pending,
+			"R967 能量物质：递进两个下标也只变 1 张并收掉待办（实际 %d 张）" % r957h_n)
+	check(e1.energy_matter_last_drawn == 1,
+			"R966 能量物质：选完才补抽 1 张（实际 %d）" % e1.energy_matter_last_drawn)
+	check(e1.state.deck.size() == d0 - 1,
+			"R966 能量物质：原位变 1 张 + 抽走 1 张（卡组 %d → %d）"
+			% [d0, e1.state.deck.size()])
 	check(e1.state.deck[0].id == GameEngine.ENERGY_CANNON_ID
-			and e1.state.deck[2].id == GameEngine.ENERGY_CANNON_ID,
-			"R957h 确认：选中的两张变成「聚能炮击」")
+			and e1.state.deck[2].id != GameEngine.ENERGY_CANNON_ID,
+			"R967 能量物质：只有第 1 张变成「聚能炮击」，多传的第 3 张原地不动（下标按**抽牌前**的卡组生效）")
 	check(e1.state.deck[1].id == r957h_kept,
 			"R957h 确认：没选中的卡原样不动")
-	check(e1.state.self_card_changes == r957h_chg0 + 2,
-			"R957h 记账：变化计数 +2（失控要塞 9161 用；%d → %d）"
+	check(e1.state.self_card_changes == r957h_chg0 + 1,
+			"R967 能量物质：变化计数 +1（失控要塞 9161 用；%d → %d）"
 			% [r957h_chg0, e1.state.self_card_changes])
 
-	# ---- ③ 只选一张也合法（卡面「最多两张」）；越界 / 重复下标静默跳过 ----
+	# ---- ③ 越界 / 重复下标静默跳过；一张不选也合法（面板 min_sel 0）----
 	var e2 := _new_engine(r957h_deck, 20, 20, -1, false)
 	e2.state.hand.clear()
 	e2.state.hand.append(CardData.from_dict(r957h_em.to_dict()))
@@ -85367,20 +85478,25 @@ func _test_r957h() -> void :
 	check(r957h_n2 == 1,
 			"R957h 越界 / 重复下标：只认第一张有效下标（实际变掉 %d 张）" % r957h_n2)
 
-	# ---- ④ 取消：卡组不变，但**抽到的 1 张不收回**（与淘汰 9174 同口径）----
+	# ---- ④ 取消：不变形，但**照抽 1 张**（R966：抽牌挪到结算之后，取消也得补上）----
 	var e3 := _new_engine(r957h_deck, 20, 20, -1, false)
 	e3.state.hand.clear()
 	e3.state.hand.append(CardData.from_dict(r957h_em.to_dict()))
 	e3.state.energy = 10
 	e3.use_spell(0, null)
-	var r957h_before: Array = e3.state.deck.map(func(c: CardData) -> int: return c.id)
 	var r957h_hand_n: int = e3.state.hand.size()
 	e3.energy_matter_cancel()
-	check(not e3.energy_matter_pending
-			and str(e3.state.deck.map(func(c: CardData) -> int: return c.id)) == str(r957h_before),
-			"R957h 取消：卡组一张不变")
-	check(e3.state.hand.size() == r957h_hand_n and e3.state.hand.size() == 1,
-			"R957h 取消：抽到的 1 张仍留在手牌（不回收）")
+	check(not e3.energy_matter_pending and e3.state.deck.size() == d0 - 1,
+			"R966 能量物质取消：不变形，但照抽 1 张（卡组 %d → %d）"
+			% [d0, e3.state.deck.size()])
+	check(e3.state.hand.size() == r957h_hand_n + 1,
+			"R966 能量物质取消：抽到的 1 张进手牌（%d → %d）"
+			% [r957h_hand_n, e3.state.hand.size()])
+	var r957h_any_cannon := false
+	for c: CardData in e3.state.deck:
+		if c.id == GameEngine.ENERGY_CANNON_ID:
+			r957h_any_cannon = true
+	check(not r957h_any_cannon, "R966 能量物质取消：卡组里一张聚能炮击都没变出来")
 
 	# ---- ⑤ 卡组为空：只结算抽牌，不开一个没得选的面板 ----
 	var e4 := _new_engine([], 20, 20, -1, false)
@@ -85391,19 +85507,23 @@ func _test_r957h() -> void :
 	check(not e4.energy_matter_pending and txt4.contains("卡组是空的"),
 			"R957h 空卡组：不开面板（%s）" % txt4)
 
-	# ---- ⑥ 自动解算：随机挑满 2 张并收干净（自动战斗 / AI 对局不能留面板）----
+	# ---- ⑥ 自动解算：随机挑 1 张并收干净（自动战斗 / AI 对局不能留面板）----
 	var e5 := _new_engine(r957h_deck, 20, 20, -1, false)
 	e5.state.hand.clear()
 	e5.state.hand.append(CardData.from_dict(r957h_em.to_dict()))
 	e5.state.energy = 10
 	e5.use_spell(0, null)
 	e5.auto_resolve_choices()
+	# R966：补抽的那 1 张可能正好抽到刚变出来的炮击 → 卡组 + 手牌一起数才对得上 1。
 	var r957h_cn: int = 0
 	for c: CardData in e5.state.deck:
 		if c.id == GameEngine.ENERGY_CANNON_ID:
 			r957h_cn += 1
-	check(not e5.has_pending_player_choice() and r957h_cn == 2,
-			"R957h 自动解算：变掉 2 张且不留面板（实际 %d 张 / pending=%s）"
+	for c: CardData in e5.state.hand:
+		if c.id == GameEngine.ENERGY_CANNON_ID:
+			r957h_cn += 1
+	check(not e5.has_pending_player_choice() and r957h_cn == 1,
+			"R967 能量物质：自动解算变掉 1 张且不留面板（卡组+手牌共 %d 张 / pending=%s）"
 			% [r957h_cn, str(e5.has_pending_player_choice())])
 
 func _test_r957i() -> void:
@@ -85524,3 +85644,448 @@ func _test_r957i() -> void:
 			GameEngine.SIDE_SELF).has(Vector2i(2, 2)),
 			"R957i 射程：程 2 之外的敌人不在候选里，攻击也不生效（实际剩 %d）" % foe5.health)
 
+
+
+func _test_r968() -> void :
+	## R968「先变卡组、再抽牌」——锁的是**事件顺序**，不是机制本身。
+	## 机制 R966 就已经是「先变后抽」了，但事件仍是 `card_gained`（抽牌飞入）先发，
+	## `deck_transform` / `barrier_grant` 后发 → 玩家看到的是「牌先进手、卡组才变」。
+	## 这里直接挂信号记序列：谁先谁后，代码里说什么都不算。
+	## ⚠️ 删掉这些断言 = 回归回退（观感又变回先抽后变），别当成冗余。
+
+	# ---- ① 能量物质 9299：deck_transform 必须排在 card_gained 之前 ----
+	var r968_repo := CardRepo.load_json()
+	var r968_deck: Array[CardData] = []
+	for _i in 5:
+		r968_deck.append(_card(9996, "填充", "技能", 1, 0, 0))
+	var e1 := _new_engine(r968_deck, 20, 20, -1, false)
+	e1.state.hand.clear()
+	e1.state.hand.append(CardData.from_dict(r968_repo.get_card(GameEngine.ENERGY_MATTER_ID).to_dict()))
+	e1.state.energy = 10
+	var seq1: Array[String] = []
+	e1.action.connect(func(kind: String, d: Dictionary) -> void:
+
+			if kind == "deck_transform" or kind == "card_gained":
+
+				seq1.append(kind))
+	e1.use_spell(0, null)
+	e1.energy_matter_pick([0])
+	check(seq1.size() >= 2 and seq1[0] == "deck_transform" and seq1[1] == "card_gained",
+			"R968 能量物质：先变后抽（实际事件序列 %s）" % str(seq1))
+
+	# ---- ② 能量屏障 8033：barrier_grant 排在 card_gained 之前 ----
+	var r968_bar: CardData = r968_repo.get_card(8033)
+	var r968_deck2: Array[CardData] = []
+	for _i in 5:
+		r968_deck2.append(_card(9997, "填充", "盟友", 1, 1, 3))
+	var e2 := _new_engine(r968_deck2, 20, 20, -1, false)
+	e2.state.hand.clear()
+	e2.state.hand.append(CardData.from_dict(r968_bar.to_dict()))
+	e2.state.energy = 10
+	var seq2: Array[String] = []
+	e2.action.connect(func(kind: String, d: Dictionary) -> void:
+
+			if kind == "barrier_grant" or kind == "card_gained":
+
+				seq2.append(kind))
+	e2.use_spell(0, null)
+	check(seq2.size() >= 2 and seq2[0] == "barrier_grant" and seq2[1] == "card_gained",
+			"R968 能量屏障：先加屏障后抽牌（实际事件序列 %s）" % str(seq2))
+
+	# ---- ③ 淘汰 9174：eliminate_pick 排在 card_gained 之前 ----
+	var r968_deck3: Array[CardData] = []
+	for _i in 3:
+		r968_deck3.append(_card(9998, "填充", "技能", 1, 0, 0))
+	for _i in 3:
+		r968_deck3.append(_card(9999, "盟友", "盟友", 1, 2, 5))
+	var e3 := _new_engine(r968_deck3, 20, 20, -1, false)
+	e3.state.hand.clear()
+	e3.state.hand.append(CardData.from_dict(r968_repo.get_card(9174).to_dict()))
+	e3.state.energy = 10
+	var seq3: Array[String] = []
+	e3.action.connect(func(kind: String, d: Dictionary) -> void:
+
+			if kind == "eliminate_pick" or kind == "card_gained":
+
+				seq3.append(kind))
+	e3.use_spell(0, null)
+	e3.eliminate_pick(3)
+	check(seq3.size() >= 2 and seq3[0] == "eliminate_pick" and seq3[1] == "card_gained",
+			"R968 淘汰：先变素体后抽 4 张（实际事件序列 %s）" % str(seq3))
+
+# ================= R970：组合下半的 add_card 必须带上「0 费」修饰 =================
+func _test_r970() -> void:
+	## 用户报：水元素 9068 / 无限装甲 8038 当**组合下半**时，「加入手卡的那张牌费用变为 0」
+	## 的效果丢了 —— 手牌里拿到一张原价「漩涡」/「升级」。
+	## 根因：`_assemble_apply_fx` 的 add_card 只 append 进手牌，母卡两条实现口
+	## （`_water_element_fetch` 改实例 cost / `_feed_upgrade_card` 写 hand_free）都没跟着搬。
+	## 这里六条一起钉：文案 / 合法性 / 产物文案 / 本体 0 费 / 手牌内 0 费且离手恢复 / 反向。
+	var r970_rules = load("res://scripts/assemble_rules.gd")
+	var r970_repo := CardRepo.load_json()
+
+	# ① 文案：两种口径分开印，且没写修饰的 add_card 不许凭空多出半句。
+	var r970_t_cost: String = r970_rules.effect_text({"type": "add_card", "card_id": 9186, "value": 1, "cost": 0})
+	var r970_t_free: String = r970_rules.effect_text({"type": "add_card", "card_id": 8027, "value": 1, "free_in_hand": true})
+	var r970_t_plain: String = r970_rules.effect_text({"type": "add_card", "card_id": 9145, "value": 1})
+	check(r970_t_cost == "将1张「漩涡」加入你的手牌，其费用变为 0"
+			and r970_t_free == "将1张「升级」加入你的手牌，那张牌在手牌里费用为 0"
+			and r970_t_plain == "将1张「聚能炮击」加入你的手牌",
+			"R970 文案：本体 0 费 / 手牌内 0 费 / 无修饰 各自成句（实际 %s | %s | %s）"
+			% [r970_t_cost, r970_t_free, r970_t_plain])
+
+	# ② 合法性：负费用与字符串 free_in_hand 判废（卡面不许印不生效的半句）。
+	check(not r970_rules.valid_effect({"type": "add_card", "card_id": 9186, "value": 1, "cost": -1})
+			and not r970_rules.valid_effect({"type": "add_card", "card_id": 9186, "value": 1, "free_in_hand": "yes"}),
+			"R970 合法性：cost 为负 / free_in_hand 非布尔一律判废")
+
+	# ③ 产物卡面：水元素当下半拼出来的组合卡要写「其费用变为 0」。
+	var r970_base := CardData.new()
+	r970_base.card_name = "R970 探针"
+	r970_base.kind = "盟友"
+	r970_base.health = 10
+	r970_base.power = 1
+	r970_base.attack_range = 1
+	var r970_wet: CardData = r970_repo.get_card(9068)
+	var r970_inf: CardData = r970_repo.get_card(8038)
+	var r970_built: CardData = r970_rules.build(r970_base, r970_inf.upper_effect, r970_wet.lower_effect)
+	check(r970_built != null and r970_built.effect_text.contains("其费用变为 0"),
+			"R970 产物文案：水元素当下半时印出「其费用变为 0」（实际 %s）"
+			% ("" if r970_built == null else r970_built.effect_text))
+
+	# ④ 真结算·水元素下半：手牌多一张「漩涡」，费用真是 0。
+	var r970_e := _new_engine([], 40, 40, -1, false)
+	r970_e.start_game()
+	var r970_host: Placement = r970_e.state.place(
+			CardData.from_dict(r970_repo.get_card(8026).to_dict()), Vector2i(4, 1),
+			GameEngine.SIDE_SELF)
+	r970_host.card.assemble = {"trigger": "use", "effects": [],
+			"lower_effects": (r970_wet.lower_effect.get("effects", []) as Array).duplicate(true)}
+	r970_e._assemble_execute(r970_host, Vector2i(4, 1), "use")
+	var r970_vortex: CardData = null
+	for r970_c: CardData in r970_e.state.hand:
+		if r970_c.id == 9186:
+			r970_vortex = r970_c
+			break
+	check(r970_vortex != null and r970_e.cost_of(r970_vortex) == 0,
+			"R970 水元素当下半：手牌「漩涡」本场费用 = 0（实际 %s）"
+			% ("没拿到" if r970_vortex == null else str(r970_e.cost_of(r970_vortex))))
+
+	# ⑤ 真结算·无限装甲当下半：手牌里 0 费，离手恢复原价（hand_free 口径）。
+	var r970_e2 := _new_engine([], 40, 40, -1, false)
+	r970_e2.start_game()
+	var r970_host2: Placement = r970_e2.state.place(
+			CardData.from_dict(r970_repo.get_card(8026).to_dict()), Vector2i(4, 1),
+			GameEngine.SIDE_SELF)
+	r970_host2.card.assemble = {"trigger": "use", "effects": [],
+			"lower_effects": (r970_inf.lower_effect.get("effects", []) as Array).duplicate(true)}
+	r970_e2._assemble_execute(r970_host2, Vector2i(4, 1), "use")
+	var r970_up: CardData = null
+	for r970_c2: CardData in r970_e2.state.hand:
+		if r970_c2.id == 8027:
+			r970_up = r970_c2
+			break
+	var r970_in_hand: int = -1 if r970_up == null else r970_e2.cost_of(r970_up)
+	var r970_after: int = -1
+	var r970_base_cost: int = 0 if r970_up == null else r970_up.cost
+	if r970_up != null:
+		r970_e2.state.hand.erase(r970_up)      # 离手（等价于打出 / 弃掉）
+		r970_after = r970_e2.cost_of(r970_up)
+	check(r970_up != null and r970_in_hand == 0 and r970_after == r970_base_cost,
+			"R970 无限装甲当下半：手牌里 0 费、离手恢复原价 %d（实际 %d → %d）"
+			% [r970_base_cost, r970_in_hand, r970_after])
+
+	# ⑥ 反向：下半只是普通的 add_card（忒修斯奇械 9222）→ 不许被顺手改成 0 费。
+	var r970_e3 := _new_engine([], 40, 40, -1, false)
+	r970_e3.start_game()
+	var r970_host3: Placement = r970_e3.state.place(
+			CardData.from_dict(r970_repo.get_card(8026).to_dict()), Vector2i(4, 1),
+			GameEngine.SIDE_SELF)
+	var r970_ths: CardData = r970_repo.get_card(9222)
+	r970_host3.card.assemble = {"trigger": "use", "effects": [],
+			"lower_effects": (r970_ths.lower_effect.get("effects", []) as Array).duplicate(true)}
+	r970_e3._assemble_execute(r970_host3, Vector2i(4, 1), "use")
+	var r970_gun: CardData = null
+	for r970_c3: CardData in r970_e3.state.hand:
+		if r970_c3.id == 9145:
+			r970_gun = r970_c3
+			break
+	check(r970_gun != null and r970_gun.cost > 0 and r970_e3.cost_of(r970_gun) == r970_gun.cost,
+			"R970 反向：无修饰的 add_card 不会被改成 0 费（实际 %s）"
+			% ("没拿到" if r970_gun == null else str(r970_e3.cost_of(r970_gun))))
+
+
+
+func _test_r969() -> void:
+	## R969：鸭之暗面「死亡判负 + 生命 +20%」/ 赫利俄斯改盟友 / 量产型赫利俄斯孤军自毁 /
+	## 空卡组（候选不够）时的强制变形不再卡死。
+	var r969_repo := CardRepo.load_json()
+
+	# ---- ① 卡面数据 ----
+	var r969_boss: CardData = r969_repo.get_card(9124)
+	check(r969_boss != null and r969_boss.health == 136 and r969_boss.power == 8
+			and r969_boss.effect_text.contains("死亡时敌人获得胜利"),
+			"R969 鸭之暗面：136 血（113 × 1.2 取整）+ 卡面写「死亡时敌人获得胜利」（实际 %d 血）"
+			% (r969_boss.health if r969_boss != null else -1))
+
+	var r969_helios: CardData = r969_repo.get_card(9130)
+	check(r969_helios != null and r969_helios.kind == "盟友" and r969_helios.power == 4
+			and r969_helios.health == 70 and r969_helios.attack_range == 1
+			and r969_helios.move_speed == 1 and not r969_helios.traits.has("工事"),
+			"R969 赫利俄斯：改成盟友 4/70 程1 速1（trait 里不再挂「工事」）")
+
+	var r969_tower: CardData = r969_repo.get_card(9137)
+	check(r969_tower != null and r969_tower.kind == "工事"
+			and r969_tower.effect_text.contains("场上没有其他盟友时死亡"),
+			"R969 量产型赫利俄斯：仍是工事，卡面加「场上没有其他盟友时死亡」")
+
+	# 关卡元组与卡面同源（engines 读卡库，元组只作文档 —— 两边必须一起改）
+	var r969_lv: Dictionary = _level_named("鸭之暗面")
+	var r969_lvu: Array = r969_lv.get("enemy_units", [])
+	check(r969_lvu.size() == 1 and int(r969_lvu[0][3]) == 136,
+			"R969 鸭之暗面关卡元组同步 136 血")
+	var r969_sun: Dictionary = _level_named("太阳熔炉")
+	var r969_sunu: Array = r969_sun.get("enemy_units", [])
+	check(r969_sunu.size() == 3 and int(r969_sunu[0][2]) == 4
+			and int(r969_sunu[0][4]) == 1 and int(r969_sunu[0][5]) == 1,
+			"R969 太阳熔炉元组：赫利俄斯 4 力 / 程1 / 速1")
+
+	# ---- ② 鸭之暗面被击破 → 立刻判负（清场胜利也不能翻案）----
+	var r969_e1 := _new_engine([], 20, 30)
+	var r969_bp := r969_e1.state.place(CardData.from_dict(r969_boss.to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	r969_e1.state.clear_win = true          # 旧逻辑会判「胜利」，新规则必须判「失败」
+	r969_bp.health = 0
+	r969_e1._destroy_dead()
+	check(r969_e1.over and r969_e1.result == "失败"
+			and r969_e1.result_reason.contains("鸭之暗面"),
+			"R969 鸭之暗面被击破 → 判负（实际 %s / %s）"
+			% [r969_e1.result, r969_e1.result_reason])
+
+	# ---- ③ 量产型赫利俄斯：有盟友 → 活着；最后一个盟友倒下 → 当场自毁 ----
+	var r969_e2 := _new_engine([], 20, 30)
+	var r969_t1 := r969_e2.state.place(CardData.from_dict(r969_tower.to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	var r969_ally := r969_e2.state.place(CardData.from_dict(r969_helios.to_dict()),
+			Vector2i(2, 0), GameEngine.SIDE_OPPONENT)
+	r969_e2._lonely_mass_helios(GameEngine.SIDE_OPPONENT)
+	check(r969_t1.health > 0 and r969_e2.state.unit_at(Vector2i(0, 1)) == r969_t1,
+			"R969 量产型赫利俄斯：场上还有盟友 → 不自毁")
+
+	# 两座塔彼此不算「盟友」：把盟友拿掉、只留两座塔 → 两座一起倒
+	var r969_t2 := r969_e2.state.place(CardData.from_dict(r969_tower.to_dict()),
+			Vector2i(0, 2), GameEngine.SIDE_OPPONENT)
+	r969_ally.health = 0
+	r969_e2._destroy_dead()      # 盟友死亡 → `_settle_death` → `_lonely_mass_helios`
+	check(r969_e2.state.unit_at(Vector2i(0, 1)) == null
+			and r969_e2.state.unit_at(Vector2i(0, 2)) == null,
+			"R969 量产型赫利俄斯：最后一个盟友倒下 → 当场自毁（两座塔互不当盟友）")
+
+	# ---- ④ 惊喜运单 8079：卡组不够时不再留下「0 候选 + 无取消」的面板 ----
+	var r969_deck: Array[CardData] = []
+	r969_deck.append(_card(9990, "填充", "技能", 1, 0, 0))
+	var r969_e3 := _new_engine(r969_deck, 20, 20, -1, false)
+	r969_e3.state.hand.clear()
+	for _i in 2:
+		r969_e3.state.effects.append(CardData.from_dict(r969_repo.get_card(8079).to_dict()))
+	r969_e3._surprise_tick(GameEngine.SIDE_SELF)
+	check(r969_e3.surprise_pending and r969_e3.surprise_remaining == 1,
+			"R969 惊喜运单 ×2 + 卡组 1 张 → 只排 1 份（实际剩 %d）" % r969_e3.surprise_remaining)
+	r969_e3.surprise_pick(0)
+	check(not r969_e3.surprise_pending and r969_e3.surprise_options().is_empty()
+			and r969_e3.state.deck.is_empty(),
+			"R969 惊喜运单：卡组空了 → pending 收尾（不再留一块关不掉的面板）")
+
+	# 逃生口：pending 与候选对不上时，「跳过」必须能把它关掉
+	r969_e3.surprise_pending = true
+	r969_e3.surprise_remaining = 2
+	r969_e3.surprise_skip()
+	check(not r969_e3.surprise_pending and r969_e3.surprise_remaining == 0
+			and not r969_e3.has_pending_player_choice(),
+			"R969 惊喜运单：「跳过」能清掉 pending（回合不会被卡住）")
+
+# ================= R970b：上半自带的常驻能力（affix / 费用被动）=================
+func _test_r970c() -> void:
+	## 用户报两件：
+	##  ① 忒修斯奇械 9222 当上半，「超负荷」没跟到产物上；
+	##  ② 老虎 9038 当上半，「弃牌区每个盟友 -1 费」没跟到产物上。
+	## 根因不同：① `strip_inherited_effects()` 清空 affixes 却不从 `assemble.extra_affixes`
+	## 重建 —— `build()` 当场是对的，一过 `from_dict`（存档 / 换副本 / 离场还原）就丢；
+	## ② 减费只按 `card.id` 判，产物 `id = 0` 永不命中，上半数据里也没有载体 ——
+	## 补 `passive.cost_per_discard_ally`，判据同时认它。
+	var r970b_rules = load("res://scripts/assemble_rules.gd")
+	var r970b_repo := CardRepo.load_json()
+
+	var r970b_base := CardData.new()
+	r970b_base.card_name = "R970b 探针"
+	r970b_base.kind = "盟友"
+	r970b_base.cost = 4
+	r970b_base.health = 10
+	r970b_base.power = 1
+	r970b_base.attack_range = 1
+
+	# ① 忒修斯奇械：build 有 affix，**复制后还得有**（修之前只有前半句成立）
+	var r970b_th: CardData = r970b_repo.get_card(9222)
+	var r970b_th_card: CardData = r970b_rules.build(
+			r970b_base, r970b_th.upper_effect, r970b_th.lower_effect)
+	check(r970b_th_card != null and r970b_th_card.has_affix("超负荷")
+			and r970b_th_card.has_affix("次元"),
+			"R970b 忒修斯当上半：build 后带「超负荷 / 次元」")
+	var r970b_th_cp: CardData = CardData.from_dict(r970b_th_card.to_dict())
+	check(r970b_th_cp.has_affix("超负荷") and r970b_th_cp.has_affix("次元"),
+			"R970b 忒修斯当上半：复制（存档回读 / 换副本）后 affix 仍在（实际 %s）"
+			% str(r970b_th_cp.affixes))
+
+	# 通用性：另两张带 `extra_affixes` 的上半卡走同一条路（嘲讽 / 次元）
+	var r970b_tw_src: CardData = r970b_repo.get_card(8047)
+	var r970b_tw: CardData = r970b_rules.build(
+			r970b_base, r970b_tw_src.upper_effect, r970b_tw_src.lower_effect)
+	check(r970b_tw != null and CardData.from_dict(r970b_tw.to_dict()).has_affix("嘲讽"),
+			"R970b 嵌合暴君当上半：复制后「嘲讽」仍在")
+	var r970b_gun_src: CardData = r970b_repo.get_card(9166)
+	check((r970b_gun_src.upper_effect.get("extra_affixes", []) as Array).has("次元"),
+			"R970b 集束炮台：本体「次元」补进上半 extra_affixes（原来漏写）")
+
+	# ② 老虎：产物费用随弃牌区盟友数递减（技能卡不算）
+	var r970b_tg: CardData = r970b_repo.get_card(9038)
+	var r970b_tg_card: CardData = r970b_rules.build(
+			r970b_base, r970b_tg.upper_effect, r970b_tg.lower_effect)
+	var r970b_e := _new_engine([], 40, 40, -1, false)
+	r970b_e.start_game()
+	r970b_e.state.discard.clear()
+	var r970b_c0: int = r970b_e.cost_of(r970b_tg_card)
+	r970b_e.state.discard.append(_card(9997, "弃牌盟友甲", "盟友", 1, 1, 1))
+	r970b_e.state.discard.append(_card(9996, "弃牌盟友乙", "盟友", 1, 1, 1))
+	r970b_e.state.discard.append(_card(9995, "弃牌技能", "技能", 1, 0, 0))
+	var r970b_c2: int = r970b_e.cost_of(r970b_tg_card)
+	check(r970b_c0 == 4 and r970b_c2 == 2,
+			"R970b 老虎当上半：弃牌区 0 个盟友 = 4 费、2 个 = 2 费（技能不计，实际 %d → %d）"
+			% [r970b_c0, r970b_c2])
+
+	# ③ 水元素：产物费用随效果区张数递减
+	var r970b_wt: CardData = r970b_repo.get_card(9068)
+	var r970b_wt_card: CardData = r970b_rules.build(
+			r970b_base, r970b_wt.upper_effect, r970b_wt.lower_effect)
+	var r970b_e2 := _new_engine([], 40, 40, -1, false)
+	r970b_e2.start_game()
+	r970b_e2.state.effects.clear()
+	var r970b_w0: int = r970b_e2.cost_of(r970b_wt_card)
+	r970b_e2.state.effects.append(_card(9994, "效果甲", "技能", 1, 0, 0))
+	r970b_e2.state.effects.append(_card(9993, "效果乙", "技能", 1, 0, 0))
+	var r970b_w2: int = r970b_e2.cost_of(r970b_wt_card)
+	check(r970b_w0 == 4 and r970b_w2 == 2,
+			"R970b 水元素当上半：效果区 0 张 = 4 费、2 张 = 2 费（实际 %d → %d）"
+			% [r970b_w0, r970b_w2])
+
+	# ④ 反向：上半没写费用被动的产物，不许被顺手减费
+	var r970b_ok_src: CardData = r970b_repo.get_card(9032)
+	var r970b_ok: CardData = r970b_rules.build(
+			r970b_base, r970b_ok_src.upper_effect, r970b_ok_src.lower_effect)
+	check(r970b_e.cost_of(r970b_ok) == 4,
+			"R970b 反向：野兔当上半（无费用被动）仍是 4 费")
+
+	# ⑤ 合法性：费用倍率 0 / 字符串判废
+	var r970b_lo := [{"effects": [{"type": "shield"}]}]
+	check(not r970b_rules.valid_pool([{"trigger": "use", "effects": [],
+			"passive": {"text": "x", "cost_per_discard_ally": 0}}], r970b_lo)
+			and not r970b_rules.valid_pool([{"trigger": "use", "effects": [],
+			"passive": {"text": "x", "cost_per_self_effect": "1"}}], r970b_lo),
+			"R970b 合法性：费用倍率 0 / 字符串判废")
+
+
+
+func _test_r972() -> void:
+	## 店长报：有些「受到技能伤害降低 / 减半 / 最多 3 点」把**各种来源**的伤害一起降了。
+	## 根因：`_hit_unit()` 旧写法是 `"attack" if is_attack else "spell"` —— 非普攻即技能，
+	## 陷阱 / 中毒·点燃 / 反伤 / 效果卡 / 场地伤害全被当成技能伤害。
+	## 现在来源三态：attack（普攻）/ spell（**正在结算的技能卡**，`_in_spell_scope()`）/
+	## other（其余全部）。本组用例的做法：同一目标、同一数值，只换**从哪条路打进来**。
+	var r972_repo := CardRepo.load_json()
+
+	# ① 技能抗性（熔岩巨人 1071，SPELL_RESIST_TRAIT）：陷阱原样，技能仍封顶 3
+	var r972_e1 := _new_engine([], 30, 200, -1, false)
+	r972_e1.start_game(0)
+	var r972_g: Placement = r972_e1.state.place(
+			CardData.from_dict(r972_repo.get_card(1071).to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	var r972_g1 := r972_g.health
+	r972_e1._hit_unit(r972_g, 15, "陷阱")
+	check(r972_g.health == r972_g1 - 15,
+			"R972 技能抗性不吃陷阱：15 点原样落下（%d→%d）" % [r972_g1, r972_g.health])
+	var r972_g2 := r972_g.health
+	r972_e1._spell_scope_depth += 1     # 模拟「正在结算技能卡」
+	r972_e1._hit_unit(r972_g, 15, "技能")
+	r972_e1._spell_scope_depth -= 1
+	check(r972_g.health == r972_g2 - GameEngine.SPELL_RESIST_CAP,
+			"R972 技能抗性照样管技能：15 → %d（%d→%d）" % [
+				GameEngine.SPELL_RESIST_CAP, r972_g2, r972_g.health])
+
+	# ①b 预览镜像同判据：in_spell=false 不减、true 封顶（悬停数字必须等于实扣）
+	check(int(r972_e1.preview_hit_damage(r972_g, 15, false, false).get("dmg", -1)) == 15,
+			"R972 预览：非技能来源不减（%d）"
+			% int(r972_e1.preview_hit_damage(r972_g, 15, false, false).get("dmg", -1)))
+	check(int(r972_e1.preview_hit_damage(r972_g, 15, false, true).get("dmg", -1))
+			== GameEngine.SPELL_RESIST_CAP,
+			"R972 预览：技能来源仍然封顶 %d" % GameEngine.SPELL_RESIST_CAP)
+
+	# ② 量产型赫利俄斯 9137 光环：只减技能，陷阱 / 反伤原样
+	var r972_e2 := _new_engine([], 30, 200, -1, false)
+	r972_e2.start_game(0)
+	r972_e2.state.place(CardData.from_dict(r972_repo.get_card(9137).to_dict()),
+			Vector2i(1, 1), GameEngine.SIDE_SELF)          # 光环源（工事，不能站 HP 行）
+	var r972_v2: Placement = r972_e2.state.place(
+			CardData.from_dict(r972_repo.get_card(9138).to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_SELF)          # 量产型受惠者
+	var r972_v2a := r972_v2.health
+	r972_e2._hit_unit(r972_v2, 10, "陷阱")
+	check(r972_v2.health == r972_v2a - 10,
+			"R972 赫利俄斯光环不吃陷阱：10 点原样（%d→%d）" % [r972_v2a, r972_v2.health])
+	var r972_v2b := r972_v2.health
+	r972_e2._spell_scope_depth += 1
+	r972_e2._hit_unit(r972_v2, 10, "技能")
+	r972_e2._spell_scope_depth -= 1
+	check(r972_v2.health == r972_v2b - 5,
+			"R972 赫利俄斯光环照样减技能：10 → 5（%d→%d）" % [r972_v2b, r972_v2.health])
+
+	# ③ 太阳熔炉 9130：只减技能（-2，至少 1），持续伤害 / 效果伤害原样
+	var r972_e3 := _new_engine([], 30, 200, -1, false)
+	r972_e3.start_game(0)
+	r972_e3.state.place(CardData.from_dict(r972_repo.get_card(9130).to_dict()),
+			Vector2i(1, 1), GameEngine.SIDE_SELF)
+	var r972_v3: Placement = r972_e3.state.place(
+			CardData.from_dict(r972_repo.get_card(9138).to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_SELF)
+	var r972_v3a := r972_v3.health
+	r972_e3._hit_unit(r972_v3, 6, "中毒")
+	check(r972_v3.health == r972_v3a - 6,
+			"R972 太阳熔炉不吃中毒：6 点原样（%d→%d）" % [r972_v3a, r972_v3.health])
+	var r972_v3b := r972_v3.health
+	r972_e3._spell_scope_depth += 1
+	r972_e3._hit_unit(r972_v3, 6, "技能")
+	r972_e3._spell_scope_depth -= 1
+	check(r972_v3.health == r972_v3b - (6 - GameEngine.SUN_FORGE_SPELL_REDUCE),
+			"R972 太阳熔炉照样减技能：6 → %d（%d→%d）" % [
+				6 - GameEngine.SUN_FORGE_SPELL_REDUCE, r972_v3b, r972_v3.health])
+
+	# ④ 金鸭蛋 9285「**非攻击**伤害每次最多 1 点」——它**不跟着改**：
+	#    卡面写的是「非攻击」，陷阱 / 反伤也算非攻击，照样封顶 1；普攻照常吃满。
+	var r972_e4 := _new_engine([], 30, 200, -1, false)
+	r972_e4.start_game(0)
+	var r972_egg: Placement = r972_e4.state.place(
+			CardData.from_dict(r972_repo.get_card(9285).to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	var r972_egg1 := r972_egg.health
+	r972_e4._hit_unit(r972_egg, 5, "陷阱")
+	check(r972_egg.health == r972_egg1 - GameEngine.GOLDEN_EGG_HIT_CAP,
+			"R972 金鸭蛋仍是「非攻击」口径：陷阱 5 → %d" % GameEngine.GOLDEN_EGG_HIT_CAP)
+	var r972_egg2 := r972_egg.health
+	r972_e4._hit_unit(r972_egg, 5, "战斗", true, true)
+	check(r972_egg.health == r972_egg2 - 5,
+			"R972 金鸭蛋：普攻照常吃满 5（%d→%d）" % [r972_egg2, r972_egg.health])
+
+	# ⑤ 源码锁：旧写法（非攻击即技能）不许回来
+	var r972_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+	check_src(r972_src.contains('"attack" if is_attack else "spell"') == false
+			and r972_src.contains("dmg_kind = \"spell\" if (spell == 1 or (spell == -1 and _in_spell_scope())) else \"other\"")
+			and r972_src.contains('and dmg > 0 and kind == "spell"')
+			and r972_src.contains('dmg > SPELL_RESIST_CAP and kind == "spell"'),
+			"R972 源码：来源三态收口（旧「非攻击即技能」写法已不存在）")

@@ -52,11 +52,34 @@ static func draw_slot_frame(ci: CanvasItem, rect: Rect2) -> bool:
 	return true
 
 
+## R965：题签贴图 256x64 的**端头宽 47px**（含燕尾尖角 + 内框线 + 上下两枚铜星）。
+## 两个比例一起导出，避免调用方自己除：`TAG_CAP_RATIO` 按高度算端头，
+## `_TAG_CAP_FRAC` 按整图宽算源图切片。
+const TAG_CAP_RATIO := 47.0 / 64.0      # 端头宽 / 图高（= 0.734）
+const _TAG_CAP_FRAC := 47.0 / 256.0     # 端头宽 / 图宽（= 0.1836）
+
 static func draw_group_tag(ci: CanvasItem, rect: Rect2) -> bool:
+	## R965：改成**横向三宫格**。原来整张拉伸，框越宽端头就拉得越长 ——
+	## 燕尾尖角和铜星一起横向变形，配两个字的标签就成了「一条空横幅 + 字贴在左尖角上」。
+	## 三宫格让两头等比、只拉中段；rect 窄到放不下两个端头时退回整张（宁可扁，不穿帮）。
 	var tex: Texture2D = UiAssets.trap_group_tag()
 	if tex == null:
 		return false
-	ci.draw_texture_rect(tex, rect, false)
+	var tw := float(tex.get_width())
+	var th := maxf(1.0, float(tex.get_height()))
+	var cap_src := tw * _TAG_CAP_FRAC
+	var cap_dst := th * TAG_CAP_RATIO * (rect.size.y / th)
+	if rect.size.x < cap_dst * 2.0 + 2.0:
+		ci.draw_texture_rect(tex, rect, false)
+		return true
+	var mid_src := maxf(0.0, tw - cap_src * 2.0)
+	var h := rect.size.y
+	ci.draw_texture_rect_region(tex, Rect2(rect.position.x, rect.position.y, cap_dst, h),
+			Rect2(0.0, 0.0, cap_src, th))
+	ci.draw_texture_rect_region(tex, Rect2(rect.position.x + cap_dst, rect.position.y,
+			rect.size.x - cap_dst * 2.0, h), Rect2(cap_src, 0.0, mid_src, th))
+	ci.draw_texture_rect_region(tex, Rect2(rect.end.x - cap_dst, rect.position.y, cap_dst, h),
+			Rect2(tw - cap_src, 0.0, cap_src, th))
 	return true
 
 

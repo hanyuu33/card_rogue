@@ -98,7 +98,7 @@
   },
   "9008": {
    "name": "Pato Feiticeiro",
-   "effect_text": "No início do seu turno, se não houver um Pato Familiar em campo, invoque um e vire esta carta. Ela não poderá mais agir neste turno."
+   "effect_text": "Em vez de agir: se não houver um Pato Familiar em campo, invoque um."
   },
   "9009": {
    "name": "Pato Familiar",
@@ -558,7 +558,7 @@
   },
   "8061": {
    "name": "Teletransporte Duplo",
-   "effect_text": "Escolha **duas unidades** em campo, aliadas ou inimigas. **Troque suas posições**. Cada unidade leva seus estados consigo."
+   "effect_text": "Escolha **duas unidades** em campo, aliadas ou inimigas. **Troque suas posições**. Cada unidade leva seus estados consigo. Em seguida, ganhe 1 de Custo."
   },
   "8064": {
    "name": "Reciclagem",
@@ -850,7 +850,7 @@
   },
   "9124": {
    "name": "O lado sombrio do pato",
-   "effect_text": "Ao se mover, pode **ignorar o bloqueio de unidades**: pode atravessar qualquer unidade, mas não parar na casa dela. Para cada Pato assassino vivo, recebe **Força +3 e Velocidade de movimento +1**."
+   "effect_text": "Ao se mover, pode **ignorar o bloqueio de unidades**: pode atravessar qualquer unidade, mas não parar na casa dela. Para cada Pato assassino vivo, recebe **Força +3 e Velocidade de movimento +1**. **Ao morrer, o inimigo vence.**"
   },
   "9125": {
    "name": "Invocação sombria",
@@ -890,7 +890,7 @@
   },
   "9137": {
    "name": "Hélio de Série",
-   "effect_text": "Enquanto estiver em campo, as unidades aliadas que não sejam Hélio de Série recebem metade do dano de Habilidades, arredondada para cima."
+   "effect_text": "Enquanto estiver em campo, as unidades aliadas que não sejam Hélio de Série recebem metade do dano de Habilidades, arredondada para cima. **Morre se não houver outros aliados em campo.**"
   },
   "9138": {
    "name": "Hefesto de Série",
@@ -1442,7 +1442,7 @@
   },
   "9299": {
    "name": "Matéria energética",
-   "effect_text": "Escolha até duas cartas da Pilha de compra e transforme-as em Bombardeio Carregado. Compre uma carta."
+   "effect_text": "Escolha uma carta da Pilha de compra e transforme-a em Bombardeio Carregado. Em seguida, compre uma carta."
   },
   "9300": {
    "name": "Torre Acumuladora",

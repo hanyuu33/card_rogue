@@ -263,7 +263,7 @@
   },
   "8061": {
    "name": "Two-Way Teleport",
-   "effect_text": "Choose **two units** on the battlefield and **swap their positions** (either side is allowed; their states are swapped along with them)."
+   "effect_text": "Choose **two units** on the battlefield and **swap their positions** (either side is allowed; their states are swapped along with them). Then gain 1 Cost."
   },
   "8062": {
    "name": "Night Eclipse",
@@ -387,7 +387,7 @@
   },
   "9008": {
    "name": "Duck Wizard",
-   "effect_text": "At the start of your turn, if there is no Familiar Duck on the field, Summon one and tap this card (it cannot act again this turn)."
+   "effect_text": "Instead of acting: if there is no Familiar Duck on the field, Summon one."
   },
   "9009": {
    "name": "Familiar Duck",
@@ -824,7 +824,7 @@
   },
   "9124": {
    "name": "Dark Side of the Duck",
-   "effect_text": "When moving, it can **ignore unit blocking** (it can pass through any unit, but cannot stop on it); each living Duck Assassin gives this card **+3 Power and +1 Move Speed**."
+   "effect_text": "When moving, it can **ignore unit blocking** (it can pass through any unit, but cannot stop on it); each living Duck Assassin gives this card **+3 Power and +1 Move Speed**. **When this card dies, the enemy wins.**"
   },
   "9125": {
    "name": "Shadow Summoning",
@@ -864,7 +864,7 @@
   },
   "9137": {
    "name": "Mass-Produced Helios",
-   "effect_text": "While on the field, friendly units other than Mass-Produced Helios gain: Skill damage taken is halved (rounded up)."
+   "effect_text": "While on the field, friendly units other than Mass-Produced Helios gain: Skill damage taken is halved (rounded up). **Dies when there are no other allies on the field.**"
   },
   "9138": {
    "name": "Mass-Produced Hephaestus",
@@ -1444,7 +1444,7 @@
   },
   "9299": {
    "name": "Energy Matter",
-   "effect_text": "Choose up to two cards in your deck; they become \"Charged Bombardment\". Draw a card."
+   "effect_text": "Choose a card in your deck; it becomes \"Charged Bombardment\". Then draw a card."
   },
   "9300": {
    "name": "Cannon Tower",

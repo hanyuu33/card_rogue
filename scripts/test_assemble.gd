@@ -1908,3 +1908,19 @@ func _test_r949_materials() -> void:
 	e3._paint_bot_enter(e3.state.unit_at(Vector2i(4, 0)))
 	check(e3.paint_pending and e3.paint_options().size() == 1 and e3.paint_options()[0] == Vector2i(3, 0),
 			"R949：母卡本体入场只有一个待办（候选只有那一个其他友方）")
+
+	# ── R967：①属性槽（基底卡）显示四项数值 ─────────────────────────────
+	# R863 起卡面一律不画力/程/速/生（改由战场格子底部 draw_cell_stats() 显示），
+	# 于是组合页里作为**基底**的第一格卡成了「看不见身材」。这一块是玩家判断
+	# 「这个组合值不值得做」的唯一来源 —— 删掉就是功能回退，用源码锁钉住。
+	if FileAccess.file_exists("res://export_presets.cfg"):
+		var ao_src := FileAccess.get_file_as_string("res://scripts/assemble_overlay.gd")
+		check(ao_src.contains("func _draw_attr_stats() -> void:"),
+				"R967：组合页有 _draw_attr_stats()（①槽基底数值）")
+		check(ao_src.count("_draw_attr_stats") >= 2,
+				"R967：_draw() 里真的调用了 _draw_attr_stats（定义 + 调用，实际 %d 处）"
+				% ao_src.count("_draw_attr_stats"))
+		check(ao_src.contains("CardFace.cell_stats_values(card, card.health)"),
+				"R967：①槽数值走 CardFace.cell_stats_values()（唯一口，别在页面里重算染色）")
+	else:
+		print("  · [跳过] R967 组合页数值列 —— 打包环境读不到源文本")

@@ -71,6 +71,14 @@ static func valid_effect(fx: Variant) -> bool:
 		# R585：from 只能是 "deck"（从卡组捞）；别的来源一律判废，避免编出不存在的口径。
 		if fx.has("from") and str(fx.get("from", "")) != "deck":
 			return false
+		# R970：到手后的费用修饰只认这两种写法。写歪了（负费用 / 字符串）判废 ——
+		# 否则产物卡面会印出一句根本不生效的「费用为 0」。
+		if fx.has("cost"):
+			var ac_cost_v: Variant = fx.get("cost")
+			if not (ac_cost_v is int or ac_cost_v is float) or int(ac_cost_v) < 0:
+				return false
+		if fx.has("free_in_hand") and not (fx.get("free_in_hand") is bool):
+			return false
 		return int(ac_id) > 0 and int(fx.value) >= 1
 	# R585：往抽牌库加指定卡（集束炮台入场句）。card_id + value 都必须有效。
 	if fx.type == "add_card_to_deck":
@@ -123,6 +131,15 @@ static func valid_passive(pv: Variant) -> bool:
 			return false
 		if float(rd) < 0 or float(rd) != int(rd):
 			return false
+	# R970b：费用类永续段（老虎「弃牌区每个盟友 -1」/ 水元素「场上每张效果卡 -1」）。
+	# 倍率必须是**正整数** —— 0 等于一个空动作，卡面却会印出「费用 -0」，直接判废。
+	for ck: String in ["cost_per_discard_ally", "cost_per_self_effect"]:
+		if pv.has(ck):
+			var cv: Variant = pv.get(ck)
+			if not cv is int and not cv is float:
+				return false
+			if float(cv) != int(cv) or int(cv) < 1:
+				return false
 	return true
 
 
@@ -210,9 +227,20 @@ static func effect_text(fx: Dictionary) -> String:
 		"absorb_linked": return "破坏所有与这张卡接通的己方卡，并将那些卡的力量与生命加到这张卡上"
 		# R584：逐字对应「将一张「升级」加入你的手牌」/「把一张「聚能炮击」加入手牌」。
 		"add_card":
+			# R970：母卡原句自带「到手后 0 费」那半句（水元素 9068「其费用变为 0」/
+			# 无限装甲 8038「那张牌在手牌里费用为 0」）。产物文案必须照样印出来 ——
+			# 少了这半句，卡面写的和实际结算的差一条，玩家看不出这张牌为什么便宜。
+			# 两种口径分开写：「本体 0 费」与「只在手牌里 0 费，离手恢复」是两回事。
+			var ac_txt := ""
 			if str(fx.get("from", "")) == "deck":
-				return "从抽牌库把%d张「%s」加入手牌" % [maxi(1, n), card_label(int(fx.get("card_id", 0)))]
-			return "将%d张「%s」加入你的手牌" % [maxi(1, n), card_label(int(fx.get("card_id", 0)))]
+				ac_txt = "从抽牌库把%d张「%s」加入手牌" % [maxi(1, n), card_label(int(fx.get("card_id", 0)))]
+			else:
+				ac_txt = "将%d张「%s」加入你的手牌" % [maxi(1, n), card_label(int(fx.get("card_id", 0)))]
+			if bool(fx.get("free_in_hand", false)):
+				ac_txt += "，那张牌在手牌里费用为 0"
+			elif int(fx.get("cost", -1)) == 0:
+				ac_txt += "，其费用变为 0"
+			return ac_txt
 		"add_card_to_deck": return "将%d张「%s」加入抽牌库" % [maxi(1, n), card_label(int(fx.get("card_id", 0)))]
 		# ── R589：七条「母卡已有实现」的动作。文案逐字对着原卡 effect_text 写，
 		#    `test_assemble._fx_in_text()` 有保真锁 —— 改这里必须连判据一起改。

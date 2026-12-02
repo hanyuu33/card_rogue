@@ -66,6 +66,12 @@ const MENU_BTN_RIGHT_GAP := 248.0
 const TRAP_GROUP_GUTTER := 34.0
 const TRAP_GROUP_LEFT := 3       # 左组固定 3 个附魔
 const TRAP_SHOP_COUNT := 2       # 右组固定 2 个陷阱
+# R965：中行题签（附魔 / 工具）的框按**文字实际宽**收，不再写死「格宽 62%，上限 132」。
+# 原写死的框有 89px，而两个字只有 28px —— 字贴在左尖角上、右边空 58px，与框完全不成比例。
+const TAG_FS := 15               # 题签字号
+const TAG_H := 24.0              # 题签框高（与 R663 原值一致）
+const TAG_PAD := 7.0             # 文字到缎带内框线的左右留白
+const TAG_INK := Color("e4bd62") # 题签金
 
 # 附魔定义（id → 元数据）
 const ENCHANTS := [
@@ -1050,6 +1056,23 @@ func _draw_row2() -> void:
 	_draw_row2_group_labels()
 
 
+func _group_tag_rect(x: float, top: float, text: String) -> Rect2:
+	## R965：题签几何唯一口 —— 框宽由**文字实际宽度**决定，绘制与文字定位都走这里。
+	## 端头宽取 `TrapArt.TAG_CAP_RATIO`（贴图 47/64），与三宫格的切片口径同一个来源。
+	var tw: float = _font_bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_FS).x
+	var cap: float = TAG_H * TrapArt.TAG_CAP_RATIO
+	return Rect2(x, top, tw + 2.0 * (cap + TAG_PAD), TAG_H)
+
+
+func _draw_tag_text(tr: Rect2, text: String) -> void:
+	## R965：题签字**水平居中 + 垂直居中**。原来左对齐固定 +4、基线固定 +18，
+	## 结果字贴在缎带左尖角里、底部还压到铜边（实测字底 332 / 缎带底 331）。
+	var sz: Vector2 = _font_bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_FS)
+	var base_y: float = tr.position.y + (tr.size.y - sz.y) * 0.5 + _font_bold.get_ascent(TAG_FS)
+	draw_string(_font_bold, Vector2(tr.position.x, base_y), text,
+			HORIZONTAL_ALIGNMENT_CENTER, tr.size.x, TAG_FS, TAG_INK)
+
+
 func _draw_row2_group_labels() -> void:
 	## R663：两组题签 + 中间竖沟。左右分组光靠间距其实看不出来，
 	## 得有一条明确的缝；标签画在图标上方那截空带（图标是底对齐的）。
@@ -1057,17 +1080,13 @@ func _draw_row2_group_labels() -> void:
 		return
 	var l := _row23_item_rect(1, 0)
 	var r := _row23_item_rect(1, TRAP_GROUP_LEFT)
-	var y := l.position.y + 18.0
-	var col := Color("e4bd62")
+	var lt := _group_tag_rect(l.position.x, l.position.y - 1.0, "附魔")
+	var rt := _group_tag_rect(r.position.x, r.position.y - 1.0, "工具")
 	# R663：题签底图垫在文字下面（缺图时只剩金字，分组仍读得出来）。
-	TrapArt.draw_group_tag(self, Rect2(l.position.x, y - 19.0,
-			minf(l.size.x * 0.62, 132.0), 24.0))
-	TrapArt.draw_group_tag(self, Rect2(r.position.x, y - 19.0,
-			minf(r.size.x * 0.62, 132.0), 24.0))
-	draw_string(_font_bold, Vector2(l.position.x + 4.0, y), "附魔",
-			HORIZONTAL_ALIGNMENT_LEFT, l.size.x - 8.0, 15, col)
-	draw_string(_font_bold, Vector2(r.position.x + 4.0, y), "工具",
-			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 8.0, 15, col)
+	TrapArt.draw_group_tag(self, lt)
+	TrapArt.draw_group_tag(self, rt)
+	_draw_tag_text(lt, "附魔")
+	_draw_tag_text(rt, "工具")
 	var left_last := _row23_item_rect(1, TRAP_GROUP_LEFT - 1)
 	var right_first := _row23_item_rect(1, TRAP_GROUP_LEFT)
 	var gx := left_last.end.x + (right_first.position.x - left_last.end.x) * 0.5

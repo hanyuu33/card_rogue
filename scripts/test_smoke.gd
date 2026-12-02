@@ -226,7 +226,7 @@ func _initialize() -> void:
 				RunState.pending_node = {"type": "battle"}
 				RunState.pending_level = RunState.next_level({"type": "battle"}),
 			_check_eliminate_panel],
-		# R957h：能量物质（9299）—— 从卡组选**最多两张**变成「聚能炮击」（多选面板接线）。
+		# R957h：能量物质（9299）—— 从卡组选**一张**变成「聚能炮击」（单选面板接线，R967）。
 		["res://scenes/battle.tscn", func():
 				_reset()
 				RunState.start_run(_map())
@@ -695,8 +695,8 @@ func _check_eliminate_panel(scene: Variant) -> void:
 
 
 func _check_energy_matter_panel(scene: Variant) -> void:
-	## R957h 能量物质（9299）：从卡组选**最多两张**变成「聚能炮击」（多选面板）。
-	## 断言：① 面板 kind / max_sel=2 且 min_sel=0 / 候选 = 卡组全部；② 选两张确认 → 两张原位
+	## R957h 能量物质（9299）：从卡组选**一张**变成「聚能炮击」（R967 两张 → 一张）。
+	## 断言：① 面板 kind / max_sel=1 且 min_sel=0 / 候选 = 卡组全部；② 选一张确认 → 原位
 	## 变炮击、没选中的不动、pending 清；③ **空选确认等同取消** —— 这是本次唯一动到全局守卫的
 	## 地方（`_on_pick_confirmed` 原来的 `sel.is_empty()` 直接 return，会把 min_sel 0 的确认吞掉）。
 	var repo := CardRepo.load_json()
@@ -716,21 +716,25 @@ func _check_energy_matter_panel(scene: Variant) -> void:
 		return
 	var cfg: Dictionary = scene._build_pick_cfg("energymatter")
 	var cfg_opts: Array = cfg.get("opts", []) as Array
-	if int(cfg.get("max_sel", -1)) != 2 or int(cfg.get("min_sel", -1)) != 0:
-		_smoke_fail("R957h 能量物质：面板应 max_sel 2 / min_sel 0（实际 %s / %s）"
+	if int(cfg.get("max_sel", -1)) != 1 or int(cfg.get("min_sel", -1)) != 0:
+		_smoke_fail("R967 能量物质：面板应 max_sel 1 / min_sel 0（实际 %s / %s）"
 				% [str(cfg.get("max_sel")), str(cfg.get("min_sel"))])
 		return
 	if cfg_opts.size() != 4:
 		_smoke_fail("R957h 能量物质：候选应是卡组全部 4 张（实际 %d）" % cfg_opts.size())
 		return
-	# ② 选第 1、第 3 张 → 都变炮击，第 2 张不动
+	# ② 递进第 1、第 3 张 → R967 只认第一张：第 1 张变炮击，第 3 张原地不动
 	scene._on_pick_confirmed([0, 2])
 	if scene.engine.energy_matter_pending:
 		_smoke_fail("R957h 能量物质：确认后挂起状态应清空")
 		return
-	if scene.engine.state.deck[0].id != GameEngine.ENERGY_CANNON_ID 			or scene.engine.state.deck[2].id != GameEngine.ENERGY_CANNON_ID:
-		_smoke_fail("R957h 能量物质：选中的两张应变成聚能炮击（实际 %d / %d）"
-				% [scene.engine.state.deck[0].id, scene.engine.state.deck[2].id])
+	if scene.engine.state.deck[0].id != GameEngine.ENERGY_CANNON_ID:
+		_smoke_fail("R967 能量物质：只认第一张 → 第 1 张应变成聚能炮击（实际 %d）"
+				% scene.engine.state.deck[0].id)
+		return
+	if scene.engine.state.deck[2].id != 9001:
+		_smoke_fail("R967 能量物质：多传的第 3 张不该被动到（实际 %d）"
+				% scene.engine.state.deck[2].id)
 		return
 	if scene.engine.state.deck[1].id != 8002:
 		_smoke_fail("R957h 能量物质：没选中的卡不该被动到")

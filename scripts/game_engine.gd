@@ -187,9 +187,17 @@ var spell_mult_pending:= 1
 var spell_mult:= 1
 ## R317 淘汰（9174）：等玩家从**卡组**挑一张盟友 / 工事变成「素体」（UI kind = "eliminate"）。
 var eliminate_pending:= false
-## R957h 能量物质（9299）：等玩家从**卡组**挑最多两张变成「聚能炮击」（UI kind = "energymatter"）。
-## ⚠️ 与 `eliminate_pending` **各用各的字段**（淘汰单选、这张多选；混用会在取消时清错状态）。
+## R957h 能量物质（9299）：等玩家从**卡组**挑一张变成「聚能炮击」（UI kind = "energymatter"）。
+## ⚠️ 与 `eliminate_pending` **各用各的字段**（两张卡都是单选，但字段必须分开；混用会在取消时清错状态）。
 var energy_matter_pending:= false
+## R966：淘汰 / 能量物质把**抽牌延后到选卡之后**（卡面语序就是「变 → 抽」）。
+## 施放时只记账不抽，`*_pick` / `*_cancel` 结算完再按这个数补抽；取消也照抽。
+## ⚠️ 与上面两个 pending 一样各用各的：清错字段会把另一张的抽牌整段吞掉。
+var eliminate_draw_pending:= 0
+var energy_matter_draw_pending:= 0
+## 界面文案用：上一次结算补抽了几张（`eliminate_pick` 返回 bool，抽牌数只能另外报）。
+var eliminate_last_drawn:= 0
+var energy_matter_last_drawn:= 0
 var log: Array[String] = []
 var rng:= RandomNumberGenerator.new()
 var self_relics: Array[int] = []
@@ -382,7 +390,7 @@ const KILN_CARD_ID:= 9025
 #    用户口径：回血在双动压力下等于逼玩家先拆塔，技能减伤才让「先清小兵」也能走。
 # ⚠️ R856 起受惠者从「量产型俄倪厄（9131）」扩到**整个量产型族** —— 判据是
 #    `is_mass_produced()` 唯一口，别在这里写 `id == 9131`。
-const SUN_FORGE_HELIOS_ID:= 9130   # 赫利俄斯（太阳装置，工事 0/70 程0 速0）
+const SUN_FORGE_HELIOS_ID:= 9130   # 赫利俄斯（太阳装置；R969 起是**盟友** 4/70 程1 速1）
 const SUN_FORGE_FURY_ID:= 9131     # 量产型俄倪厄（盟友 5/45 程1 速1）
 const SUN_FORGE_ACTIONS:= 2        # 赫利俄斯在场时，量产型每回合的行动次数
 const SUN_FORGE_SPELL_REDUCE:= 2   # 赫利俄斯在场时，量产型受到的技能伤害减免量
@@ -712,8 +720,8 @@ func unit_has_taunt(p: Placement) -> bool:
 ## 「技能免疫」这一档**整体取消** —— trait 名改「技能抗性」，
 ## 效果 = **受到的技能伤害最多 3 点**（封顶，不减半；用户 R427 二次口径）。
 ## ⚠️ 三条硬约束（改这条机制前先读完）：
-##   ① 判据只有 `_unit_damage_taken()` 里那一条（`kind != "attack"` = 非攻击即技能，
-##      与量产型赫利俄斯 / 启示者阶段 2 同一条二分）—— **不要**再在具体技能里写早退，
+##   ① 判据只有 `_unit_damage_taken()` 里那一条（`kind == "spell"` = **正在结算的技能卡**，
+##      R972 起不再用「非攻击即技能」那条二分 —— 陷阱 / 中毒 / 反伤 / 效果卡都不算技能），
 ##      那样会出现「同一张卡被流星雨减半、被龙息整段吞掉」的两套口径；
 ##   ② 只减**伤害**：技能附带的降攻 / 冰封 / 点燃这类非伤害效果照常生效（R427 起）。
 ##      此前 16 处 `if traits.has(...) : return` 的早退会把整段效果一起吞掉；
@@ -938,15 +946,16 @@ const ELIMINATE_DRAW:= 4
 #   * 敌方 AI 不用（改玩家牌组属玩家侧决策，与淘汰 9174 / 专注 9122 同口径）。
 const INVENTORY_ID:= 9184
 const INVENTORY_COUNT:= 2
-# R957h 能量物质（9299，机械之心 1 费普通技能）：从**抽牌库**选**最多两张**卡 →
-#   各原位变成「聚能炮击」9145，然后抽 1 张。
-#   * 与淘汰 9174 同族（卡组选卡 + 面板），但**不限卡类**、**可多选**（面板 `min_sel 0 / max_sel 2`）；
+# R957h 能量物质（9299，机械之心 1 费普通技能）：从**抽牌库**选**一张**卡 →
+#   原位变成「聚能炮击」9145，**然后**抽 1 张（R966 先变后抽；R967 两张 → 一张）。
+#   * 与淘汰 9174 同族（卡组选卡 + 面板），但**不限卡类**；R967 起只选一张（`min_sel 0 / max_sel 1`）；
 #   * 与库存整理 9184 同结算口（原位替换 + `deck_transform` 演出 + `_note_card_changed` 记账），
-#     区别只在于「选哪两张」由玩家点，且变成的是**固定卡**不是随机卡；
-#   * 抽 1 张在**开面板之前**就结算（与淘汰同口径：取消面板只是放弃变形，抽到的牌不收回）；
+#     区别只在于「选哪一张」由玩家点，且变成的是**固定卡**不是随机卡；
+#   * 抽 1 张排在选卡**之后**（R966，与淘汰 9174 同口径：取消面板只是放弃变形，抽牌照给）；
+#   * 张数上限只有 `ENERGY_MATTER_PICK` 一处（面板 / 引擎截断 / 自动解算都读它）。
 #   * 敌方 AI 不用（改玩家牌组属玩家侧决策，与淘汰 / 库存整理 / 专注同口径）。
 const ENERGY_MATTER_ID:= 9299
-const ENERGY_MATTER_PICK:= 2
+const ENERGY_MATTER_PICK:= 1
 const INVENTORY_REROLL:= 6          # 「变成**另一张**卡」的同 id 重摇上限（防死循环）
 const BASIN_RELIC_ID:= 6041
 const COURAGE_RELIC_ID:= 6031
@@ -1526,8 +1535,10 @@ const HEAVY_TANK_REDUCE_PER_STACK:= 1
 #    两条都**不烤进 CardData** —— 敌方关卡单位用的是卡库共享实例，写 card 会跨局泄漏。
 const HECATON_ID:= 9136
 const HECATON_ATK_BUFF:= 2
-# 量产型赫利俄斯（9137，工事 6/18）：在场时**除自己以外**的己方单位技能伤害减半（向上取整）。
+# 量产型赫利俄斯（9137，工事 6/30）：在场时**除自己以外**的己方单位技能伤害减半（向上取整）。
 # 开关 = `FieldState.has_mass_helios(side)`；自身除外在 `_unit_damage_taken` 里判 id。
+# R969：再加一条「**场上没有其他盟友时死亡**」→ `_lonely_mass_helios()`（双方回合开始 +
+#    任何单位离场后各查一次）。「盟友」按字面判 `kind == "盟友"` —— 它自己是工事，不算。
 const MASS_HELIOS_ID:= 9137
 
 # ── 第二层·普通困难「计量工坊」（R758）──
@@ -2338,6 +2349,9 @@ const UPGRADE_DRAW_TRAIT:= "改造抽牌"
 # 两段操作：UI 先点单位甲、再点单位乙 → engine.cast_swap_units()；
 # 敌方 AI / 自动出牌走 use_spell 的自动兜底（见 _run_spell_effect）。
 const SWAP_UNITS_ID:= 8061
+# R967：卡面后半句「然后获得 1 点费用」—— 0 费卡，交换成功净 +1（店长口径）。
+#   施放者是谁就加给谁（玩家 energy / 敌方 AI opp_energy），与智慧 / 自然之力同一写法。
+const SWAP_UNITS_ENERGY:= 1
 ## 「能量屏障」8033 赋的护盾也登记成字段（R91）—— 否则这张牌被强化后
 ## 玩家在任何地方都看不到「它有护盾」。
 const FIELD_BARRIER:= "护盾"
@@ -2686,6 +2700,11 @@ const ENFORCER_RAGE_PER_HIT:= 1    # 小弟每次受伤，执法者本回合力�
 # 暗影召唤 9125（trait「暗杀召唤」，value = 间隔回合数）：开局 + 每 N 回合召唤一只鸭子暗杀者。
 const ASSASSIN_TRAIT:= "暗杀"
 const ASSASSIN_ID:= 9123
+## R969 鸭之暗面 9124：**死亡时敌人获得胜利** —— 它一被击破，玩家立刻判负。
+## 与 `win_on_boss`（击破指定 Boss 即胜）方向正好相反，所以判定写在 `_destroy()`
+## 这个「离开战场」的唯一口里：`_finish()` 先锁死 `over`，`_check_game_over()` 的
+## 清场胜利 / 击破 Boss 两条都会在入口直接 return，不会被翻回来。
+const DUCK_DARKSIDE_ID:= 9124
 const SHADOW_LORD_TRAIT:= "暗影领主"
 const DARK_LORD_ATK_PER_ASSASSIN:= 3    # 每个存活暗杀者 +3 力
 const DARK_LORD_SPEED_PER_ASSASSIN:= 1  # 每个存活暗杀者 +1 速
@@ -3244,7 +3263,8 @@ func _begin_turn(side: String) -> void :
 		# 「回合开始成长」算的是**这一刻已在场**的单位；刚召唤出来的单位这一回合才上场，
 		# 成长结算时它还不存在 → 它不该吃到本回合的这一口（用户：召唤的使魔
 		# 「享受了效果卡的加攻」）。放在成长之后，它从**下一回合**起才加入成长。
-		_summon_familiars(SIDE_SELF)
+		# R966：鸭子巫师 9008 已从回合开始挪走（召唤改成**代替行动**，见 `_wizard_duck_act`），
+		# 这里只剩效果卡的召唤。
 		_effect_summons(SIDE_SELF)
 		_assembly_tick(SIDE_SELF)     # 流水线装配 9147（R219，对称保留）
 		_emergency_call()             # R356 紧急呼叫 9203：**玩家**回合开始 → 启示者身边召唤量产型
@@ -3268,6 +3288,7 @@ func _begin_turn(side: String) -> void :
 		_assassin_summon(SIDE_SELF)
 		_refresh_dark_lord(SIDE_SELF)
 		_refresh_hecaton(SIDE_SELF)
+		_lonely_mass_helios(SIDE_SELF)   # R969 量产型赫利俄斯：场上没有其他盟友 → 死亡
 		_refresh_mnemosyne()           # R271 谟涅摩叙涅：按改造层数重算敌方力量减益
 		_refresh_night_owl()           # R270 夜鸭：按本回合奇偶刷新「惧光」
 		_run_battlecries(SIDE_SELF)
@@ -3332,8 +3353,7 @@ func _begin_turn(side: String) -> void :
 		_asclepius_armor_tick(SIDE_OPPONENT)   # R162：护甲积攒结算
 		_hecaton_armor_tick(SIDE_OPPONENT)     # R778 9133 铸甲
 		_mass_asclepius_tick(SIDE_OPPONENT)   # R451 量产型阿斯克勒庇厄斯 9207
-		# ── ② R122：召唤排在成长之后（同我方）──
-		_summon_familiars(SIDE_OPPONENT)
+		# ── ② R122：召唤排在成长之后（同我方；9008 已改「代替行动」，R966）──
 		_effect_summons(SIDE_OPPONENT)
 		_assembly_tick(SIDE_OPPONENT)   # 流水线装配 9147（R219）
 		_demon_summon(SIDE_OPPONENT)   # 恶魔使魔 9117：回合开始随机空格召唤使魔鸭子
@@ -3363,6 +3383,7 @@ func _begin_turn(side: String) -> void :
 		_pronoia_morph(SIDE_OPPONENT)
 		_refresh_dark_lord(SIDE_OPPONENT)
 		_refresh_hecaton(SIDE_OPPONENT)
+		_lonely_mass_helios(SIDE_OPPONENT)   # R969 同上（对称）
 		_refresh_mnemosyne()           # R271 谟涅摩叙涅：对称保留（敌方正常拿不到）
 		_refresh_night_owl()           # R270 夜鸭：奇数回合「惧光」（与上一行同回合内一致）
 		_run_battlecries(SIDE_OPPONENT)
@@ -4331,35 +4352,34 @@ func _arm_debuffs(side: String) -> void :
 				p.card.card_name, p.atk_debuff, p.effective_power()])
 
 
-func _summon_familiars(side: String) -> void :
-
-
+func _wizard_duck_act(cell: Vector2i, p: Placement) -> bool:
+	## 「鸭子巫师」9008（R966）：**召唤代替行动**。
+	## 原来挂在回合开始（`_summon_familiars`）：先召唤、顺手 `p.tapped = true` —— 读起来像
+	## 「回合开始的额外收益 + 一笔额外代价」，实际就是「这次行动拿来召唤」。
+	## 现在由 `_ai_act` 开头接管，与鸭蛋投手 9284 / 常数测量员 9260 同一个挂法：
+	##   返回 true  = 这一整次行动换成召唤，调用方直接 return，不要再走通用 AI；
+	##   返回 false = 交回通用 AI（已有使魔 / 周围站满）—— 该打就打、该走就走。
+	## ⚠️ 9008 是 `group: enemy` 的**纯敌方**单位（玩家侧不会出现），所以只挂 AI 这一条；
+	##    哪天要给玩家侧用，得在玩家的行动入口另开一条，别指望这里兜住。
+	if p.card.id != WIZARD_DUCK_ID:
+		return false
+	for q: Placement in state.board.values():
+		if q.owner == p.owner and q.card.id == FAMILIAR_DUCK_ID:
+			return false
+	var spot:= _free_cell_near(cell, p.owner)
+	if spot == Vector2i(-1, -1):
+		return false    # 周围站满：别白耗一次行动，交回通用 AI
 	var repo:= CardRepo.load_json()
-	var familiar: CardData = repo.get_card(9009)
-	for cell: Vector2i in state.board.keys().duplicate():
-		var p:= state.unit_at(cell)
-		if p == null or p.owner != side or p.card.id != 9008:
-			continue
-
-		var has_familiar:= false
-		for q: Placement in state.board.values():
-			if q.owner == side and q.card.id == 9009:
-				has_familiar = true
-				break
-		if has_familiar:
-			continue
-		var spot:= _free_cell_near(cell, side)
-		if spot == Vector2i(-1, -1):
-			continue
-		# ⚠️ R122：召唤物 `summon = true` → 当回合恰好 1 轮行动（不吃哈气/双动）；
-		# 且本函数已排在 `_familiar_growth` **之后** → 新使魔当回合不吃使魔之力的 +1
-		# （它这一回合才上场，本回合的「回合开始成长」结算时它还不存在）。
-		var card:= familiar if familiar != null else _fallback_familiar()
-		var summoned:= state.place(card, spot, side, true)
-		p.tapped = true
-		_log("%s 召唤了使魔鸭子（%s），自己横置" % [p.card.card_name, spot])
-		action.emit("place", {"cell": spot, "card": card, "side": side})
-		_on_ally_entered(summoned, side)
+	var familiar: CardData = repo.get_card(FAMILIAR_DUCK_ID)
+	# ⚠️ R122：召唤物 `summon = true` → 当回合恰好 1 轮行动（不吃哈气/双动）。
+	# 使魔之力 9115 的回合开始成长**早就结算过了**，所以新使魔这一回合不吃那口 +1（同原口径）。
+	var card:= familiar if familiar != null else _fallback_familiar()
+	var summoned:= state.place(card, spot, p.owner, true)
+	_tap(p, "鸭子巫师：召唤代替行动")
+	_log("%s 召唤了使魔鸭子（%s），本次行动结束" % [p.card.card_name, spot])
+	action.emit("place", {"cell": spot, "card": card, "side": p.owner})
+	_on_ally_entered(summoned, p.owner)
+	return true
 
 
 func _free_cell_near(cell: Vector2i, side: String) -> Vector2i:
@@ -5860,9 +5880,15 @@ func _arcane_charm_discount(card: CardData, side:= SIDE_SELF) -> int:
 
 
 func _demon_discount(card: CardData) -> int:
-	if card.id != AETHER_DEMON_ID:
+	## 水元素 9068「自己场上每有一张效果卡，这张卡费用 -1」的唯一口。
+	## R970b：产物（`id` 归 0）靠 `assemble.passive.cost_per_self_effect` 接住这条 ——
+	## 水元素当**上半**时这是它自带的永续减费，必须跟到产物上（与老虎 9038 同一条口径）。
+	var per := 1 if card.id == AETHER_DEMON_ID else 0
+	if per <= 0 and not card.assemble.is_empty():
+		per = int((card.assemble.get("passive", {}) as Dictionary).get("cost_per_self_effect", 0))
+	if per <= 0:
 		return 0
-	return state.effects.size()
+	return state.effects.size() * per
 
 
 func _iron_fence_discount(card: CardData) -> int:
@@ -5888,13 +5914,21 @@ func _ally_count(side: String) -> int:
 
 
 func _tiger_discount(card: CardData) -> int:
-	if card.id != TIGER_ID:
+	## 老虎 9038「自己弃牌区每有一个盟友，这张卡费用 -1」的唯一口。
+	## R970b：产物（`id` 归 0）靠 `assemble.passive.cost_per_discard_ally` 接住 ——
+	## 老虎当**上半**时减费照样生效（用户报「老虎作为上半没有减费」）。
+	## ⚠️ 老虎当**属性槽（①）**时**不**继承：`passive` 只从上半取（R637 口径），
+	##    别把这里改成读 `base` 的 affix / trait。
+	var per := 1 if card.id == TIGER_ID else 0
+	if per <= 0 and not card.assemble.is_empty():
+		per = int((card.assemble.get("passive", {}) as Dictionary).get("cost_per_discard_ally", 0))
+	if per <= 0:
 		return 0
 	var n:= 0
 	for c: CardData in state.discard:
 		if c.kind == "盟友":
 			n += 1
-	return n
+	return n * per
 
 
 func _quick_strike_discount(card: CardData) -> int:
@@ -6213,7 +6247,7 @@ func _fire_wall_spell(side: String, target, card: CardData) -> String:
 		var p: Placement = state.unit_at(c)
 		if p == null:
 			continue   # R247：不分敌我 —— 自己人站着一样烧
-		var dealt:= _hit_unit(p, dmg, "火墙")
+		var dealt:= _hit_unit(p, dmg, "火墙", true, false, -1, -1, Vector2i(-1, -1), 1)
 		map[p] = dealt
 		total += dealt
 		hits += 1
@@ -6260,7 +6294,7 @@ func _fire_wall_pass(path: Array[Vector2i]) -> void :
 			_log("火墙：%s 已吃满 %d 点，本次不再受伤" % [p.card.card_name, cap])
 			continue
 		var dmg: int = mini(int(rec["pass_dmg"]), left)
-		var real:= _hit_unit(p, dmg, "火墙")
+		var real:= _hit_unit(p, dmg, "火墙", true, false, -1, -1, Vector2i(-1, -1), 1)
 		map[p] = used + real
 		_log("火墙：%s 穿过第 %d 行 → -%d（这面火墙累计 %d/%d）" % [
 				p.card.card_name, row, real, used + real, cap])
@@ -6318,7 +6352,7 @@ func _fire_wall_enter(p: Placement) -> void :
 		if dmg <= 0:
 			continue
 		map[p] = 0   # 先占位：扣血过程中若再触发落位（连锁召唤），不会把这一下重复烧两次
-		var real:= _hit_unit(p, dmg, "火墙")
+		var real:= _hit_unit(p, dmg, "火墙", true, false, -1, -1, Vector2i(-1, -1), 1)
 		map[p] = real
 		_log("火墙：%s 踏入第 %d 行 → -%d（这面火墙累计 %d/%d）" % [
 				p.card.card_name, int(rec["row"]), real, real, cap])
@@ -7221,6 +7255,7 @@ func _auto_resolve_one() -> bool:
 		var el_i := _auto_pick_index(el_o.size())
 		if el_i < 0 or not eliminate_pick(el_o[el_i]):
 			eliminate_pending = false
+			eliminate_last_drawn = _flush_deck_edit_draw("eliminate")
 		return true
 	if energy_matter_pending:
 		# R957h 能量物质：随机挑最多 ENERGY_MATTER_PICK 张（走 `_auto_pick_index`，同种子回放一致）。
@@ -7235,6 +7270,7 @@ func _auto_resolve_one() -> bool:
 			em_o.remove_at(em_i)
 		if energy_matter_pick(em_sel) <= 0:
 			energy_matter_pending = false
+			energy_matter_last_drawn = _flush_deck_edit_draw("energymatter")
 		return true
 	if overhaul_pending:
 		var oh_o := overhaul_options()
@@ -7818,10 +7854,17 @@ func _surprise_tick(side: String) -> void :
 		_log("惊喜运单：卡组为空 → 本回合不触发")
 		action.emit("surprise", {"pending": false, "copies": copies, "remaining": 0})
 		return
+	# R969：份数按**卡组实际张数**封顶 —— 效果区 2 张、卡组只剩 1 张时，第一份选完
+	# 卡组就空了；旧版还会为第二份开一个「0 候选、没有取消按钮」的面板，
+	# 面板关不掉 → 回合永远推进不了（店长实报「卡组为 0 时强制变化卡组会卡死」）。
+	var usable:= mini(copies, state.deck.size())
+	if usable < copies:
+		_log("惊喜运单：卡组只剩 %d 张 → 本次只结算 %d 份（效果区 %d 张）"
+				% [state.deck.size(), usable, copies])
 	surprise_pending = true
-	surprise_remaining = copies
-	_log("惊喜运单：效果区 %d 张 → 待选 %d 张卡组卡" % [copies, copies])
-	action.emit("surprise", {"pending": true, "copies": copies, "remaining": copies})
+	surprise_remaining = usable
+	_log("惊喜运单：效果区 %d 张 → 待选 %d 张卡组卡" % [copies, usable])
+	action.emit("surprise", {"pending": true, "copies": copies, "remaining": usable})
 
 
 func surprise_options() -> Array[int]:
@@ -7861,6 +7904,11 @@ func surprise_pick(deck_index: int) -> bool:
 		_apply_random_born(out_card)
 		_invention_refund(SIDE_SELF, "惊喜运单")
 	surprise_remaining = maxi(0, surprise_remaining - 1)
+	# R969：卡组已经空了 → 剩下的份数没有目标，直接收尾。
+	# 不收尾就会留下一块「0 候选 + 确认键永远灰着」的面板，回合等它等到天荒地老。
+	if surprise_remaining > 0 and state.deck.is_empty():
+		_log("惊喜运单：卡组已空 → 剩余 %d 份不再结算" % surprise_remaining)
+		surprise_remaining = 0
 	if surprise_remaining == 0:
 		surprise_pending = false
 	if out_card == null:
@@ -7871,6 +7919,19 @@ func surprise_pick(deck_index: int) -> bool:
 	action.emit("surprise_pick", {"old": old_card, "card": out_card,
 			"index": deck_index, "remaining": surprise_remaining, "landed": landed})
 	return out_card != null
+
+
+func surprise_skip() -> void:
+	## 惊喜运单面板的「跳过」—— 放弃剩余的变形，卡组原封不动。
+	## R969：**逃生口**。候选与 pending 一旦对不上（老存档 / 回放 / 以后再加的来路），
+	## 玩家也一定能把这个面板关掉，不会卡在「0 候选 + 没有取消按钮」的死局里。
+	if not surprise_pending:
+		return
+	var left:= surprise_remaining
+	surprise_pending = false
+	surprise_remaining = 0
+	_log("惊喜运单：跳过剩余的 %d 次变形（卡组不变）" % left)
+	action.emit("surprise_skip", {"skipped": left})
 
 
 func _scrap_hand(side: String) -> String :
@@ -8727,7 +8788,7 @@ func eliminate_pick(deck_index: int) -> bool:
 	## R317 淘汰（9174）面板「确认」的唯一结算口：把卡组第 deck_index 张**换成一张新素体**。
 	## * 素体是**全新副本**（不是改造过的）：卡面写的是「变成素体」，改造不保留；
 	## * 原位替换 → 之后抽到它时就是素体（1 费 1/3 盟友、回合结束不弃牌）；
-	## * 抽 4 张**已经在施放时结算过**，这里不再抽（见 `ELIMINATE_ID` 的注释）。
+	## * 抽 4 张**排在这一步之后**（R966）：变完再抽，抽到的那几张里可能就是刚变出来的素体。
 	if not eliminate_pending:
 		return false
 	if deck_index < 0 or deck_index >= state.deck.size():
@@ -8739,27 +8800,50 @@ func eliminate_pick(deck_index: int) -> bool:
 	var proto: CardData = repo.get_card(PROTO_ID)
 	if proto == null:
 		eliminate_pending = false
+		eliminate_last_drawn = _flush_deck_edit_draw("eliminate")
 		return false
 	var new_card := CardData.from_dict(proto.to_dict())
 	state.deck[deck_index] = new_card
 	eliminate_pending = false
-	_log("淘汰：卡组里的 %s → 「素体」（1 费 1/3，回合结束不弃牌）" % old_card.card_name)
+	# R968：与能量物质同一条 —— 「变了」先发，补抽在后（事件顺序 = 观感顺序）。
+	# 载荷里的 `drawn` 是**这次要抽的承诺张数**，真实张数看 `eliminate_last_drawn`
+	# （界面读的是后者，别拿载荷里的数去对账）。
 	action.emit("eliminate_pick", {"old": old_card, "card": new_card,
-			"index": deck_index})
+			"index": deck_index, "drawn": eliminate_draw_pending})
+	eliminate_last_drawn = _flush_deck_edit_draw("eliminate")
+	_log("淘汰：卡组里的 %s → 「素体」（1 费 1/3，回合结束不弃牌），抽 %d 张"
+			% [old_card.card_name, eliminate_last_drawn])
 	return true
 
 
+func _flush_deck_edit_draw(kind: String) -> int:
+	## R966：「改卡组 + 抽牌」的两张技能（淘汰 9174 / 能量物质 9299）把抽牌延后到
+	## 选卡结算之后，这里把欠的那几张补上，返回真正进手牌的张数。
+	## ⚠️ **取消也要调**（抽牌无条件，卡面写了两句），所以不能把它塞进 `*_pick` 里。
+	## 只认 "eliminate" / "energymatter" 两种 —— 两张面板互斥，各记各的计数。
+	var n := 0
+	if kind == "eliminate":
+		n = eliminate_draw_pending
+		eliminate_draw_pending = 0
+	elif kind == "energymatter":
+		n = energy_matter_draw_pending
+		energy_matter_draw_pending = 0
+	return 0 if n <= 0 else _draw_many(n)
+
+
 func eliminate_cancel() -> void:
-	## 淘汰面板取消：只是放弃「变素体」，**抽到的 4 张不收回**（它们早就进手牌了）。
+	## 淘汰面板取消：只是放弃「变素体」，**抽牌照给**（抽牌是无条件的）。
+	## R966：抽牌已经改到结算时才结算，所以取消这里必须补上，否则取消一次就白吞 4 张。
 	if not eliminate_pending:
 		return
 	eliminate_pending = false
-	_log("淘汰：已取消变素体（抽牌照旧保留）")
-	action.emit("eliminate_cancel", {"side": SIDE_SELF})
+	eliminate_last_drawn = _flush_deck_edit_draw("eliminate")
+	_log("淘汰：已取消变素体（照抽 %d 张）" % eliminate_last_drawn)
+	action.emit("eliminate_cancel", {"side": SIDE_SELF, "drawn": eliminate_last_drawn})
 
 
 func energy_matter_options() -> Array[int]:
-	## R957h 能量物质（9299）：候选 = 卡组**全部卡**的下标（不限卡类 —— 卡面写「最多两张卡」）。
+	## R957h 能量物质（9299）：候选 = 卡组**全部卡**的下标（不限卡类 —— 卡面写「一张卡」）。
 	## ⚠️ 给下标不给 id：卡组里可能有被生产订单 / 自主升级 / 库存整理改过数值的同 id 副本，
 	##    按 id 找会变成「改错那一张」（与淘汰 / 合体同一条纪律）。
 	if not energy_matter_pending:
@@ -8784,6 +8868,7 @@ func energy_matter_pick(deck_indexes: Array) -> int:
 	var proto: CardData = repo.get_card(ENERGY_CANNON_ID) if repo != null else null
 	if proto == null:
 		energy_matter_pending = false
+		energy_matter_last_drawn = _flush_deck_edit_draw("energymatter")
 		return 0
 	var picked: Array[int] = []
 	for raw in deck_indexes:
@@ -8792,6 +8877,10 @@ func energy_matter_pick(deck_indexes: Array) -> int:
 			continue
 		picked.append(di)
 	picked.sort()   # 升序 → 日志 / 事件顺序稳定，便于测试与回放对账
+	# R967：上限（1）在**引擎侧**也截一刀 —— 面板只让选一张，但回放 / 测试 / 自动解算
+	# 都可能直接递进一串下标，不能只靠 UI 守。
+	if picked.size() > ENERGY_MATTER_PICK:
+		picked = picked.slice(0, ENERGY_MATTER_PICK)
 	var pairs: Array = []
 	for di: int in picked:
 		var old: CardData = state.deck[di]
@@ -8803,24 +8892,32 @@ func energy_matter_pick(deck_indexes: Array) -> int:
 		pairs.append({"index": di, "old": old, "new": nc})
 		_note_card_changed(SIDE_SELF)
 	energy_matter_pending = false
+	# R968：**先报「变了」，再补抽** —— 事件顺序就是玩家看到的顺序。
+	# 旧版先 `_flush_deck_edit_draw()`（发 `card_gained` 飞入）再发 `deck_transform`，
+	# 观感成了「牌先飞进手里、卡组才变」，与卡面「变成……然后抽一张」相反。
+	# ⚠️ 补抽**必须照样执行**（含 pairs 为空的分支）：抽牌是无条件的。
+	if not pairs.is_empty():
+		var names: Array[String] = []
+		for pr: Dictionary in pairs:
+			names.append("%s → 聚能炮击" % (pr["old"] as CardData).card_name)
+		_log("能量物质：卡组 %d 张变成聚能炮击（%s）" % [pairs.size(), "、".join(names)])
+		action.emit("deck_transform", {"pairs": pairs, "side": SIDE_SELF,
+				"label": "能量物质"})
+	energy_matter_last_drawn = _flush_deck_edit_draw("energymatter")
 	if pairs.is_empty():
 		_log("能量物质：没有变出任何卡（选中的位置已失效）")
 		return 0
-	var names: Array[String] = []
-	for pr: Dictionary in pairs:
-		names.append("%s → 聚能炮击" % (pr["old"] as CardData).card_name)
-	_log("能量物质：卡组 %d 张变成聚能炮击（%s）" % [pairs.size(), "、".join(names)])
-	action.emit("deck_transform", {"pairs": pairs, "side": SIDE_SELF})
 	return pairs.size()
 
 
 func energy_matter_cancel() -> void:
-	## 面板取消：只是放弃变形，**抽到的 1 张不收回**（与淘汰 9174 同口径）。
+	## 面板取消：只是放弃变形，**抽牌照给**（R966：抽牌改到结算时，取消必须补上）。
 	if not energy_matter_pending:
 		return
 	energy_matter_pending = false
-	_log("能量物质：已取消变形（抽牌照旧保留）")
-	action.emit("energy_matter_cancel", {"side": SIDE_SELF})
+	energy_matter_last_drawn = _flush_deck_edit_draw("energymatter")
+	_log("能量物质：已取消变形（照抽 %d 张）" % energy_matter_last_drawn)
+	action.emit("energy_matter_cancel", {"side": SIDE_SELF, "drawn": energy_matter_last_drawn})
 
 
 func merge_deck_options() -> Array[int]:
@@ -9636,11 +9733,15 @@ func _energy_barrier(side: String) -> String :
 	# R276：改造完**再抽 BARRIER_DRAW 张**（用户口径「新增抽 3 张卡」）。
 	# 放在改造之后：抽到的那几张里若有盟友 / 工事，不会在同一张牌里被顺手加盾
 	# （卡面写的是「从抽牌堆里随机改造一张」—— 那一刻抽牌堆还没抽）。
+	# R968：**先播「获得屏障」，再抽** —— 与能量物质 / 淘汰同一条观感口径。
+	# 播报里的「抽 N 张」是这次要抽的张数：先按「牌库 + 弃牌区」能凑出几张算，
+	# 不为了报个数把抽牌提前（那样又变回先抽后变）。手牌满导致烧牌时另有 `hand_full` 播报。
+	var promised: int = mini(BARRIER_DRAW, state.deck.size() + state.discard.size())
+	action.emit("barrier_grant", {"card": up, "ok": true, "from": before, "side": side,
+			"drawn": promised})
 	var drawn: int = _draw_many(BARRIER_DRAW)
 	_log("能量屏障：「%s」获得能量屏障（下次上场时第一次挨打完全免掉）；抽了 %d 张牌"
 		% [before.card_name, drawn])
-	action.emit("barrier_grant", {"card": up, "ok": true, "from": before, "side": side,
-		"drawn": drawn})
 	return "%s 获得能量屏障（抽 %d 张）" % [before.card_name, drawn]
 
 
@@ -11995,7 +12096,7 @@ func cast_swap_units(hand_index: int, cell_a: Vector2i, cell_b: Vector2i,
 	if not free_cast:
 		_pay(card)
 	state.hand.remove_at(hand_index)
-	var detail := _swap_two_units(cell_a, cell_b)
+	var detail := _swap_two_units(cell_a, cell_b, SIDE_SELF)
 	_log("使用技能 %s → %s" % [card.card_name, detail])
 	action.emit("spell", {"card": card, "detail": detail})
 	_note_card_played(SIDE_SELF, card)
@@ -12003,9 +12104,10 @@ func cast_swap_units(hand_index: int, cell_a: Vector2i, cell_b: Vector2i,
 	return detail
 
 
-func _swap_two_units(cell_a: Vector2i, cell_b: Vector2i) -> String:
+func _swap_two_units(cell_a: Vector2i, cell_b: Vector2i, caster_side := SIDE_SELF) -> String:
 	## 交换两格上的单位（敌我皆可 —— 卡面写的是「战场上两个单位」）。
 	## 只换**位置**：Placement 上的全部状态（横置 / 已移动 / 沉睡 / 冰封…）跟着单位走。
+	## `caster_side`（R967）：谁施放的双向传送 —— 交换成功后由**他**获得 1 点费用。
 	var pa: Placement = state.board[cell_a]
 	var pb: Placement = state.board[cell_b]
 	# R277：兜底闸门 —— 敌方 AI（`_swap_auto_cells`）与任何直接调用都不会绕过免疫。
@@ -12017,6 +12119,11 @@ func _swap_two_units(cell_a: Vector2i, cell_b: Vector2i) -> String:
 		return "（交换会把单位送到对方后排，没有生效）"
 	state.board[cell_a] = pb
 	state.board[cell_b] = pa
+	# R967：交换**真的发生**才给费（两条闸门在上面已经 return，走到这里必定成功）。
+	if caster_side == SIDE_SELF:
+		state.energy += SWAP_UNITS_ENERGY
+	else:
+		state.opp_energy += SWAP_UNITS_ENERGY
 	var detail := "%s ⇄ %s 交换了位置" % [pa.card.card_name, pb.card.card_name]
 	action.emit("swap_units", {"a": cell_a, "b": cell_b,
 			"card_a": pa.card, "card_b": pb.card})
@@ -13899,38 +14006,40 @@ func _run_spell_effect_body(card: CardData, target, side:= SIDE_SELF) -> String:
 			return "抽 %d 张；本回合不能使用盟友和工事卡" % rf_drawn
 		ELIMINATE_ID:
 			# 淘汰（9174，R317，机械之心 1 费史诗技能）：
-			#   抽 4 张 → 从卡组选一张盟友 / 工事变成「素体」（面板接管）。
+			#   从卡组选一张盟友 / 工事变成「素体」→ **然后**抽 4 张（R966 起真的按这个顺序）。
+			# ⚠️ 抽牌必须排在选卡**之后**：原来「先抽 4 张再开面板」，抽走的那几张直接从候选里
+			#    消失 —— 卡组里只剩 4 张盟友时会**必然落空**，而且与卡面语序相反。
 			# ⚠️ 敌方 AI 不用这张（改玩家牌组是玩家侧决策，与专注 9122 / 负重减轻同口径）：
 			#    它只结算抽牌，不开面板。
-			var el_drawn := _draw_many(ELIMINATE_DRAW)
 			if side != SIDE_SELF:
-				return "抽 %d 张" % el_drawn
+				return "抽 %d 张" % _draw_many(ELIMINATE_DRAW)
 			var el_opts := eliminate_options()
 			if el_opts.is_empty():
-				_log("淘汰：卡组里没有盟友或工事，效果落空")
-				return "抽 %d 张；卡组里没有盟友或工事" % el_drawn
+				_log("淘汰：卡组里没有盟友或工事，效果落空（抽牌照给）")
+				return "抽 %d 张；卡组里没有盟友或工事" % _draw_many(ELIMINATE_DRAW)
 			eliminate_pending = true
-			_log("淘汰：抽 %d 张 → 从卡组选一张盟友或工事（共 %d 张可选）"
-					% [el_drawn, el_opts.size()])
-			action.emit("eliminate_pending", {"count": el_opts.size(), "drawn": el_drawn})
-			return "抽 %d 张；从卡组选一张盟友或工事变成素体" % el_drawn
+			eliminate_draw_pending = ELIMINATE_DRAW
+			_log("淘汰：从卡组选一张盟友或工事（共 %d 张可选）→ 选完抽 %d 张"
+					% [el_opts.size(), ELIMINATE_DRAW])
+			action.emit("eliminate_pending", {"count": el_opts.size(),
+					"drawn": 0, "draw_after": ELIMINATE_DRAW})
+			return "从卡组选一张盟友或工事变成素体，然后抽 %d 张" % ELIMINATE_DRAW
 		ENERGY_MATTER_ID:
 			# 能量物质（9299，R957h，机械之心 1 费普通技能）：
-			#   抽 1 张 → 从卡组选**最多两张**变成「聚能炮击」（面板接管）。
-			# ⚠️ 抽牌先结算、再开面板：取消面板只是放弃变形，不该把抽牌一起吞掉（同淘汰 9174）。
+			#   从卡组选**一张**变成「聚能炮击」→ **然后**抽 1 张（R966 先变后抽；R967 两张 → 一张）。
 			# ⚠️ 敌方 AI 不用这张（改玩家牌组是玩家侧决策）：只结算抽牌，不开面板。
-			var em_drawn := _draw_many(1)
 			if side != SIDE_SELF:
-				return "抽 %d 张" % em_drawn
+				return "抽 %d 张" % _draw_many(1)
 			if state.deck.is_empty():
 				_log("能量物质：卡组是空的，只剩抽牌")
-				return "抽 %d 张；卡组是空的" % em_drawn
+				return "抽 %d 张；卡组是空的" % _draw_many(1)
 			energy_matter_pending = true
-			_log("能量物质：抽 %d 张 → 从卡组选最多 %d 张变成聚能炮击"
-					% [em_drawn, ENERGY_MATTER_PICK])
+			energy_matter_draw_pending = 1
+			_log("能量物质：从卡组选 %d 张变成聚能炮击 → 选完抽 1 张" % ENERGY_MATTER_PICK)
 			action.emit("energy_matter_pending",
-					{"count": state.deck.size(), "drawn": em_drawn, "max": ENERGY_MATTER_PICK})
-			return "抽 %d 张；从卡组选最多 %d 张变成聚能炮击" % [em_drawn, ENERGY_MATTER_PICK]
+					{"count": state.deck.size(), "drawn": 0, "draw_after": 1,
+					"max": ENERGY_MATTER_PICK})
+			return "从卡组选 %d 张变成聚能炮击，然后抽 1 张" % ENERGY_MATTER_PICK
 		INVENTORY_ID:
 			# 库存整理（9184，R370，机械之心 1 费史诗技能）：
 			#   从卡组随机两张 → 各原位换成一张随机卡，直接结算、不开任何面板。
@@ -14432,7 +14541,7 @@ func _run_spell_effect_body(card: CardData, target, side:= SIDE_SELF) -> String:
 			var sw := _swap_auto_cells(side)
 			if sw.size() < 2:
 				return "（双向传送：场上不足两个单位）"
-			return _swap_two_units(sw[0], sw[1])
+			return _swap_two_units(sw[0], sw[1], side)
 		ECHO_ID:
 			return _echo_spell(side, card)
 		DODGE_ID:
@@ -15742,9 +15851,16 @@ func _cap_turn_damage(p: Placement, dmg: int) -> int:
 
 
 func _unit_damage_taken(p: Placement, amount: int, kind := "") -> int:
-	## `kind`（R152）：""（未分类）/ "attack"（单位普通攻击）/ "spell"（技能卡与效果）。
-	## 「百臂工场」两条减伤要按来源分流 —— 赫卡同克瑞斯只减**攻击**，
-	## 量产型赫利俄斯只减**技能**（+ 效果，与玩家口径的二分：非攻击即技能）。
+	## `kind`（R152，R972 收口成三态）：
+	##   "attack" = 单位普通攻击；
+	##   "spell"  = **正在结算的技能卡**打出的伤害；
+	##   "other"（以及一切未分类）= 陷阱 / 中毒·点燃这类持续伤害 / 反伤 / 效果卡 /
+	##   场地与关卡效果 / 自损。
+	## ⚠️ R972（店长报的 bug）：旧口径「非攻击即技能」让「受到技能伤害降低 / 减半 /
+	##   最多 3 点」把陷阱、中毒、反伤、效果卡的伤害一起减了。现在**只有 "spell" 才吃
+	##   技能减伤**；但金鸭蛋 9285「非攻击伤害」与启示者阶段 3「攻击以外」仍按
+	##   `kind != "attack"` 判 —— 那两条卡面本来就是「除普攻全都算」，别一起改成 "spell"。
+	## 来源判定唯一口：`_hit_unit()` / `_op_deal_damage()` 调这里的 `_in_spell_scope()`。
 	## 单位**受击前的减伤唯一口** —— 普通攻击 / 单目标技能 / 多格效果 / 陷阱 / 死亡 /
 	## 反伤，全都要经过这里，否则减伤会被绕过。
 	## ⚠️ 引擎里单位扣血有**两个落地口**：`_hit_unit`（普通攻击、多格、陷阱、死亡…）与
@@ -15777,7 +15893,8 @@ func _unit_damage_taken(p: Placement, amount: int, kind := "") -> int:
 	# ⓪b R856 金鸭蛋（9285）：**受到非攻击伤害时，每次最多受到 1 点**。
 	#     * 位置：「封顶」不是「减伤」—— 排在所有 flat 减伤之前，先封顶再走后续链条，
 	#       否则「10 伤 → 减 2 → 再减半 → 3」会绕过卡面的「每次最多 1 点」。
-	#     * 分流：`kind != "attack"`（其余一律算非攻击，与太阳熔炉 / 百臂工场同一条口径）。
+	#     * 分流：`kind != "attack"`（卡面写的是「**非攻击**」→ 技能 / 效果 / 陷阱 / 持续伤害
+	#       全算；R972 起技能减伤那条链已改成 `== "spell"`，这里**故意不同**，别顺手统一）。
 	#       普攻照常按真实伤害打 —— 蛋只有 3 血，普攻一刀就碎，这是它唯一的弱点。
 	#     * 判据只认 id：生蛋鸭的鸭蛋 9022 是玩家侧单位，不带这条上限。
 	if (p != null and p.card != null and p.card.id == GOLDEN_EGG_ID
@@ -15825,12 +15942,12 @@ func _unit_damage_taken(p: Placement, amount: int, kind := "") -> int:
 	#     **技能**伤害 -SUN_FORGE_SPELL_REDUCE（最少仍受 1 点）。
 	#     * 位置：flat 减伤段（与犀牛 / 加厚装甲同一条「至少 1 点」下限），**排在各类
 	#       减半之前** —— 与「先加成、再减半」同口径：10 伤 → -2 = 8 → 减半 = 4。
-	#     * 分流：`kind != "attack"`（与 ③ 量产型赫利俄斯 / ③b 启示者同一条「非攻击
-	#       即技能」口径）—— 普攻不吃这 2 点，否则这关的「先清兵」就太软了。
+	#     * 分流：`kind == "spell"`（R972 起「只有技能卡结算」才算技能伤害）—— 普攻、
+	#       陷阱、持续伤害、效果卡都不吃这 2 点。
 	#     * 两个判据都是唯一口：`GameEngine.is_mass_produced()`（trait + 名字前缀）
 	#       与 `state.has_sun_forge(p.owner)`（实时扫场面，光源一拆立刻失效）。
 	#     * 光源自己（9130 赫利俄斯）不是量产型，天然不在受惠名单 —— 它挨打照常。
-	if (p != null and p.card != null and dmg > 0 and kind != "attack"
+	if (p != null and p.card != null and dmg > 0 and kind == "spell"
 			and is_mass_produced(p.card) and state.has_sun_forge(p.owner)):
 		var sfb:= dmg
 		dmg = maxi(1, dmg - SUN_FORGE_SPELL_REDUCE)
@@ -15893,7 +16010,7 @@ func _unit_damage_taken(p: Placement, amount: int, kind := "") -> int:
 			_log("执法者（有小弟在场）：受到的伤害 %d → %d（减半）" % [fb, dmg])
 	# ③ 量产型赫利俄斯（9137，R152）光环：除自己以外的己方单位，**技能**伤害减半
 	#    （向上取整 —— 用户口径）。实时扫场面：塔被打掉 → 光环立刻失效。
-	if p != null and p.card != null and dmg > 0 and kind != "attack" \
+	if p != null and p.card != null and dmg > 0 and kind == "spell" \
 			and p.card.id != MASS_HELIOS_ID and state.has_mass_helios(p.owner):
 		var mb:= dmg
 		dmg = maxi(1, (dmg + 1) / 2)
@@ -15901,7 +16018,7 @@ func _unit_damage_taken(p: Placement, amount: int, kind := "") -> int:
 			_log("%s：技能伤害 %d → %d（量产型赫利俄斯光环，向上取整）" % [p.card.card_name, mb, dmg])
 	# ③b 启示者阶段 2（R356）：「自身受到技能伤害减半」—— 与量产型赫利俄斯同一条通道
 	#     （非攻击即技能），但**只对启示者自己**生效，且去尾（向下取整、至少 1）。
-	if p != null and p.card != null and dmg > 0 and kind != "attack" \
+	if p != null and p.card != null and dmg > 0 and kind == "spell" \
 			and p.boss_phase == 2:
 		var rvb:= dmg
 		dmg = maxi(1, dmg / 2)
@@ -15937,7 +16054,7 @@ func _unit_damage_taken(p: Placement, amount: int, kind := "") -> int:
 	#     ⚠️ 多段技能是**每一段各封一次**（龙息 5 口 = 最多 15），不是整张卡合计 3。
 	#     ⚠️ 只封伤害：降攻 / 冰封 / 点燃这类附带效果在各自函数里照常结算 ——
 	#        R427 之前那 16 处 `if traits.has(...) : return` 的早退就是「效果整段消失」的根源。
-	if p != null and p.card != null and dmg > SPELL_RESIST_CAP and kind != "attack" \
+	if p != null and p.card != null and dmg > SPELL_RESIST_CAP and kind == "spell" \
 			and p.card.traits.has(SPELL_RESIST_TRAIT):
 		var cb:= dmg
 		dmg = SPELL_RESIST_CAP
@@ -15991,8 +16108,9 @@ func preview_hit_damage(p: Placement, amount: int, is_attack := false,
 		in_spell := false) -> Dictionary:
 	## 这一个单位**最终会掉多少血**（只读）。返回 `{"dmg": int, "tag": String}`：
 	##   `dmg == -1` = 给不出确数（界面不画数字）；`tag` = 为什么 / 被谁挡了。
-	## `is_attack` = 单位普通攻击（减伤链按「攻击」分流）；`in_spell` = 处在技能卡结算里
-	## （快速符文「对不能行动的敌人加倍」只认技能，也只在这一路补差额）。
+	## `is_attack` = 单位普通攻击（减伤链按「攻击」分流）；`in_spell` = **这一笔是技能卡
+	## 打出来的**（R972 起它还决定「技能减伤」吃不吃的四条判据，与 `_unit_damage_taken()`
+	## 的 `kind == "spell"` 一一对应；快速符文的加倍也走这一路）。
 	if p == null or p.card == null:
 		return {"dmg": PREVIEW_NO_DMG, "tag": ""}
 	# ① 易伤（对应 `_hit_unit` 开头那两条，顺序不能反：先加伤、再减伤）
@@ -16045,8 +16163,8 @@ func preview_hit_damage(p: Placement, amount: int, is_attack := false,
 		dmg = maxi(1, dmg - p.upgrade_stacks * HEAVY_TANK_REDUCE_PER_STACK)
 	if dmg > 0 and p.dmg_reduce > 0:
 		dmg = maxi(1, dmg - p.dmg_reduce)
-	# R856 太阳熔炉：与 `_unit_damage_taken()` 的 ①c2 同判据、同位置
-	if (dmg > 0 and not is_attack and is_mass_produced(p.card)
+	# R856 太阳熔炉：与 `_unit_damage_taken()` 的 ①c2 同判据（R972 起是 `in_spell`）、同位置
+	if (dmg > 0 and in_spell and is_mass_produced(p.card)
 			and state.has_sun_forge(p.owner)):
 		dmg = maxi(1, dmg - SUN_FORGE_SPELL_REDUCE)
 	# R467 枭熊之怒（9212）：与 `_unit_damage_taken()` 的 ①d 同位置同理
@@ -16064,15 +16182,18 @@ func preview_hit_damage(p: Placement, amount: int, is_attack := false,
 	# R502 执法者（9223）：与 `_unit_damage_taken()` 的 ②b 同判据、同位置（不分攻击/技能）
 	if dmg > 0 and p.card.id == ENFORCER_ID and state.has_enforcer_minion(p.owner):
 		dmg = maxi(1, dmg / 2)
-	if dmg > 0 and not is_attack and p.card.id != MASS_HELIOS_ID \
+	# R972：与 ③ 同判据 —— 只有技能伤害减半
+	if dmg > 0 and in_spell and p.card.id != MASS_HELIOS_ID \
 			and state.has_mass_helios(p.owner):
 		dmg = maxi(1, (dmg + 1) / 2)
-	if dmg > 0 and not is_attack and p.boss_phase == 2:
+	# R972：启示者阶段 2 只减技能伤害（与 `_unit_damage_taken()` ③b 同判据）
+	if dmg > 0 and in_spell and p.boss_phase == 2:
 		dmg = maxi(1, dmg / 2)
 	# R541 护盾构装体（9244）：与 `_unit_damage_taken()` 的 ③c2 同判据、同位置
 	if dmg > 0 and not p.card.traits.has(SHIELD_TRAIT) and state.has_shield_construct(p.owner):
 		dmg = maxi(1, (dmg + 1) / 2)
-	if dmg > SPELL_RESIST_CAP and not is_attack and p.card.traits.has(SPELL_RESIST_TRAIT):
+	# R972：技能抗性只封技能（与 ③d 同判据）
+	if dmg > SPELL_RESIST_CAP and in_spell and p.card.traits.has(SPELL_RESIST_TRAIT):
 		dmg = SPELL_RESIST_CAP    # R427：与 `_unit_damage_taken()` 的 ③d 同位置同理
 	if dmg > 0 and p.owner == SIDE_SELF:
 		dmg = _relic_damage_taken(dmg)
@@ -16182,7 +16303,7 @@ func _justice_backstab_mult(p: Placement, side_ok: bool) -> int:
 	return JUSTICE_BACKSTAB_MULT
 
 
-func _cap_spell_resist_final(p: Placement, dmg: int, is_attack: bool) -> int:
+func _cap_spell_resist_final(p: Placement, dmg: int, kind: String) -> int:
 	## R840（店长口径「限制 3 伤害应该是伤害最终不超过 3」）：
 	## 「技能抗性」（熔岩巨人 1071）在 `_unit_damage_taken()` ③d 已经封过一次顶 ——
 	## 那一次是**减伤链内**的中间值封顶，位置没错（各种减半要先算完）。
@@ -16191,8 +16312,9 @@ func _cap_spell_resist_final(p: Placement, dmg: int, is_attack: bool) -> int:
 	## 「最多 3 点」被倍率放大破顶（店长：应该是伤害**最终**不超过 3）。
 	## 所以在倍率之后、`_cap_turn_damage()` 之前再封一次。
 	## ⚠️ 幂等：没有倍率时数值本来就 <= 3，这里直接原样返回（日志不会重复打）。
-	## ⚠️ 只封**技能**（`is_attack == false`）：卡面写的是「技能伤害」，普攻不受影响。
-	if p == null or p.card == null or is_attack or dmg <= SPELL_RESIST_CAP:
+	## ⚠️ 只封**技能**（`kind == "spell"`）：卡面写的是「技能伤害」，普攻 / 陷阱 /
+	##   持续伤害 / 效果卡都不受影响（R972 前这里是 `is_attack == false`，把后者全罩进来了）。
+	if p == null or p.card == null or kind != "spell" or dmg <= SPELL_RESIST_CAP:
 		return dmg
 	if not p.card.traits.has(SPELL_RESIST_TRAIT):
 		return dmg
@@ -16203,7 +16325,7 @@ func _cap_spell_resist_final(p: Placement, dmg: int, is_attack: bool) -> int:
 
 func _hit_unit(p: Placement, amount: int, source:= "效果", allow_redirect:= true,
 		is_attack:= false, seq:= -1, seg:= -1,
-		src_cell:= Vector2i(-1, -1)) -> int:
+		src_cell:= Vector2i(-1, -1), spell:= -1) -> int:
 	## R645：`seg` = **同一次效果里的第几段**（0 起）。龙息 4×5 这种「同一目标连打 5 下」
 	## 原来 5 条 `fx_impact` 全挤在同一帧，界面的「同格 700ms 只演一次」把它吞成一条 ——
 	## 玩家只看见一个数字。带上 seg，界面就能逐段错开落地，没有动画也数得清。
@@ -16212,6 +16334,9 @@ func _hit_unit(p: Placement, amount: int, source:= "效果", allow_redirect:= tr
 	## R152：`is_attack` = 这一笔是不是**单位普通攻击**（只有 8466 行「战斗」那处传 true）。
 	## 「百臂工场」两条减伤按来源分流：赫卡同克瑞斯只减攻击、量产型赫利俄斯只减技能。
 	## 默认 false（技能/效果/陷阱/反伤…）—— 新增伤害路径时不用改这里。
+	## R972：`spell` = 来源三态的**显式覆盖**（-1 自动 / 1 强制算技能 / 0 强制不算）。
+	##   -1 时按 `_in_spell_scope()` 判 —— 即「这一笔是不是正在结算的技能卡打出来的」。
+	##   只有「技能卡留下、之后才结算」的伤害需要写 1（当前唯一：火墙 9084 的火线）。
 	## R363：`seq` = **一次效果打多个目标**时的受击序号（0 起）。只影响界面演出节奏
 	## （逐格错开落地），引擎数值 / 日志 / 回放一字不动。默认 -1 = 不参与错峰。
 	# R530：入口防空 —— 调用方拿到 null（`FieldState.place()` 被拒时返回 null）时
@@ -16280,11 +16405,18 @@ func _hit_unit(p: Placement, amount: int, source:= "效果", allow_redirect:= tr
 				_reap(gen_cell)
 			return 0
 	var hp_before_theseus:= p.health   # R496 忒修斯奇械：先记扣血前的值判「跨越」
-	var dmg:= _unit_damage_taken(p, amount, "attack" if is_attack else "spell")
+	# R972：来源三态在这里定一次，减伤链与「最终封顶」共用同一份判断 ——
+	# 旧写法是「普攻 ? attack : spell」这种二选一，把陷阱 / 持续伤害 / 反伤 / 效果卡
+	# 全算成了技能伤害。判定口复用 R313 的 `_in_spell_scope()`（快速符文也用它）。
+	var dmg_kind:= "attack"
+	if not is_attack:
+		# R972：`spell == 1` 的那几笔 = 作用域已关、但伤害仍出自技能卡（火墙火线）。
+		dmg_kind = "spell" if (spell == 1 or (spell == -1 and _in_spell_scope())) else "other"
+	var dmg:= _unit_damage_taken(p, amount, dmg_kind)
 	# R586：所有易伤 / 加算 / 减伤吃完后才乘（与 R580 猫鼠游戏同款乘算口径）。
 	dmg *= jb_mult
 	# R840：技能抗性「最终不超过 3」—— 必须在倍率之后（见 `_cap_spell_resist_final()`）。
-	dmg = _cap_spell_resist_final(p, dmg, is_attack)
+	dmg = _cap_spell_resist_final(p, dmg, dmg_kind)
 	dmg = _cap_turn_damage(p, dmg)   # R780 赫尔墨斯：本回合累计上限（倍率之后才封顶）
 	p.health -= dmg
 	# R961：击杀归因**只在「这一下把它打到 0 以下」时写入**。
@@ -17938,10 +18070,13 @@ func _op_deal_damage(side: String, amount: int, target) -> String:
 		# R356：启示者阶段 3 的「接通代受」对**单目标技能**同样成立 ——
 		# 这条伤害不走 `_hit_unit`（自己扣血），所以要在减伤之前单独调一次。
 		amt_spell = _revelator_split(p, amt_spell, "技能")
-		var amount2:= _unit_damage_taken(p, amt_spell, "spell")
+		# R972：与 `_hit_unit()` 同一条来源判定 —— 这条路只有技能卡结算会走，但
+		# 少数效果 / 工事帮忙函数（疾风、锁链斩…）也借它落地，所以照样判作用域。
+		var op_kind:= "spell" if _in_spell_scope() else "other"
+		var amount2:= _unit_damage_taken(p, amt_spell, op_kind)
 		amount2 *= jb_mult2
 		# R840：技能抗性「最终不超过 3」（与 `_hit_unit` 同一格、同一函数）。
-		amount2 = _cap_spell_resist_final(p, amount2, false)
+		amount2 = _cap_spell_resist_final(p, amount2, op_kind)
 		amount2 = _cap_turn_damage(p, amount2)   # R780 赫尔墨斯：同 `_hit_unit` 同一条
 		p.health -= amount2
 		if amount2 > 0:
@@ -18720,6 +18855,12 @@ func _destroy(cell: Vector2i) -> void :
 		_log("%s 被击破，移出场外" % p.card.card_name)
 	action.emit("destroy", {"cell": cell, "card": p.card, "placement": p})
 
+	# R969 鸭之暗面（9124）：**死亡时敌人获得胜利** —— 它属于敌方，一被击破就是玩家判负。
+	# ⚠️ 这里同步判，**不能**挪进 `_settle_death()`（那段要等击破演出）：胜负不该被演出拖后，
+	#    而且 `over` 一旦锁死，后面所有 `_check_game_over()` 都在第一行 return。
+	if p.card.id == DUCK_DARKSIDE_ID and not over:
+		_finish("失败", "鸭之暗面被击破")
+
 	# R360：死亡这一批**不在这一帧结算** —— 界面此刻还停在击破演出上（卡要留
 	# `DESTROY_HOLD_MS` 才抹掉，幽灵淡出还要 800ms）。同步跑就会出现
 	# 「辅助刃先回手 / 送葬先抽牌，而场上那张卡还站着」的时序倒错。
@@ -18776,6 +18917,8 @@ func _settle_death(cell: Vector2i, p: Placement, rec_ok: bool, rec_power: int,
 	_refresh_dark_lord(p.owner)
 	# R152 赫卡同克瑞斯：场上单位数变了 → 孤军判定重算（塔被拆 → 立刻狂暴）。
 	_refresh_hecaton(p.owner)
+	# R969 量产型赫利俄斯：盟友被打光 → 当场自毁（不等下个回合开始）。
+	_lonely_mass_helios(p.owner)
 	# R271 谟涅摩叙涅：场上少了一张（可能是它自己）→ 光环立刻重算。
 	_refresh_mnemosyne()
 	# R327 送葬：放在**所有**离场结算之后 —— 先炸（死亡/回收/光环重算）再抽牌，
@@ -22583,6 +22726,10 @@ func _ai_attack_if_any(cell: Vector2i, p: Placement) -> bool:
 
 
 func _ai_act(cell: Vector2i, p: Placement) -> void :
+	# R966 鸭子巫师 9008：召唤**代替行动** —— 场上没有使魔鸭子时，整次行动换成召唤。
+	# 必须排在所有普通攻击判定之前（卡面写的是「作为行动的代替」）。
+	if _wizard_duck_act(cell, p):
+		return
 	# R111 鸭子暗杀者：被动生效时走**专属 AI**（闪现游走 + 只打单位、不打 HP）。
 	if _assassin_passive(p):
 		_assassin_act(cell, p)
@@ -23539,6 +23686,52 @@ func _refresh_hecaton(side: String) -> void:
 					n])
 
 
+# ================= R969：量产型赫利俄斯「孤军自毁」 =================
+
+var _lonely_helios_busy:= false
+
+func _lonely_mass_helios(side: String) -> void:
+	## 量产型赫利俄斯（9137，R969）：「**场上没有其他盟友时死亡**」。
+	##   * 判据 = 该方场上有没有 `kind == "盟友"` 的**其他**单位。9137 自己是工事，
+	##     所以「其他盟友」就是字面意义的盟友卡 —— 卡面没写「己方单位」，工事不算；
+	##     两座塔彼此也救不了对方（它们都不是盟友）。
+	##   * 调用点：① 双方回合开始（`_begin_turn` 两个分支，紧跟 `_refresh_hecaton`）；
+	##            ② 任何单位离场之后（`_settle_death` 同位置）—— 于是「打光最后一支盟友」
+	##            当场见效，不必拖到下一回合。
+	##   * 死亡走 `_reap()`：真死、溢出、送葬、暗影领主 / 孤军重算全都照常，
+	##     自毁也是一条正规的命，不能拿 `_destroy()` 硬删。
+	##   * `_lonely_helios_busy` 防递归：`_reap()` → `_destroy()` → `_settle_death()` 会再进来。
+	if over or _lonely_helios_busy:
+		return
+	var has_ally:= false
+	for cell: Vector2i in state.board:
+		var q: Placement = state.board[cell]
+		if q != null and q.owner == side and q.card != null and q.card.kind == "盟友":
+			has_ally = true
+			break
+	if has_ally:
+		return
+	var doomed: Array[Vector2i] = []
+	for cell2: Vector2i in state.board:
+		var t: Placement = state.board[cell2]
+		if t == null or t.owner != side or t.card == null:
+			continue
+		if t.card.id == MASS_HELIOS_ID and t.health > 0:
+			doomed.append(cell2)
+	if doomed.is_empty():
+		return
+	_lonely_helios_busy = true
+	for cell3: Vector2i in doomed:
+		var t3: Placement = state.unit_at(cell3)
+		if t3 == null or t3.health <= 0:
+			continue
+		_log("量产型赫利俄斯：场上没有其他盟友 → 自毁")
+		t3.health = 0
+		_reap(cell3)
+	_lonely_helios_busy = false
+	_check_game_over()
+
+
 # ================= R270：夜鸭「惧光」 =================
 
 func _refresh_night_owl() -> void:
@@ -23776,6 +23969,14 @@ func _assemble_apply_fx(p: Placement, cell: Vector2i, fx: Variant) -> void:
 			# 不共享 CardData 引用；手牌满时按既有口径改投弃牌区。
 			# R585：from="deck" 时改成**从卡组捞**（与 _cluster_turret_reload 同口径）：
 			# 卡组里没有就跳过，不凭空造卡；手牌满照样进弃牌区。
+			# ⚠️ R970：**到手后的费用修饰必须跟着搬**。这条动作在母卡里有两条独立实现口
+			#   ——`_water_element_fetch`（漩涡实例本体 `cost = 0`）与 `_feed_upgrade_card`
+			#   （升级写 `state.hand_free`，离手恢复原价）。组合这里以前只 append 进手牌，
+			#   于是「水元素 / 无限装甲当组合下半」时白送一张原价牌：卡面写着 0 费、实扣原价。
+			#   * `cost`：直接改实例本体费用（< 0 = 不改）；
+			#   * `free_in_hand`：写 `state.hand_free`（**在手牌里** 0 费，离手恢复）。
+			var ac_cost: int = int(fx.get("cost", -1))
+			var ac_free: bool = bool(fx.get("free_in_hand", false))
 			var ac_src: CardData = CardRepo.load_json().get_card(int(fx.get("card_id", 0)))
 			if ac_src == null:
 				_log("组合：加卡目标不存在 %d" % int(fx.get("card_id", 0)))
@@ -23797,11 +23998,24 @@ func _assemble_apply_fx(p: Placement, cell: Vector2i, fx: Variant) -> void:
 						state.deck.remove_at(ac_di)
 					else:
 						ac_inst = _new_own_card(ac_src)
+					# R970：本体 0 费在**进手之前**就烤进实例 —— 与 `_water_element_fetch` 同口径
+					# （手牌满落进弃牌区也保持 0 费，之后洗回牌库再抽到仍是 0 费）。
+					if ac_cost >= 0:
+						ac_inst.cost = ac_cost
 					if state.hand_full():
 						state.discard.append(ac_inst)
 					else:
 						state.hand.append(ac_inst)
-				_log("组合：加入 %d 张「%s」" % [ac_n, ac_src.card_name])
+						# `hand_free` 只在**真进了手牌**时才写：判据是 `cost_of` 里
+						# 「此刻还在不在手牌里」，写进弃牌区那张没有任何意义。
+						if ac_free:
+							state.hand_free[ac_inst] = true
+				var ac_note := ""
+				if ac_cost >= 0:
+					ac_note = "（费用 %d）" % ac_cost
+				elif ac_free:
+					ac_note = "（在手牌里 0 费）"
+				_log("组合：加入 %d 张「%s」%s" % [ac_n, ac_src.card_name, ac_note])
 		"add_card_to_deck":
 			# R585：集束炮台入场句 —— 往抽牌库塞 N 张指定卡的独立实例。
 			# 与 _cluster_turret_enter 同一条路：from_dict 复制，不共享卡库引用。

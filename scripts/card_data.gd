@@ -574,6 +574,14 @@ static func from_dict(d: Dictionary) -> CardData:
 			c.art_id = c.id
 			c.id = 0
 		c.strip_inherited_effects()
+		# R970b：**产物自己的字段存在 `assemble.extra_affixes` 里**，`build()` 里那次
+		# `add_affix` 只是当场那一份的副本 —— `strip_inherited_effects()` 把 `affixes`
+		# 清空后必须从这段重建，否则任何一次复制（存档回读 / `_renew_field_card` 换副本 /
+		# 离场还原 / 联机）都会把产物抹成白板：用户报「忒修斯奇械 9222 当上半没有超负荷」。
+		# ⚠️ 只写在这里、不写进 `strip_inherited_effects()`：那个函数 `build()` 也在调，
+		#    而 build 时属性槽若正好是一张旧产物，重建会把它的字段抄进新产物（R637 禁止）。
+		for af in (c.assemble.get("extra_affixes", []) as Array):
+			c.add_affix(str(af))
 	# R572：组合钩子必须随复制 / 离场还原 / 联机通道走 —— 漏了它，一张宝石兽被复制出来就不会再给组合。
 	c.combo_trigger = str(d.get("combo_trigger", ""))
 	c.combo_scope = str(d.get("combo_scope", ""))

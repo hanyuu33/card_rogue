@@ -525,7 +525,7 @@
         "鸭",
         "施法者"
       ],
-      "effect_text": "自己的回合开始时，若场上没有使魔鸭子，则召唤一只，并横置自己（本回合无法再行动）。",
+      "effect_text": "作为行动的代替：若场上没有使魔鸭子，召唤一只使魔鸭子。",
       "target_mode": "none",
       "color": "暗影",
       "image": ""
@@ -1151,7 +1151,7 @@
       "target_mode": "none",
       "color": "自然",
       "image": "",
-      "upper_effect": {"trigger": "use", "effects": []},
+      "upper_effect": {"trigger": "use", "passive": {"text": "自己弃牌区每有一个盟友，这张卡费用 -1。", "cost_per_discard_ally": 1}, "effects": []},
       "lower_effect": {"effects": [{"type": "buff_allies_atk", "value": 2}]}
     },
     {
@@ -1769,8 +1769,8 @@
       "value": 0,
       "color": "水风",
       "image": "",
-      "upper_effect": {"trigger": "use", "effects": []},
-      "lower_effect": {"effects": [{"type": "add_card", "card_id": 9186, "value": 1}]}
+      "upper_effect": {"trigger": "use", "passive": {"text": "自己场上每有一张效果卡，这张卡费用 -1。", "cost_per_self_effect": 1}, "effects": []},
+      "lower_effect": {"effects": [{"type": "add_card", "card_id": 9186, "value": 1, "cost": 0}]}
     },
     {
       "id": 9069,
@@ -3177,7 +3177,7 @@
       "color": "物理",
       "image": "",
       "upper_effect": {"trigger": "upgraded", "effects": []},
-      "lower_effect": {"effects": [{"type": "add_card", "card_id": 8027, "value": 1}]}
+      "lower_effect": {"effects": [{"type": "add_card", "card_id": 8027, "value": 1, "free_in_hand": true}]}
     },
     {
       "id": 8039,
@@ -3656,7 +3656,7 @@
       "traits": [
         "机械"
       ],
-      "effect_text": "指定战场上的**两个单位**，**交换它们的位置**（敌我皆可，两个单位的状态也跟着换）。",
+      "effect_text": "指定战场上的**两个单位**，**交换它们的位置**（敌我皆可，两个单位的状态也跟着换）。然后获得 1 点费用。",
       "target_mode": "none",
       "color": "圣光",
       "image": ""
@@ -4343,7 +4343,7 @@
       "kind": "盟友",
       "cost": 9,
       "power": 8,
-      "health": 113,
+      "health": 136,
       "attack_range": 1,
       "move_speed": 1,
       "rarity": 4,
@@ -4355,7 +4355,7 @@
         "穿行"
       ],
       "affixes": [],
-      "effect_text": "移动时可以**无视单位阻挡**（可以穿过任何单位，不能停在上面）；每个存活的鸭子暗杀者使这张卡**力量 +3、移动速度 +1**。",
+      "effect_text": "移动时可以**无视单位阻挡**（可以穿过任何单位，不能停在上面）；每个存活的鸭子暗杀者使这张卡**力量 +3、移动速度 +1**。**死亡时敌人获得胜利。**",
       "target_mode": "none",
       "color": "暗影",
       "image": ""
@@ -4402,17 +4402,16 @@
     {
       "id": 9130,
       "name": "赫利俄斯",
-      "kind": "工事",
+      "kind": "盟友",
       "cost": 0,
-      "power": 0,
+      "power": 4,
       "health": 70,
-      "attack_range": 0,
-      "move_speed": 0,
+      "attack_range": 1,
+      "move_speed": 1,
       "rarity": 4,
       "group": "enemy",
       "class": "敌人",
       "traits": [
-        "工事",
         "机械"
       ],
       "effect_text": "在场时，场上的「量产型」卡每回合可以行动两次，且受到技能伤害 -2（最少为 1）。",
@@ -4573,7 +4572,7 @@
         "机械"
       ],
       "affixes": [],
-      "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。",
+      "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。**场上没有其他盟友时死亡。**",
       "target_mode": "none",
       "color": "圣光",
       "image": ""
@@ -4892,7 +4891,7 @@
       "target_mode": "none",
       "color": "火",
       "image": "",
-      "upper_effect": {"trigger": "upgraded", "effects": [], "enter_effects": [{"type": "add_card_to_deck", "card_id": 9145, "value": 2}]},
+      "upper_effect": {"trigger": "upgraded", "effects": [], "extra_affixes": ["次元"], "enter_effects": [{"type": "add_card_to_deck", "card_id": 9145, "value": 2}]},
       "lower_effect": {"effects": [{"type": "add_card", "card_id": 9145, "value": 1, "from": "deck"}]}
     },
     {
@@ -7513,7 +7512,7 @@
       "class": "机械之心",
       "traits": [],
       "affixes": [],
-      "effect_text": "从抽牌库选最多两张卡，将其变成「聚能炮击」。抽一张卡。",
+      "effect_text": "从抽牌库选一张卡，将其变成「聚能炮击」。然后抽一张卡。",
       "target_mode": "none",
       "color": "火",
       "image": ""

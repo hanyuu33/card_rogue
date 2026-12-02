@@ -364,6 +364,7 @@ func _draw() -> void:
 		# R562：拖动中把「松手会落进去的那个槽」圈出来 —— 之前完全没有落点反馈。
 		if dragging and sr.has_point(_drag_pos):
 			draw_rect(sr.grow(2.0), UiTheme.ACCENT_LIT, false, 3.0)
+	_draw_attr_stats()
 	# 右栏：结果预览
 	_draw_preview()
 	# 拖拽中的卡（画在最上层）
@@ -372,6 +373,50 @@ func _draw() -> void:
 		var dr := Rect2(_drag_pos - Vector2(_slot_w() * 0.4, _slot_w() * 0.4 * CARD_ASPECT),
 				Vector2(_slot_w() * 0.8, _slot_w() * 0.8 * CARD_ASPECT))
 		CardFace.draw_pick(self, _cards[di], dr, _font, _font_bold, false)
+
+
+func _draw_attr_stats() -> void:
+	## R967：**①属性槽（基底卡）的四项数值**（力 / 程 / 速 / 生）。
+	##
+	## 背景：R863 店长口径「盟友和工事的下方数值不绑在卡图下，而是在用到格子上后，
+	## 在格子底部显示」→ 卡面一律不画数值（见 `CardFace._draw_badges`）。
+	## 但组合页里 ①属性槽 那张卡**就是产物本体**（力/程/速/生 全部由它继承），
+	## 卡面不画数值 = 玩家在决定「这个组合值不值得做」时完全看不见身材。
+	##
+	## 因此这里在①槽卡的**左侧**竖排四枚数值徽章：
+	##   · 徽章素材 / 取数 / 染色**一律走 `CardFace` 的公开口**，不在这里重算一遍
+	##     （`cell_stats_values()` 是战场格子数值条的同一口 —— 两处算出两套颜色是最典型的回归）；
+	##   · 只画①槽：②上半 / ③下半 只取**效果**，它们的四项不进产物，画了只是噪音；
+	##   · 技能 / 效果 / 诅咒没有这四项（`cell_stats_values()` 返回空）→ 整块不出现；
+	##   · 卡被拿起来拖动时（`_drag_slot == 0`）原位不画，跟着手指走的是另一张。
+	if _slot_attr < 0 or _slot_attr >= _cards.size():
+		return
+	if _drag_slot == 0:
+		return
+	var card: CardData = _cards[_slot_attr]
+	if card == null:
+		return
+	var vals: Array = CardFace.cell_stats_values(card, card.health)
+	if vals.is_empty():
+		return
+	var sr := _slot_rect(0)
+	var r: float = CardFace.badge_radius(sr)
+	var fs: int = CardFace.badge_font(sr)
+	var step: float = r * 2.0 + maxf(4.0, r * 0.30)
+	var total: float = step * float(vals.size() - 1) + r * 2.0
+	# 底板：深墨 + 金细边 —— 徽章悬在卡框外侧，没有底板会跟背后的战场糊在一起。
+	var bw: float = r * 2.0 + 9.0
+	var bx: float = sr.position.x - 5.0 - bw
+	var by: float = sr.get_center().y - total * 0.5 - 8.0
+	draw_rect(Rect2(bx, by, bw, total + 16.0), Color(0.085, 0.068, 0.05, 0.90), true)
+	draw_rect(Rect2(bx, by, bw, total + 16.0),
+			Color(UiTheme.ACCENT_GOLD.r, UiTheme.ACCENT_GOLD.g,
+			UiTheme.ACCENT_GOLD.b, 0.55), false, 1.5)
+	var cx: float = bx + bw * 0.5
+	for i in vals.size():
+		var v: Dictionary = vals[i]
+		CardFace.draw_badge(self, _font_bold, Vector2(cx, by + 8.0 + r + step * float(i)),
+				r, fs, String(v["key"]), String(v["text"]), v["disc"], v["col"])
 
 
 func _draw_left_gap(r: Rect2) -> void:
