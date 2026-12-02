@@ -45606,6 +45606,153 @@ func _init() -> void:
 
 			"R960 源码：两处缩图都检查解压失败并缓存原纹理回退")
 
+	# ---- R961：击杀归因只在致死那一击写入；恶魔鸭反击补死亡结算 ----
+
+	var r961_repo := CardRepo.load_json()
+
+	# ① 量产锻造不能被「非致死普攻 + 非伤害破坏」骗到
+
+	var r961_e1 := _new_engine([], 30, 30)
+
+	r961_e1.state.place(CardData.from_dict(r961_repo.get_card(9138).to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+
+	r961_e1.state.place(CardData.from_dict(r961_repo.get_card(9001).to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_SELF)
+
+	r961_e1.start_game()
+
+	var r961_v1: Placement = r961_e1.state.unit_at(Vector2i(3, 1))
+
+	var r961_opp0 := 0
+
+	for r961_c0: Vector2i in r961_e1.state.board:
+
+		if r961_e1.state.board[r961_c0].owner == GameEngine.SIDE_OPPONENT:
+
+			r961_opp0 += 1
+
+	r961_e1._hit_unit(r961_v1, 4, "战斗", true, true, -1, -1, Vector2i(2, 1))
+
+	check(r961_v1.health > 0 and r961_v1.last_hit_by == Vector2i(-1, -1),
+
+			"R961 归因：没打死的一击不把来源留在目标身上")
+
+	r961_e1._destroy(Vector2i(3, 1))
+
+	var r961_opp1 := 0
+
+	for r961_c1: Vector2i in r961_e1.state.board:
+
+		if r961_e1.state.board[r961_c1].owner == GameEngine.SIDE_OPPONENT:
+
+			r961_opp1 += 1
+
+	check(r961_opp1 == r961_opp0,
+
+			"R961 量产锻造：非伤害破坏不再被当成击杀（敌方 %d → %d）" % [r961_opp0, r961_opp1])
+
+	# ② 正向：真正的亲手击杀仍然锻造
+
+	var r961_e2 := _new_engine([], 30, 30)
+
+	r961_e2.state.place(CardData.from_dict(r961_repo.get_card(9138).to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+
+	r961_e2.state.place(CardData.from_dict(r961_repo.get_card(9001).to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_SELF)
+
+	r961_e2.start_game()
+
+	var r961_v2: Placement = r961_e2.state.unit_at(Vector2i(3, 1))
+
+	var r961_opp2 := 0
+
+	for r961_c2: Vector2i in r961_e2.state.board:
+
+		if r961_e2.state.board[r961_c2].owner == GameEngine.SIDE_OPPONENT:
+
+			r961_opp2 += 1
+
+	r961_e2._hit_unit(r961_v2, 999, "战斗", true, true, -1, -1, Vector2i(2, 1))
+
+	check(r961_v2.last_hit_by == Vector2i(2, 1),
+
+			"R961 归因：致死那一击写入来源格")
+
+	r961_e2._destroy_dead()
+
+	var r961_opp3 := 0
+
+	for r961_c3: Vector2i in r961_e2.state.board:
+
+		if r961_e2.state.board[r961_c3].owner == GameEngine.SIDE_OPPONENT:
+
+			r961_opp3 += 1
+
+	check(r961_opp3 == r961_opp2 + 1,
+
+			"R961 量产锻造：真正的亲手击杀仍然锻造（敌方 %d → %d）" % [r961_opp2, r961_opp3])
+
+	# ③ 恶魔鸭反击打死人 → 立刻收尾 + 击杀算恶魔鸭的
+
+	var r961_e3 := _new_engine([], 30, 30)
+
+	var r961_duck := r961_e3.state.place(
+			CardData.from_dict(r961_repo.get_card(9116).to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+
+	r961_e3.state.place(CardData.from_dict(r961_repo.get_card(9001).to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_SELF)
+
+	r961_e3.start_game()
+
+	var r961_v3: Placement = r961_e3.state.unit_at(Vector2i(3, 1))
+
+	r961_duck.sleep_left = 0
+
+	r961_duck.armor = 0
+
+	r961_v3.health = GameEngine.DEMON_DUCK_RETALIATE
+
+	var r961_units0 := r961_e3.state.board.size()
+
+	r961_e3._hit_unit(r961_duck, 5, "探针")
+
+	check(r961_v3.health <= 0 and not r961_e3.state.board.has(Vector2i(3, 1))
+
+			and r961_e3.state.board.size() == r961_units0 - 1,
+
+			"R961 恶魔鸭反击：打死人立刻走死亡收尾（剩 %d 血 / 在场 %s / 棋盘 %d→%d）"
+			% [r961_v3.health, str(r961_e3.state.board.has(Vector2i(3, 1))),
+				r961_units0, r961_e3.state.board.size()])
+
+	check(r961_v3.last_hit_by == Vector2i(2, 1),
+
+			"R961 恶魔鸭反击：击杀记在恶魔鸭身上（不是 (-1,-1) 也不是旧残留）")
+
+	# ④ 源码锁：唯一口改造
+
+	var r961_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+
+	check_src(r961_src.contains("src_cell:= Vector2i(-1, -1)) -> int:")
+
+			and r961_src.contains("if dmg > 0 and p.health <= 0:")
+
+			and r961_src.contains("p.last_hit_by = src_cell")
+
+			and not r961_src.contains("defender.last_hit_by = src")
+
+			and not r961_src.contains("q.last_hit_by = dst"),
+
+			"R961 源码：击杀归因只在致死那一击写入，旧的预写已全部移除")
+
+	check_src(r961_src.contains("_hit_unit(pick, DEMON_DUCK_RETALIATE, p.card.card_name, true, false, -1, -1, cell)")
+
+			and r961_src.contains("if pick.health <= 0:"),
+
+			"R961 源码：恶魔鸭反击带来源格并补死亡结算")
+
 	# ---- 起手附魔：50 → 30 金（价格真源在 shop_scene.ENCHANTS）----
 
 	var r246_shop_map: Dictionary = (load("res://scripts/shop_scene.gd") as Script) 			.get_script_constant_map()

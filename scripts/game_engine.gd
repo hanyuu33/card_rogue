@@ -16202,7 +16202,8 @@ func _cap_spell_resist_final(p: Placement, dmg: int, is_attack: bool) -> int:
 
 
 func _hit_unit(p: Placement, amount: int, source:= "效果", allow_redirect:= true,
-		is_attack:= false, seq:= -1, seg:= -1) -> int:
+		is_attack:= false, seq:= -1, seg:= -1,
+		src_cell:= Vector2i(-1, -1)) -> int:
 	## R645：`seg` = **同一次效果里的第几段**（0 起）。龙息 4×5 这种「同一目标连打 5 下」
 	## 原来 5 条 `fx_impact` 全挤在同一帧，界面的「同格 700ms 只演一次」把它吞成一条 ——
 	## 玩家只看见一个数字。带上 seg，界面就能逐段错开落地，没有动画也数得清。
@@ -16268,7 +16269,8 @@ func _hit_unit(p: Placement, amount: int, source:= "效果", allow_redirect:= tr
 					"to": _cell_of(gen), "to_card": gen.card, "amount": amount,
 					"source": source, "side": p.owner})
 			var gen_cell:= _cell_of(gen)
-			_hit_unit(gen, amount, source, false)
+			# R961：转发的这一笔要带上原来的来源格 —— 生成器被打死时击杀算原攻击者的。
+			_hit_unit(gen, amount, source, false, false, -1, -1, src_cell)
 			# R403：生成器被打死 → **立刻就地销毁**，不要留给 `_destroy_dead()`。
 			# 它站后排（x=5）时 `_destroy_dead` 会把 `-health` 当「后排溢出」漏给玩家 HP，
 			# 站前排却不会 —— 同一张卡两种结果。走 `_destroy()` 与森林守护 / 铁栅栏完全
@@ -16285,6 +16287,16 @@ func _hit_unit(p: Placement, amount: int, source:= "效果", allow_redirect:= tr
 	dmg = _cap_spell_resist_final(p, dmg, is_attack)
 	dmg = _cap_turn_damage(p, dmg)   # R780 赫尔墨斯：本回合累计上限（倍率之后才封顶）
 	p.health -= dmg
+	# R961：击杀归因**只在「这一下把它打到 0 以下」时写入**。
+	# 旧写法是各条攻击路径在 `_hit_unit()` **之前**预写 `x.last_hit_by = src`，于是
+	# 「打了一记但没打死」也会把来源留在目标身上；之后任何一次**非伤害**破坏
+	# （陷阱 / 熔炉 / 效果消除 / 献祭）走 `_destroy()` → `_credit_kill()` 时，就会把
+	# 那次没打死的普攻当成击杀，量产型赫菲斯托斯 9138 因此会凭空多锻造一只俄倪厄。
+	# `src_cell` 默认 (-1,-1) = 这笔伤害没有单位来源（技能 / 陷阱 / 场地 / 反伤）→ 清空，
+	# 不归给任何人；只有真正的攻击路径（普攻 / 践踏 / 跃击 / 激光 / 金鸭蛋 / 恶魔鸭反击）
+	# 才传自己的格子进来。
+	if dmg > 0 and p.health <= 0:
+		p.last_hit_by = src_cell
 	if dmg > 0:
 		_assemble_execute(p, _cell_of(p), "damaged")
 	# R530：结算「造成伤害」记账 —— 打掉敌方**单位**的血。
@@ -19238,8 +19250,7 @@ func _owlbear_slam(p: Placement, dst: Vector2i) -> void:
 		if q == null:
 			continue
 		var hp_before:= q.health
-		q.last_hit_by = dst
-		var dmg:= _hit_unit(q, power, "跃击", true, true, seq)
+		var dmg:= _hit_unit(q, power, "跃击", true, true, seq, -1, dst)
 		seq += 1
 		_log("%s 落地重击 %s：-%d 生命（剩 %d）" % [
 				p.card.card_name, q.card.card_name, dmg, q.health])
@@ -20031,8 +20042,7 @@ func _rockfall_overflow(from_cell: Vector2i, side: String, remaining: int,
 			var hp_before: int = next.health
 			# R467：`killer` 默认 -1（落石没有攻击者，不记功）；枭熊跃击会把**落点**传进来，
 			# 于是「砸死的也算它杀的」（击杀成长那族才认得出是谁干的）。
-			next.last_hit_by = killer
-			var dmg: int = _hit_unit(next, remaining, src_name)
+			var dmg: int = _hit_unit(next, remaining, src_name, true, false, -1, -1, killer)
 			_log("%s：%d 点沿同列传给 %s（造成 %d 点伤害）" % [
 				src_name, remaining, next.card.card_name, dmg])
 			action.emit("trample_hit", {"cell": cell, "side": next.owner, "amount": dmg,
@@ -20899,7 +20909,18 @@ func _demon_duck_retaliate(p: Placement, cell: Vector2i) -> void :
 	var at:= _cell_of(pick)
 	_log("%s 反击：对 %s 造成 %d 点伤害" % [
 			p.card.card_name, pick.card.card_name, DEMON_DUCK_RETALIATE])
-	_hit_unit(pick, DEMON_DUCK_RETALIATE, p.card.card_name)
+	# R961：这一笔伤害是**恶魔鸭自己打出来的** —— 来源格必须传进去。
+	# 旧实现只 `_hit_unit(pick, 2, p.card.card_name)`，于是两件事一起坏掉：
+	#   ① 反击打死人时 `_credit_kill()` 读不到来源（last_hit_by 是 (-1,-1)），
+	#      这笔击杀不算恶魔鸭的 → 界面上「击杀」相关的记账 / 表现整段缺失；
+	#   ② 若目标身上还留着上一次普攻的来源，击杀会被**错记给那个单位**。
+	_hit_unit(pick, DEMON_DUCK_RETALIATE, p.card.card_name, true, false, -1, -1, cell)
+	# R961：反击**是会打死人的**。旧实现调完 `_hit_unit()` 就发事件走了，没有死亡收尾，
+	# 于是被打死的我方单位血量已经 <= 0 却仍留在棋盘上（尸体占格），要等别处下一次
+	# `_destroy_dead()` 才消失 —— 那期间既不可选也不结算，看起来就像「打不死」。
+	# 这里补一次结算：击杀记功、离场记账、胜负判定全部走既有唯一口。
+	if pick.health <= 0:
+		_destroy_dead()
 	action.emit("demon_retaliate", {"cell": cell, "card": p.card, "to_hp": false,
 			"to": at, "to_card": pick.card, "amount": DEMON_DUCK_RETALIATE})
 
@@ -21467,8 +21488,7 @@ func _trample_chain(attacker: Placement, foe_side: String, from_cell: Vector2i,
 		if next == null or next.owner != foe_side:
 			continue               # 空格 / 同列的自己人 → 继续往深处找
 		var hp_before: int = next.health
-		next.last_hit_by = src      # 击杀记功：践踏打死的也算攻击者的（锻造会触发）
-		var dmg: int = _hit_unit(next, remaining, "战斗", true, true)
+		var dmg: int = _hit_unit(next, remaining, "战斗", true, true, -1, -1, src)
 		_log("践踏：%d 点溢出沿同列传给 %s（造成 %d 点伤害）" % [
 				remaining, next.card.card_name, dmg])
 		action.emit("trample_hit", {"cell": cell, "side": next.owner, "amount": dmg,
@@ -21536,7 +21556,6 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 		var jcell:= _cell_of(defender)
 		if jcell != Vector2i(-1, -1) and jcell != dst:
 			dst = jcell
-	defender.last_hit_by = src          # 击杀记功：鸭子骑士靠它结算「每击杀一个敌人 +2 攻击力」
 	# R503 恐惧之影（9228）：**被标记的敌人**对这张卡造成的伤害减半（去尾、至少 1）。
 	# 挂在这里（普攻结算前）而不是 `_unit_damage_taken()`：那条通道没有「谁打的」这个信息。
 	if defender.card.id == FEAR_SHADOW_ID and _on_mark(attacker):
@@ -21561,7 +21580,7 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 			atk_power *= bs_mult
 			_log("%s 背击：伤害 %d → %d（×%d）" % [
 					attacker.card.card_name, bs_before, atk_power, bs_mult])
-	var def_dmg:= _hit_unit(defender, atk_power, "战斗", true, true)
+	var def_dmg:= _hit_unit(defender, atk_power, "战斗", true, true, -1, -1, src)
 	# R937 喷气机甲：伤害结算后**再**眩晕 1 回合（卡面顺序：击退 → 伤害 → 眩晕）。
 	# 走 `_apply_stun` 唯一口 —— `stun_left` 由 `reset_units` 递减，只挡目标的一个自己回合。
 	# 判据看它还在不在场上：被这一刀打死的单位不再挂眩晕（否则日志里会出现「尸体被眩晕」）。
@@ -22753,8 +22772,7 @@ func _throw_golden_egg(pitcher_cell: Vector2i, p: Placement, egg: Placement) -> 
 	var spilled := 0
 	if target != null:
 		var hp_before: int = target.health
-		target.last_hit_by = pitcher_cell
-		dealt = _hit_unit(target, power, "战斗", true, true)
+		dealt = _hit_unit(target, power, "战斗", true, true, -1, -1, pitcher_cell)
 		_log("%s：金鸭蛋撞上 %s，造成 %d 点伤害" % [
 				p.card.card_name, target.card.card_name, dealt])
 		action.emit("egg_hit", {"cell": target_cell, "amount": dealt,
@@ -23178,8 +23196,7 @@ func _laser_cannon_act(cell: Vector2i, p: Placement) -> void :
 		if q == null:
 			continue          # 理论上不会发生（同帧内没人能插进来），防御性跳过
 		var hp_before:= q.health
-		q.last_hit_by = cell      # 击杀记功：与普通攻击同一条（鸭子骑士那类「击杀成长」才认得出）
-		var dmg:= _hit_unit(q, power, "激光巨炮", true, true)
+		var dmg:= _hit_unit(q, power, "激光巨炮", true, true, -1, -1, cell)
 		n_hit += 1
 		_log("%s 轰击第 %d 列第一个目标 %s：-%d 生命（剩 %d）" % [
 				p.card.card_name, col + 1, q.card.card_name, dmg, q.health])
