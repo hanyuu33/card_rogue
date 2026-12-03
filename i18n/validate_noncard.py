@@ -131,7 +131,9 @@ check((chassis["cost"], chassis["power"], chassis["health"]) == (1, 1, 3), "8025
 check("1 费、1 力量、3 生命" in ZH["relics"]["6025"]["desc"], "6025 canonical 已纠正素体数值")
 check("1-Cost" in EN["relics"]["6025"]["desc"] and "1 Power" in EN["relics"]["6025"]["desc"] and "3 Health" in EN["relics"]["6025"]["desc"], "6025 英文素体数值锁")
 check("1コスト・攻撃力1・HP3" in JA["relics"]["6025"]["desc"], "6025 日文素体数值锁")
-check("1 费的素体" in ZH["classes"]["机械之心"]["desc"], "机械之心角色 canonical 已纠正素体费用")
+check("2 张素体" in ZH["classes"]["机械之心"]["desc"]
+      and "费" not in ZH["classes"]["机械之心"]["desc"],
+      "R985 机械之心角色介绍不再写素体费用（费用归卡面）")
 check("greater than 20" in EN["relics"]["6029"]["desc"] and "20を超える" in JA["relics"]["6029"]["desc"], "6029 严格大于 20")
 check("15 or more" in EN["relics"]["6059"]["desc"] and "15以上" in JA["relics"]["6059"]["desc"], "6059 阈值达到 15")
 check("Refit" in EN["classes"]["机械之心"]["subtitle"] and "改修" in JA["classes"]["机械之心"]["subtitle"], "8027 卡名与 Upgrade／改造机制不混用")

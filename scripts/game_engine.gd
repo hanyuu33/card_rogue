@@ -1852,13 +1852,13 @@ const SYS_UPGRADE_HP:= 6         # 生命 +6
 const BATCH_TRANSFER_ATK:= 1     # 力量 +1
 const BATCH_TRANSFER_HP:= 4      # 生命 +4
 const BATCH_TRANSFER_DRAW:= 1    # 批量传输：改造完抽 1 张卡
-# ── R198：回收 8064（机械之心 2 费史诗技能：把手牌里一张卡换成素体）──
+# ── R198：回收 8064（机械之心 1 费史诗技能：把手牌里一张卡换成素体）──
 # 与「系统升级」同族（都改**手牌**、都烤进副本、都本场战斗永久），但结算是
 # **换卡**而不是加数值：目标被**原位替换**成一张干净的「素体」副本（8025），
 # 并立刻吃一次改造 = 生命 +RECYCLE_HP。走 `_upgrade_hp_gain` 唯一口 →
 # 素体自己的 `upgrade_hp_bonus`(1) 照算 → 实际 +9（1 费 1/12），与「系统升级」同口径。
 # 目标**不限盟友/工事**（素体就是盟友，技能/场地卡照样回收）—— 这是它的价值：
-# 把用不上的废卡换成一张能留手的 1/10。唯一入口 `cast_recycle(手牌序号, 目标序号)`。
+# 把用不上的废卡换成一张能留手的 1/12。唯一入口 `cast_recycle(手牌序号, 目标序号)`。
 const RECYCLE_ID:= 8064
 const RECYCLE_HP:= 8              # 改造基数（素体自身 +1 额外照算 → 实际 +9）
 # ── R200：货物 8065（运送委托）—— 3 费工事 0/6/0/0（R280 费用 1 → 3）──
@@ -12330,7 +12330,7 @@ func cast_lighten(hand_index: int, target_hand_index: int, free_cast := false) -
 
 
 func cast_recycle(hand_index: int, target_hand_index: int, free_cast := false) -> String:
-	## 「回收」（8064，R198，机械之心 2 费史诗）的两段施放入口：
+	## 「回收」（8064，R198，机械之心 1 费史诗）的两段施放入口：
 	## UI 先点「回收」→ 再点**手牌里任意一张卡**（不限盟友/工事 —— 回收就是
 	## 把卡换成素体，技能/场地卡同样能回收；不能选自己）。
 	##
@@ -12380,7 +12380,7 @@ func cast_recycle(hand_index: int, target_hand_index: int, free_cast := false) -
 	# R292：用户口径「回收效果属于**变成**类」→ 换卡不再自己手搓，走**变化的唯一口**
 	# `_transform_hand_card`：① 发明专家（9143）每变化一张卡回 2 费；② 变幻特效由界面
 	# 的 transform 分支统一播（不再是回收专属的一套）；③ 以后任何「变化时」的钩子都会
-	# 自动吃到，不必再回来给回收补分支。改造后的数值挂在 extra 上，播报照旧写清 1/10。
+	# 自动吃到，不必再回来给回收补分支。改造后的数值挂在 extra 上，播报照旧写清 1/12。
 	_transform_hand_card(SIDE_SELF, target_hand_index, body, "回收", false,
 			{"recycle_hp": rc_hp, "recycled": rc_old})
 	_log("回收：%s → 素体（改造：生命 +%d → %d 攻 / %d 血，本场战斗永久）"
@@ -13089,7 +13089,7 @@ func _transform_hand_card(side: String, hand_index: int, new_card: CardData,
 	## 变化一张手牌：把 state.hand[hand_index] 替换成 new_card 的独立副本，
 	## 触发「发明专家」回费，并 emit "transform" 动作给 UI。
 	## `extra`：额外塞进 action 负载的字段（R292 回收用它带「改造回血值 / 被换掉的原卡名」，
-	##   界面据此仍能报「X → 素体 1/10」，不必为它单开一条 action）。
+	##   界面据此仍能报「X → 素体 1/12」，不必为它单开一条 action）。
 	## `random_born = true` → 这张新卡标记「以**随机**变化的方式加入手卡」，
 	## 并立刻结算 `_apply_random_born()`（谟涅摩叙涅 -2 费 / 量产型代达罗斯 +2+2）。
 	## ⚠️ 只有**随机**来源才传 true（随心组装 9144 / 创意 8070）；填充 9146 / 报废 8071 /

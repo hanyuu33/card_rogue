@@ -22297,6 +22297,12 @@ func _init() -> void:
 
 			% GameEngine.MECH_CORE_PROTO)
 
+	# R985：素体已从 0 费改成 1 费 —— 职业介绍里**不再写费用**（费用归卡面，写死数字下次
+	# 调价又得回来改一遍）。六语（canonical + en/ja/es/ru/pt）同步删，别只改中文。
+	check(not r94_mech_desc.contains("费"),
+
+			"R985 机械之心介绍：不再出现费用描述（%s）" % r94_mech_desc)
+
 	var r94_repo := CardRepo.load_json()
 
 	var r94_proto_in_pool: Array[CardData] = r94_repo.reward_pool_for(PlayerClass.MECH).filter(
@@ -28842,7 +28848,7 @@ func _init() -> void:
 
 
 
-	# ---- R198：回收 8064（机械之心 2 费史诗：把手牌里一张卡换成素体 +8 血改造）----
+	# ---- R198：回收 8064（机械之心 1 费史诗：把手牌里一张卡换成素体 +8 血改造）----
 
 	var r198_saved_cls: String = RunState.player_class
 
@@ -28858,13 +28864,13 @@ func _init() -> void:
 
 	# ---- ① 卡面数据 ----
 
-	check(r198_rc != null and r198_rc.kind == "技能" and r198_rc.cost == 2
+	check(r198_rc != null and r198_rc.kind == "技能" and r198_rc.cost == 1
 
 			and r198_rc.rarity == 2 and r198_rc.card_class == PlayerClass.MECH
 
 			and r198_rc.target_mode == "hand_any",
 
-		"R198 回收：技能 / 2 费 / 史诗 / 机械之心 / target_mode=hand_any（目标在手牌且不限种类）")
+		"R198 回收：技能 / 1 费 / 史诗 / 机械之心 / target_mode=hand_any（目标在手牌且不限种类）")
 
 	check(r198_rc.traits.has("机械") and r198_rc.traits.has("改造"),
 
@@ -28922,9 +28928,9 @@ func _init() -> void:
 
 	check(r198_msg.contains("素体"), "R198 回收：返回文案提到素体（%s）" % r198_msg)
 
-	check(r198_e1.state.energy == 3,
+	check(r198_e1.state.energy == 4,
 
-		"R198 回收：扣 2 费（费用 %d，期望 3）" % r198_e1.state.energy)
+		"R198 回收：扣 1 费（费用 %d，期望 4）" % r198_e1.state.energy)
 
 	var r198_disc_rc := false
 
@@ -51688,13 +51694,14 @@ func _init() -> void:
 
 	var r292_e3_msg: String = r292_e3.cast_recycle(1, 0)
 
-	check(r292_e3.state.energy == 5 - 2 + GameEngine.INVENTION_REFUND,
+	check(r292_e3.state.energy == 5 - repo.get_card(GameEngine.RECYCLE_ID).cost
+			+ GameEngine.INVENTION_REFUND,
 
-			"R292 回收算一次「变化」：发明专家回 %d 费（5 - 2 + %d = %d）" % [
+			"R292 回收算一次「变化」：发明专家回 %d 费（5 - %d + %d = %d）" % [
 
-				GameEngine.INVENTION_REFUND, GameEngine.INVENTION_REFUND,
+				GameEngine.INVENTION_REFUND, repo.get_card(GameEngine.RECYCLE_ID).cost,
 
-				r292_e3.state.energy])
+				GameEngine.INVENTION_REFUND, r292_e3.state.energy])
 
 	check(r292_e3.state.hand.size() == 1 and r292_e3.state.hand[0].id == 8025
 

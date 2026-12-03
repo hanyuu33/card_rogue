@@ -3722,7 +3722,7 @@
       "id": 8064,
       "name": "回收",
       "kind": "技能",
-      "cost": 2,
+      "cost": 1,
       "rarity": 2,
       "group": "player",
       "class": "机械之心",

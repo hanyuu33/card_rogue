@@ -4779,8 +4779,8 @@ func _check_recycle(scene: Variant) -> void:
 		return
 	var repo := CardRepo.load_json()
 	var rc: CardData = repo.get_card(GameEngine.RECYCLE_ID)
-	if rc == null or rc.cost != 2 or rc.rarity != 2:
-		_smoke_fail("回收：卡面应是 2 费史诗技能")
+	if rc == null or rc.cost != 1 or rc.rarity != 2:
+		_smoke_fail("回收：卡面应是 1 费史诗技能")
 		return
 	# 收尾 Intro 状态（本用例只关心手牌点击，不碰巡场）
 	scene._grid_intro_t = -1.0
@@ -4823,8 +4823,8 @@ func _check_recycle(scene: Variant) -> void:
 		_smoke_fail("R209 回收：换出来的素体应带**一层改造**（upgrade_stacks=%d）"
 				% got.upgrade_stacks)
 		return
-	if eng.state.energy != 3:
-		_smoke_fail("回收：应扣 2 费（费用 %d，期望 3）" % eng.state.energy)
+	if eng.state.energy != 4:
+		_smoke_fail("回收：应扣 1 费（费用 %d，期望 4）" % eng.state.energy)
 		return
 	scene._sync_pick()
 	if scene._pick != null and scene._pick.is_picking():
@@ -4855,7 +4855,7 @@ func _check_recycle(scene: Variant) -> void:
 	# 收尾：还原手牌与状态，别污染后面的用例
 	eng.state.hand.clear()
 	scene._recycle_idx = -1
-	print("SMOKE OK 回收选卡页：弹页（候选 1）/ 确认 → 素体 1/10 + 一层改造（扣 2 费）/ 取消不扣费")
+	print("SMOKE OK 回收选卡页：弹页（候选 1）/ 确认 → 素体 1/12 + 一层改造（扣 1 费）/ 取消不扣费")
 
 
 func _check_sysupgrade(scene: Variant) -> void:
