@@ -4071,7 +4071,33 @@ func _ref_button_hits() -> void:
 		if nsb is StyleBoxFlat:
 			cr = maxi((nsb as StyleBoxFlat).corner_radius_top_left,
 					(nsb as StyleBoxFlat).corner_radius_bottom_left)
-		for m: Dictionary in Mention.scan(b.text):
+		# R986（用户报「雪豹事件两个选项悬浮出来都是卡」）：按钮文本里的**动作词**也会撞上
+		# 卡名 —— 「雪豹闭嘴（获得道具「烟斗」）」里的「雪豹」是动词短语，被名字表认成
+		# 卡 8081，而且排在真正的奖励「烟斗」**前面**；下面的命中表又是「整块按钮矩形 +
+		# 取第一条」，谁在前谁赢 → 两个选项都弹卡「雪豹」。
+		# 选项按钮的语义结构永远是「动作（获得某物）」，**只有引号里那一段**才是奖励对象：
+		# 有带标记的命中就只用它们；整句一个标记都没有（「拿走硬币」那类）才退回全量。
+		# ⚠️ 必须用 `split_text()` 而不是 `scan()` —— `scan()` 按名字去重，裸名「枭熊」先
+		# 出现就把后面「「枭熊」」（传说卡 9213）整条吞掉，引号过滤等于没做（R986 扫描发现）。
+		var btn_tagged: Array = []
+		var btn_plain: Array = []
+		for piece: Dictionary in Mention.split_text(b.text):
+			var prf: Dictionary = piece.get("ref", {})
+			if prf.is_empty():
+				continue
+			var tok := str(piece["text"])
+			var row := {"name": str(piece["name"]), "kind": str(prf["kind"]),
+					"id": int(prf["id"])}
+			btn_plain.append(row)
+			if tok.begins_with("「") or tok.begins_with("«") or tok.begins_with("**"):
+				btn_tagged.append(row)
+		var btn_refs: Array = btn_tagged if not btn_tagged.is_empty() else btn_plain
+		var btn_seen := {}
+		for m: Dictionary in btn_refs:
+			var skey := "%s#%d" % [m["kind"], m["id"]]
+			if btn_seen.has(skey):
+				continue
+			btn_seen[skey] = true
 			var bref := {"name": m["name"], "kind": m["kind"], "id": m["id"]}
 			# R488：湖中仙女的谎言按钮绑的是**卡组里那一个实例**（含附魔 / 本局成长），
 			# 不是卡库原卡 —— 悬浮要看到「真会被删掉的那张」，同名卡才分得清。
@@ -4101,10 +4127,13 @@ func _on_tip_draw() -> void:
 			_tip_layer.draw_string(dfont,
 					Vector2(rr.position.x, rr.position.y + dfont.get_ascent(dfs)),
 					str(h["ref"]["token"]), HORIZONTAL_ALIGNMENT_LEFT, -1, dfs, mcol)
-		# R577b：这条提及指向道具时，名字右侧紧跟那件道具的小图标。
+		# R577b：这条提及指向道具 / 工具时，名字右侧紧跟那件东西的小图标。
 		# 只画在浮层上，**不动 Label 排版**（R122 以来的老契约）。
-		if str(h["ref"].get("kind", "")) == "relic":
-			var itex := UiAssets.relic_icon(int(h["ref"].get("id", 0)))
+		var _rk := str(h["ref"].get("kind", ""))
+		if _rk == "relic" or _rk == "tool":
+			var _rid := int(h["ref"].get("id", 0))
+			var itex := UiAssets.trap_icon(_rid) if _rk == "tool" \
+					else UiAssets.relic_icon(_rid)
 			if itex != null:
 				var isz := float(dfs) * 0.9
 				_tip_layer.draw_texture_rect(itex,
@@ -4129,10 +4158,11 @@ func _on_tip_draw() -> void:
 	# ② 悬停提示面板
 	if _hover_ref.is_empty():
 		return
-	if _hover_ref["kind"] == "relic":
-		_draw_relic_tip()
-	else:
+	# R986：卡牌以外（道具 / 工具）都走「名称 + 类型 + 说明」那一款。
+	if str(_hover_ref["kind"]) == "card":
 		_draw_card_tip()
+	else:
+		_draw_relic_tip()
 
 
 func _tip_place(pw: float, ph: float) -> Rect2:
@@ -4176,13 +4206,22 @@ func _draw_card_tip() -> void:
 
 
 func _draw_relic_tip() -> void:
-	## 道具 → 名称 + 「类型 · 来源」+ 完整说明。R168：改用共享的 `Mention.draw_tip()`，
+	## 道具 / 工具 → 名称 + 类型 + 完整说明。R168：改用共享的 `Mention.draw_tip()`，
 	## 并把说明里提到的卡 / 道具摘要附在下方（一个边框框住）。
-	var rel: RelicData = RelicRepo.load_json().get_relic(int(_hover_ref["id"]))
-	if rel == null:
-		return
+	## R986：工具（奇异雕像的「石头」7012）走同一条路，正文从 traps.json 取 ——
+	## 原来 `kind == relic` 之外一律当卡牌，工具就什么也画不出来。
+	var body := ""
+	if str(_hover_ref.get("kind", "")) == "tool":
+		var td: TrapData = Mention.tool_of(int(_hover_ref["id"]))
+		if td == null:
+			return
+		body = GameI18n.trap_desc(td.id, td.desc)
+	else:
+		var rel: RelicData = RelicRepo.load_json().get_relic(int(_hover_ref["id"]))
+		if rel == null:
+			return
+		body = rel.desc_display()
 	var sz := Mention.tip_size(_font, _hover_ref)
-	var bh := Mention.block_height(_font, _font_bold, rel.desc_display(), sz.x - Mention.PAD * 2.0)
+	var bh := Mention.block_height(_font, _font_bold, body, sz.x - Mention.PAD * 2.0)
 	var frame := _tip_place(sz.x, sz.y + bh)
-	Mention.draw_tip(_tip_layer, _font, _font_bold, _hover_ref, frame.position, bh,
-			rel.desc_display())
+	Mention.draw_tip(_tip_layer, _font, _font_bold, _hover_ref, frame.position, bh, body)

@@ -149,6 +149,7 @@
     "map.MAP_LEGEND_UNKNOWN": "rooms.未知房间",
     "map.MAP_FLASH_BIGCHEST": "rooms.大宝箱",
     "shared.MENTION_KIND_RELIC": "mechanics.道具",
+    "shared.MENTION_KIND_TOOL": "mechanics.工具",
     "shared.MENTION_SECTION_EFFECT": "kinds.效果",
     "shared.MENTION_SECTION_AFFIX": "mechanics.字段",
     "shared.CARD_FACE_LOCKED": "ui.未解锁",
@@ -3607,6 +3608,10 @@
         "source": "scripts/mention.gd:196",
         "zh": "道具"
       },
+      "MENTION_KIND_TOOL": {
+        "source": "scripts/mention.gd:292",
+        "zh": "工具"
+      },
       "MENTION_CARD_TIP_META": {
         "source": "scripts/mention.gd:315-316",
         "zh": "%s · %d 费 · %s"
@@ -3823,6 +3828,6 @@
     "map": 245,
     "battle": 79,
     "shell": 229,
-    "shared": 92
+    "shared": 93
   }
 }

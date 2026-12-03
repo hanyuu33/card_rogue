@@ -60,6 +60,7 @@ const BARE_MIN_LEN := 2        # 单字名不参与裸名匹配（太容易蹭�
 static var _index := {}      # name -> {kind, id}
 static var _cards := {}      # id -> CardData
 static var _relics := {}     # id -> RelicData
+static var _tools := {}      # id -> TrapData（R986：事件文案里的「石头」这类工具）
 static var _built := false
 ## R708：裸名表 —— `[[名字, ref], …]` 按**名字长度降序**（最长优先），懒建一次。
 static var _bare := []
@@ -76,6 +77,7 @@ static func reset_cache() -> void:
 	_index = {}
 	_cards = {}
 	_relics = {}
+	_tools = {}
 	_built = false
 	_scan_cache = {}   # R187：名字表变了，文案扫描结果也一并作废
 	_bare = []         # R708：裸名表跟着名字表一起作废
@@ -84,18 +86,30 @@ static func reset_cache() -> void:
 
 
 static func index() -> Dictionary:
-	## 名字 → {kind:"card"|"relic", id:int}。懒建 + 缓存。
+	## 名字 → {kind:"card"|"relic"|"tool", id:int}。懒建 + 缓存。
 	if _built:
 		return _index
 	_built = true
 	var idx := {}
 	var cmap := {}
 	var rmap := {}
+	# R986：**同名卡别让敌方那张顶掉玩家那张** —— 枭熊 9213（玩家·传说）/ 9214（敌方单位）
+	# 同名，原来是「后写覆盖」：顺序一变，洞穴事件「胜利后获得传说卡「枭熊」」的悬浮就
+	# 弹成敌方单位。规则只在**已被玩家卡占名**时拦下敌方卡，其余保持原来的覆盖行为
+	# （骷髅兵 1053/1054/1055 全为敌方单位，既有断言钉的是 1055，不许被这条规则改掉）。
 	for c: CardData in CardRepo.load_json().all_cards():
-		if c.card_name != "":
-			idx[c.card_name] = {"kind": "card", "id": c.id}
-			idx[GameI18n.card_name(c.id, c.card_name)] = {"kind": "card", "id": c.id}
 		cmap[c.id] = c
+		if c.card_name == "":
+			continue
+		if idx.has(c.card_name):
+			var prev_ref: Dictionary = idx[c.card_name]
+			var prev_card: CardData = cmap.get(int(prev_ref.get("id", -1)))
+			var is_player_block := str(prev_ref.get("kind", "")) == "card" and prev_card != null and prev_card.group == "player" and c.group != "player"
+			if is_player_block:
+				continue
+		var cur_ref := {"kind": "card", "id": c.id}
+		idx[c.card_name] = cur_ref
+		idx[GameI18n.card_name(c.id, c.card_name)] = cur_ref
 	for r: RelicData in RelicRepo.load_json().all_relics():
 		if r.relic_name != "" and not idx.has(r.relic_name):
 			idx[r.relic_name] = {"kind": "relic", "id": r.id}
@@ -103,9 +117,27 @@ static func index() -> Dictionary:
 		if original_name != "" and not idx.has(original_name):
 			idx[original_name] = {"kind": "relic", "id": r.id}
 		rmap[r.id] = r
+	# R986：**工具也进名字表** —— 事件文案会写到具体工具（奇异雕像「石头」7012 /
+	# 休息处「烤肉」7007）。它们排在卡与道具**之后**，同名以卡面 / 道具为准。
+	# ⚠️ 但工具**不进裸名表**（见 `_bare_table()`）：石头 / 锤子 / 大蒜这类词在正文里
+	# 多半是普通名词，全标成金色就是满屏噪音 —— 只有写成「」才算提及。
+	var tmap := {}
+	for t: TrapData in TrapRepo.load_json().all_traps():
+		if t.trap_name == "":
+			continue
+		if not idx.has(t.trap_name):
+			idx[t.trap_name] = {"kind": "tool", "id": t.id}
+		var t_orig := GameI18n.original(t.trap_name)
+		if t_orig != "" and not idx.has(t_orig):
+			idx[t_orig] = {"kind": "tool", "id": t.id}
+		var t_local := GameI18n.trap_name(t.id, t.trap_name)
+		if t_local != "" and not idx.has(t_local):
+			idx[t_local] = {"kind": "tool", "id": t.id}
+		tmap[t.id] = t
 	_index = idx
 	_cards = cmap
 	_relics = rmap
+	_tools = tmap
 	return _index
 
 
@@ -139,6 +171,12 @@ static func card_for(ref: Dictionary) -> CardData:
 static func relic_of(id: int) -> RelicData:
 	index()
 	return _relics.get(id)
+
+
+static func tool_of(id: int) -> TrapData:
+	## R986：工具（traps.json）。事件页的「石头」/ 奖励页的工具胶囊都从这里取。
+	index()
+	return _tools.get(id)
 
 
 static func scan(text: String) -> Array:
@@ -229,6 +267,9 @@ static func _bare_table() -> void:
 	for nm: String in idx:
 		if nm.length() < BARE_MIN_LEN or BARE_SKIP.has(nm):
 			continue
+		# R986：工具只在「」标记里生效 —— 裸名匹配留给卡与道具。
+		if str((idx[nm] as Dictionary).get("kind", "")) == "tool":
+			continue
 		rows.append([nm, idx[nm]])
 	rows.sort_custom(func(a, b): return String(a[0]).length() > String(b[0]).length())
 	_bare = rows
@@ -282,15 +323,25 @@ static func same(a: Dictionary, b: Dictionary) -> bool:
 
 static func label_of(ref: Dictionary) -> String:
 	## 人类可读的名字（找不到就返回空串）。
-	if str(ref.get("kind", "")) == "card":
-		var c := card_of(int(ref.get("id", -1)))
-		return GameI18n.card_name(c.id, c.card_name) if c != null else ""
-	var r := relic_of(int(ref.get("id", -1)))
+	var kid := int(ref.get("id", -1))
+	match str(ref.get("kind", "")):
+		"card":
+			var c := card_of(kid)
+			return GameI18n.card_name(c.id, c.card_name) if c != null else ""
+		"tool":
+			var t := tool_of(kid)
+			return GameI18n.trap_name(t.id, t.trap_name) if t != null else ""
+	var r := relic_of(kid)
 	return r.relic_name if r != null else ""
 
 
 static func kind_label(ref: Dictionary) -> String:
-	return GameI18n.ui("shared", "MENTION_KIND_CARD", "卡牌") if str(ref.get("kind", "")) == "card" else GameI18n.ui("shared", "MENTION_KIND_RELIC", "道具")
+	match str(ref.get("kind", "")):
+		"card":
+			return GameI18n.ui("shared", "MENTION_KIND_CARD", "卡牌")
+		"tool":
+			return GameI18n.ui("shared", "MENTION_KIND_TOOL", "工具")
+	return GameI18n.ui("shared", "MENTION_KIND_RELIC", "道具")
 
 
 static func relic_tip_metrics(font: Font, font_bold: Font, n_lines: int) -> Dictionary:
@@ -327,15 +378,24 @@ static func tip_size(font: Font, ref: Dictionary) -> Vector2:
 		var h := TIP_PAD * 2.0 + TIP_CARD_H + TIP_INFO_GAP \
 				+ _blocks_h(font, _card_tip_blocks(card), TIP_W - TIP_PAD * 2.0)
 		return Vector2(TIP_W, h)
-	var rel := relic_of(int(ref.get("id", -1)))
+	# R986：**工具**与道具共用同一套版式（名称 + 类型 + 说明），只是正文来自 traps.json、
+	# 也没有「获得卡牌」那一块。
 	var w := RELIC_W
-	var lines: Array[String] = []
+	var body := ""
 	var extra := 0.0
-	if rel != null:
-		lines = CardFace.wrap_text(font, rel.desc_display(), w - RELIC_PAD * 2.0, UiTheme.FS_LABEL)
-		# R476：会加卡的道具多留一块「获得卡牌」
-		if rel.granted_card() > 0:
-			extra = RELIC_CARD_HEAD_H + RELIC_CARD_H + 20.0
+	if str(ref.get("kind", "")) == "tool":
+		var td := tool_of(int(ref.get("id", -1)))
+		if td != null:
+			body = GameI18n.trap_desc(td.id, td.desc)
+	else:
+		var rel := relic_of(int(ref.get("id", -1)))
+		if rel != null:
+			body = rel.desc_display()
+			# R476：会加卡的道具多留一块「获得卡牌」
+			if rel.granted_card() > 0:
+				extra = RELIC_CARD_HEAD_H + RELIC_CARD_H + 20.0
+	var lines: Array[String] = CardFace.wrap_text(font, body, w - RELIC_PAD * 2.0,
+			UiTheme.FS_LABEL)
 	var m := relic_tip_metrics(font, UiTheme.font_bold(), lines.size())
 	return Vector2(w, float(m["h"]) + extra)
 
@@ -379,21 +439,37 @@ static func draw_tip(canvas: CanvasItem, font: Font, font_bold: Font,
 		_draw_card_tip_body(canvas, font, font_bold, card, frame,
 				frame.position.y + TIP_PAD + TIP_CARD_H + TIP_INFO_GAP)
 		return _draw_tip_block(canvas, font, font_bold, frame, sz, extra_bottom, block_text)
-	var rel := relic_of(int(ref.get("id", -1)))
-	if rel == null:
-		return 0.0
+	# R986：道具与工具同一条画法（工具没有「获得卡牌」块）。
+	var rel: RelicData = null
+	var title := ""
+	var tag := ""
+	var body := ""
+	if str(ref.get("kind", "")) == "tool":
+		var td := tool_of(int(ref.get("id", -1)))
+		if td == null:
+			return 0.0
+		title = GameI18n.trap_name(td.id, td.trap_name)
+		tag = kind_label(ref)
+		body = GameI18n.trap_desc(td.id, td.desc)
+	else:
+		rel = relic_of(int(ref.get("id", -1)))
+		if rel == null:
+			return 0.0
+		title = rel.relic_name
+		tag = rel.tag_line()
+		body = rel.desc_display()
 	var p := RELIC_PAD
 	var inner := RELIC_W - p * 2.0
-	var lines := CardFace.wrap_text(font, rel.desc_display(), inner, UiTheme.FS_LABEL)
+	var lines := CardFace.wrap_text(font, body, inner, UiTheme.FS_LABEL)
 	var m := relic_tip_metrics(font, font_bold, lines.size())
 	# R343：名字色 = 徽章色的「传奇提亮版」（普通道具仍是徽章色，观感不变）。
 	canvas.draw_string(font_bold, Vector2(frame.position.x + p,
 			frame.position.y + float(m["name_base"])),
-			rel.relic_name, HORIZONTAL_ALIGNMENT_LEFT, inner,
+			title, HORIZONTAL_ALIGNMENT_LEFT, inner,
 			UiTheme.FS_SUBHEAD, UiTheme.PAGE_INK)
 	canvas.draw_string(font, Vector2(frame.position.x + p,
 			frame.position.y + float(m["tag_base"])),
-			rel.tag_line(), HORIZONTAL_ALIGNMENT_LEFT,
+			tag, HORIZONTAL_ALIGNMENT_LEFT,
 			inner, UiTheme.FS_CAPTION, UiTheme.PAGE_MUTED)
 	var y := frame.position.y + float(m["desc_base"])
 	for t: String in lines:
@@ -401,7 +477,8 @@ static func draw_tip(canvas: CanvasItem, font: Font, font_bold: Font,
 				HORIZONTAL_ALIGNMENT_LEFT, inner, UiTheme.FS_LABEL, UiTheme.PAGE_INK)
 		y += float(m["line"])
 	# R476：这件道具会加进卡组的那张卡（没有就什么都不多出来）
-	_draw_relic_card(canvas, font, font_bold, rel, frame, y)
+	if rel != null:
+		_draw_relic_card(canvas, font, font_bold, rel, frame, y)
 	return _draw_tip_block(canvas, font, font_bold, frame, sz, extra_bottom, block_text)
 
 
@@ -531,11 +608,18 @@ static func summary_lines(font: Font, ref: Dictionary, max_w: float, max_lines :
 		body = GameI18n.ui("shared", "MENTION_CARD_SUMMARY_META", "%s · %d 费 · %s%s") % [c.kind, c.cost, stats,
 				("；" + eff) if eff != "" else ""]
 	else:
-		var r := relic_of(int(ref.get("id", -1)))
-		if r == null:
-			return out
-		body = "%s；%s" % [r.tag_line(),
-				CardText.naturalize(r.desc).replace("\n", " ").strip_edges()]
+		if str(ref.get("kind", "")) == "tool":
+			var t := tool_of(int(ref.get("id", -1)))
+			if t == null:
+				return out
+			body = "%s；%s" % [kind_label(ref),
+					CardText.naturalize(GameI18n.trap_desc(t.id, t.desc)).replace("\n", " ").strip_edges()]
+		else:
+			var r := relic_of(int(ref.get("id", -1)))
+			if r == null:
+				return out
+			body = "%s；%s" % [r.tag_line(),
+					CardText.naturalize(r.desc).replace("\n", " ").strip_edges()]
 	var lines: Array[String] = CardFace.wrap_text(font, body, max_w, UiTheme.FS_CAPTION)
 	for i in lines.size():
 		if i >= max_lines:

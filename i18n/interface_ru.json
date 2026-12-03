@@ -849,6 +849,7 @@
    "MENTION_BLOCK_HEAD": "Упоминается в тексте",
    "MENTION_KIND_CARD": "Карта",
    "MENTION_KIND_RELIC": "Реликвия",
+   "MENTION_KIND_TOOL": "Инструмент",
    "MENTION_CARD_TIP_META": "%s · стоимость %d · %s",
    "MENTION_SECTION_EFFECT": "Эффект",
    "MENTION_SECTION_AFFIX": "Ключевое слово",

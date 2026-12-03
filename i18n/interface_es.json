@@ -804,6 +804,7 @@
       "MENTION_BLOCK_HEAD": "Mencionado en este texto",
       "MENTION_KIND_CARD": "Carta",
       "MENTION_KIND_RELIC": "Reliquia",
+      "MENTION_KIND_TOOL": "Herramienta",
       "MENTION_CARD_TIP_META": "%s · Coste %d · %s",
       "MENTION_SECTION_EFFECT": "Efecto",
       "MENTION_SECTION_AFFIX": "Afijo",

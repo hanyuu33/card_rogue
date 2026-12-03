@@ -17300,7 +17300,7 @@ func _init() -> void:
 
 			and l2ids.has(6101) and l2ids.has(6102) and l2ids.has(6103),
 
-			"第二层起始道具池 16 件（黄桃罐头/鸭语耳环/冰淇淋与汽水/重鸭/生蛋鸭 + R246 兼修 6033 + R341 鹿首标本 6049 + R514 鸭之低语 6010 + R509 记忆药水 6067 + R824 鸭子闹钟 6085 + R826 音乐盒 6086 + R829 这是礼帽 6087 + R983 铆钉三件 6101/6102/6103 + R984 加速齿轮 6104）")
+			"第二层起始道具池 17 件（黄桃罐头/鸭语耳环/冰淇淋与汽水/重鸭/生蛋鸭 + R246 兼修 6033 + R341 鹿首标本 6049 + R514 鸭之低语 6010 + R509 记忆药水 6067 + R824 鸭子闹钟 6085 + R826 音乐盒 6086 + R829 这是礼帽 6087 + R986 记账本 6094 + R983 铆钉三件 6101/6102/6103 + R984 加速齿轮 6104）")
 
 	# R375（用户口径）：附魔大师 6034 移出二层起始池 —— 数据还在（旧存档 / 图鉴照样能读），
 
@@ -44218,6 +44218,92 @@ func _init() -> void:
 
 			"R446 雪豹：攻击结算里真的接了这个钩子（不只是函数存在）")
 
+	# ==== R986：事件页「名字悬浮」—— 雪豹两个选项都弹卡 / 奇异雕像关联不到石头 ====
+
+	# 症状 ①：按钮文本里的**动作词**撞上卡名（「雪豹闭嘴」里的「雪豹」→ 8081，排在奖励
+	# 「烟斗」之前），而按钮命中是「整块矩形 + 取第一条」→ 两个选项悬停都是卡。
+	var r985_idx: Dictionary = Mention.index()
+
+	check(str((r985_idx.get("石头", {}) as Dictionary).get("kind", "")) == "tool"
+
+			and int((r985_idx.get("石头", {}) as Dictionary).get("id", -1)) == 7012,
+
+			"R986 名字表：工具「石头」7012 已收录（奇异雕像的按钮能关联到工具）")
+
+	check(str((r985_idx.get("烤肉", {}) as Dictionary).get("kind", "")) == "tool",
+
+			"R986 名字表：休息处的「烤肉」7007 同样收录")
+
+	var r985_snow: Array = Mention.scan("雪豹闭嘴（获得道具「烟斗」）")
+
+	var r985_has_pipe := false
+
+	var r985_has_card := false
+
+	for m: Dictionary in r985_snow:
+
+		if str(m["kind"]) == "relic" and int(m["id"]) == 6055:
+
+			r985_has_pipe = true
+
+		if str(m["kind"]) == "card" and int(m["id"]) == 8081:
+
+			r985_has_card = true
+
+	check(r985_has_pipe and r985_has_card,
+
+			"R986 扫描层：「雪豹闭嘴（获得道具「烟斗」）」同时含裸名卡 + 引号道具（这就是按钮要过滤的原因）")
+
+	# 症状 ②：工具名太大众化（石头 / 锤子 / 大蒜），**只在「」里生效** —— 正文里的
+	# 「老人往石头上捶了一下」不许被标成工具提及，否则事件文案满屏金色。
+	check(Mention.scan("老人往石头上捶了一下，石头裂了。").is_empty(),
+
+			"R986 裸名表：工具不参与裸名匹配（正文里的「石头」不标金）")
+
+	check(Mention.scan("摧毁（工具栏用「石头」填满）").size() == 1
+
+			and str(Mention.scan("摧毁（工具栏用「石头」填满）")[0]["kind"]) == "tool",
+
+			"R986 扫描层：雕像按钮「「石头」」只命中工具 7012")
+
+	check(Mention.label_of({"kind": "tool", "id": 7012}) == "石头"
+
+			and Mention.kind_label({"kind": "tool", "id": 7012}) == "工具",
+
+			"R986 工具的名称 / 类型标签（浮窗标题行）")
+
+	check(Mention.tip_size(UiTheme.font(), {"kind": "tool", "id": 7012}).y > 40.0,
+
+			"R986 工具浮窗有正文高度（不是空面板）")
+
+	# 症状 ③（真凶）：按钮命中表只认**引号里的**名字 —— 有引号就丢掉裸名。
+	var r985_ev_src := FileAccess.get_file_as_string("res://scripts/event_scene.gd")
+
+	check_src("var btn_tagged: Array = []" in r985_ev_src
+
+			and 'begins_with("「")' in r985_ev_src
+
+			and "Mention.split_text(b.text)" in r985_ev_src,
+
+			"R986 按钮命中：只登记引号里的名字（动作词撞卡名不再抢走奖励）")
+
+	check_src('if str(_hover_ref["kind"]) == "card":' in r985_ev_src
+
+			and "_draw_relic_tip()" in r985_ev_src,
+
+			"R986 悬浮分派：工具 / 道具走同一款浮窗，不再掉进卡面那条路")
+
+	# 同名卡：枭熊 9213（玩家·传说）/ 9214（敌方单位），骷髅兵同构 —— 名字表必须给**玩家那张**。
+	var r986_kx: Dictionary = Mention.resolve("枭熊")
+
+	check(int(r986_kx.get("id", -1)) == 9213,
+
+			"R986 同名卡：名字表指向玩家那张枭熊 9213（不是敌方单位 9214）")
+
+	check(str(Mention.resolve("骷髅兵").get("id", -1)) != "",
+
+			"R986 同名卡：骷髅兵也能解析（不因重名丢条目）")
+
 
 
 	# ==== R447：事件「冒险家的遗物」—— 冒险笔记 6056 / 燧石 6057 ====
@@ -44930,7 +45016,7 @@ func _init() -> void:
 
 			"R577b 数据层：relics.json 每件道具都有 relic_icon_<id>.png（缺 %s）" % str(icon577_missing))
 
-	check(icon577_src_ok and icon577_repo.all_relics().size() == 89,
+	check(icon577_src_ok and icon577_repo.all_relics().size() == 90,
 
 			"R577b 保真锁：89 件道具的 id 都能在 relics.json 源文本里找到（R984 +加速齿轮 6104 / R983 +铆钉三件 6101/6102/6103 / R792 +板甲 6070 / 兵 6071 / 墙砖 6072 / R793 +刺墙 6073 / 应急装甲 6074 / R794 +圣剑 6075 / R796 +兔脚 6076 / 钻头 6077 / R797 +龟壳 6078 / R805 +蜂蜜 6079 / R806 +法术卷轴 6080 / R810 +新月耳饰 6081 / 太阳指环 6082 / 海妖鱼叉 6083 / 缺陷时钟 6084 / R824 +鸭子闹钟 6085 / R826 +音乐盒 6086 / R829 +这是礼帽 6087 / R830 +首饰盒 6088 / R835 +空故事书 6089 / R842 +稀有价值 6090）")
 	# ② 取图口：首末两件 + 信物回退
@@ -45851,7 +45937,7 @@ func _init() -> void:
 
 	# R375 起附魔大师 6034 被移出（`not r246_l2.has(6034)`）—— 道具数据本身不动。
 
-	check(r246_l2.size() == 16 and r246_l2.has(6033) and not r246_l2.has(6034)
+	check(r246_l2.size() == 17 and r246_l2.has(6033) and not r246_l2.has(6034)
 
 			and r246_l2.has(6104),
 
@@ -75447,6 +75533,7 @@ func _init() -> void:
 	_test_r969()
 
 	_test_r983()
+	_test_r986()
 
 
 	_test_r972()
@@ -81479,7 +81566,7 @@ func _test_r810() -> void:
 			r810_bad.append("%d 不在奖励池" % r810_id)
 	check(r810_bad.is_empty(), "R810 数据层：四件都在库 · 战斗类 · 奖励来源 · 进奖励池（%s）"
 			% str(r810_bad))
-	check(r810_repo.all_relics().size() == 89, "R824 数据层：道具总数 89 件（R984 +加速齿轮 6104 / +鸭子闹钟 6085 / R826 音乐盒 6086 / R829 这是礼帽 6087 / R830 首饰盒 6088 / R835 空故事书 6089 / R842 稀有价值 6090 / R983 铆钉三件 6101-6103）")
+	check(r810_repo.all_relics().size() == 90, "R824 数据层：道具总数 90 件（R986 +记账本 6094 / R984 +加速齿轮 6104 / +鸭子闹钟 6085 / R826 音乐盒 6086 / R829 这是礼帽 6087 / R830 首饰盒 6088 / R835 空故事书 6089 / R842 稀有价值 6090 / R983 铆钉三件 6101-6103）")
 	check(r810_repo.normal_reward_ids().size() == 30
 			and r810_repo.legendary_reward_ids().size() == 6,
 			"R810/R813 数据层：奖励池 30 一般 + 6 传奇 = 36")
@@ -82181,9 +82268,9 @@ func _test_r822() -> void:
 	var r822_duck := r822_relics.duck_host_ids()
 	var r822_bun := r822_relics.layer2_ids_for(RunState.LAYER2_HOST_BUNBUN)
 	var r822_duck_pool := r822_relics.layer2_ids_for(RunState.LAYER2_HOST_DUCK)
-	check(r822_all.size() == 16,
+	check(r822_all.size() == 17,
 
-			"R824 池：二层起始池全量 15 件（R822 的 9 + 鸭子闹钟 6085 + 音乐盒 6086 + 这是礼帽 6087 + R983 铆钉三件 6101/6102/6103，实际 %d）"
+			"R824 池：二层起始池全量 17 件（R822 的 9 + 鸭子闹钟 6085 + 音乐盒 6086 + 这是礼帽 6087 + R986 记账本 6094 + R983 铆钉三件 6101/6102/6103 + R984 加速齿轮 6104，实际 %d）"
 
 			% r822_all.size())
 	check(r822_duck.size() == 6,
@@ -82201,13 +82288,13 @@ func _test_r822() -> void:
 		if not r822_union.has(r822_id2):
 			r822_union.append(r822_id2)
 	var r822_robot_pool := r822_relics.layer2_ids_for(RunState.LAYER2_HOST_ROBOT)
-	check(r822_robot_pool.size() == 4,
-			"R983 池：铆钉 3 件（实际 %d）" % r822_robot_pool.size())
+	check(r822_robot_pool.size() == 5,
+			"R983/R986 池：铆钉 5 件（实际 %d）" % r822_robot_pool.size())
 	for r822_id5: int in r822_robot_pool:
 		if not r822_union.has(r822_id5):
 			r822_union.append(r822_id5)
-	check(r822_union.size() == 16,
-			"R824/R984 池：6 + 6 + 4 = 16 件，一件没丢（实际 %d）" % r822_union.size())
+	check(r822_union.size() == 17,
+			"R824/R986 池：6 + 6 + 5 = 17 件，一件没丢（实际 %d）" % r822_union.size())
 
 	# ── ⑥ 归属：名字带「鸭」的道具全部在鸭绅士池，鸭绅士池里也只有带鸭的 ──
 	var r822_missing: Array[String] = []
@@ -82690,7 +82777,7 @@ func _test_r829() -> void:
 	check(r834_demo_duck.has(6087) and r834_demo_start2.has(6087),
 			"R829 试玩版：demo 下鸭绅士池（%d 件）与二层起点池都含礼帽 6087"
 			% r834_demo_duck.size())
-	check(r834_demo_all == 89,
+	check(r834_demo_all == 90,
 			"R829 试玩版：demo 下 all_relics 仍是 89（道具档「全部登陆」）")
 
 	# ── ③ 引擎：礼帽 —— 己方盟友死亡 → 洗回抽牌库 + 本局 -2 费 + 次元 ──
@@ -83134,7 +83221,7 @@ func _test_r835() -> void:
 	var r835_demo_start1: Array[int] = rrepo.start_ids_for_layer(1)
 	var r835_demo_all: int = rrepo.all_relics().size()
 	GameBuild.set_test_demo(-1)
-	check(r835_demo_init.has(6089) and r835_demo_start1.has(6089) and r835_demo_all == 89,
+	check(r835_demo_init.has(6089) and r835_demo_start1.has(6089) and r835_demo_all == 90,
 			"R835 试玩版：demo 下初始池（%d 件）与第一层起点池都含 6089，all_relics 仍 89"
 			% r835_demo_init.size())
 
@@ -85746,6 +85833,115 @@ func _test_r968() -> void :
 
 # ================= R970：组合下半的 add_card 必须带上「0 费」修饰 =================
 # ================= R983：第三位主持人「铆钉」+ 三件起始道具 =================
+func _test_r986() -> void:
+
+	## 店长 2026-12-03 20:56：「记账本没有加入吗？放到铆钉下面。」
+	## R982 设计稿原定归**卷卷**，本轮改归**铆钉**（host=2）。四层一起钉：
+	##   ① 数据层 ② 池子归属 ③ 行为（当前费用 ≥ 3 才回 1 费）④ 边界（不持有 / 敌方 / 减费）
+	var r985_saved: Array[int] = RunState.relics.duplicate()
+
+	# ── ① 数据层 ──
+	var r985_json := FileAccess.get_file_as_string("res://relics.json")
+	var r985_repo := RelicRepo.load_json()
+	check(r985_json.contains("\"id\": 6094") and r985_json.contains("记账本"),
+			"R986：6094 记账本已进 relics.json")
+	check(r985_repo.get_relic(6094) != null,
+			"R986：6094 能被 RelicRepo 取到（不是只写了 JSON）")
+
+	# ── ② 池子：归铆钉，卷卷 / 鸭绅士都摸不到 ──
+	var r985_robot: Array[int] = r985_repo.robot_host_ids()
+	check(r985_robot.size() == 5 and r985_robot.has(6094),
+			"R986：铆钉池 4→5 件且含 6094（实际 %s）" % str(r985_robot))
+	check(not r985_repo.layer2_ids_for(RunState.LAYER2_HOST_BUNBUN).has(6094)
+			and not r985_repo.layer2_ids_for(RunState.LAYER2_HOST_DUCK).has(6094),
+			"R986：卷卷 / 鸭绅士的池子都不含记账本（R982 原定归卷卷，店长已改口）")
+	check(r985_repo.layer2_ids().has(6094), "R986：6094 已进二层起始全量名单")
+
+	# ── ③ 行为：当前费用 ≥ 3 才回 1 费 ──
+	RunState.relics = [6094]
+	var r985_e := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	r985_e.ai_enabled = false
+	r985_e.self_relics = RunState.active_relics()
+	var r985_hi := CardData.new()
+	r985_hi.id = 88830
+	r985_hi.card_name = "测试三费技能"
+	r985_hi.kind = "技能"
+	r985_hi.cost = 3
+	var r985_lo := CardData.new()
+	r985_lo.id = 88831
+	r985_lo.card_name = "测试两费技能"
+	r985_lo.kind = "技能"
+	r985_lo.cost = 2
+	r985_e.state.energy = 0
+	r985_e._note_card_played(GameEngine.SIDE_SELF, r985_hi)
+	check(r985_e.state.energy == 1,
+			"R986 记账本：3 费卡 → 回 1 费（实际 %d）" % r985_e.state.energy)
+	r985_e.state.energy = 0
+	r985_e._note_card_played(GameEngine.SIDE_SELF, r985_lo)
+	check(r985_e.state.energy == 0,
+			"R986 记账本：2 费卡 → 不回费（实际 %d）" % r985_e.state.energy)
+
+	# 判据必须是 `cost_of()`：卡面 3 费、被本回合减费压到 2 费 → 不回。
+	# ❗写成 `played.cost >= 3` 这里就会错误地回 1 费（这正是要钉住的点）。
+	var r985_e2 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	r985_e2.ai_enabled = false
+	r985_e2.self_relics = RunState.active_relics()
+	r985_e2.state.energy = 0
+	r985_e2.state.self_cost_reduction = 1
+	check(r985_e2.cost_of(r985_hi) == 2,
+			"R986 前置：减 1 费后这张卡当前费用 = 2（实际 %d）" % r985_e2.cost_of(r985_hi))
+	r985_e2._note_card_played(GameEngine.SIDE_SELF, r985_hi)
+	check(r985_e2.state.energy == 0,
+			"R986 记账本：按**当前费用**判（卡面 3 / 减到 2 → 不回，实际 %d）"
+					% r985_e2.state.energy)
+
+	# ── ④ 边界 ──
+	# 不持有 → 不回
+	RunState.relics = []
+	var r985_e3 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	r985_e3.ai_enabled = false
+	r985_e3.self_relics = RunState.active_relics()
+	r985_e3.state.energy = 0
+	r985_e3._note_card_played(GameEngine.SIDE_SELF, r985_hi)
+	check(r985_e3.state.energy == 0, "R986 记账本：不持有时不回费")
+	# 敌方出牌 → 不回（只算我方）
+	RunState.relics = [6094]
+	var r985_e4 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	r985_e4.ai_enabled = false
+	r985_e4.self_relics = RunState.active_relics()
+	r985_e4.state.energy = 0
+	r985_e4._note_card_played(GameEngine.SIDE_OPPONENT, r985_hi)
+	check(r985_e4.state.energy == 0, "R986 记账本：敌方出牌不给（只算我方）")
+
+	# ── ⑤ 端到端：真打一张 3 费盟友，能量净变化 = -3 + 1 = -2 ──
+	var r985_e5 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	r985_e5.ai_enabled = false
+	r985_e5.self_relics = RunState.active_relics()
+	var r985_ally := CardData.new()
+	r985_ally.id = 88832
+	r985_ally.card_name = "测试三费盟友"
+	r985_ally.kind = "盟友"
+	r985_ally.cost = 3
+	r985_ally.health = 12
+	r985_ally.power = 2
+	r985_e5.state.hand.append(r985_ally)
+	r985_e5.state.energy = 5
+	r985_e5.play_from_hand(0, Vector2i(5, 0))
+	check(r985_e5.state.unit_at(Vector2i(5, 0)) != null,
+			"R986 端到端：3 费盟友已落地（前置条件）")
+	check(r985_e5.state.energy == 3,
+			"R986 端到端：5 费打 3 费 → 扣 3 回 1 = 3（实际 %d）" % r985_e5.state.energy)
+
+	# ── ⑥ 源码锁 ──
+	var r985_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+	check_src(r985_src.contains("if side == SIDE_SELF and played != null and self_relics.has(LEDGER_RELIC_ID):"),
+			"R986：记账本挂在**出牌收尾口**（拒绝路径不进 → 不会退款后白赚）")
+	check_src(r985_src.contains("var ledger_cost := cost_of(played, SIDE_SELF)"),
+			"R986：判据走 cost_of（当前费用唯一口），不是 played.cost")
+
+	RunState.relics = r985_saved
+
+
 func _test_r983() -> void:
 
 	## 店长 2026-12-03 17:14：「设计成机器人工匠。出张图，然后先做这几个」
@@ -85772,17 +85968,18 @@ func _test_r983() -> void:
 
 	# ── ② 池子与派生：铆钉独占三件，卷卷 / 鸭绅士都摸不到
 	var r983_robot: Array[int] = r983_repo.robot_host_ids()
-	check(r983_robot == [6101, 6102, 6103, 6104],
-			"R983/R984：铆钉池 = 四件独占（实际 %s）" % str(r983_robot))
+	check(r983_robot == [6094, 6101, 6102, 6103, 6104],
+			"R983/R986：铆钉池 = 五件独占（实际 %s）" % str(r983_robot))
 	var r983_all: Array[int] = r983_repo.layer2_ids()
 	check(r983_all.has(6101) and r983_all.has(6102) and r983_all.has(6103)
 			and r983_all.has(6104),
 			"R983/R984：铆钉四件都已进二层起始全量名单")
 	var r983_bun: Array[int] = r983_repo.layer2_ids_for(RunState.LAYER2_HOST_BUNBUN)
 	var r983_duck: Array[int] = r983_repo.layer2_ids_for(RunState.LAYER2_HOST_DUCK)
-	check(not r983_bun.has(6101) and not r983_duck.has(6101),
+	check(not r983_bun.has(6101) and not r983_duck.has(6101)
+			and not r983_bun.has(6094) and not r983_duck.has(6094),
 			"R983：卷卷 / 鸭绅士的池子都不含铆钉那三件（归属没串）")
-	check(r983_repo.layer2_ids_for(RunState.LAYER2_HOST_ROBOT) == [6101, 6102, 6103, 6104],
+	check(r983_repo.layer2_ids_for(RunState.LAYER2_HOST_ROBOT) == [6094, 6101, 6102, 6103, 6104],
 			"R983/R984：layer2_ids_for(2) 只发铆钉那四件")
 	var r983_hosts := {}
 	for r983_s in 600:

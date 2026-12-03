@@ -849,6 +849,7 @@
    "MENTION_BLOCK_HEAD": "Menções neste texto",
    "MENTION_KIND_CARD": "Carta",
    "MENTION_KIND_RELIC": "Relíquia",
+   "MENTION_KIND_TOOL": "Ferramenta",
    "MENTION_CARD_TIP_META": "%s · %d de custo · %s",
    "MENTION_SECTION_EFFECT": "Efeito",
    "MENTION_SECTION_AFFIX": "Palavra-chave",

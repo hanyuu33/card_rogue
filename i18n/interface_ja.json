@@ -804,6 +804,7 @@
       "MENTION_BLOCK_HEAD": "この説明文で言及されている項目",
       "MENTION_KIND_CARD": "カード",
       "MENTION_KIND_RELIC": "レリック",
+      "MENTION_KIND_TOOL": "ツール",
       "MENTION_CARD_TIP_META": "%s · %dコスト · %s",
       "MENTION_SECTION_EFFECT": "効果",
       "MENTION_SECTION_AFFIX": "キーワード",
