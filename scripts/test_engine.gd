@@ -17290,15 +17290,17 @@ func _init() -> void:
 
 	var l2ids := l2repo.layer2_ids()
 
-	check(l2ids.size() == 12 and l2ids.has(6014) and l2ids.has(6015)
+	check(l2ids.size() == 15 and l2ids.has(6014) and l2ids.has(6015)
 
 			and l2ids.has(6016) and l2ids.has(6017) and l2ids.has(6018)
 
 			and l2ids.has(6033) and l2ids.has(6049) and l2ids.has(6010)
 
-			and l2ids.has(6067) and l2ids.has(6085) and l2ids.has(6086) and l2ids.has(6087),
+			and l2ids.has(6067) and l2ids.has(6085) and l2ids.has(6086) and l2ids.has(6087)
 
-			"第二层起始道具池 12 件（黄桃罐头/鸭语耳环/冰淇淋与汽水/重鸭/生蛋鸭 + R246 兼修 6033 + R341 鹿首标本 6049 + R514 鸭之低语 6010 + R509 记忆药水 6067 + R824 鸭子闹钟 6085 + R826 音乐盒 6086 + R829 这是礼帽 6087）")
+			and l2ids.has(6101) and l2ids.has(6102) and l2ids.has(6103),
+
+			"第二层起始道具池 15 件（黄桃罐头/鸭语耳环/冰淇淋与汽水/重鸭/生蛋鸭 + R246 兼修 6033 + R341 鹿首标本 6049 + R514 鸭之低语 6010 + R509 记忆药水 6067 + R824 鸭子闹钟 6085 + R826 音乐盒 6086 + R829 这是礼帽 6087 + R983 铆钉三件 6101/6102/6103）")
 
 	# R375（用户口径）：附魔大师 6034 移出二层起始池 —— 数据还在（旧存档 / 图鉴照样能读），
 
@@ -44922,9 +44924,9 @@ func _init() -> void:
 
 			"R577b 数据层：relics.json 每件道具都有 relic_icon_<id>.png（缺 %s）" % str(icon577_missing))
 
-	check(icon577_src_ok and icon577_repo.all_relics().size() == 85,
+	check(icon577_src_ok and icon577_repo.all_relics().size() == 88,
 
-			"R577b 保真锁：85 件道具的 id 都能在 relics.json 源文本里找到（R792 +板甲 6070 / 兵 6071 / 墙砖 6072 / R793 +刺墙 6073 / 应急装甲 6074 / R794 +圣剑 6075 / R796 +兔脚 6076 / 钻头 6077 / R797 +龟壳 6078 / R805 +蜂蜜 6079 / R806 +法术卷轴 6080 / R810 +新月耳饰 6081 / 太阳指环 6082 / 海妖鱼叉 6083 / 缺陷时钟 6084 / R824 +鸭子闹钟 6085 / R826 +音乐盒 6086 / R829 +这是礼帽 6087 / R830 +首饰盒 6088 / R835 +空故事书 6089 / R842 +稀有价值 6090）")
+			"R577b 保真锁：88 件道具的 id 都能在 relics.json 源文本里找到（R983 +铆钉三件 6101/6102/6103 / R792 +板甲 6070 / 兵 6071 / 墙砖 6072 / R793 +刺墙 6073 / 应急装甲 6074 / R794 +圣剑 6075 / R796 +兔脚 6076 / 钻头 6077 / R797 +龟壳 6078 / R805 +蜂蜜 6079 / R806 +法术卷轴 6080 / R810 +新月耳饰 6081 / 太阳指环 6082 / 海妖鱼叉 6083 / 缺陷时钟 6084 / R824 +鸭子闹钟 6085 / R826 +音乐盒 6086 / R829 +这是礼帽 6087 / R830 +首饰盒 6088 / R835 +空故事书 6089 / R842 +稀有价值 6090）")
 	# ② 取图口：首末两件 + 信物回退
 
 	var icon577_t1 := UiAssets.relic_icon(6001)
@@ -45843,7 +45845,7 @@ func _init() -> void:
 
 	# R375 起附魔大师 6034 被移出（`not r246_l2.has(6034)`）—— 道具数据本身不动。
 
-	check(r246_l2.size() == 12 and r246_l2.has(6033) and not r246_l2.has(6034),
+	check(r246_l2.size() == 15 and r246_l2.has(6033) and not r246_l2.has(6034),
 
 			"R246 二层起始道具池：兼修 6033 在池里 / 附魔大师 6034 已移出 / R514 +鸭之低语 6010（%d 件）" % r246_l2.size())
 
@@ -75435,6 +75437,8 @@ func _init() -> void:
 
 	_test_r969()
 
+	_test_r983()
+
 
 	_test_r972()
 
@@ -81466,7 +81470,7 @@ func _test_r810() -> void:
 			r810_bad.append("%d 不在奖励池" % r810_id)
 	check(r810_bad.is_empty(), "R810 数据层：四件都在库 · 战斗类 · 奖励来源 · 进奖励池（%s）"
 			% str(r810_bad))
-	check(r810_repo.all_relics().size() == 85, "R824 数据层：道具总数 85 件（+鸭子闹钟 6085 / R826 音乐盒 6086 / R829 这是礼帽 6087 / R830 首饰盒 6088 / R835 空故事书 6089）")
+	check(r810_repo.all_relics().size() == 88, "R824 数据层：道具总数 88 件（+鸭子闹钟 6085 / R826 音乐盒 6086 / R829 这是礼帽 6087 / R830 首饰盒 6088 / R835 空故事书 6089 / R842 稀有价值 6090 / R983 铆钉三件 6101-6103）")
 	check(r810_repo.normal_reward_ids().size() == 30
 			and r810_repo.legendary_reward_ids().size() == 6,
 			"R810/R813 数据层：奖励池 30 一般 + 6 传奇 = 36")
@@ -82150,24 +82154,27 @@ func _test_r822() -> void:
 			"R822 宿主：只认种子，不认 rng 当前状态（%d / %d / %d）" % [r822_a, r822_c, r822_d])
 
 	# ── ④ 权重相等：扫 1000 个种子，鸭绅士那一边落在 40%~60% ──
-	var r822_cnt := [0, 0]
+	# R983：主持人从 2 位扩到 3 位 → 计数槽必须跟着扩，否则 host=2 时直接越界
+	# （R983 首版实测：`Out of bounds get index '2'`，测试不会红、只会漏一条错误）。
+	var r822_cnt := [0, 0, 0]
 	for r822_s in 1000:
 		var r822_h := RunState.layer2_host(r822_s)
 		r822_cnt[r822_h] = int(r822_cnt[r822_h]) + 1
 	var r822_ratio := float(r822_cnt[1]) / 1000.0
-	check(r822_ratio > 0.40 and r822_ratio < 0.60,
-			"R822 宿主：权重相等（鸭绅士 %.1f%%）" % (r822_ratio * 100.0))
-	check(int(r822_cnt[0]) > 0 and int(r822_cnt[1]) > 0,
-			"R822 宿主：两种结果都能出现（卷卷 %d / 鸭绅士 %d）" % [int(r822_cnt[0]), int(r822_cnt[1])])
+	check(r822_ratio > 0.26 and r822_ratio < 0.40,
+			"R822 宿主：三位等权（鸭绅士 %.1f%%）" % (r822_ratio * 100.0))
+	check(int(r822_cnt[0]) > 0 and int(r822_cnt[1]) > 0 and int(r822_cnt[2]) > 0,
+			"R822 宿主：三种结果都能出现（卷卷 %d / 鸭绅士 %d / 铆钉 %d）"
+			% [int(r822_cnt[0]), int(r822_cnt[1]), int(r822_cnt[2])])
 
 	# ── ⑤ 池子分流：12 = 6 + 6，互不重叠（R824 鸭子闹钟 6085 / R829 这是礼帽 6087 归鸭绅士，R826 音乐盒 6086 归卷卷）──
 	var r822_all := r822_relics.layer2_ids()
 	var r822_duck := r822_relics.duck_host_ids()
 	var r822_bun := r822_relics.layer2_ids_for(RunState.LAYER2_HOST_BUNBUN)
 	var r822_duck_pool := r822_relics.layer2_ids_for(RunState.LAYER2_HOST_DUCK)
-	check(r822_all.size() == 12,
+	check(r822_all.size() == 15,
 
-			"R824 池：二层起始池全量 12 件（R822 的 9 + 鸭子闹钟 6085 + 音乐盒 6086 + 这是礼帽 6087，实际 %d）"
+			"R824 池：二层起始池全量 15 件（R822 的 9 + 鸭子闹钟 6085 + 音乐盒 6086 + 这是礼帽 6087 + R983 铆钉三件 6101/6102/6103，实际 %d）"
 
 			% r822_all.size())
 	check(r822_duck.size() == 6,
@@ -82184,8 +82191,14 @@ func _test_r822() -> void:
 	for r822_id2: int in r822_duck:
 		if not r822_union.has(r822_id2):
 			r822_union.append(r822_id2)
-	check(r822_union.size() == 12,
-			"R824 池：6 + 6 = 12 件，一件没丢（实际 %d）" % r822_union.size())
+	var r822_robot_pool := r822_relics.layer2_ids_for(RunState.LAYER2_HOST_ROBOT)
+	check(r822_robot_pool.size() == 3,
+			"R983 池：铆钉 3 件（实际 %d）" % r822_robot_pool.size())
+	for r822_id5: int in r822_robot_pool:
+		if not r822_union.has(r822_id5):
+			r822_union.append(r822_id5)
+	check(r822_union.size() == 15,
+			"R824 池：6 + 6 + 3 = 15 件，一件没丢（实际 %d）" % r822_union.size())
 
 	# ── ⑥ 归属：名字带「鸭」的道具全部在鸭绅士池，鸭绅士池里也只有带鸭的 ──
 	var r822_missing: Array[String] = []
@@ -82206,7 +82219,8 @@ func _test_r822() -> void:
 			"R822 归属：鸭绅士池里只有带鸭道具（多出 %s）" % str(r822_extra))
 
 	# ── ⑦ 三选一：两位都凑得出 3 件不重复 ──
-	for r822_host: int in [RunState.LAYER2_HOST_BUNBUN, RunState.LAYER2_HOST_DUCK]:
+	for r822_host: int in [RunState.LAYER2_HOST_BUNBUN, RunState.LAYER2_HOST_DUCK,
+			RunState.LAYER2_HOST_ROBOT]:
 		var r822_pool := r822_relics.layer2_ids_for(r822_host)
 		var r822_bag := r822_pool.duplicate()
 		var r822_pick: Array[int] = []
@@ -82667,8 +82681,8 @@ func _test_r829() -> void:
 	check(r834_demo_duck.has(6087) and r834_demo_start2.has(6087),
 			"R829 试玩版：demo 下鸭绅士池（%d 件）与二层起点池都含礼帽 6087"
 			% r834_demo_duck.size())
-	check(r834_demo_all == 85,
-			"R829 试玩版：demo 下 all_relics 仍是 85（道具档「全部登陆」）")
+	check(r834_demo_all == 88,
+			"R829 试玩版：demo 下 all_relics 仍是 88（道具档「全部登陆」）")
 
 	# ── ③ 引擎：礼帽 —— 己方盟友死亡 → 洗回抽牌库 + 本局 -2 费 + 次元 ──
 	var r828_e := _new_engine([], 40, 40, -1, false)
@@ -83111,8 +83125,8 @@ func _test_r835() -> void:
 	var r835_demo_start1: Array[int] = rrepo.start_ids_for_layer(1)
 	var r835_demo_all: int = rrepo.all_relics().size()
 	GameBuild.set_test_demo(-1)
-	check(r835_demo_init.has(6089) and r835_demo_start1.has(6089) and r835_demo_all == 85,
-			"R835 试玩版：demo 下初始池（%d 件）与第一层起点池都含 6089，all_relics 仍 85"
+	check(r835_demo_init.has(6089) and r835_demo_start1.has(6089) and r835_demo_all == 88,
+			"R835 试玩版：demo 下初始池（%d 件）与第一层起点池都含 6089，all_relics 仍 88"
 			% r835_demo_init.size())
 
 	# ── ③ 计数：没这道具时走过的事件不补记 ──
@@ -85722,6 +85736,209 @@ func _test_r968() -> void :
 			"R968 淘汰：先变素体后抽 4 张（实际事件序列 %s）" % str(seq3))
 
 # ================= R970：组合下半的 add_card 必须带上「0 费」修饰 =================
+# ================= R983：第三位主持人「铆钉」+ 三件起始道具 =================
+func _test_r983() -> void:
+
+	## 店长 2026-12-03 17:14：「设计成机器人工匠。出张图，然后先做这几个」
+	##   6101 凝固怀表 / 6102 超级发条 / 6103 扳手 —— 三件都是**规则级**（第二层起始池的
+	##   强度基准是「必须改变一条规则」，不是「+2 力量」那种数值件）。
+	## 四层一起钉：① 数据层 ② 池子与派生 ③ 落地行为 ④ 边界（敌方 / 不持有 / 只加一次）。
+	var r983_saved: Array[int] = RunState.relics.duplicate()
+
+	# ── ① 数据层：三条都在 relics.json，且都能被 RelicRepo 读出来
+	var r983_json := FileAccess.get_file_as_string("res://relics.json")
+	var r983_repo := RelicRepo.load_json()
+	check(r983_json.contains("\"id\": 6101") and r983_json.contains("凝固怀表"),
+			"R983：6101 凝固怀表已进 relics.json")
+	check(r983_json.contains("\"id\": 6102") and r983_json.contains("超级发条"),
+			"R983：6102 超级发条已进 relics.json")
+	check(r983_json.contains("\"id\": 6103") and r983_json.contains("扳手"),
+			"R983：6103 扳手已进 relics.json")
+	check(r983_repo.get_relic(6101) != null and r983_repo.get_relic(6102) != null
+			and r983_repo.get_relic(6103) != null,
+			"R983：三件都能被 RelicRepo 取到（不是只写了 JSON）")
+
+	# ── ② 池子与派生：铆钉独占三件，卷卷 / 鸭绅士都摸不到
+	var r983_robot: Array[int] = r983_repo.robot_host_ids()
+	check(r983_robot == [6101, 6102, 6103],
+			"R983：铆钉池 = 三件独占（实际 %s）" % str(r983_robot))
+	var r983_all: Array[int] = r983_repo.layer2_ids()
+	check(r983_all.has(6101) and r983_all.has(6102) and r983_all.has(6103),
+			"R983：三件已进二层起始全量名单")
+	var r983_bun: Array[int] = r983_repo.layer2_ids_for(RunState.LAYER2_HOST_BUNBUN)
+	var r983_duck: Array[int] = r983_repo.layer2_ids_for(RunState.LAYER2_HOST_DUCK)
+	check(not r983_bun.has(6101) and not r983_duck.has(6101),
+			"R983：卷卷 / 鸭绅士的池子都不含铆钉那三件（归属没串）")
+	check(r983_repo.layer2_ids_for(RunState.LAYER2_HOST_ROBOT) == [6101, 6102, 6103],
+			"R983：layer2_ids_for(2) 只发铆钉那三件")
+	var r983_hosts := {}
+	for r983_s in 600:
+		r983_hosts[RunState.layer2_host(90000 + r983_s)] = true
+	check(r983_hosts.size() == 3 and r983_hosts.has(0) and r983_hosts.has(1)
+			and r983_hosts.has(2),
+			"R983：层二主持人派生已从 2 分支扩到 3 分支（实际见过 %s）" % str(r983_hosts.keys()))
+
+	# ── ③ 报幕：名字 / 背景 / 台词都换成了铆钉这一套
+	var r983_name := CurtainLines.speaker_of(CurtainLines.HOST_ROBOT)
+	check(r983_name != "" and r983_name != CurtainLines.speaker_of(CurtainLines.HOST_BUNBUN)
+			and r983_name != CurtainLines.speaker_of(CurtainLines.HOST_DUCK),
+			"R983：铆钉的名称牌与前两位都不同（实际「%s」）" % r983_name)
+	check(CurtainLines.backdrop_name(CurtainLines.HOST_ROBOT) == "bg_curtain_robot",
+			"R983：铆钉的整屏背景名 = bg_curtain_robot")
+	check(FileAccess.file_exists("res://assets/ui/bg_curtain_robot.png"),
+			"R983：bg_curtain_robot.png 已入库（不是只写了名字）")
+	check(CurtainLines.greeting(2, PlayerClass.DRUID, CurtainLines.HOST_ROBOT) != "",
+			"R983：铆钉的开场白非空")
+
+	# ── ④ 6101 凝固怀表：落地当回合不能行动 + 免掉本场第一次伤害
+	RunState.relics = [6101]
+	var r983_w := CardData.new()
+	r983_w.id = 88801
+	r983_w.card_name = "测试盟友"
+	r983_w.kind = "盟友"
+	r983_w.cost = 1
+	r983_w.health = 20
+	r983_w.power = 2
+	var e1 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e1.ai_enabled = false
+	var p1: Placement = e1.state.place(CardData.from_dict(r983_w.to_dict()),
+			Vector2i(3, 0), GameEngine.SIDE_SELF)
+	check(p1 != null and p1.tapped and p1.acts_left == 0,
+			"R983 凝固怀表：盟友落地当回合不能行动（tapped=%s acts_left=%d）"
+					% [str(p1.tapped), p1.acts_left])
+	check(p1.first_hit_shield, "R983 凝固怀表：落地带上「首伤免掉」")
+	var r983_hp0: int = p1.health
+	var r983_d1: int = e1._hit_unit(p1, 5, "测试")
+	check(r983_d1 == 0 and p1.health == r983_hp0 and not p1.first_hit_shield,
+			"R983 凝固怀表：第一次伤害被完全免掉，且免掉后护盾消失")
+	var r983_d2: int = e1._hit_unit(p1, 5, "测试")
+	check(r983_d2 == 5 and p1.health == r983_hp0 - 5,
+			"R983 凝固怀表：第二次伤害照常结算（%d → %d）" % [r983_hp0, p1.health])
+
+	# 对照：不持有道具时，盟友落地当回合照常可以行动（证明上面那条真是道具给的）
+	RunState.relics = []
+	var e1b := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e1b.ai_enabled = false
+	var p1b: Placement = e1b.state.place(CardData.from_dict(r983_w.to_dict()),
+			Vector2i(3, 0), GameEngine.SIDE_SELF)
+	check(p1b != null and not p1b.tapped and p1b.acts_left == 1 and not p1b.first_hit_shield,
+			"R983 凝固怀表：不持有时不该有「不能行动 / 首伤免疫」")
+
+	# ── ⑤ 6102 超级发条：额外一轮排在最后，打完才眩晕
+	RunState.relics = [6102]
+	var r983_a := CardData.new()
+	r983_a.id = 88802
+	r983_a.card_name = "测试盟友"
+	r983_a.kind = "盟友"
+	r983_a.cost = 1
+	r983_a.health = 30
+	r983_a.power = 2
+	r983_a.move_speed = 1
+	var e2 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e2.ai_enabled = false
+	var p2: Placement = e2.state.place(CardData.from_dict(r983_a.to_dict()),
+			Vector2i(3, 0), GameEngine.SIDE_SELF)
+	check(p2.spring_extra_pending, "R983 超级发条：落地即挂上「额外一轮」额度")
+	check(p2.effective_speed() == 2,
+			"R983 超级发条：使用的回合移动速度 +1（1 → %d）" % p2.effective_speed())
+	e2._tap(p2)
+	check(not p2.tapped and p2.acts_left == 1 and p2.acts_total == 2 and p2.stun_left == 0,
+			"R983 超级发条：常规那一轮走完 → 立刻发额外一轮、且还没眩晕")
+	e2._tap(p2)
+	# 眩晕这一步 `acts_left` 停在 1（这一轮没被消耗掉，是被「眩晕」拦下的），
+	# 别按月额度 0 断言 —— `reset_units` 的眩晕分支只看 `stun_left`。
+	check(p2.tapped and p2.stun_left == 1 and not p2.spring_stun_next,
+			"R983 超级发条：额外那一轮走完 → 眩晕 1 回合")
+
+	# 疾行单位：2 轮打完之后才发第 3 轮，眩晕也落在那之后（店长举的例子）
+	var r983_f := CardData.new()
+	r983_f.id = 88803
+	r983_f.card_name = "测试疾行"
+	r983_f.kind = "盟友"
+	r983_f.cost = 1
+	r983_f.health = 30
+	r983_f.power = 2
+	r983_f.actions = 2
+	var e2b := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e2b.ai_enabled = false
+	var p2b: Placement = e2b.state.place(CardData.from_dict(r983_f.to_dict()),
+			Vector2i(3, 0), GameEngine.SIDE_SELF)
+	check(p2b.acts_left == 2, "R983 超级发条：疾行单位先有 2 轮")
+	e2b._tap(p2b)
+	check(p2b.acts_left == 1 and p2b.stun_left == 0,
+			"R983 超级发条：疾行第 1 轮走完不眩晕（还剩 %d 轮）" % p2b.acts_left)
+	e2b._tap(p2b)
+	check(p2b.acts_left == 1 and not p2b.tapped and p2b.stun_left == 0,
+			"R983 超级发条：第 2 轮走完才发第 3 轮，此刻仍不眩晕")
+	e2b._tap(p2b)
+	check(p2b.tapped and p2b.stun_left == 1,
+			"R983 超级发条：第 3 轮（额外那轮）走完才眩晕")
+
+	# 敌方单位不吃这件道具
+	var e2c := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e2c.ai_enabled = false
+	var p2c: Placement = e2c.state.place(CardData.from_dict(r983_a.to_dict()),
+			Vector2i(3, 5), GameEngine.SIDE_OPPONENT)
+	check(p2c != null and p2c.acts_left == 1 and not p2c.spring_extra_pending,
+			"R983 超级发条：敌方单位没有额外轮（只对我方盟友 / 工事）")
+	e2c.state.reset_units(GameEngine.SIDE_OPPONENT)
+	check(not p2c.spring_extra_pending,
+			"R983 超级发条：敌方回合重置也不会给它发额度")
+
+	# ── ⑥ 6103 扳手：开场抽一张盟友 / 工事入手，本局生命 +8（只加一次）
+	RunState.relics = [6103]
+	RunState.card_growth.erase("88804")
+	var e3 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e3.ai_enabled = false
+	var r983_h := CardData.new()
+	r983_h.id = 88804
+	r983_h.card_name = "测试盟友"
+	r983_h.kind = "盟友"
+	r983_h.cost = 2
+	r983_h.health = 10
+	r983_h.power = 1
+	var r983_skip := CardData.new()
+	r983_skip.id = 88805
+	r983_skip.card_name = "测试技能"
+	r983_skip.kind = "技能"
+	r983_skip.cost = 1
+	r983_skip.health = 0
+	e3.state.deck.append(CardData.from_dict(r983_h.to_dict()))
+	e3.state.deck.append(CardData.from_dict(r983_skip.to_dict()))
+	e3._wrench_tick()
+	check(e3.state.hand.size() == 1 and e3.state.hand[0].id == 88804,
+			"R983 扳手：从抽牌库抽的是盟友，技能卡不会被抽走")
+	check(e3.state.hand.size() == 1 and e3.state.hand[0].health == 18,
+			"R983 扳手：抽到的那张本局生命 +8（10 → %d）"
+					% (e3.state.hand[0].health if e3.state.hand.size() == 1 else -1))
+	check(int(RunState.card_growth_of(88804).get("health", 0)) == 8,
+			"R983 扳手：+8 记进本局成长账（不是只改手上那一份实例）")
+	# 第二场再触发一次：同一个 id 不再叠加（否则 5 场就是 +40）
+	var e3b := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e3b.ai_enabled = false
+	e3b.state.deck.append(CardData.from_dict(r983_h.to_dict()))
+	e3b._wrench_tick()
+	# 第二场抽到的是**原型**（health 10，测试没走 `card_with_mod` 那条烤成长的路径），
+	# 所以这里断言的是「没有再加一笔」= 不会再变成 26，而不是「等于 18」。
+	check(e3b.state.hand.size() == 1 and e3b.state.hand[0].health <= 18
+			and int(RunState.card_growth_of(88804).get("health", 0)) == 8,
+			"R983 扳手：同一张卡本局只 +8 一次（第二场没叠成 16）")
+	RunState.card_growth.erase("88804")
+
+	# ── ⑦ 源码锁：两处接线点必须在（改位置 / 删守卫都该红）
+	var r983_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+	check_src(r983_src.contains("if _consume_spring_extra(p):"),
+			"R983：额外一轮挂在 `_tap` 的用尽分支（不是每轮都送）")
+	check_src(r983_src.contains("if self_relics.has(WRENCH_RELIC_ID):"),
+			"R983：扳手已挂进开场道具链")
+	var r983_fsrc := FileAccess.get_file_as_string("res://scripts/field_state.gd")
+	check_src(r983_fsrc.contains("p.first_hit_shield = true"),
+			"R983：凝固怀表复用能量屏障那条唯一通道")
+	check_src(r983_fsrc.contains("RunState.has_relic(GameEngine.POCKET_WATCH_ID)"),
+			"R983：凝固怀表的落地判据在 place 里")
+
+	RunState.relics = r983_saved
+
 func _test_r970() -> void:
 	## 用户报：水元素 9068 / 无限装甲 8038 当**组合下半**时，「加入手卡的那张牌费用变为 0」
 	## 的效果丢了 —— 手牌里拿到一张原价「漩涡」/「升级」。

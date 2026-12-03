@@ -799,7 +799,14 @@
    "CURTAIN_DUCK_GREETING_MECH": "Не спешите уходить. У меня для вас\nещё немало деловых предложений.",
    "CURTAIN_DUCK_REPLY_DRUID": "Приятно помочь вам всем.",
    "CURTAIN_DUCK_REPLY_ROGUE": "И как, силён этот тип?",
-   "CURTAIN_DUCK_REPLY_MECH": "В другой раз. Обещаю."
+   "CURTAIN_DUCK_REPLY_MECH": "В другой раз. Обещаю.",
+      "CURTAIN_ROBOT_SPEAKER": "Заклёпка",
+      "CURTAIN_ROBOT_GREETING_DRUID": "Даже лесное ломается. Положи, я не спрошу, как оно сломалось.",
+      "CURTAIN_ROBOT_GREETING_ROGUE": "Не трогай ту, что на верстаке. ...Ладно, тебе нужна другая.",
+      "CURTAIN_ROBOT_GREETING_MECH": "Хорошая у тебя конструкция. Чинить или менять?",
+      "CURTAIN_ROBOT_REPLY_DRUID": "Они ломаются медленнее людей.",
+      "CURTAIN_ROBOT_REPLY_ROGUE": "Та, что на верстаке. Сколько?",
+      "CURTAIN_ROBOT_REPLY_MECH": "Менять. Весь набор."
   },
   "shared": {
    "BAN_MENU_CONTINUE": "Продолжить",

@@ -799,7 +799,14 @@
    "CURTAIN_DUCK_GREETING_MECH": "Já vai? Ainda tenho várias propostas\nde parceria para discutir com você.",
    "CURTAIN_DUCK_REPLY_DRUID": "Fico feliz em ajudar todo mundo.",
    "CURTAIN_DUCK_REPLY_ROGUE": "E ele é forte, esse tal gato?",
-   "CURTAIN_DUCK_REPLY_MECH": "Na próxima, com certeza."
+   "CURTAIN_DUCK_REPLY_MECH": "Na próxima, com certeza.",
+      "CURTAIN_ROBOT_SPEAKER": "Rebite",
+      "CURTAIN_ROBOT_GREETING_DRUID": "Até o que é da floresta quebra. Deixe aí; não vou perguntar como quebrou.",
+      "CURTAIN_ROBOT_GREETING_ROGUE": "Não toque na da bancada. ...Deixa, você quer a outra.",
+      "CURTAIN_ROBOT_GREETING_MECH": "Boa estrutura a sua. Consertar ou trocar?",
+      "CURTAIN_ROBOT_REPLY_DRUID": "Eles quebram mais devagar que as pessoas.",
+      "CURTAIN_ROBOT_REPLY_ROGUE": "A da bancada. Quanto?",
+      "CURTAIN_ROBOT_REPLY_MECH": "Trocar. O conjunto inteiro."
   },
   "shared": {
    "BAN_MENU_CONTINUE": "Continuar",

@@ -3416,6 +3416,34 @@
       "CURTAIN_DUCK_REPLY_MECH": {
         "source": "scripts/curtain_lines.gd:80",
         "zh": "下次一定。"
+      },
+      "CURTAIN_ROBOT_SPEAKER": {
+        "source": "scripts/curtain_lines.gd:39",
+        "zh": "铆钉"
+      },
+      "CURTAIN_ROBOT_GREETING_DRUID": {
+        "source": "scripts/curtain_lines.gd:52",
+        "zh": "森林里的东西也会坏。放下吧，我不问它是怎么坏的。"
+      },
+      "CURTAIN_ROBOT_GREETING_ROGUE": {
+        "source": "scripts/curtain_lines.gd:55",
+        "zh": "别碰台子上那把。……算了，你要的是另一把。"
+      },
+      "CURTAIN_ROBOT_GREETING_MECH": {
+        "source": "scripts/curtain_lines.gd:58",
+        "zh": "你这身结构不错。要修，还是换？"
+      },
+      "CURTAIN_ROBOT_REPLY_DRUID": {
+        "source": "scripts/curtain_lines.gd:95",
+        "zh": "它们坏得比人慢。"
+      },
+      "CURTAIN_ROBOT_REPLY_ROGUE": {
+        "source": "scripts/curtain_lines.gd:97",
+        "zh": "台子上那把，多少钱？"
+      },
+      "CURTAIN_ROBOT_REPLY_MECH": {
+        "source": "scripts/curtain_lines.gd:99",
+        "zh": "换。整套。"
       }
     },
     "shared": {
@@ -3794,7 +3822,7 @@
     "reward": 125,
     "map": 245,
     "battle": 79,
-    "shell": 222,
+    "shell": 229,
     "shared": 92
   }
 }

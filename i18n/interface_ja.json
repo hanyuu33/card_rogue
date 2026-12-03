@@ -754,7 +754,14 @@
       "CURTAIN_DUCK_GREETING_MECH": "お急ぎにならないで。まだまだ相談したいことがたくさんあるんですよ。",
       "CURTAIN_DUCK_REPLY_DRUID": "みんなの役に立てて嬉しいです。",
       "CURTAIN_DUCK_REPLY_ROGUE": "強いんですか、そいつは？",
-      "CURTAIN_DUCK_REPLY_MECH": "また今度、ですね。"
+      "CURTAIN_DUCK_REPLY_MECH": "また今度、ですね。",
+      "CURTAIN_ROBOT_SPEAKER": "リベット",
+      "CURTAIN_ROBOT_GREETING_DRUID": "森のものも壊れる。置いてくれ、どう壊れたかは聞かない。",
+      "CURTAIN_ROBOT_GREETING_ROGUE": "作業台のそれは触るな。……まあいい、お前が要るのはこっちだ。",
+      "CURTAIN_ROBOT_GREETING_MECH": "いい構造だ。直すか、替えるか。",
+      "CURTAIN_ROBOT_REPLY_DRUID": "人より壊れにくい。",
+      "CURTAIN_ROBOT_REPLY_ROGUE": "作業台のそれ、いくらだ？",
+      "CURTAIN_ROBOT_REPLY_MECH": "替える。一式で。"
     },
     "shared": {
       "BAN_MENU_CONTINUE": "続ける",

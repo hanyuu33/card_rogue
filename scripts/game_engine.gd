@@ -1181,6 +1181,14 @@ const JUSTICE_BACKSTAB_MULT:= 2
 # 只有这张独立副本在首个我方回合费用 -1；离手 / 回合结束即恢复。
 const MECHANICAL_ARM_RELIC_ID:= 6065
 const MECHANICAL_ARM_DISCOUNT:= 1
+# R983 第二层第三位主持人「铆钉」（机器人工匠）的三件起始道具。
+# 判据一律走 `RunState.has_relic()`：`FieldState` 里没有 `self_relics` 快照，
+# 而这三件里有两条要判在 place / reset_units（单位落地那一刻）。
+const POCKET_WATCH_ID:= 6101      # 凝固怀表：落地当回合不能行动，但首伤免掉
+const SUPER_SPRING_ID:= 6102      # 超级发条：每回合多一轮行动，之后眩晕 1 回合
+# ⚠️ 别叫 SPRING_RELIC_ID —— 那个名字 987 行已经给了「泉水」6035（后排回血）。
+const WRENCH_RELIC_ID:= 6103      # 扳手：开场抽一张盟友 / 工事入手，本局生命 +8
+const WRENCH_HEALTH_BONUS:= 8
 # R766 猴爪（6066）：每场战斗的**前三个回合开始时** ——
 #   ① 随机一张**其他职业卡**进手牌；② 向**卡组**（永久 `RunState.deck_ids`）塞一张「懊悔」。
 # ⚠️ 「其他职业」的唯一判据是 `_other_class_card()`：**有明确职业归属且不是玩家当前职业**。
@@ -4675,6 +4683,10 @@ func apply_battle_start_relics(repo: CardRepo) -> void :
 	# 放在所有「改牌库 / 掷骰 / 发放单位」的开场效果之后，前面各件的随机数序列一字不动。
 	if self_relics.has(STORY_BOOK_RELIC_ID):
 		_story_book_tick()
+	# R983 扳手（6103）：**排在最后** —— 它动 `state.deck`、还要摇一次 rng，
+	# 放在所有开场道具之后 = 前面各件的随机数序列一字不动（与音乐盒 / 故事书同口径）。
+	if self_relics.has(WRENCH_RELIC_ID):
+		_wrench_tick()
 
 
 func _story_book_tick() -> void:
@@ -4729,6 +4741,49 @@ func _music_box_tick(repo: CardRepo) -> void:
 	_log("音乐盒：把 %s 加入抽牌库" % "、".join(names))
 	action.emit("relic", {"id": MUSIC_BOX_RELIC_ID,
 			"text": "音乐盒：%s 加入抽牌库" % "、".join(names)})
+
+
+func _wrench_tick() -> void:
+	## R983 扳手（6103，第二层起始池 · 机器人工匠）：每场战斗开始时，从**抽牌库**
+	## 抽一张盟友 / 工事加入手卡，并给这张卡记一笔**本局**生命 +8。
+	##   * 只从 deck 里挑：卡组里没有盟友 / 工事 → 静默跳过
+	##     （与记忆药水 / 机械臂同口径，不无中生有造一张卡）。
+	##   * 「本局」必须写进 `RunState.grow_card()`：手牌实例一场打完就没了，
+	##     只有按 id 记在 `card_growth` 里才撑得住「本局」两个字。副作用是牌库 /
+	##     商店里的**同名卡**一起 +8 —— 那是成长机制的既有语义（R393），
+	##     `_reap_card_growth` 负责「卡走了账也走」，别在这里另开一套账本。
+	##   * 同一个 id 本局只加一次：每场都抽、每场都 +8 会滚成 +40，
+	##     那就不再是卡面写的「+8」了（判据读成长账，不另存标记）。
+	if state.deck.is_empty():
+		_log("扳手：抽牌库是空的，跳过")
+		return
+	var cand: Array[int] = []
+	for i in state.deck.size():
+		var c: CardData = state.deck[i]
+		if c != null and (c.kind == "盟友" or c.is_fort()):
+			cand.append(i)
+	if cand.is_empty():
+		_log("扳手：抽牌库里没有盟友 / 工事，跳过")
+		return
+	var pick: int = cand[rng.randi() % cand.size()]
+	var chosen: CardData = state.deck[pick]
+	state.deck.remove_at(pick)
+	var own := _own_card(chosen)
+	# 「已经加过」的判据只看成长账 —— 不另存一个「这一局发过没有」的标记，
+	# 那样存档字段一多一个，读旧档就多一处「静默失效」的可能。
+	var already: int = int(RunState.card_growth_of(own.id).get("health", 0))
+	var add: int = WRENCH_HEALTH_BONUS - already
+	if add > 0:
+		RunState.grow_card(own.id, 0, add, 0)
+		own.health += add
+		own.growth_health += add
+	if not _grant_to_hand(own, "扳手"):
+		_log("扳手：手牌已满，「%s」直接进弃牌区" % own.card_name)
+		return
+	_log("扳手：抽到「%s」，本局生命 +%d" % [own.card_name, maxi(0, add)])
+	action.emit("relic", {"id": WRENCH_RELIC_ID,
+			"text": "扳手：「%s」加入手卡，本局生命 +%d" % [own.card_name,
+					WRENCH_HEALTH_BONUS]})
 
 
 func _memory_potion_tick() -> void:
@@ -5247,6 +5302,9 @@ func end_turn(skip_enemy: bool = false) -> void :
 				p.atk_debuff = 0
 				p.debuff_stage = 0
 			p.atk_buff_turn = 0
+			# R983 超级发条：「使用的回合移动速度 +1」只活一个回合 —— 与 `atk_buff_turn`
+			# 同一个收尾（按归属方清，敌方单位身上的 0 本来就没有影响）。
+			p.spring_spd = 0
 			if p.rooted == 2:
 				p.rooted = 0   # 禁足：生效回合结束解除（R503 起无施加者，只有旧档会非 0）
 	# R930 背击减益：「本回合」= 到**当前这个回合**结束为止，所以对**双方所有单位**一起清。
@@ -18348,12 +18406,51 @@ func _cell_of(p: Placement) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+func _consume_spring_extra(p: Placement) -> bool:
+	## R983 超级发条（6102）：这一轮走完时，把「额外那一轮」发出去。
+	## 返回 true = 已经接手（调用方**别**横置）；false = 照常横置。
+	## 两种结局：
+	##   * 还有待发的额外额度（`spring_extra_pending`）→ 补 1 轮、不横置；
+	##   * 额外那轮已经用掉了（`spring_stun_next`）→ 眩晕 1 回合（下个自己回合不能行动）。
+	## 「永远最后」不是另外排的：额度只在**常规几轮全部走完**时才发，
+	## 所以疾行单位 2 轮 → 打好第 2 轮 → 发第 3 轮 → 打完第 3 轮才眩晕，
+	## 这正是店长举的例子（「已经有疾行则可以第三次攻击、第三次才眩晕」）。
+	## ⚠️ 只认我方：敌方单位不该被这件道具加速。
+	if p == null or p.owner != SIDE_SELF:
+		return false
+	# ⚠️ 还有剩余轮次 → 这一轮**不是**最后一轮，根本轮不到「额外那一轮」。
+	# 少了这一句，疾行单位第 1 轮打完就会被塞进额外轮、第 2 轮就眩晕（R983 首版实测）。
+	if p.acts_left > 1:
+		return false
+	if p.spring_extra_pending:
+		p.spring_extra_pending = false
+		p.spring_stun_next = true
+		p.acts_left = 1
+		p.acts_total += 1
+		p.moved = false
+		p.tapped = false
+		_log("%s 的超级发条：额外行动一轮（之后眩晕 1 回合）" % p.card.card_name)
+		action.emit("relic", {"id": SUPER_SPRING_ID,
+				"text": "超级发条：「%s」额外行动一轮" % p.card.card_name})
+		return true
+	if p.spring_stun_next:
+		p.spring_stun_next = false
+		p.stun_left = 1
+		_log("%s 的超级发条：额外行动结束 → 眩晕 1 回合" % p.card.card_name)
+	return false
+
+
 func _tap(p: Placement, reason:= "") -> void :
 
 
 	# R381 漩涡 9186（R557 前是「行动结束后随机移动 1 格」，现已改为每回合伤害递增，
 	# 挂在 _field_aura_tick；这里不再有行动后卷人逻辑）。
 	_assemble_execute(p, _cell_of(p), "action_end")
+	# R983 超级发条（6102）：**常规几轮全部走完**的那一刻才谈得上「额外那一轮」——
+	# 位置必须在 `if p.acts_left > 1` **之前**：还有剩的轮次不算最后一轮，
+	# 放在之后就会变成「每轮都多送一轮」。
+	if _consume_spring_extra(p):
+		return
 	if p.acts_left > 1:
 		p.acts_left -= 1
 		p.tapped = false

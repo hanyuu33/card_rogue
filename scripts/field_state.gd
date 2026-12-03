@@ -734,6 +734,27 @@ func place(card: CardData, cell: Vector2i, owner := "self",
 	# 放在 place 里 = **唯一初始化口**，于是无论它是手牌打出来的、关卡摆位的、
 	# 还是效果卡召唤出来的，都一致（漏了某条路径 = 那条路径出来的没有护盾）。
 	p.first_hit_shield = card.traits.has(GameEngine.BARRIER_TRAIT)
+	# ── R983 机器人工匠的两件（只对我方**盟友 / 工事**生效）──────────────────
+	# ⚠️ 位置**必须在这行之后**：`first_hit_shield = card.traits.has(BARRIER_TRAIT)`
+	#    是覆盖赋值，凝固怀表那段写在它前面会被冲成 false（R983 首版就这么踩的 ——
+	#    测试报「落地没带上首伤免疫」，而 `tapped` 那条却是通的）。
+	if owner == GameEngine.SIDE_SELF and (card.kind == "盟友" or card.is_fort()):
+		if RunState.has_relic(GameEngine.POCKET_WATCH_ID):
+			# 凝固怀表：**使用的当回合不能行动**。`tapped` 一条就够 —— 移动 / 攻击 /
+			# AI 队列全都读它，不必在三处各拦一遍；额度记 0 但不改 `acts_total`，
+			# 于是后面 `apply_extra_actions` 的差额补发也不会把它补回来。
+			p.acts_left = 0
+			p.tapped = true
+			# 首伤免疫复用「能量屏障 8033」那条**唯一通道** `first_hit_shield` ——
+			# `_unit_damage_taken()` 与 `preview_hit_damage()` 早已各接一处，
+			# 另开一套字段必然漏掉预览那一半（R856e 的教训）。
+			p.first_hit_shield = true
+		if RunState.has_relic(GameEngine.SUPER_SPRING_ID):
+			# 超级发条：本轮多发的一轮在 `_tap` 里发（见 `_consume_spring_extra`），
+			# 这里只标记「这个单位有额度」+ 上场当回合的移速加成。
+			p.spring_extra_pending = true
+			# 「使用的回合移动速度 +1」：`_end_turn` 按归属方清掉 → 只影响上场这一回合。
+			p.spring_spd = 1
 	# 次元（R93）：**衍生物**上场那一刻挂上字段 —— 它们在场上离场即消失、不进弃牌区。
 	# 放在 place 里 = 唯一初始化口，与「沉睡 / 护盾」同一套路。
 	# ⚠️ 只在这里加，**手牌里那份复制品不加** —— 手牌那份是「幻影」
@@ -779,6 +800,14 @@ func reset_units(side: String) -> void:
 			if p.rooted == 1:
 				p.rooted = 2
 			p.moved = p.rooted > 0
+			# R983 超级发条（6102）：每回合重发「额外行动一轮」的额度。
+			# 判据用 `not p.tapped`（上面四条分支刚跑完：冰冻 / 眩晕 / 沉睡都是 tapped）——
+			# 被控的那一回合不该有额度，否则醒来那回合会白多出一轮。
+			p.spring_extra_pending = (side == GameEngine.SIDE_SELF and not p.tapped
+					and RunState.has_relic(GameEngine.SUPER_SPRING_ID)
+					and (p.card.kind == "盟友" or p.card.is_fort()))
+			p.spring_stun_next = false
+			p.spring_spd = 0
 			# 「本回合挪过没有」的**唯一复位口** —— 回合开始清零。
 			# ⚠️ R503 起 did_move 没有读取方（陷阱判定已删），保留只为存档兼容。
 			p.did_move = false

@@ -965,6 +965,8 @@ static func sacrament_stay_key() -> int:
 ## R822：第二层起点的主持人 —— 0 = 卷卷 / 1 = 鸭绅士（与 `CurtainLines.HOST_*` 同值）。
 const LAYER2_HOST_BUNBUN := 0
 const LAYER2_HOST_DUCK := 1
+# R983（店长口径：新主持人设计成**机器人工匠**）：第三位，与卷卷 / 鸭绅士**权重相等**。
+const LAYER2_HOST_ROBOT := 2
 
 
 static func layer2_host(p_seed := -1) -> int:
@@ -976,7 +978,7 @@ static func layer2_host(p_seed := -1) -> int:
 	## R824（店长口径「试玩版改为给鸭绅士」）：试玩版**不再短路成卷卷**，
 	## 与正式版走同一条派生 —— 玩家在试玩版也该看到两种开场。
 	var s: int = run_seed if p_seed < 0 else p_seed
-	return absi(hash("%d:layer2host" % s)) % 2
+	return absi(hash("%d:layer2host" % s)) % 3
 
 
 static func divination_roll_for(p_seed: int, p_layer: int, p_node: int,

@@ -78,6 +78,15 @@ var poison_dmg: int = 0       # 中毒每跳伤害（取高，见 `_apply_poison
 ##    「本回合」会变成「两回合」。
 var atk_debuff_turn: int = 0   # 本回合力量 -N（卑劣佣兵 9291 背击：2）
 var speed_debuff_turn: int = 0
+
+## R983 超级发条（6102）：**上场当回合**的移速加成（+N）。
+## 走 `effective_speed()` = 移动路径 / AI 队列 / 界面绿格自动一致；
+## 由 `_end_turn` 按归属方清零，所以只活「使用的回合」。
+var spring_spd: int = 0
+## R983 超级发条：本回合还有一轮「额外行动」没发 / 额外那轮已用掉、待眩晕。
+## 发放点在 `GameEngine._consume_spring_extra()`（`_tap` 里最后一轮走完时）。
+var spring_extra_pending: bool = false
+var spring_stun_next: bool = false
 ## 夜刃 9293：本回合是否已经因背击拿到过「再行动一次」（一回合只发一次）。
 ## 复位口在 `FieldState.reset_units()`（自己回合开始）。
 var backstab_extra_used: bool = false
@@ -370,6 +379,9 @@ func effective_speed() -> int:
 	# R930 锁链行刑者 9292 背击：「使目标本回合移动速度 -1」。走这个出口 = 移动路径 /
 	# AI 队列 / 界面绿格自动一致，不必在 `_move_bfs` 里另写分支。
 	sp -= speed_debuff_turn
+	# R983 超级发条（6102）：「使用的回合移动速度 +1」。与背击 -1 同一条出口；
+	# 写在 `speed_cap` 之前 —— 板甲那种「变为 1」的上限仍该盖得住它。
+	sp += spring_spd
 	# R936 重锤守卫 9295：「生命低于一半时，移动速度 +1」—— 走这个出口 = 移动路径 /
 	# AI 队列 / 界面绿格自动一致，不必在 `_move_bfs` 另开分支。判据用 `card.health`
 	# （卡面最大生命），**严格小于一半**：80 血 → 39 及以下才 +1，40 不算。
@@ -669,6 +681,9 @@ const _SAVE_FIELDS: Array[String] = [
 	# R930 背击：三条状态都必须续档 —— 漏一条，读档回来「力量 -2 / 移速 -1」
 	# 就会静默失效，而卡面还写着本回合有效。
 	"atk_debuff_turn", "speed_debuff_turn", "backstab_extra_used",
+	# R983 超级发条：三个都是「本回合内」的状态，但跨场景重进（战斗中存档）必须还在 ——
+	# 漏存 = 读档回来额外那一轮凭空消失 / 或者眩晕永远不会来。
+	"spring_spd", "spring_extra_pending", "spring_stun_next",
 ]
 
 

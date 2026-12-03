@@ -754,7 +754,14 @@
       "CURTAIN_DUCK_GREETING_MECH": "Don't rush off. I still have plenty of partnerships to discuss with you.",
       "CURTAIN_DUCK_REPLY_DRUID": "Glad I could help everyone.",
       "CURTAIN_DUCK_REPLY_ROGUE": "Is that one strong?",
-      "CURTAIN_DUCK_REPLY_MECH": "Next time, then."
+      "CURTAIN_DUCK_REPLY_MECH": "Next time, then.",
+      "CURTAIN_ROBOT_SPEAKER": "Rivet",
+      "CURTAIN_ROBOT_GREETING_DRUID": "Even forest things break. Set it down — I won't ask how.",
+      "CURTAIN_ROBOT_GREETING_ROGUE": "Don't touch the one on the bench. ...Never mind. You want the other one.",
+      "CURTAIN_ROBOT_GREETING_MECH": "Good frame on you. Repair, or replace?",
+      "CURTAIN_ROBOT_REPLY_DRUID": "They break slower than people do.",
+      "CURTAIN_ROBOT_REPLY_ROGUE": "The one on the bench. How much?",
+      "CURTAIN_ROBOT_REPLY_MECH": "Replace. The whole set."
     },
     "shared": {
       "BAN_MENU_CONTINUE": "Resume",

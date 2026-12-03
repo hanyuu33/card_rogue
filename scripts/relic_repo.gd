@@ -205,7 +205,10 @@ func layer2_ids() -> Array[int]:
 	##       归**卷卷**（不带鸭）→ 全量 10→11 件，卷卷 5→6 件，鸭绅士仍 5 件。
 	## R829（店长口径）：音乐盒 6086 改为 3 种音符；新增「这是礼帽」6087（己方盟友/工事死亡
 	##       → 洗回抽牌库 + 本局 -2 费 + 次元），归**鸭绅士** → 全量 11→12 件，鸭绅士 5→6 件。
-	var out: Array[int] = [6014, 6015, 6016, 6017, 6018, 6033, 6049, 6010, 6067, 6085, 6086, 6087]
+	# R983（店长口径：新主持人设计成机器人工匠）：再加三件**她专属**的起始道具
+	# （6101 凝固怀表 / 6102 超级发条 / 6103 扳手）→ 全量 12→15 件。
+	var out: Array[int] = [6014, 6015, 6016, 6017, 6018, 6033, 6049, 6010, 6067, 6085, 6086,
+			6087, 6101, 6102, 6103]
 	return _demo_ids(out)
 
 
@@ -221,6 +224,16 @@ func duck_host_ids() -> Array[int]:
 	return _demo_ids(out)
 
 
+func robot_host_ids() -> Array[int]:
+	## R983：「铆钉」（机器人工匠）的起始道具池 —— 三件，全是**规则级**的：
+	##   6101 凝固怀表：盟友 / 工事落地当回合不能行动，但免掉本场第一次伤害；
+	##   6102 超级发条：盟友 / 工事每回合多一轮行动，用完眩晕 1 回合（永远最后）；
+	##   6103 扳手：每场战斗开始抽一张盟友 / 工事入手，本局生命 +8。
+	## 判据只有「在不在这份名单里」一条 —— 场景 / 存档 / 测试都不许另写一遍。
+	var out: Array[int] = [6101, 6102, 6103]
+	return _demo_ids(out)
+
+
 func layer2_ids_for(host: int) -> Array[int]:
 	## R822：按「这一局第二层起点遇到谁」取起始池。
 	##   host = 1（鸭绅士）→ 带鸭的那几件（R829 起 6 件：多一件礼帽 6087）；
@@ -230,13 +243,17 @@ func layer2_ids_for(host: int) -> Array[int]:
 	##   在两位主持人那里都能抽到，归属就白分了）。试玩版与正式版走同一条分流。
 	##   ⚠️ 试玩版池子由 `_demo_ids()` 按 demo_scope.json 裁：6085 / 6086 都已进基线
 	##      （道具档口径是「全部登陆」），所以试玩版两位主持人各 6 / 6 件，与正式版一致。
-	if host != 0:
+	# R983：**三分支**（0 卷卷 / 1 鸭绅士 / 2 铆钉）。
+	if host == 2:
+		return robot_host_ids()
+	if host == 1:
 		return duck_host_ids()
 	var all_ids := layer2_ids()
 	var duck := duck_host_ids()
+	var robot := robot_host_ids()
 	var out: Array[int] = []
 	for id: int in all_ids:
-		if not duck.has(id):
+		if not duck.has(id) and not robot.has(id):
 			out.append(id)
 	return out
 

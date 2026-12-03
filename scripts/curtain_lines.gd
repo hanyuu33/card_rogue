@@ -24,6 +24,8 @@ const SPEAKER_SUB := "豚鼠吟游诗人"
 ## 参数，不新增状态机分支；带「鸭」的四件道具只在鸭绅士那边出现。
 const HOST_BUNBUN := 0
 const HOST_DUCK := 1
+# R983：第三位主持人 —— 「铆钉」，机器人工匠（第二层起点，权重与前两位相等）。
+const HOST_ROBOT := 2
 
 
 static func speaker_of(host: int) -> String:
@@ -33,6 +35,8 @@ static func speaker_of(host: int) -> String:
 	##    但一旦某个语言的名字恰好和别的条目撞字就会串味）。
 	if host == HOST_DUCK:
 		return GameI18n.ui("shell", "CURTAIN_DUCK_SPEAKER", "鸭绅士")
+	if host == HOST_ROBOT:
+		return GameI18n.ui("shell", "CURTAIN_ROBOT_SPEAKER", "铆钉")
 	return GameI18n.ui("shell", "CURTAIN_SPEAKER", "卷卷")
 
 
@@ -40,6 +44,21 @@ static func greeting(layer: int, cls: String, host := HOST_BUNBUN) -> String:
 	## 主持人的开场白。第一层恒为卷卷（鸭绅士只在第二层起点出场）。
 	if layer <= GameLayers.LAYER_DEFAULT:
 		return GameI18n.ui("shell", "CURTAIN_GREETING_DEFAULT", "看看这里有什么能帮到你的。")
+	if host == HOST_ROBOT:
+		# R983 铆钉：精确、寡言、手上有活的实用主义。三个人三种气质 ——
+		# 卷卷是鼓励，鸭绅士是试探，铆钉是验收（她先看你这身结构）。
+		match PlayerClass.legacy_id(cls):
+			PlayerClass.DRUID:
+				return GameI18n.ui("shell", "CURTAIN_ROBOT_GREETING_DRUID",
+						"森林里的东西也会坏。放下吧，我不问它是怎么坏的。")
+			PlayerClass.ROGUE:
+				return GameI18n.ui("shell", "CURTAIN_ROBOT_GREETING_ROGUE",
+						"别碰台子上那把。……算了，你要的是另一把。")
+			PlayerClass.MECH:
+				return GameI18n.ui("shell", "CURTAIN_ROBOT_GREETING_MECH",
+						"你这身结构不错。要修，还是换？")
+		return GameI18n.ui("shell", "CURTAIN_ROBOT_GREETING_DRUID",
+				"森林里的东西也会坏。放下吧，我不问它是怎么坏的。")
 	if host == HOST_DUCK:
 		match PlayerClass.legacy_id(cls):
 			PlayerClass.DRUID:
@@ -69,6 +88,15 @@ static func has_reply(layer: int, _host := HOST_BUNBUN) -> bool:
 static func reply(layer: int, cls: String, host := HOST_BUNBUN) -> String:
 	## 玩家的回答（`has_reply()` 为 false 时返回空串 —— 第一层不出现）。
 	if not has_reply(layer, host):
+		return ""
+	if host == HOST_ROBOT:
+		match PlayerClass.legacy_id(cls):
+			PlayerClass.DRUID:
+				return GameI18n.ui("shell", "CURTAIN_ROBOT_REPLY_DRUID", "它们坏得比人慢。")
+			PlayerClass.ROGUE:
+				return GameI18n.ui("shell", "CURTAIN_ROBOT_REPLY_ROGUE", "台子上那把，多少钱？")
+			PlayerClass.MECH:
+				return GameI18n.ui("shell", "CURTAIN_ROBOT_REPLY_MECH", "换。整套。")
 		return ""
 	if host == HOST_DUCK:
 		match PlayerClass.legacy_id(cls):
@@ -106,4 +134,6 @@ static func backdrop_name(host: int) -> String:
 	## 缺图不空白也不报错：`UiAssets.get_tex()` 返回 null 时场景会退回内置暗底。
 	if host == HOST_DUCK:
 		return "bg_curtain_duck"
+	if host == HOST_ROBOT:
+		return "bg_curtain_robot"
 	return "bg_curtain"

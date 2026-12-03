@@ -342,6 +342,18 @@
   "6090": {
    "name": "Valor raro",
    "desc": "Ao obter esta relíquia, mantenha no máximo 3 cópias de cada carta no Baralho. Se houver mais, remova cópias do Baralho ao acaso até restarem apenas 3 de cada nome. Perca 5 de Vida por carta removida dessa forma."
+  },
+  "6101": {
+   "name": "Relógio de bolso congelado",
+   "desc": "Os Aliados e Estruturas que você joga não podem agir no turno em que são jogados, mas ignoram o primeiro dano que recebem neste combate."
+  },
+  "6102": {
+   "name": "Mola real superior",
+   "desc": "Os Aliados e Estruturas que você joga têm Velocidade de movimento +1 no turno em que são jogados. Seus Aliados e Estruturas podem agir mais uma vez e depois ficam Atordoados por um turno (a ação extra é sempre a última)."
+  },
+  "6103": {
+   "name": "Chave inglesa",
+   "desc": "No início de cada combate, compre um Aliado ou Estrutura da sua Pilha de compra para a sua mão; essa carta ganha +8 de Vida pelo restante desta jornada."
   }
  },
  "classes": {

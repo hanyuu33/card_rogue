@@ -162,6 +162,10 @@ func _apply_demo_args() -> void:
 				# R822 出图：强制「鸭绅士」这场（否则会按本局种子随机落到卷卷）
 				_layer = GameLayers.LAYER_TWO
 				_host_force = CurtainLines.HOST_DUCK
+			"--curtainrobot":
+				# R983 出图：强制「铆钉」（机器人工匠）这场
+				_layer = GameLayers.LAYER_TWO
+				_host_force = CurtainLines.HOST_ROBOT
 			"--curtainbunbun":
 				# R822 出图：强制「卷卷」这场（对照用）
 				_layer = GameLayers.LAYER_TWO

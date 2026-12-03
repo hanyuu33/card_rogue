@@ -754,7 +754,14 @@
       "CURTAIN_DUCK_GREETING_MECH": "No te vayas tan rápido. Todavía tengo muchas colaboraciones que hablar contigo.",
       "CURTAIN_DUCK_REPLY_DRUID": "Me alegra poder ayudar a todos.",
       "CURTAIN_DUCK_REPLY_ROGUE": "¿Y es fuerte, ese tal?",
-      "CURTAIN_DUCK_REPLY_MECH": "La próxima vez, entonces."
+      "CURTAIN_DUCK_REPLY_MECH": "La próxima vez, entonces.",
+      "CURTAIN_ROBOT_SPEAKER": "Remache",
+      "CURTAIN_ROBOT_GREETING_DRUID": "Hasta lo del bosque se rompe. Déjalo ahí; no preguntaré cómo se rompió.",
+      "CURTAIN_ROBOT_GREETING_ROGUE": "No toques la del banco. ...Da igual, tú quieres la otra.",
+      "CURTAIN_ROBOT_GREETING_MECH": "Buena estructura la tuya. ¿Reparar o cambiar?",
+      "CURTAIN_ROBOT_REPLY_DRUID": "Se rompen más despacio que la gente.",
+      "CURTAIN_ROBOT_REPLY_ROGUE": "La del banco. ¿Cuánto?",
+      "CURTAIN_ROBOT_REPLY_MECH": "Cambiar. El juego completo."
     },
     "shared": {
       "BAN_MENU_CONTINUE": "Reanudar",
