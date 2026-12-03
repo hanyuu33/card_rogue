@@ -361,7 +361,7 @@
   },
   "6104": {
    "name": "Engrenagem de aceleração",
-   "desc": "A cada turno, compre 2 cartas adicionais; essas 2 cartas ganham Dimensional (desaparecem ao serem usadas e não vão para a sua Pilha de descarte)."
+   "desc": "A cada turno, compre 2 cartas adicionais; em seguida, uma carta aleatória da sua mão sem Dimensional ganha Dimensional (desaparece ao ser usada e não vai para a sua Pilha de descarte)."
   }
  },
  "classes": {

@@ -86152,9 +86152,22 @@ func _test_r983() -> void:
 	check(e4.state.hand.size() == 2 and e4.state.deck.size() == r984_deck0 - 2,
 			"R984 加速齿轮：额外抽 2 张（手牌 %d / 牌库 %d）"
 					% [e4.state.hand.size(), e4.state.deck.size()])
-	check(e4.state.hand.size() == 2 and e4.state.hand[0].has_affix("次元")
-			and e4.state.hand[1].has_affix("次元"),
-			"R984 加速齿轮：抽到的那 2 张都带「次元」")
+	# R988 改口径：抽到的不再自带「次元」，改为抽完之后随机点一张**没次元**的手牌
+	var r984_dim := 0
+	for r984_h in e4.state.hand:
+		if r984_h.has_affix("次元"):
+			r984_dim += 1
+	check(r984_dim == 1,
+			"R988 加速齿轮：抽 2 张后手牌里恰好 1 张带「次元」（实际 %d）" % r984_dim)
+	# 再来一回合：还能抽 2 张，但「次元」只多 1 张（每回合只点一张，不是把整手刷满）
+	e4._gear_tick()
+	var r984_dim2 := 0
+	for r984_h2 in e4.state.hand:
+		if r984_h2.has_affix("次元"):
+			r984_dim2 += 1
+	check(e4.state.hand.size() == 4 and r984_dim2 == 2,
+			"R988 加速齿轮：第二回合再抽 2 张、只新增 1 张次元（手牌 %d / 次元 %d）"
+					% [e4.state.hand.size(), r984_dim2])
 	# 对照：不持有道具 → 一张都不多抽
 	RunState.relics = []
 	var e4b := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
@@ -86180,6 +86193,8 @@ func _test_r983() -> void:
 			"R984：加速齿轮已挂进每回合抽牌之后")
 	check_src(r983_src.contains("if not self_relics.has(GEAR_RELIC_ID):"),
 			"R984：加速齿轮的持有判据在 _gear_tick 里")
+	check_src(r983_src.contains("if c != null and not c.has_affix(\"次元\"):"),
+			"R988：加速齿轮挑的是「还没有次元」的手牌（不是抽到的都挂）")
 	var r983_fsrc := FileAccess.get_file_as_string("res://scripts/field_state.gd")
 	check_src(r983_fsrc.contains("p.first_hit_shield = true"),
 			"R983：凝固怀表复用能量屏障那条唯一通道")

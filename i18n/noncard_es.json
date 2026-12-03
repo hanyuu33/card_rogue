@@ -284,7 +284,7 @@
     "6101": {"name": "Reloj de bolsillo congelado", "desc": "Los Aliados y Estructuras que juegas no pueden actuar el turno en que se juegan, pero ignoran el primer daño que reciben en este combate."},
     "6102": {"name": "Muelle real superior", "desc": "Los Aliados y Estructuras que juegas tienen Velocidad de movimiento +1 el turno en que se juegan. Tus Aliados y Estructuras pueden actuar una vez más y después quedan Aturdidos durante 1 turno (la acción extra siempre va al final)."},
     "6103": {"name": "Llave inglesa", "desc": "Al inicio de cada combate, roba un Aliado o Estructura de tu pila de robo a tu mano; esa carta gana +8 de Vida durante esta partida."},
-    "6104": {"name": "Engranaje de aceleración", "desc": "Cada turno, roba 2 cartas adicionales; esas 2 cartas obtienen «dimensional» (desaparecen al usarse y no van a tu pila de descartes)."}
+    "6104": {"name": "Engranaje de aceleración", "desc": "Cada turno, roba 2 cartas adicionales; después, una carta aleatoria de tu mano que no tenga «dimensional» obtiene «dimensional» (desaparece al usarse y no va a tu pila de descartes)."}
   },
   "classes": {
     "森林精魄": {

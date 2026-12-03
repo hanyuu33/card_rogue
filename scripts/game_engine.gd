@@ -1189,7 +1189,7 @@ const SUPER_SPRING_ID:= 6102      # 超级发条：每回合多一轮行动，�
 # ⚠️ 别叫 SPRING_RELIC_ID —— 那个名字 987 行已经给了「泉水」6035（后排回血）。
 const WRENCH_RELIC_ID:= 6103      # 扳手：开场抽一张盟友 / 工事入手，本局生命 +8
 const WRENCH_HEALTH_BONUS:= 8
-const GEAR_RELIC_ID:= 6104        # 加速齿轮：每回合多抽 2 张，那 2 张带「次元」
+const GEAR_RELIC_ID:= 6104        # 加速齿轮：每回合多抽 2 张，之后随机一张没次元的手牌获得次元
 const GEAR_EXTRA_DRAW:= 2
 # R987 记账本（6094）：R982 设计稿里预留的号，本轮落地并改归**铆钉**。
 # 判据走 `cost_of()`（当前费用的唯一口），不是 `card.cost` —— 见 `_note_card_played`。
@@ -3236,7 +3236,7 @@ func _begin_turn(side: String) -> void :
 		# R781：玩家抽卡数走 `RunState.hand_draw_per_turn()`（基础 5 + 每日修饰 `draw`，下限 1）。
 		# 敌方抽卡仍读 `FieldState.HAND_DRAW_PER_TURN`——修饰只针对玩家。
 		var drawn := _draw_many(RunState.hand_draw_per_turn() + extra_draw)
-		# R984 加速齿轮（6104）：基础抽牌**之后**多抽 2 张，那两张带「次元」。
+		# R984 加速齿轮（6104）：基础抽牌**之后**多抽 2 张，之后随机让一张没「次元」的手牌获得它。
 		# 放在鸭语耳环自动出牌之前 —— 先摸到手，再让自动出牌去挑。
 		_gear_tick()
 		var earring_autoplayed := 0
@@ -4797,8 +4797,9 @@ func _wrench_tick() -> void:
 
 
 func _gear_tick() -> void:
-	## R984 加速齿轮（6104）：玩家每回合**额外**抽 2 张，抽到的每张立刻带上「次元」
-	##（使用后消失、不进弃牌区）—— 手牌变厚，牌库同时被抽薄，是加速不是白给。
+	## R984 加速齿轮（6104）：玩家每回合**额外**抽 2 张。
+	## R988 改口径：抽完之后**随机让一张还没有「次元」的手牌**获得「次元」
+	##   —— 抽到的牌本身不再一律带字段，候选范围是「当前整个手牌」。
 	## ⚠️ 只走 `_draw_many_cards()`（抽牌唯一口）：手牌满烧牌、`card_gained` 动画、
 	##   残像同步都在那一层，自己拼 `state.draw()` 会漏掉三样。
 	## ⚠️ 判据 `self_relics`（引擎快照），与开场道具链其它件同口径。
@@ -4807,17 +4808,23 @@ func _gear_tick() -> void:
 	var extra: Array[CardData] = _draw_many_cards(GEAR_EXTRA_DRAW)
 	if extra.is_empty():
 		return
-	var marked := 0
-	for c: CardData in extra:
-		if c == null:
-			continue
-		if c.add_affix("次元"):
-			marked += 1
-	if marked == 0:
+	# 「那之后」= 抽完再挑，候选是**当前整个手牌**（含原有手牌与新抽到的 2 张）。
+	# 已经带「次元」的必须排除：那是上回合的战利品，再挂一次等于白给。
+	var cand: Array[CardData] = []
+	for c: CardData in state.hand:
+		if c != null and not c.has_affix("次元"):
+			cand.append(c)
+	if cand.is_empty():
+		# 只在「手牌满且原有手牌全带次元」时出现（新抽的会被 burn 掉，进不了手牌）。
+		_log("加速齿轮：额外抽 %d 张，但手牌全带「次元」，本次不挂" % extra.size())
 		return
-	_log("加速齿轮：额外抽 %d 张，均带「次元」" % marked)
+	var pick: CardData = cand[rng.randi() % cand.size()]
+	if not pick.add_affix("次元"):
+		return
+	_log("加速齿轮：额外抽 %d 张，「%s」获得「次元」" % [extra.size(), pick.card_name])
 	action.emit("relic", {"id": GEAR_RELIC_ID,
-			"text": "加速齿轮：额外抽 %d 张（带「次元」）" % marked})
+			"text": "加速齿轮：额外抽 %d 张，「%s」获得「次元」"
+					% [extra.size(), pick.card_name]})
 
 
 func _memory_potion_tick() -> void:
