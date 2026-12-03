@@ -343,6 +343,10 @@
    "name": "Valor raro",
    "desc": "Ao obter esta relíquia, mantenha no máximo 3 cópias de cada carta no Baralho. Se houver mais, remova cópias do Baralho ao acaso até restarem apenas 3 de cada nome. Perca 5 de Vida por carta removida dessa forma."
   },
+  "6094": {
+   "name": "Livro-razão",
+   "desc": "Sempre que você joga uma carta cujo custo atual seja 3 ou mais, ganha 1 de energia."
+  },
   "6101": {
    "name": "Relógio de bolso congelado",
    "desc": "Os Aliados e Estruturas que você joga não podem agir no turno em que são jogados, mas ignoram o primeiro dano que recebem neste combate."

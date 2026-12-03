@@ -1191,6 +1191,11 @@ const WRENCH_RELIC_ID:= 6103      # 扳手：开场抽一张盟友 / 工事入�
 const WRENCH_HEALTH_BONUS:= 8
 const GEAR_RELIC_ID:= 6104        # 加速齿轮：每回合多抽 2 张，那 2 张带「次元」
 const GEAR_EXTRA_DRAW:= 2
+# R987 记账本（6094）：R982 设计稿里预留的号，本轮落地并改归**铆钉**。
+# 判据走 `cost_of()`（当前费用的唯一口），不是 `card.cost` —— 见 `_note_card_played`。
+const LEDGER_RELIC_ID:= 6094
+const LEDGER_MIN_COST:= 3
+const LEDGER_ENERGY:= 1
 # R766 猴爪（6066）：每场战斗的**前三个回合开始时** ——
 #   ① 随机一张**其他职业卡**进手牌；② 向**卡组**（永久 `RunState.deck_ids`）塞一张「懊悔」。
 # ⚠️ 「其他职业」的唯一判据是 `_other_class_card()`：**有明确职业归属且不是玩家当前职业**。
@@ -11016,6 +11021,20 @@ func _note_card_played(side: String, played: CardData = null) -> void:
 			state.energy += 1
 			_log("雕像：累计使用 %d 张牌 → 回复 1 点费用（当前 %d）"
 					% [RunState.STATUE_EVERY, state.energy])
+	# R987 记账本（6094）：打出一张「**当前**费用 ≥ 3」的卡 → 回复 1 点费用。
+	# ⚠️ 判据必须是 `cost_of()` —— 当前费用的唯一口（吃减费 / 加费 / 骰子 / 夜行归零）。
+	#    写 `played.cost` 会把被减过费的卡也当成 3 费，等于白送。
+	# ⚠️ 放在**出牌收尾口**而不是 `_pay()`：落点被拒 / 付不起的路径根本不进本函数，
+	#    也就不存在「退回费用后又白赚这 1 费」。
+	# ⚠️ 已知偏差（写下来免得以后当 bug 修）：
+	#    * X 费卡（流星雨 9083）此刻 `cost_of` 读的是**扣完后的剩余费用** → 不触发；
+	#    * 免费打出（鸭语耳环 / 音乐盒）仍按卡面当前费用判 —— 与「使用」这个动作一致。
+	if side == SIDE_SELF and played != null and self_relics.has(LEDGER_RELIC_ID):
+		var ledger_cost := cost_of(played, SIDE_SELF)
+		if ledger_cost >= LEDGER_MIN_COST:
+			state.energy += LEDGER_ENERGY
+			_log("记账本：%s 当前费用 %d → 回复 %d 点费用（当前 %d）"
+					% [played.card_name, ledger_cost, LEDGER_ENERGY, state.energy])
 	# R370 附魔「抽牌 +1」：带这个附魔的卡**打出后抽 1 张**。
 	# 放在收尾口最末：这张卡的所有结算都已完成（手牌早已离手，抽到的卡不会顶掉自己）。
 	# ⚠️ 抽牌一律走 `_draw_many()` 唯一口 —— 手牌满时 burn 进弃牌区，不会悄悄吞掉。

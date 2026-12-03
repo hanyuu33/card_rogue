@@ -2342,8 +2342,12 @@
       "en": "Rare Value",
       "ja": "希少価値",
       "id": 6090
-    }
-  ,
+    },
+    "记账本": {
+      "en": "Ledger Book",
+      "ja": "帳簿",
+      "id": 6094
+    },
     "凝固怀表": {
       "en": "Frozen Pocket Watch",
       "ja": "凝固した懐中時計",
