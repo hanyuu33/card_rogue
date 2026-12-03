@@ -2358,6 +2358,11 @@
       "en": "Spanner",
       "ja": "スパナ",
       "id": 6103
+    },
+    "加速齿轮": {
+      "en": "Acceleration Gear",
+      "ja": "加速歯車",
+      "id": 6104
     }
   },
   "levels": {

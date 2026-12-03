@@ -282,7 +282,8 @@
     "6090": {"name": "Rare Value", "desc": "On pickup: your deck keeps at most 3 copies of each name; the extras are removed at random until only 3 remain, and you lose 5 Health for each card removed this way."},
     "6101": {"name": "Frozen Pocket Watch", "desc": "Allies and Structures you play cannot act on the turn they are played, but they ignore the first damage they take this battle."},
     "6102": {"name": "Super Mainspring", "desc": "Allies and Structures you play have Move Speed +1 on the turn they are played. Your Allies and Structures may act one extra time, then are Stunned for one turn (the extra action always comes last)."},
-    "6103": {"name": "Spanner", "desc": "At the start of each battle, draw one Ally or Structure from your Draw Pile into your hand; that card gains +8 Health for the rest of this run."}
+    "6103": {"name": "Spanner", "desc": "At the start of each battle, draw one Ally or Structure from your Draw Pile into your hand; that card gains +8 Health for the rest of this run."},
+    "6104": {"name": "Acceleration Gear", "desc": "Each turn, draw 2 extra cards; those 2 cards gain Dimensional (they vanish when used and do not go to your discard pile)."}
   },
   "classes": {
     "森林精魄": {

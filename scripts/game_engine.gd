@@ -1189,6 +1189,8 @@ const SUPER_SPRING_ID:= 6102      # 超级发条：每回合多一轮行动，�
 # ⚠️ 别叫 SPRING_RELIC_ID —— 那个名字 987 行已经给了「泉水」6035（后排回血）。
 const WRENCH_RELIC_ID:= 6103      # 扳手：开场抽一张盟友 / 工事入手，本局生命 +8
 const WRENCH_HEALTH_BONUS:= 8
+const GEAR_RELIC_ID:= 6104        # 加速齿轮：每回合多抽 2 张，那 2 张带「次元」
+const GEAR_EXTRA_DRAW:= 2
 # R766 猴爪（6066）：每场战斗的**前三个回合开始时** ——
 #   ① 随机一张**其他职业卡**进手牌；② 向**卡组**（永久 `RunState.deck_ids`）塞一张「懊悔」。
 # ⚠️ 「其他职业」的唯一判据是 `_other_class_card()`：**有明确职业归属且不是玩家当前职业**。
@@ -3229,6 +3231,9 @@ func _begin_turn(side: String) -> void :
 		# R781：玩家抽卡数走 `RunState.hand_draw_per_turn()`（基础 5 + 每日修饰 `draw`，下限 1）。
 		# 敌方抽卡仍读 `FieldState.HAND_DRAW_PER_TURN`——修饰只针对玩家。
 		var drawn := _draw_many(RunState.hand_draw_per_turn() + extra_draw)
+		# R984 加速齿轮（6104）：基础抽牌**之后**多抽 2 张，那两张带「次元」。
+		# 放在鸭语耳环自动出牌之前 —— 先摸到手，再让自动出牌去挑。
+		_gear_tick()
 		var earring_autoplayed := 0
 		if self_relics.has(EARRING_RELIC_ID) and turn_number == 1:
 			# R285：第 1 回合**正常抽牌之后**，再开始自动出牌。
@@ -4784,6 +4789,30 @@ func _wrench_tick() -> void:
 	action.emit("relic", {"id": WRENCH_RELIC_ID,
 			"text": "扳手：「%s」加入手卡，本局生命 +%d" % [own.card_name,
 					WRENCH_HEALTH_BONUS]})
+
+
+func _gear_tick() -> void:
+	## R984 加速齿轮（6104）：玩家每回合**额外**抽 2 张，抽到的每张立刻带上「次元」
+	##（使用后消失、不进弃牌区）—— 手牌变厚，牌库同时被抽薄，是加速不是白给。
+	## ⚠️ 只走 `_draw_many_cards()`（抽牌唯一口）：手牌满烧牌、`card_gained` 动画、
+	##   残像同步都在那一层，自己拼 `state.draw()` 会漏掉三样。
+	## ⚠️ 判据 `self_relics`（引擎快照），与开场道具链其它件同口径。
+	if not self_relics.has(GEAR_RELIC_ID):
+		return
+	var extra: Array[CardData] = _draw_many_cards(GEAR_EXTRA_DRAW)
+	if extra.is_empty():
+		return
+	var marked := 0
+	for c: CardData in extra:
+		if c == null:
+			continue
+		if c.add_affix("次元"):
+			marked += 1
+	if marked == 0:
+		return
+	_log("加速齿轮：额外抽 %d 张，均带「次元」" % marked)
+	action.emit("relic", {"id": GEAR_RELIC_ID,
+			"text": "加速齿轮：额外抽 %d 张（带「次元」）" % marked})
 
 
 func _memory_potion_tick() -> void:
