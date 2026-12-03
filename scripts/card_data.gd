@@ -439,6 +439,9 @@ const ASSEMBLE_EFFECT_TYPES: Array[String] = [
 	# R949：涂装机器人 8080 入池 —— 上半 `enter` 空钩子，下半「选场上其他一个友方单位
 	#   → 变成随机机械之心单位」。无 value；结算口与母卡共用 `_paint_bot_enter`。
 	"paint_ally_random_mech",
+	# R980：聚能机兵 8073 入池 —— 上半 `enter` 空钩子，下半「本次对战每用过一张
+	#   「聚能炮击」→ 力量 +N」。计数据唯一口 `state.self_cannon_plays`（与母卡同源）。
+	"buff_per_cannon",
 ]
 
 

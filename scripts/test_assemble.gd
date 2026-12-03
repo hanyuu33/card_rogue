@@ -88,6 +88,8 @@ func _init() -> void:
 	_test_r775_materials()
 	_test_r948_materials()
 	_test_r949_materials()
+	_test_r979_materials()
+	_test_r980_materials()
 	print("Combination tests failures: ", failures)
 	quit(failures)
 
@@ -168,6 +170,10 @@ func _fx_in_text(fx: Dictionary, text: String) -> bool:
 		#   光有「变成」不算（那是别家卡的措辞）。
 		"paint_ally_random_mech":
 			return text.contains("其他一个友方单位") and text.contains("随机机械之心单位")
+		# R980：聚能机兵 8073 的下半句 —— 原文「本次对战中你每使用过一张「聚能炮击」，
+		#   本卡力量 +1。」两个特征串都要命中，光有「聚能炮击」不算（别的卡也提它）。
+		"buff_per_cannon":
+			return text.contains("每使用过一张「聚能炮击」") and text.contains("力量 +%d" % n)
 	return true
 
 
@@ -1459,6 +1465,8 @@ func _test_r589_materials() -> void:
 	## R589：用户逐张点名的八张素材卡入池 —— 上半只给扳机、效果全放下半。
 	##   · 熊 8004「上半主动发动」→ `active` 是**通用扳机**（组合产物只要上半选它就能发动）；
 	##   · 忒修斯奇械 9222「上半超负荷 + 每次生命降到 0 或更低」→ `lethal` 跨越判定 + 常驻字段；
+	##     ⚠️ R979 起 9222 **已出组合池**（写死 id 挡住，数据保留）—— 下面的数据断言照旧有效，
+	##        但「它在池里」这件事不再成立，见 `_test_r979_materials`。
 	##   · 小精灵 9074 / 斑鸠 9052 / 巨鼠 9046 / 乌鸦 9039：上半「使用后」；
 	##   · 水元素 9068 / 影魔 8007：上半「使用时」。
 	## 另外**明确不入池**：素体 8025（万用素材）。堡垒 8034 已在 R775 入池（upgraded 扳机）。
@@ -1924,3 +1932,102 @@ func _test_r949_materials() -> void:
 				"R967：①槽数值走 CardFace.cell_stats_values()（唯一口，别在页面里重算染色）")
 	else:
 		print("  · [跳过] R967 组合页数值列 —— 打包环境读不到源文本")
+
+func _test_r979_materials() -> void:
+	## R979（店长口径「忒修斯奇械需要移除」）：9222 移出组合池。
+	## ⚠️ 与 R948 堡垒的「删数据自然出池」不同：忒修斯的 upper/lower 既是它自身
+	##   lethal 玩法的产物模板，也是老存档产物卡的复原依据，所以**保留数据、写死 id 挡**。
+	##   本函数同时钉住三件事：① 出池；② 数据没被删；③ 本体 lethal 照常工作。
+	var repo := CardRepo.load_json()
+	var eng := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	eng.ai_enabled = false
+	var ids: Array = []
+	for c: CardData in eng._combo_candidate_cards("机械之心"):
+		ids.append(c.id)
+	check(not ids.has(9222), "R979：机械之心候选池不含忒修斯奇械（实际 %s）" % str(ids))
+	# 全角色池（传授 8084~8086 / 技术结合走这个口）同样不许出现
+	var all_ids: Array = []
+	for c2: CardData in eng._combo_candidate_cards():
+		all_ids.append(c2.id)
+	check(not all_ids.has(9222), "R979：全角色候选池也不含忒修斯奇械")
+	# 数据保留：删了会连本体与老存档一起伤到
+	var th: CardData = repo.get_card(9222)
+	check(th != null and str(th.upper_effect.get("trigger", "")) == "lethal"
+			and not th.lower_effect.is_empty(),
+			"R979：9222 的 upper/lower **仍在**（出池靠 id 挡，不靠删数据）")
+	check(th != null and th.has_affix("超负荷"),
+			"R979：9222 本体仍带「超负荷」（affixes 字段，与 upper.extra_affixes 无关）")
+	# 本体 lethal 照常：生命跨过 0 → 一张聚能炮击入手
+	var e := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e.ai_enabled = false
+	var unit := CardData.from_dict(repo.get_card(9222).to_dict())
+	var pl: Placement = e.state.place(unit, Vector2i(3, 0), GameEngine.SIDE_SELF)
+	var hand0: int = e.state.hand.size()
+	e._theseus_on_blood(pl, 8)
+	pl.health = -2
+	e._theseus_on_blood(pl, 1)
+	check(e.state.hand.size() == hand0 + 1,
+			"R979：9222 本体仍照常触发 lethal（手牌 %d → %d）" % [hand0, e.state.hand.size()])
+	# 池子仍有 ≥3 张（拼装工厂每回合都要开得出来）
+	check(ids.size() >= 3, "R979：出池后机械之心候选仍有 ≥3 张（实际 %d）" % ids.size())
+
+func _test_r980_materials() -> void:
+	## R980（店长口径「聚能机兵吧，上半入场时钩子，下半剩下的完整部分」）：
+	##   8073 进机械之心组合池。切法 = 上半 `enter` 空钩子 + 下半 `buff_per_cannon(1)`。
+	##   ⚠️ 下半必须是**完整语义**（本次对战每用过一张聚能炮击 → 力量 +1），
+	##      不能用固定 `buff` 近似 —— 那样产物变成「无条件 +1 力量」，跟卡面打架。
+	var repo := CardRepo.load_json()
+	var mech: CardData = repo.get_card(8073)
+	var up_ok := false
+	var lo_ok := false
+	var lo_q: Array = []
+	if mech != null:
+		up_ok = str(mech.upper_effect.get("trigger", "")) == "enter" and (mech.upper_effect.get("effects", []) as Array).is_empty()
+		lo_q = mech.lower_effect.get("effects", []) as Array
+		lo_ok = lo_q.size() == 1 and str((lo_q[0] as Dictionary).get("type", "")) == "buff_per_cannon" and int((lo_q[0] as Dictionary).get("value", 0)) == 1
+	check(up_ok and lo_ok, "R980：聚能机兵切分 = enter 空钩子 + buff_per_cannon(1)")
+	check(CardData.ASSEMBLE_EFFECT_TYPES.has("buff_per_cannon"),
+			"R980：buff_per_cannon 已登记白名单")
+	check(Rules.effect_text({"type": "buff_per_cannon", "value": 1})
+			== "本次对战中你每使用过一张「聚能炮击」，这张卡获得 +1 力量",
+			"R980：下半文案逐字（不带「入场时」）")
+	if mech != null and lo_q.size() == 1:
+		check(_fx_in_text(lo_q[0], mech.effect_text.replace("**", "")),
+				"R980：下半能在 8073 原文里找到出处（保真锁有对应分支）")
+	# 进候选池（8073 是盟友，两零件齐全 → 结构上就该在池里）
+	var eng := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	eng.ai_enabled = false
+	var ids: Array = []
+	for c: CardData in eng._combo_candidate_cards("机械之心"):
+		ids.append(c.id)
+	check(ids.has(8073), "R980：聚能机兵已进机械之心候选池（实际 %s）" % str(ids))
+	# 产物入场：0 张炮击 → 力量不变；3 张 → +3 力量
+	var base := CardData.new()
+	base.card_name = "测试底座"
+	base.kind = "盟友"
+	base.health = 20
+	base.power = 2
+	base.cost = 0
+	var built := Rules.build(base, mech.upper_effect, mech.lower_effect)
+	check(built != null and built.assemble.trigger == "enter",
+			"R980：8073 可作零件拼装（产物扳机 = enter）")
+	var e0 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e0.ai_enabled = false
+	var p0: Placement = e0.state.place(CardData.from_dict(built.to_dict()), Vector2i(3, 0), GameEngine.SIDE_SELF)
+	var atk0: int = p0.effective_power()
+	e0._assemble_execute(p0, Vector2i(3, 0), "enter")
+	check(p0.effective_power() == atk0,
+			"R980：本次对战 0 张炮击 → 力量不变（%d）" % atk0)
+	var e3 := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
+	e3.ai_enabled = false
+	e3.state.self_cannon_plays = 3
+	var p3: Placement = e3.state.place(CardData.from_dict(built.to_dict()), Vector2i(3, 0), GameEngine.SIDE_SELF)
+	var atk3: int = p3.effective_power()
+	e3._assemble_execute(p3, Vector2i(3, 0), "enter")
+	check(p3.effective_power() == atk3 + 3,
+			"R980：3 张炮击 → 力量 +3 而非固定 +1（%d → %d）" % [atk3, p3.effective_power()])
+	# 守卫：本体入场特判必须跳过产物（R637 之前 id = 底座 id 的老存档产物）
+	var src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+	check(src.contains("card.id == CANNON_MECH_ID and card.assemble.is_empty()"),
+			"R980：本体入场特判已加 assemble 守卫（防老存档产物双重加成）")
+

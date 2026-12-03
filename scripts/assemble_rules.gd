@@ -105,7 +105,9 @@ static func valid_effect(fx: Variant) -> bool:
 			"next_effect_discount", "next_ally_discount",
 			"hand_skill_discount", "hp_per_zero_skill",
 			# R775：堡垒「每拥有一层改造 +N 生命」—— N 必须 ≥1，否则是空动作。
-			"bonus_hp_per_upgrade"]:
+			"bonus_hp_per_upgrade",
+			# R980：聚能机兵「本次对战每用过一张聚能炮击 → +N 力量」—— N 必须 ≥1。
+			"buff_per_cannon"]:
 		return int(fx.value) >= 1
 	return true
 
@@ -308,6 +310,10 @@ static func effect_text(fx: Dictionary) -> String:
 		#   （扳机由上半提供，下半不印时机）。`_fx_in_text` 有对应保真判据。
 		"paint_ally_random_mech":
 			return "选场上其他一个友方单位：将其变成随机机械之心单位"
+		# R980：聚能机兵 8073 的下半句 —— 逐字对原卡 `effect_text`，只裁掉「入场时，」
+		#   那半句（扳机由上半提供）。`_fx_in_text` 有对应保真判据。
+		"buff_per_cannon":
+			return "本次对战中你每使用过一张「聚能炮击」，这张卡获得 +%d 力量" % n
 	return ""
 
 

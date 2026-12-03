@@ -3907,7 +3907,9 @@
       "effect_text": "入场时，本次对战中你每使用过一张「聚能炮击」，本卡力量 +1。",
       "target_mode": "none",
       "color": "火",
-      "image": ""
+      "image": "",
+      "upper_effect": {"trigger": "enter", "effects": []},
+      "lower_effect": {"effects": [{"type": "buff_per_cannon", "value": 1}]}
     },
     {
       "id": 8074,

@@ -74537,7 +74537,11 @@ func _init() -> void:
 	# R589 忒修斯奇械 9222 + 七张素材再进一批（8 → 9 / 28 → 36）。
 	# R775 堡垒 8034 / 影子猫 8006 / 幽灵 8008 / 鸭妈妈 9250 再进四张（9 → 10 / 36 → 40）。
 	# R948 堡垒 8034 移出组合池（店长口径，靠「没有零件」出池）→ 9 / 39；
-	# R949 涂装机器人 8080 补位（enter 空钩子 + paint_ally_random_mech）→ 回到 10 / 40。
+	# R949 涂装机器人 8080 补位（enter 空钩子 + paint_ally_random_mech）→ 回到 10 / 40；
+
+	# R979 忒修斯奇械 9222 出池（写死 id 挡住，数据保留）→ 9 / 39；
+
+	# R980 聚能机兵 8073 补位（enter 空钩子 + buff_per_cannon）→ 10 / 40。
 
 	# 构装体 8026 是白板（不补零件、不进池），由 _open_combo 强制注入当底座。
 
@@ -74549,7 +74553,7 @@ func _init() -> void:
 
 	check(r582_mech.size() == 10 and r582_all.size() == 40,
 
-			"R589/R948/R949 扩池：机械之心候选 10 张 / 全角色 40 张（实际 %d / %d）"
+			"R589/R948/R949/R980 扩池：机械之心候选 10 张 / 全角色 40 张（实际 %d / %d）"
 
 			% [r582_mech.size(), r582_all.size()])
 
@@ -74810,11 +74814,13 @@ func _init() -> void:
 	var r584_all: Array = r584_e0._combo_candidate_cards()
 
 	# R589 扩池后：机械之心 9 张（忒修斯奇械 9222）/ 全角色 36 张。R775 起 10 / 40（堡垒 + 影子猫 + 幽灵 + 鸭妈妈）；
-	# R948 堡垒出池 → 9 / 39；R949 涂装机器人 8080 补位 → 10 / 40。
+	# R948 堡垒出池 → 9 / 39；R949 涂装机器人 8080 补位 → 10 / 40；R979 忒修斯奇械出池 → 9 / 39；
+
+	# R980 聚能机兵 8073 补位 → 10 / 40。
 
 	check(r584_mech.size() == 10 and r584_all.size() == 40,
 
-			"R589/R948/R949 扩池：机械之心 10 张 / 全角色 40 张（实际 %d / %d）"
+			"R589/R948/R949/R980 扩池：机械之心 10 张 / 全角色 40 张（实际 %d / %d）"
 
 			% [r584_mech.size(), r584_all.size()])
 
@@ -75431,6 +75437,8 @@ func _init() -> void:
 
 
 	_test_r972()
+
+	_test_r978()
 
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
@@ -86089,3 +86097,53 @@ func _test_r972() -> void:
 			and r972_src.contains('and dmg > 0 and kind == "spell"')
 			and r972_src.contains('dmg > SPELL_RESIST_CAP and kind == "spell"'),
 			"R972 源码：来源三态收口（旧「非攻击即技能」写法已不存在）")
+
+
+func _test_r978() -> void:
+	## 店长报：图鉴看不到盟友和工事的数值。
+	## 根因：R863（店长口径）把「力 / 程 / 速 / 生」从卡面搬到了**战场格子底部**
+	## （`CardFace.draw_cell_stats`），图鉴不是战场、没有格子 → 四项在图鉴列表里整个消失
+	## （详情面板的文字行还在，所以「点开有、扫格子没有」）。
+	## 修法：图鉴格子复用同一个绘制口，几何挂在卡牌下方那 12.5px 空隙里。
+	var r978_repo := CardRepo.load_json()
+
+	# ① 源码锁：图鉴格子必须画数值条（拆回去就红）
+	var r978_src := FileAccess.get_file_as_string("res://scripts/gallery_scene.gd")
+	check_src(r978_src.contains("CardFace.draw_cell_stats(grid")
+			and r978_src.contains("func _cell_stats_rect("),
+			"R978 源码：图鉴格子补画数值条（复用 draw_cell_stats）")
+
+	# ② 取值：盟友 4 格（力/程/速/生）、工事 3 格（无速度）、非单位 0 格
+	var r978_ally: CardData = r978_repo.get_card(9130)
+	var r978_fort: CardData = r978_repo.get_card(9137)
+	var r978_eff: CardData = r978_repo.get_card(8079)
+	var r978_av: Array = CardFace.cell_stats_values(r978_ally, r978_ally.health)
+	var r978_fv: Array = CardFace.cell_stats_values(r978_fort, r978_fort.health)
+	var r978_ev: Array = CardFace.cell_stats_values(r978_eff, r978_eff.health)
+	check(r978_av.size() == 4 and r978_fv.size() == 3 and r978_ev.is_empty(),
+			"R978：盟友 4 格 / 工事 3 格 / 效果卡 0 格（实际 %d / %d / %d）"
+			% [r978_av.size(), r978_fv.size(), r978_ev.size()])
+	var r978_keys := []
+	for v: Dictionary in r978_av:
+		r978_keys.append(str(v["key"]))
+	check(r978_keys == ["power", "range", "speed", "health"],
+			"R978：格底条顺序 = 力/程/速/生（实际 %s）" % str(r978_keys))
+	check(str(r978_av[0]["text"]) == str(r978_ally.power)
+			and str(r978_av[3]["text"]) == str(r978_ally.health),
+			"R978：条上力量/生命 == 卡面定义值（%s / %s）"
+			% [str(r978_av[0]["text"]), str(r978_av[3]["text"])])
+	# 详情面板那一行必须与格底条同源同值 —— 一边有一边没有正是店长踩到的坑
+	var r978_line := CardFace.stats_line(r978_ally)
+	check(r978_line.contains(str(r978_ally.power))
+			and r978_line.contains(str(r978_ally.health)),
+			"R978：详情面板 stats_line 同源（%s）" % r978_line)
+
+	# ③ 几何：数值条必须落在卡牌**下方**，不许压住卡图
+	#    图鉴格 CELL 101×117、卡牌 76×92；`_cell_stats_rect` 造一个高 CARD_H+12 的虚拟格，
+	#    `cell_stats_rect()` 按格底算 → 条顶 == 卡牌底边（92）。
+	var r978_cell := Rect2(Vector2.ZERO, Vector2(101.0, 92.0 + 12.0))
+	var r978_bar: Rect2 = CardFace.cell_stats_rect(r978_cell, 12.0)
+	check(is_equal_approx(r978_bar.position.y, 92.0),
+			"R978：数值条顶 == 卡牌底边（实际 y=%.1f）" % r978_bar.position.y)
+	check(r978_bar.size.y >= 8.0 and r978_bar.size.x >= 16.0,
+			"R978：数值条可见（%.0fx%.0f）" % [r978_bar.size.x, r978_bar.size.y])

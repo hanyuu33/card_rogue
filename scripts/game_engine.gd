@@ -6833,7 +6833,9 @@ func _play_from_hand_body(hand_index: int, cell: Vector2i) -> Placement:
 
 	if card.id == DAEDALUS_ID:
 		_daedalus_enter(p)          # R271 重做：入场 +3×聚能炮击生命 + 本回合炮击 0 费
-	if card.id == CANNON_MECH_ID:
+	# R980：8073 入池后是**素材** —— 产物（R637 之前 id = 底座 id 的老存档）不该再走
+	#   本体入场，与集束炮台 9166 / 涂装机器人 8080 同例加 `assemble.is_empty()` 守卫。
+	if card.id == CANNON_MECH_ID and card.assemble.is_empty():
 		_cannon_mech_enter(p)       # R271 聚能机兵：入场 +1 力 / 用过的一张炮击
 	if card.id == MASS_DAEDALUS_ID:
 		_mass_daedalus_enter(p)     # R271 量产型代达罗斯：入场选一张手卡变炮击
@@ -24055,6 +24057,18 @@ func _assemble_apply_fx(p: Placement, cell: Vector2i, fx: Variant) -> void:
 			p.upgrade_hp += value
 			p.card.health += value
 			p.health += value
+		"buff_per_cannon":
+			# R980：聚能机兵 8073 的下半句 —— 本次对战每用过一张「聚能炮击」→ 力量 +N。
+			# 计数据唯一口 `state.self_cannon_plays`（记账口 `_note_card_played`），与母卡
+			# `_cannon_mech_enter` 同源；母卡只加力量不加生命，这里照同口径。
+			var bpc_n: int = state.self_cannon_plays
+			if bpc_n <= 0:
+				_log("组合：本次对战还没用过「聚能炮击」 → 力量不变")
+				return
+			p.card = _renew_field_card(p)
+			p.upgrade_atk += bpc_n * value
+			_log("组合：聚能炮击 %d 张 → 力量 +%d（→%d 攻）" % [
+					bpc_n, bpc_n * value, p.effective_power()])
 		"heal":
 			p.health = mini(p.card.health, p.health + value)
 		"shield":
@@ -24310,6 +24324,7 @@ func _assemble_busy() -> bool:
 
 func _combo_candidate_cards(class_scope := "") -> Array:
 	## 可组合候选：同时带 upper_effect + lower_effect 的盟友/工事卡。
+	## 排除名单：构装体 8026（强制底座）/ 素体 8025（万用素材）/ 忒修斯奇械 9222（R979）。
 	## R572：`class_scope` = "" → 全角色卡池（传授卡沿用的既有行为）；
 	## 否则只取该角色的卡（用户口径「没有声明全卡池则默认本角色卡池」，见 `_combo_scope_of`）。
 	var out: Array = []
@@ -24329,6 +24344,14 @@ func _combo_candidate_cards(class_scope := "") -> Array:
 		# 1 费白板当属性槽白嫖身材。这是硬约束，不是「它现在没零件所以进不来」的巧合。
 		# （R948：堡垒 8034 已移出池 —— 与 upgraded 家族其余四张相比没有独立价值。）
 		if c.id == PROTO_ID:
+			continue
+		# R979（店长口径「忒修斯奇械需要移除」）：9222 出池。
+		# ⚠️ 与 R948 堡垒的「删数据自然出池」**不适用**：忒修斯的 upper/lower 既是它
+		#    自身 lethal 玩法（超负荷 + 次元 + 每次降到 0 加炮击）的产物模板，也是
+		#    老存档里既有产物卡的复原依据（`CardData.from_dict` 靠 assemble 段重建）。
+		#    删了会连本体和存档一起伤到 —— 这里照 R589 素体 8025 的写法**写死 id 挡**，
+		#    只不给它当零件的机会，卡本身照常上场、照常触发 lethal。
+		if c.id == THESEUS_ID:
 			continue
 		if (c.kind == "盟友" or c.kind == "工事") and c.group == "player" \
 				and not c.upper_effect.is_empty() and not c.lower_effect.is_empty():

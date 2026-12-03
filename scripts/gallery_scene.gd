@@ -583,6 +583,16 @@ func _cell_rect(i: int) -> Rect2:
 			(i / cols) * CELL_H + (CELL_H - CARD_H) / 2.0, CARD_W, CARD_H)
 
 
+func _cell_stats_rect(card_rect: Rect2) -> Rect2:
+	## R978：把「卡牌 rect」扩成一个**虚拟格子**，喂给 `CardFace.cell_stats_rect()` ——
+	## 它按 `cell` 底边算数值条位置，所以 cell 的高度取 `CARD_H + strip`，
+	## 算出来的条正好落在卡牌下方那 `(CELL_H - CARD_H) / 2 = 12.5px` 的空隙里。
+	## 宽度用整格（左右各比卡牌宽 9.5px，仍在相邻格子的一半间距 12.5px 之内，不打架）。
+	const STRIP_H := 12.0
+	var half := (CELL_W - CARD_W) * 0.5
+	return Rect2(card_rect.position - Vector2(half, 0.0), Vector2(CELL_W, CARD_H + STRIP_H))
+
+
 # ------------------------------------------------------------ 网格绘制
 
 func _on_grid_draw() -> void:
@@ -606,6 +616,11 @@ func _on_grid_draw() -> void:
 		# 否则一开图鉴就把全部卡标成见过，这套解锁等于没有。
 		CardFace.draw_no_record(grid, _shown[i], rect, _shown[i].health,
 				_shown[i] == _selected, _font, _font_bold)
+		# R978：R863 把「力 / 程 / 速 / 生」从卡面搬到了**战场格子底部**，而图鉴不是战场、
+		# 没有格子 → 盟友 / 工事的四项数值在图鉴列表里整个消失（详情面板还有文字行，
+		# 但扫格子时看不到）。这里复用同一个绘制口，几何挂在卡牌正下方那 12.5px 空隙里。
+		CardFace.draw_cell_stats(grid, _shown[i], _cell_stats_rect(rect), _font_bold,
+				_shown[i].health)
 
 
 func _on_grid_input(event: InputEvent) -> void:
