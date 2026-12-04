@@ -86007,7 +86007,7 @@ func _test_r983() -> void:
 			"R983：铆钉的名称牌与前两位都不同（实际「%s」）" % r983_name)
 	check(CurtainLines.backdrop_name(CurtainLines.HOST_ROBOT) == "bg_curtain_robot",
 			"R983：铆钉的整屏背景名 = bg_curtain_robot")
-	check(FileAccess.file_exists("res://assets/ui/bg_curtain_robot.png"),
+	check(ResourceLoader.exists("res://assets/ui/bg_curtain_robot.png"),
 			"R983：bg_curtain_robot.png 已入库（不是只写了名字）")
 	check(CurtainLines.greeting(2, PlayerClass.DRUID, CurtainLines.HOST_ROBOT) != "",
 			"R983：铆钉的开场白非空")
