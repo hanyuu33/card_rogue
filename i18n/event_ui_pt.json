@@ -103,7 +103,7 @@
    "DECLINE_CARGO": "Recusar"
   },
   "delivery_done": {
-   "SETTLE_CARGO": "Entregar %d",
+   "SETTLE_CARGO": "Entregar %d cartas de Carga no baralho × 1 sorteio cada",
    "LEAVE_WITHOUT_DELIVERY_REWARD": "Dispensar"
   },
   "relic_chest": {

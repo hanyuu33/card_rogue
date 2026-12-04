@@ -2239,10 +2239,6 @@
         "source": "scripts/battle_scene.gd:15538",
         "zh": "关卡：%s"
       },
-      "BATTLE_FIELD": {
-        "source": "scripts/battle_scene.gd:15567",
-        "zh": "战场"
-      },
       "BATTLE_HP_SELF": {
         "source": "scripts/battle_scene.gd:15586",
         "zh": "我方生命"
@@ -2958,10 +2954,6 @@
         "source": "scripts/class_pick_scene.gd:275",
         "zh": "随机种子"
       },
-      "CLASS_PICK_SEED_FORMAT_HINT": {
-        "source": "scripts/class_pick_scene.gd:279",
-        "zh": "或填 10 位（A-Z / 0-9）复现同一局"
-      },
       "CLASS_PICK_SEED_INVALID": {
         "source": "scripts/class_pick_scene.gd:282",
         "zh": "种子需 10 位：大写字母 / 数字"
@@ -3445,6 +3437,10 @@
       "CURTAIN_ROBOT_REPLY_MECH": {
         "source": "scripts/curtain_lines.gd:99",
         "zh": "换。整套。"
+      },
+      "DAILY_DEMO_LOCK": {
+        "source": "scripts/mode_select_scene.gd",
+        "zh": "试玩版不开放每日挑战"
       }
     },
     "shared": {
@@ -3819,15 +3815,19 @@
       "RUN_SAVE_INVALID_NODE": {
         "source": "scripts/run_save.gd:745",
         "zh": "存档停在地图上不存在的格子（%d），不能使用"
-      }
+      },
+      "RUN_SAVE_FULL_VERSION": {
+        "source": "scripts/run_save.gd",
+        "zh": "这份存档来自完整版，试玩版不能继续"
+    }
     }
   },
   "expected_counts": {
     "shop": 72,
     "reward": 125,
     "map": 245,
-    "battle": 79,
+    "battle": 80,
     "shell": 229,
-    "shared": 93
+    "shared": 94
   }
 }

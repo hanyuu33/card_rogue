@@ -154,7 +154,7 @@ const TEXT := {
 			"en": "Blank = random (10 chars)", "ja": "空欄＝ランダム（10桁）"},
 	"settings.seed_tip": {"zh": "留空 = 每局随机；填入 10 位大写字母 / 数字 → 下一局用同一种子（用一次自动清空）",
 			"en": "Blank = random. 10 A-Z/0-9 = fixed next seed (cleared after use).",
-			"ja": "空欄＝ランダム。英数字10桁で次のシードを固定（1回で消去）。"},
+			"ja": "空欄＝ランダム。大文字英字 / 数字 10 桁で次のシードを固定（1回で消去）。"},
 	# ---- R763：本地诊断包（Steam A8）----
 	"settings.diag_export": {"zh": "导出诊断包", "en": "Export Diagnostics",
 			"ja": "診断パックを出力", "es": "Exportar diagnóstico"},

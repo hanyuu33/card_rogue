@@ -485,6 +485,10 @@ static func check_achievements(repo: StoryRepo) -> Array[String]:
 	var out: Array[String] = []
 	if repo == null:
 		return out
+	# R990：试玩版**不写也不弹**「新故事解锁」—— 试玩版里 `is_story_unlocked` 恒 false，
+	# 以前这里照样把 unlocked_stories 写进档案并弹卡，点进故事页却是锁着的。
+	if GameBuild.is_demo():
+		return out
 	ensure_loaded()
 	for ach: Dictionary in repo.achievements:
 		if not _ach_done(ach):

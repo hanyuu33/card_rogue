@@ -2,8 +2,8 @@
  "version": 1,
  "locale": "pt",
  "base": "i18n/glossary.json",
- "updated": "2026-12-02",
- "count": 583,
+ "updated": "2026-12-04",
+ "count": 587,
  "rules": [
   "巴西葡语（pt-BR）。禁止 ecrã / telemóvel / gerir / equipa / autocarro，对应写 tela / celular / gerenciar / equipe / ônibus。",
   "构装体 = Constructo，构状体 = Autômato：两套不同机制，禁止混用。",
@@ -112,6 +112,8 @@
   "离场消失": "Banir ao sair de campo",
   "仅玩家可放置": "Só o jogador pode posicionar",
   "跳跃": "Saltar",
+  "背击": "Golpe pelas costas",
+  "埋伏": "Emboscada",
   "盟友": "Aliado",
   "工事": "Estrutura",
   "技能": "Habilidade",
@@ -552,6 +554,8 @@
   "巨炮防线": "Linha de defesa dos canhões pesados",
   "钢铁要塞": "Fortaleza de aço",
   "鸭子队长登场": "Entra em cena o capitão pato",
+  "喷气突袭": "Ataque a jato",
+  "重锤阵线": "Linha de martelos pesados",
   "鸭鸭低语": "Sussurros de pato",
   "林中的剑": "A espada no bosque",
   "巧克力工厂": "Fábrica de chocolate",
@@ -697,7 +701,9 @@
    "场地生效·友": "Campo aliado",
    "离场消失": "Banir ao sair de campo",
    "仅玩家可放置": "Só o jogador pode posicionar",
-   "跳跃": "Saltar"
+   "跳跃": "Saltar",
+   "背击": "Golpe pelas costas",
+   "埋伏": "Emboscada"
   },
   "kinds": {
    "盟友": "Aliado",
@@ -1220,7 +1226,9 @@
    "双机炮阵": "Formação de canhões gêmeos",
    "巨炮防线": "Linha de defesa dos canhões pesados",
    "钢铁要塞": "Fortaleza de aço",
-   "鸭子队长登场": "Entra em cena o capitão pato"
+   "鸭子队长登场": "Entra em cena o capitão pato",
+   "喷气突袭": "Ataque a jato",
+   "重锤阵线": "Linha de martelos pesados"
   },
   "events": {
    "鸭鸭低语": "Sussurros de pato",

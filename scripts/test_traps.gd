@@ -471,6 +471,75 @@ func _init() -> void:
 			"大蒜：读档后剩余回合原样恢复（3 → 2）")
 	check(e18.state.is_cell_sealed(Vector2i(4, 2)), "大蒜：读档后该格仍然不可使用")
 
+	# ---- ⑥f2 R990（体检 G2）：封锁格「任何落点都不许落」—— 逐个口子钉死 ----
+	# 以前只有闪现 / 跳跃候选 / 三处随机空格读了判据；击退 / 蝰蛇穿越 / 召唤落点 /
+	# 手牌落点 / 冰墙 / 铁栅栏 / 魔像 / 潜入都能把单位塞进封锁格，或者选中之后
+	# `FieldState.place()` 返回 null 让召唤静默丢失（百眼动员还会空引用）。
+	var s2:= Vector2i(2, 1)
+	var g1:= _engine()
+	g1.place_trap(7017, s2)
+	check(not g1._assassin_cells(Vector2i(1, 1)).has(s2),
+			"R990 大蒜：暗杀者闪现候选排除封锁格（以前选中 → move() 拒绝 → 白掉一次行动）")
+	var kb2: Placement = _unit(9030, 60, GameEngine.SIDE_SELF)
+	g1.state.board[Vector2i(3, 1)] = kb2
+	var kb_msg2: String = g1._knockback(GameEngine.SIDE_SELF, Vector2i(3, 1), 2, Vector2i(-1, 0))
+	check(g1.state.unit_at(Vector2i(3, 1)) == kb2 and kb_msg2.find("被挡住") >= 0,
+			"R990 大蒜：击退被封锁格挡住（不推进、不穿过去）")
+	check(not g1._can_hold(s2, GameEngine.SIDE_SELF), "R990 大蒜：_can_hold 对封锁格返回 false")
+	var tk3:= g1._token_spot(s2, GameEngine.SIDE_SELF)
+	check(tk3 != s2 and tk3 != Vector2i(-1, -1) and not g1.state.is_cell_sealed(tk3),
+			"R990 大蒜：召唤原地被封锁 → 退到相邻空格")
+	var fc3:= g1._free_cell_near(s2, GameEngine.SIDE_SELF)
+	check(fc3 != s2 and fc3 != Vector2i(-1, -1) and not g1.state.is_cell_sealed(fc3),
+			"R990 大蒜：_free_cell_near 不返回封锁格")
+	g1.state.board.clear()
+	g1._summon_token(GameEngine.SKELETON_TOKEN_ID, s2, GameEngine.SIDE_SELF, 1)
+	check(g1.state.board.size() == 1 and not g1.state.board.has(s2),
+			"R990 大蒜：死亡召唤落在封锁格旁边（以前 place() 返回 null → 召唤物静默丢失）")
+	var g4:= _engine()
+	# 第 5 行是我方 HP 行，大蒜本来就放不上去 → 直接封，只测落点判据。
+	g4.state.seal_cell(Vector2i(5, 0), 3)
+	check(g4._argos_summon_spot(GameEngine.SIDE_SELF) == Vector2i(5, 1),
+			"R990 大蒜：百眼动员落点跳过后排的封锁格（以前空引用）")
+	var g5:= _engine()
+	g5.state.seal_cell(Vector2i(0, 0), 3)
+	check(g5._jar_spot(GameEngine.SIDE_OPPONENT) != Vector2i(0, 0),
+			"R990 大蒜：罐子召唤的后排空格跳过封锁格")
+	var g6:= _engine()
+	g6.place_trap(7017, Vector2i(4, 2))
+	var w6: String = g6._ice_wall(GameEngine.SIDE_SELF, Vector2i(4, 0))
+	# 棋盘 3 列、冰墙常量 3 → 封掉一列只铺得下 2 面；日志条数必须跟实际一致。
+	check(g6.state.board.size() == FieldState.BOARD_COLS - 1 \
+			and not g6.state.board.has(Vector2i(4, 2)) \
+			and w6 == "生成 %d 面冰墙" % (FieldState.BOARD_COLS - 1),
+			"R990 大蒜：冰墙术跳过封锁的那一列（条数与日志一致）")
+	var g7:= _engine()
+	g7.place_trap(7017, Vector2i(4, 1))
+	var f7: String = g7._iron_fence(GameEngine.SIDE_SELF, Vector2i(4, 1))
+	var m7: String = g7._golem_spell(GameEngine.SIDE_SELF, Vector2i(4, 1))
+	check(f7.find("封着") >= 0 and m7.find("封着") >= 0 and g7.state.board.is_empty(),
+			"R990 大蒜：铁栅栏 / 魔像术不能落在封锁格（明确拒绝）")
+	var g8:= _engine()
+	g8.place_trap(7017, Vector2i(4, 1))
+	var u8: CardData = CardData.from_dict(CardRepo.load_json().get_card(9001).to_dict())
+	g8.state.hand.append(u8)
+	var p8: Placement = g8.play_from_hand(g8.state.hand.size() - 1, Vector2i(4, 1))
+	check(p8 == null and g8.state.hand.size() == 1 and g8.state.board.is_empty(),
+			"R990 大蒜：手牌单位不能落在封锁格（拒放不扣费、卡留在手里）")
+	var g9:= _engine()
+	g9.place_trap(7017, s2)
+	var vp9: Placement = _unit(GameEngine.VIPER_ID, 7, GameEngine.SIDE_SELF)
+	g9.state.board[Vector2i(1, 0)] = vp9
+	g9._viper_slip(vp9, Vector2i(1, 1), GameEngine.SIDE_OPPONENT)
+	check(g9.state.unit_at(Vector2i(1, 0)) == vp9, "R990 大蒜：蝰蛇不穿进封锁格")
+	var lp9: Placement = _unit(9030, 60, GameEngine.SIDE_SELF)
+	g9.state.board[Vector2i(3, 1)] = lp9
+	g9._leap(Vector2i(3, 1), s2, GameEngine.SIDE_SELF)
+	check(g9.state.unit_at(Vector2i(3, 1)) == lp9, "R990 大蒜：_leap 直接调用也不落进封锁格")
+	var in9: String = g9._infiltrate_cast(GameEngine.SIDE_SELF, Vector2i(3, 1), s2, vp9.card)
+	check(g9.state.unit_at(Vector2i(3, 1)) == lp9 and in9.find("目的地") >= 0,
+			"R990 大蒜：潜入不能把盟友送进封锁格")
+
 	# ---- ⑥g R841：锤子 7018（直击眩晕）/ 润滑油 7019（选手卡减费）----
 	var ham: TrapData = repo.get_trap(7018)
 	check(ham != null and ham.trap_name == "锤子" and ham.direct_stun == 1

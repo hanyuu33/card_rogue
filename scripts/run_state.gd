@@ -10,7 +10,11 @@ extends RefCounted
 ## 每场战斗写入战斗记录（卡组内容 / 是否失败 / 最终血量），
 ## 持久化在 user://battle_records.json，跨 run 保留。
 
-const RECORDS_PATH := "user://battle_records.json"
+## R990：战斗记录文件路径。回归套件一律改走测试文件（`set_records_test_mode()`，
+## 由 `RunSave.set_test_mode()` 统一带起）。以前它是常量 —— test_engine 每跑一遍就删掉
+## 玩家真实的全部战斗记录，这也是每次回归前都要备份存档的根源。
+static var RECORDS_PATH := "user://battle_records.json"
+const TEST_RECORDS_PATH := "user://battle_records_test.json"
 const RECORDS_KEEP := 200          # 最多保留的记录条数
 
 static var max_hp: int = 50      # 玩家最大生命
@@ -1586,7 +1590,8 @@ static func start_run(map: Array, layer := GameLayers.LAYER_DEFAULT,
 	# R762：每日挑战例外。固定配置对所有人相同，不能被各账号的解锁进度压成不同难度。
 	# R814：**试玩版也要钳**。试玩版 `is_release()` 恒 false，只判发布版的话，
 	# 一份来自完整版的档案（难度 13）能让试玩版直接 13 开局 —— 档位上限 1 就形同虚设。
-	if (GameBuild.is_release() or GameBuild.is_demo()) and daily_date == "":
+	# R990：写法统一走 `is_published()`（game_build.gd 的明文约定：别在别处直接写 `or`）。
+	if GameBuild.is_published() and daily_date == "":
 		difficulty = clampi(difficulty, 0, UnlockSystem.difficulty_cap(player_class))
 	# R352：统计「开局次数」—— 故事 1 的解锁条件就是「进行任意一局游戏」。
 	# 只记内存 + 置脏，落盘交给 `flush()`（`map_scene` 进地图时会调）。
@@ -5021,3 +5026,8 @@ static func _append_persisted(entry: Dictionary) -> void:
 	var f := FileAccess.open(RECORDS_PATH, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(all, "  "))
+
+
+static func set_records_test_mode() -> void:
+	## R990：测试进程的战斗记录改写 `battle_records_test.json`，永不碰玩家那份。
+	RECORDS_PATH = TEST_RECORDS_PATH

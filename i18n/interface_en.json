@@ -461,7 +461,6 @@
       "BATTLE_TURN_OPPONENT": "Opponent's Turn",
       "BATTLE_TURN_NET_OPPONENT": "%s acting",
       "BATTLE_LEVEL": "Level: %s",
-      "BATTLE_FIELD": "Battlefield",
       "BATTLE_HP_SELF": "Your HP",
       "BATTLE_HP_OPPONENT": "Enemy HP",
       "BATTLE_ENEMY_EFFECTS": "Enemy Effects %d",
@@ -640,7 +639,6 @@
       "CLASS_PICK_SEED_BLANK": "Blank = random each run",
       "CLASS_PICK_BAN_QUOTA": "Card Bans · %d banned / %d slots",
       "CLASS_PICK_SEED_TITLE": "Random Seed",
-      "CLASS_PICK_SEED_FORMAT_HINT": "Or enter 10 characters (A-Z / 0-9) to replay the same run",
       "CLASS_PICK_SEED_INVALID": "Seed must be 10 characters: uppercase letters / digits",
       "CLASS_PICK_EMPTY_TITLE": "Choose the spirit who will accompany you…",
       "CLASS_PICK_EMPTY_HINT": "Select a portrait to view its class, then choose a difficulty and confirm",
@@ -761,7 +759,8 @@
       "CURTAIN_ROBOT_GREETING_MECH": "Good frame on you. Repair, or replace?",
       "CURTAIN_ROBOT_REPLY_DRUID": "They break slower than people do.",
       "CURTAIN_ROBOT_REPLY_ROGUE": "The one on the bench. How much?",
-      "CURTAIN_ROBOT_REPLY_MECH": "Replace. The whole set."
+      "CURTAIN_ROBOT_REPLY_MECH": "Replace. The whole set.",
+      "DAILY_DEMO_LOCK": "Daily Challenge is not available in the Demo"
     },
     "shared": {
       "BAN_MENU_CONTINUE": "Resume",
@@ -856,7 +855,8 @@
       "RUN_SAVE_NO_MAP": "This save has no map and cannot be used",
       "RUN_SAVE_INVALID_MAP_CELL": "This save has a corrupted map cell structure and cannot be used",
       "RUN_SAVE_INVALID_LAYER": "This save is on nonexistent Layer %d and cannot be used",
-      "RUN_SAVE_INVALID_NODE": "This save is on a nonexistent map cell (%d) and cannot be used"
+      "RUN_SAVE_INVALID_NODE": "This save is on a nonexistent map cell (%d) and cannot be used",
+      "RUN_SAVE_FULL_VERSION": "This save is from the full version and cannot be continued in the Demo"
     },
     "daily": {
       "MOD_RICH": "Wealthy",

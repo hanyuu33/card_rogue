@@ -7444,6 +7444,11 @@ func _on_pick_cancelled() -> void:
 			_tool_pick_slot = -1
 			status_text = "已取消：工具仍在工具栏里（没有消耗）"
 			_clear_selection()
+		"wish":
+			# R990：许愿的「放弃许愿」按钮 —— 此前按钮在、分支没有，点了什么都不发生。
+			engine.wish_cancel()
+			status_text = "许愿：已放弃（卡组不变）"
+			_clear_selection()
 		"whale":
 			var left := engine.whale_remaining
 			engine.whale_skip()
@@ -8865,6 +8870,8 @@ func _on_reward_panel_closed() -> void:
 	## 以前要「这一批全领完」才放行，于是不想要奖励的人被扣在结算页里。
 	## 没领的条目不会丢：它们跟着地图左上「✦ 待领奖励 N」走，
 	## 只有走进**下一个未探索的格子**才作废（`RunState.forfeit_pending_rewards()`）。
+	## ⚠️ 例外是 **Boss 奖励**（R990 补注）：关窗就换层，旧地图整张作废，没领的在
+	## `RunState.advance_layer()` 里一并作废、回不去（R695 既定口径）—— 关窗前没有二次确认。
 	if not RewardPanel.can_auto_leave_after_reward(_over_shown, RunState.must_take_card_reward()):
 		return
 	_on_over_restart()

@@ -103,7 +103,7 @@
       "DECLINE_CARGO": "Decline (turn and leave)"
     },
     "delivery_done": {
-      "SETTLE_CARGO": "Settle delivery: %d Cargo cards in your Deck × 1 draw each",
+      "SETTLE_CARGO": "Settle delivery: %d Cargo cards in your Deck × 1 roll each",
       "LEAVE_WITHOUT_DELIVERY_REWARD": "No payment (leave)"
     },
     "relic_chest": {
@@ -276,7 +276,7 @@
     },
     "relic_chest": {
       "RELIC_CHEST_EMPTY": "The chest is empty (you already own all reward Relics)",
-      "RELIC_CHEST_REWARD_PENDING": "Found the Relic \"%s\"; choose 1 to add to your Deck (pending: see the reward pop-up)"
+      "RELIC_CHEST_REWARD_PENDING": "Found the Relic \"%s\" (pending: see the reward pop-up)"
     },
     "treasure": {
       "TREASURE_CARD_REWARD_PENDING": "Found a Card Reward; choose 1 to add to your Deck (pending: see the reward pop-up)"

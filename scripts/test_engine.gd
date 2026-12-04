@@ -75540,6 +75540,18 @@ func _init() -> void:
 
 	_test_r978()
 
+	_test_r990()
+
+	_test_r990b()
+
+	_test_r990c()
+
+	_test_r990d()
+
+	_test_r990e()
+
+	_test_r990f()
+
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
 	quit(1 if fails > 0 else 0)
@@ -86628,3 +86640,500 @@ func _test_r978() -> void:
 			"R978：数值条顶 == 卡牌底边（实际 y=%.1f）" % r978_bar.position.y)
 	check(r978_bar.size.y >= 8.0 and r978_bar.size.x >= 16.0,
 			"R978：数值条可见（%.0fx%.0f）" % [r978_bar.size.x, r978_bar.size.y])
+
+
+func _test_r990() -> void:
+	## R990（2026-12-04 体检 P1-1）：彩虹诗 9269 摇到「残像」9290 时，
+	## 残像被**彩虹诗自己的出牌收尾**换成一张彩虹诗副本 —— 第 3 个职业丢失、
+	## -1 减费挂在旧对象上成了孤儿键。engine 门禁因此随机红（R777 两条）。
+	## 固定种子 116 = engine 套件环境下必现（独立探针里是种子 50；两者随机流不同）。
+	var r990_repo := CardRepo.load_json()
+	var r990_card: CardData = r990_repo.get_card(9269)
+	var r990_sv_relics: Array[int] = RunState.relics.duplicate()
+	var r990_sv_spent: Array[int] = RunState.spent_relics.duplicate()
+	var r990_sv_active: bool = RunState.run_active
+	var r990_sv_class: String = RunState.player_class
+	RunState.run_active = false
+	RunState.player_class = PlayerClass.BARD
+	RunState.relics = []
+	RunState.spent_relics = []
+	if r990_card == null:
+		check(false, "R990 彩虹诗 9269 读不到")
+		RunState.relics = r990_sv_relics
+		RunState.spent_relics = r990_sv_spent
+		RunState.run_active = r990_sv_active
+		RunState.player_class = r990_sv_class
+		return
+
+	# ① 种子 116：3 张进手，其中恰有 1 张残像；残像**保持残像**（不被本张卡激活）
+	var r990_deck: Array[CardData] = []
+	r990_deck.append(r990_card)
+	var r990_e := _new_engine(r990_deck, 20, 20, -1, false)
+	r990_e.rng.seed = 116
+	r990_e.start_game(1)
+	r990_e.state.energy = 5
+	var r990_idx := _find(r990_e.state.hand, 9269)
+	check(r990_idx >= 0, "R990 开局：手牌里有彩虹诗（下标 %d）" % r990_idx)
+	if r990_idx >= 0:
+		r990_e.use_spell(r990_idx)
+	var r990_ids: Array[int] = []
+	var r990_cut := 0
+	var r990_after := 0
+	var r990_armed := 0
+	for c: CardData in r990_e.state.hand:
+		if c == null:
+			continue
+		r990_ids.append(c.id)
+		if int(r990_e.state.hand_cost_delta.get(c, 0)) != 0:
+			r990_cut += 1
+		if c.afterimage:
+			r990_after += 1
+			if c.afterimage_armed:
+				r990_armed += 1
+	check(r990_after == 1,
+			"R990 种子 116：摇到 1 张残像且它保持残像（本次手牌 %s）" % str(r990_ids))
+	check(r990_ids.count(9269) == 0,
+			"R990 种子 116：手牌里没有彩虹诗副本（本次 %s）" % str(r990_ids))
+	check(r990_armed == 0,
+			"R990 种子 116：刚进手的残像没被本张卡激活（armed %d）" % r990_armed)
+	check(r990_cut == 3,
+			"R990 种子 116：3 张都记了手卡内减费（实得 %d）" % r990_cut)
+
+	# ② 孤儿键：减费表的每个键都必须是**此刻手牌里的对象**
+	var r990_orphan := 0
+	for k in r990_e.state.hand_cost_delta.keys():
+		if not r990_e.state.hand.has(k):
+			r990_orphan += 1
+	check(r990_orphan == 0,
+			"R990 孤儿键：hand_cost_delta 里有 %d 个键不在手牌" % r990_orphan)
+
+	# ③ 口径：早就在手里的残像，仍然被之后的技能卡激活（原有行为不变）
+	var r990_ai: CardData = r990_repo.get_card(9290)
+	var r990_f: GameEngine = _new_engine([], 20, 20, -1, false)
+	r990_f.rng.seed = 7
+	r990_f.start_game(1)
+	var r990_own: CardData = r990_f._new_own_card(r990_ai)
+	r990_f.state.hand.append(r990_own)
+	var r990_rb: CardData = r990_f._new_own_card(r990_card)
+	r990_f.state.hand.append(r990_rb)
+	r990_f.state.energy = 9
+	r990_f.use_spell(_find(r990_f.state.hand, 9269))
+	var r990_old_morph := 0
+	for c3: CardData in r990_f.state.hand:
+		if c3 != null and c3.afterimage and c3.id == 9269:
+			r990_old_morph += 1
+	check(r990_old_morph == 1,
+			"R990 原有口径：早就在手里的残像仍被彩虹诗激活（实得 %d）" % r990_old_morph)
+
+	# ④ 换对象迁移：已变成形态 A 的残像，再被技能 B 变形时身上的手卡减费跟着走
+	var r990_g: GameEngine = _new_engine([], 20, 20, -1, false)
+	r990_g.rng.seed = 11
+	r990_g.start_game(1)
+	var r990_g_own: CardData = r990_g._new_own_card(r990_ai)
+	r990_g.state.hand.append(r990_g_own)
+	var r990_g_rb: CardData = r990_g._new_own_card(r990_card)
+	r990_g.state.hand.append(r990_g_rb)
+	r990_g.state.energy = 9
+	r990_g.use_spell(_find(r990_g.state.hand, 9269))
+	var r990_form: CardData = null
+	for c4: CardData in r990_g.state.hand:
+		if c4 != null and c4.afterimage:
+			r990_form = c4
+	if r990_form == null:
+		check(false, "R990 迁移：残像没变成彩虹诗形态")
+	else:
+		r990_g.state.hand_cost_delta[r990_form] = -2
+		var r990_g2: CardData = r990_repo.get_card(9173)
+		var r990_g2_own: CardData = r990_g._new_own_card(r990_g2)
+		r990_g.state.hand.append(r990_g2_own)
+		r990_g.state.energy = 9
+		r990_g.use_spell(_find(r990_g.state.hand, r990_g2.id))
+		var r990_new_form: CardData = null
+		for c5: CardData in r990_g.state.hand:
+			if c5 != null and c5.afterimage:
+				r990_new_form = c5
+		check(r990_new_form != null and r990_new_form != r990_form
+				and r990_new_form.id == r990_g2.id
+				and int(r990_g.state.hand_cost_delta.get(r990_new_form, 0)) == -2,
+				"R990 迁移：残像再变形后手卡减费跟到新对象（实得 %d）"
+				% int(r990_g.state.hand_cost_delta.get(r990_new_form, 0)))
+
+	# ⑤ 自主升级 8045：手牌原位换对象，实例级减费不丢
+	var r990_up_deck: Array[CardData] = []
+	var r990_ally: CardData = r990_repo.get_card(9046)
+	var r990_au: CardData = r990_repo.get_card(8045)
+	if r990_ally != null and r990_au != null:
+		r990_up_deck.append(r990_ally)
+		var r990_h: GameEngine = _new_engine(r990_up_deck, 20, 20, -1, false)
+		r990_h.start_game(1)
+		var r990_au_own: CardData = r990_h._new_own_card(r990_au)
+		r990_h.state.effects.append(r990_au_own)
+		var r990_target: CardData = r990_h.state.hand[0] if not r990_h.state.hand.is_empty() else null
+		if r990_target == null:
+			check(false, "R990 自主升级：手牌里没有盟友")
+		else:
+			r990_h.state.card_discount[r990_target] = 1
+			r990_h._auto_upgrade(r990_h.SIDE_SELF)
+			var r990_after_c: CardData = r990_h.state.hand[0]
+			check(r990_after_c != r990_target
+					and int(r990_h.state.card_discount.get(r990_after_c, 0)) == 1,
+					"R990 自主升级：换对象后实例减费跟着走（实得 %d）"
+					% int(r990_h.state.card_discount.get(r990_after_c, 0)))
+
+	RunState.relics = r990_sv_relics
+	RunState.spent_relics = r990_sv_spent
+	RunState.run_active = r990_sv_active
+	RunState.player_class = r990_sv_class
+
+
+func _test_r990b() -> void:
+	## R990-B（体检 P1-2）：伤害预览 `preview_hit_damage()` 是 `_unit_damage_taken()`
+	## 的只读镜像 —— 三处漏镜像（龟壳 6078 / 正义背刺 6064 / 组合永续减伤）。
+	## 口径：预览报的数 == 实扣的数（R856e 那条铁律的测试写法）。
+	var r990b_cards := CardRepo.load_json()
+	var r990b_sv: Array[int] = RunState.relics.duplicate()
+	var r990b_sv_spent: Array[int] = RunState.spent_relics.duplicate()
+	RunState.spent_relics = []
+
+	# ① 龟壳：己方单位（上回合未攻击）→ 预览 8、实扣 8
+	RunState.relics = [6078]
+	var r990b_e1 := _new_engine([], 40, 40)
+	var r990b_a1 := r990b_e1.state.place(
+			CardData.from_dict(r990b_cards.get_card(1011).to_dict()),
+			Vector2i(4, 1), GameEngine.SIDE_SELF)
+	var r990b_p1: Dictionary = r990b_e1.preview_hit_damage(r990b_a1, 10, true)
+	var r990b_h1: int = r990b_a1.health
+	r990b_e1._hit_unit(r990b_a1, 10, "测试")
+	check(int(r990b_p1.get("dmg", -99)) == 8 and r990b_a1.health == r990b_h1 - 8,
+			"R990-B 龟壳：预览 == 实扣 == 8（预览 %d / 实扣 %d）"
+			% [int(r990b_p1.get("dmg", -99)), r990b_h1 - r990b_a1.health])
+
+	# ② 正义背刺：满血敌人 → 普攻预览 == 实扣（都翻倍）；打空血后再看 → 都不翻倍
+	RunState.relics = [6064]
+	var r990b_e2 := _new_engine([], 40, 40)
+	r990b_e2.self_relics = [6064]
+	var r990b_a2 := r990b_e2.state.place(
+			CardData.from_dict(r990b_cards.get_card(1011).to_dict()),
+			Vector2i(4, 1), GameEngine.SIDE_SELF)
+	var r990b_f2 := r990b_e2.state.place(
+			CardData.from_dict(r990b_cards.get_card(1011).to_dict()),
+			Vector2i(4, 2), GameEngine.SIDE_OPPONENT)
+	if r990b_a2 == null or r990b_f2 == null:
+		check(false, "R990-B 背刺：攻守双方就位")
+	else:
+		var r990b_p2: Dictionary = r990b_e2.preview_attack_damage(Vector2i(4, 1), Vector2i(4, 2))
+		var r990b_pv: int = int(r990b_p2.get("dmg", -99))
+		var r990b_h2: int = r990b_f2.health
+		r990b_e2.attack(Vector2i(4, 1), Vector2i(4, 2), GameEngine.SIDE_SELF)
+		var r990b_real: int = r990b_h2 - r990b_f2.health
+		check(r990b_pv > 0 and r990b_pv == r990b_real,
+				"R990-B 正义背刺：满血敌人普攻预览 == 实扣（预览 %d / 实扣 %d）"
+				% [r990b_pv, r990b_real])
+		var r990b_full: int = int(r990b_a2.effective_power())
+		check(r990b_real == r990b_full * 2,
+				"R990-B 正义背刺：满血敌人确实吃了双倍（%d × 2 = %d）"
+				% [r990b_full, r990b_real])
+		# 已掉血 → 不再翻倍，预览与实扣仍一致
+		var r990b_p3: Dictionary = r990b_e2.preview_hit_damage(r990b_f2, 6, false, true)
+		var r990b_h3: int = r990b_f2.health
+		r990b_e2._hit_unit(r990b_f2, 6, "测试")
+		check(int(r990b_p3.get("dmg", -99)) == 6 and r990b_f2.health == r990b_h3 - 6,
+				"R990-B 正义背刺：非满血 → 预览 == 实扣 == 6（预览 %d / 实扣 %d）"
+				% [int(r990b_p3.get("dmg", -99)), r990b_h3 - r990b_f2.health])
+
+	# ③ 组合永续减伤：带 passive.reduce = 3 的单位 → 预览 == 实扣 == 7
+	RunState.relics = []
+	var r990b_e3 := _new_engine([], 40, 40)
+	var r990b_c3 := CardData.from_dict(r990b_cards.get_card(1011).to_dict())
+	r990b_c3.assemble = {"passive": {"reduce": 3}}
+	var r990b_a3 := r990b_e3.state.place(r990b_c3, Vector2i(4, 1), GameEngine.SIDE_SELF)
+	var r990b_p4: Dictionary = r990b_e3.preview_hit_damage(r990b_a3, 10, true)
+	var r990b_h4: int = r990b_a3.health
+	r990b_e3._hit_unit(r990b_a3, 10, "测试")
+	check(int(r990b_p4.get("dmg", -99)) == 7 and r990b_a3.health == r990b_h4 - 7,
+			"R990-B 组合减伤：预览 == 实扣 == 7（预览 %d / 实扣 %d）"
+			% [int(r990b_p4.get("dmg", -99)), r990b_h4 - r990b_a3.health])
+
+	# ④ 源码锁：预览函数体里三处都在（函数体切片，别拿「文件里出现过」充数）
+	var r990b_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+	var r990b_i := r990b_src.find("func preview_hit_damage(")
+	var r990b_body := ""
+	if r990b_i >= 0:
+		r990b_body = r990b_src.substr(r990b_i, r990b_src.find("func preview_attack_damage(", r990b_i) - r990b_i)
+	check_src(r990b_body.contains("_justice_backstab_mult(p, true)")
+			and r990b_body.contains("SHELL_RELIC_ID")
+			and r990b_body.contains('"reduce"'),
+			"R990-B 源码锁：预览函数体里有背刺倍率 / 龟壳 / 组合减伤三处镜像")
+
+	RunState.relics = r990b_sv
+	RunState.spent_relics = r990b_sv_spent
+
+
+func _test_r990c() -> void:
+	## R990-C（体检 P1-7 / R969 铁律「份数按候选封顶 + 选完自愈」）：
+	## 蓄力让复活术 / 返修 / 暗影步生效 2 次，而弃牌区只有 1 张候选 ——
+	## 旧写法份数叠到 2，选走唯一那张后面板 0 候选空转、回合永远推进不了。
+	var r990c_cards := CardRepo.load_json()
+	var r990c_ally: CardData = r990c_cards.get_card(1011)
+
+	# ① 复活术 × 蓄力：候选 1 → 份数 1；选完 pending 落回 false
+	var r990c_e1 := _new_engine([], 20, 20)
+	r990c_e1.state.discard.append(r990c_e1._new_own_card(r990c_ally))
+	r990c_e1._revive_spell(GameEngine.SIDE_SELF)
+	r990c_e1._revive_spell(GameEngine.SIDE_SELF)
+	check(r990c_e1.revive_pending and r990c_e1.revive_remaining == 1,
+			"R990-C 复活术：蓄力 ×2 但候选只有 1 → 份数封顶 1（实得 %d）"
+			% r990c_e1.revive_remaining)
+	r990c_e1.revive_recall(0)
+	check(not r990c_e1.revive_pending and r990c_e1.revive_remaining == 0,
+			"R990-C 复活术：选走唯一那张后面板收口（pending %s / 剩 %d）"
+			% [r990c_e1.revive_pending, r990c_e1.revive_remaining])
+	check(not r990c_e1.has_pending_player_choice(),
+			"R990-C 复活术：没有残留的待选（回合可以推进）")
+
+	# ② 复活术 × 蓄力：候选 3 → 份数 2（蓄力正常给满）
+	var r990c_e2 := _new_engine([], 20, 20)
+	for _i in range(3):
+		r990c_e2.state.discard.append(r990c_e2._new_own_card(r990c_ally))
+	r990c_e2._revive_spell(GameEngine.SIDE_SELF)
+	r990c_e2._revive_spell(GameEngine.SIDE_SELF)
+	check(r990c_e2.revive_pending and r990c_e2.revive_remaining == 2,
+			"R990-C 复活术：候选 3 时蓄力照给 2 份（实得 %d）" % r990c_e2.revive_remaining)
+
+	# ③ 返修 × 蓄力：候选 1 → 封顶 1；选完收口
+	var r990c_e3 := _new_engine([], 20, 20)
+	r990c_e3.state.discard.append(r990c_e3._new_own_card(r990c_ally))
+	r990c_e3._overhaul_spell(GameEngine.SIDE_SELF)
+	r990c_e3._overhaul_spell(GameEngine.SIDE_SELF)
+	check(r990c_e3.overhaul_pending and r990c_e3.overhaul_remaining == 1,
+			"R990-C 返修：蓄力 ×2 但候选只有 1 → 份数封顶 1（实得 %d）"
+			% r990c_e3.overhaul_remaining)
+	r990c_e3.overhaul_recall(0)
+	check(not r990c_e3.overhaul_pending and not r990c_e3.has_pending_player_choice(),
+			"R990-C 返修：选完后面板收口、没有残留待选")
+
+	# ④ 暗影步 × 蓄力：弃牌区 1 张 → 封顶 1；选完收口
+	var r990c_e4 := _new_engine([], 20, 20)
+	r990c_e4.state.discard.append(r990c_e4._new_own_card(r990c_ally))
+	r990c_e4._shadow_step_spell(GameEngine.SIDE_SELF)
+	r990c_e4._shadow_step_spell(GameEngine.SIDE_SELF)
+	check(r990c_e4.shadow_step_pending and r990c_e4.shadow_step_remaining == 1,
+			"R990-C 暗影步：蓄力 ×2 但弃牌区只有 1 张 → 份数封顶 1（实得 %d）"
+			% r990c_e4.shadow_step_remaining)
+	r990c_e4.shadow_step_recall(0)
+	check(not r990c_e4.shadow_step_pending and not r990c_e4.has_pending_player_choice(),
+			"R990-C 暗影步：选完后面板收口、没有残留待选")
+
+	# ⑤ 许愿取消口：引擎有口、界面有分支、面板按钮文案在
+	var r990c_e5 := _new_engine([], 20, 20)
+	var r990c_wish: CardData = r990c_cards.get_card(9168)
+	r990c_e5.state.deck.append(r990c_e5._new_own_card(r990c_ally))
+	r990c_e5.wish_pending = true
+	r990c_e5.wish_cancel()
+	check(not r990c_e5.wish_pending and r990c_e5.state.deck.size() == 1,
+			"R990-C 许愿：wish_cancel() 关掉待选、卡组不动")
+	var r990c_bs := FileAccess.get_file_as_string("res://scripts/battle_scene.gd").replace("\r\n", "\n")
+	check_src(r990c_bs.contains("\"wish\":\n\t\t\t# R990：许愿的「放弃许愿」按钮")
+			and r990c_bs.contains("engine.wish_cancel()")
+			and r990c_bs.contains("\"cancel_label\": \"放弃许愿\""),
+			"R990-C 许愿：界面取消分发里有 wish 分支 + 面板有「放弃许愿」按钮")
+
+
+func _test_r990d() -> void:
+	## R990-D（体检 P1-4）：回归不许碰玩家真实存档。
+	## 以前 `RunState.RECORDS_PATH` / `GameSettings.PATH` 是常量、没有测试档 ——
+	## test_engine 每跑一遍就删掉玩家真实的全部战斗记录（上面 17263 行那处）、重写设置。
+	## 现在两者由 `RunSave.set_test_mode()` 统一切到测试文件。
+	var r990d_real_rec := "user://battle_records.json"
+	var r990d_real_cfg := "user://settings.cfg"
+	var r990d_rec_before := FileAccess.get_file_as_string(r990d_real_rec) \
+			if FileAccess.file_exists(r990d_real_rec) else ""
+	var r990d_cfg_before := FileAccess.get_file_as_string(r990d_real_cfg) \
+			if FileAccess.file_exists(r990d_real_cfg) else ""
+
+	# ① 路径已切到测试档
+	check(RunState.RECORDS_PATH == RunState.TEST_RECORDS_PATH
+			and RunState.RECORDS_PATH.ends_with("_test.json"),
+			"R990-D 战斗记录：回归走测试文件（%s）" % RunState.RECORDS_PATH)
+	check(GameSettings.PATH == GameSettings.TEST_PATH
+			and GameSettings.PATH.ends_with("_test.cfg"),
+			"R990-D 设置：回归走测试文件（%s）" % GameSettings.PATH)
+
+	# ② 写入真的不碰真实文件：记一场战斗 + 存一次设置，真实文件字节不变
+	RunState.record_battle(CardRepo.load_json(), "R990 测试战斗", 0, true, 17)
+	GameSettings.save()
+	var r990d_rec_after := FileAccess.get_file_as_string(r990d_real_rec) \
+			if FileAccess.file_exists(r990d_real_rec) else ""
+	var r990d_cfg_after := FileAccess.get_file_as_string(r990d_real_cfg) \
+			if FileAccess.file_exists(r990d_real_cfg) else ""
+	check(r990d_rec_after == r990d_rec_before,
+			"R990-D 战斗记录：真实的 battle_records.json 字节不变")
+	check(r990d_cfg_after == r990d_cfg_before,
+			"R990-D 设置：真实的 settings.cfg 字节不变")
+	check(FileAccess.file_exists(RunState.TEST_RECORDS_PATH),
+			"R990-D 战斗记录：写进了测试文件")
+
+	# ③ 源码锁：两个路径不再是常量，且由 RunSave.set_test_mode() 统一切换
+	var r990d_rs := FileAccess.get_file_as_string("res://scripts/run_save.gd").replace("\r\n", "\n")
+	check_src(r990d_rs.contains("RunState.set_records_test_mode()")
+			and r990d_rs.contains("GameSettings.set_test_mode()"),
+			"R990-D 源码锁：RunSave.set_test_mode() 同时切换战斗记录 / 设置文件")
+	var r990d_rst := FileAccess.get_file_as_string("res://scripts/run_state.gd")
+	check_src(not r990d_rst.contains("const RECORDS_PATH")
+			and not FileAccess.get_file_as_string("res://scripts/game_settings.gd").contains("const PATH :="),
+			"R990-D 源码锁：RECORDS_PATH / PATH 都是可切换的 static var")
+
+
+func _test_r990e() -> void:
+	## R990-E（体检 P1-6）：试玩版四道闸以前只守「新开局」入口。读档恢复 / 每日挑战 /
+	## 成就弹卡 / 剧情「已读」/ 判定顺序 / 换层回退，逐条补上并锁住。
+	var r990e_sv_demo := GameBuild._test_demo
+	var r990e_sv_active: bool = RunState.run_active
+	var r990e_sv_class: String = RunState.player_class
+	var r990e_sv_diff: int = RunState.difficulty
+	RunState.run_active = false
+
+	# ① 判定顺序：试玩白名单先于隐藏职业（吟游诗人 / 机械之心都不开；难度封 1）
+	GameBuild.set_test_demo(1)
+	check(not UnlockSystem.is_class_unlocked(PlayerClass.BARD)
+			and not UnlockSystem.is_class_unlocked(PlayerClass.MECH)
+			and UnlockSystem.is_class_unlocked(PlayerClass.DRUID)
+			and UnlockSystem.is_class_unlocked(PlayerClass.ROGUE),
+			"R990-E 试玩职业：白名单两个职业可开，吟游诗人与机械之心都不可开")
+	check(UnlockSystem.difficulty_cap(PlayerClass.BARD) == UnlockSystem.DEMO_MAX_DIFFICULTY
+			and UnlockSystem.difficulty_cap(PlayerClass.MECH) == UnlockSystem.DEMO_MAX_DIFFICULTY
+			and UnlockSystem.global_max_difficulty() == UnlockSystem.DEMO_MAX_DIFFICULTY,
+			"R990-E 试玩难度：任何职业（含隐藏职业）都封在 %d"
+			% UnlockSystem.DEMO_MAX_DIFFICULTY)
+
+	# ② 读档复检：完整版的档不续；试玩版自己的档可续
+	var r990e_ok := {"player_class": PlayerClass.DRUID, "difficulty": 1,
+			"current_layer": GameLayers.LAYER_DEFAULT, "boss_beaten": false, "daily_date": ""}
+	check(RunSave.demo_blocked_reason(r990e_ok) == "",
+			"R990-E 读档：试玩版自己的档可以续（%s）" % RunSave.demo_blocked_reason(r990e_ok))
+	var r990e_mech := r990e_ok.duplicate()
+	r990e_mech["player_class"] = PlayerClass.MECH
+	check(RunSave.demo_blocked_reason(r990e_mech) != "",
+			"R990-E 读档：机械之心的档在试玩版里不续")
+	var r990e_hard := r990e_ok.duplicate()
+	r990e_hard["difficulty"] = 5
+	check(RunSave.demo_blocked_reason(r990e_hard) != "",
+			"R990-E 读档：难度 5 的档在试玩版里不续")
+	var r990e_l3 := r990e_ok.duplicate()
+	r990e_l3["current_layer"] = GameLayers.LAYER_THREE
+	check(RunSave.demo_blocked_reason(r990e_l3) != "",
+			"R990-E 读档：第三层的档在试玩版里不续")
+	var r990e_l2 := r990e_ok.duplicate()
+	r990e_l2["current_layer"] = GameLayers.LAYER_TWO
+	check(RunSave.demo_blocked_reason(r990e_l2) == "",
+			"R990-E 读档：第二层进行中的档可以续")
+	r990e_l2["boss_beaten"] = true
+	check(RunSave.demo_blocked_reason(r990e_l2) != "",
+			"R990-E 读档：第二层 Boss 已打完的档不续（试玩版到这里就通关了）")
+	var r990e_daily := r990e_ok.duplicate()
+	r990e_daily["daily_date"] = "2026-12-04"
+	check(RunSave.demo_blocked_reason(r990e_daily) != "",
+			"R990-E 读档：每日挑战局在试玩版里不续")
+	GameBuild.set_test_demo(0)
+	check(RunSave.demo_blocked_reason(r990e_mech) == "" and RunSave.demo_blocked_reason(r990e_l3) == "",
+			"R990-E 读档：非试玩版不受这道闸影响")
+
+	# ③ 每日挑战：引擎侧兜底不开局
+	GameBuild.set_test_demo(1)
+	var r990e_cfg := DailyChallenge.config_for_date(DailyChallenge.today())
+	var r990e_date := str(r990e_cfg.get("date", ""))
+	DailyChallenge._ensure_loaded()
+	var r990e_had: bool = DailyChallenge._attempts.has(r990e_date)
+	check(DailyChallenge.begin_attempt(r990e_cfg) == false,
+			"R990-E 每日挑战：试玩版开不出每日局")
+	check(DailyChallenge._attempts.has(r990e_date) == r990e_had,
+			"R990-E 每日挑战：没有偷偷记一次挑战次数")
+
+	# ④ 成就：试玩版不写不弹
+	GameBuild.set_test_demo(0)
+	var r990e_repo := StoryRepo.load_json()
+	GameBuild.set_test_demo(1)
+	var r990e_got: Array[String] = ProfileData.check_achievements(r990e_repo)
+	check(r990e_got.is_empty(),
+			"R990-E 成就：试玩版不弹「新故事解锁」（实得 %s）" % str(r990e_got))
+
+	# ⑤ 剧情「已读」：完整版读过的段落，在试玩版里照样上锁
+	var r990e_ep := ""
+	for ep0: Dictionary in r990e_repo.episodes:
+		var eid0 := str(ep0.get("id", ""))
+		if r990e_repo.has_content(eid0):
+			r990e_ep = eid0
+			break
+	check(r990e_ep != "", "R990-E 剧情：找到一段有正文的剧情（%s）" % r990e_ep)
+	if r990e_ep != "":
+		GameBuild.set_test_demo(0)
+		ProfileData.mark_story_read(r990e_ep)
+		check(r990e_repo.episode_state(r990e_ep) == StoryRepo.STATE_READ,
+				"R990-E 剧情：非试玩版下已读段落是「已读」状态")
+		GameBuild.set_test_demo(1)
+		check(r990e_repo.episode_state(r990e_ep) == StoryRepo.STATE_LOCKED,
+				"R990-E 剧情：试玩版里同一段落上锁（实得 %s）"
+				% r990e_repo.episode_state(r990e_ep))
+	GameBuild.set_test_demo(r990e_sv_demo)
+
+	# ⑥ 源码锁
+	var r990e_mm := FileAccess.get_file_as_string("res://scripts/mode_select_scene.gd")
+	check_src(r990e_mm.contains('if GameBuild.is_demo():\n\t\t_daily_btn.disabled = true\n\t\t_daily_btn.text = _t("DAILY_DEMO_LOCK"'),
+			"R990-E 源码锁：模式选择页在试玩版置灰每日挑战并说明原因")
+	var r990e_map := FileAccess.get_file_as_string("res://scripts/map_scene.gd")
+	check_src(r990e_map.contains("if GameBuild.is_demo() and RunState.current_layer >= GameLayers.LAYER_TWO:"),
+			"R990-E 源码锁：地图换层回退分支有试玩判定")
+	var r990e_rs := FileAccess.get_file_as_string("res://scripts/run_state.gd")
+	check_src(r990e_rs.contains("if GameBuild.is_published() and daily_date == \"\":")
+			and not r990e_rs.contains("GameBuild.is_release() or GameBuild.is_demo()"),
+			"R990-E 源码锁：难度钳制写法统一走 is_published()")
+	RunState.run_active = r990e_sv_active
+	RunState.player_class = r990e_sv_class
+	RunState.difficulty = r990e_sv_diff
+
+
+# ================= R990-F：Placement 存档白名单全覆盖（体检 P2-9） =================
+func _test_r990f() -> void:
+	## R990-F（体检 P2-9）：94 个脚本变量里曾有 6 个漏在 `_SAVE_FIELDS` 外（图腾 / 板甲 /
+	## 墙砖 / 蜂蜜 / 兵 / 龟壳）。补齐之后立一条**机器检查**：遍历 Placement 的全部脚本变量，
+	## 任何一个既不在 `_SAVE_FIELDS`、也不在 `to_save()` 手工序列化清单里，就直接红。
+	## 正式续档自 R477 起回到开打之前、不走这条路；这条守的是 save_battle()/apply_battle()
+	##（调试 / 回放 / 工具）与单测往返 —— 漏一个，回放还原后该 buff 就静默归零。
+	var r990f_pl := Placement.new()
+	var r990f_handled: Array[String] = []
+	r990f_handled.assign(Placement._SAVE_FIELDS)
+	for r990f_extra: String in ["card", "fence_bonus_traits", "life_cycle_added", "blade_added",
+			"hidden_energy_added", "life_cycle", "blade_gift", "hidden_energy"]:
+		if not r990f_handled.has(r990f_extra):
+			r990f_handled.append(r990f_extra)
+	var r990f_seen: Array[String] = []
+	var r990f_leak: Array[String] = []
+	for r990f_prop: Dictionary in r990f_pl.get_property_list():
+		if (int(r990f_prop.get("usage", 0)) & PROPERTY_USAGE_SCRIPT_VARIABLE) == 0:
+			continue
+		var r990f_name := str(r990f_prop.get("name", ""))
+		r990f_seen.append(r990f_name)
+		if not r990f_handled.has(r990f_name):
+			r990f_leak.append(r990f_name)
+	r990f_leak.sort()
+	check(r990f_seen.size() >= 90,
+			"R990-F get_property_list 能枚举到 Placement 的脚本变量（实际 %d 个）" % r990f_seen.size())
+	check(r990f_leak.is_empty(),
+			"R990-F Placement 有脚本变量没被战斗存档覆盖（回放 / 续档会静默归零）：%s" % str(r990f_leak))
+	for r990f_f: String in ["totem_atk", "relic_bonus_hp", "speed_cap", "honey_spd",
+			"pawn_ally_twice", "attacked_prev_turn"]:
+		check(Placement._SAVE_FIELDS.has(r990f_f), "R990-F `%s` 进 `_SAVE_FIELDS`" % r990f_f)
+	# 往返：六个字段读回来原值不变
+	var r990f_src := Placement.new()
+	r990f_src.totem_atk = 3
+	r990f_src.relic_bonus_hp = 6
+	r990f_src.speed_cap = 1
+	r990f_src.honey_spd = 2
+	r990f_src.pawn_ally_twice = true
+	r990f_src.attacked_prev_turn = true
+	var r990f_back := Placement.new()
+	r990f_back.apply_save(r990f_src.to_save())
+	check(r990f_back.totem_atk == 3 and r990f_back.relic_bonus_hp == 6
+			and r990f_back.speed_cap == 1 and r990f_back.honey_spd == 2
+			and r990f_back.pawn_ally_twice and r990f_back.attacked_prev_turn,
+			"R990-F 续档往返：图腾 / 板甲 / 墙砖 / 蜂蜜 / 兵 / 龟壳六个字段原值保留")

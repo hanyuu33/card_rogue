@@ -103,7 +103,7 @@
    "DECLINE_CARGO": "Отказаться"
   },
   "delivery_done": {
-   "SETTLE_CARGO": "Сдать груз: %d",
+   "SETTLE_CARGO": "Сдать груз: %d карт «Груз» в колоде × 1 розыгрыш за каждую",
    "LEAVE_WITHOUT_DELIVERY_REWARD": "Уйти"
   },
   "relic_chest": {

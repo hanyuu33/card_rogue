@@ -506,7 +506,6 @@
    "BATTLE_TURN_OPPONENT": "Ход противника",
    "BATTLE_TURN_NET_OPPONENT": "Действует %s",
    "BATTLE_LEVEL": "Уровень: %s",
-   "BATTLE_FIELD": "Поле боя",
    "BATTLE_HP_SELF": "Здоровье союзника",
    "BATTLE_HP_OPPONENT": "Здоровье противника",
    "BATTLE_ENEMY_EFFECTS": "Эффекты противника: %d",
@@ -685,7 +684,6 @@
    "CLASS_PICK_SEED_BLANK": "Пусто — случайное зерно для каждого забега",
    "CLASS_PICK_BAN_QUOTA": "Запрет карт: %d из %d",
    "CLASS_PICK_SEED_TITLE": "Случайное зерно",
-   "CLASS_PICK_SEED_FORMAT_HINT": "Для повтора: 10 знаков (A-Z / 0-9)",
    "CLASS_PICK_SEED_INVALID": "Нужно 10 знаков: заглавные буквы или цифры",
    "CLASS_PICK_EMPTY_TITLE": "Выберите духа, который пойдёт с вами…",
    "CLASS_PICK_EMPTY_HINT": "Нажмите на портрет, чтобы узнать о персонаже.\nВыберите сложность и подтвердите выбор.",
@@ -806,7 +804,8 @@
       "CURTAIN_ROBOT_GREETING_MECH": "Хорошая у тебя конструкция. Чинить или менять?",
       "CURTAIN_ROBOT_REPLY_DRUID": "Они ломаются медленнее людей.",
       "CURTAIN_ROBOT_REPLY_ROGUE": "Та, что на верстаке. Сколько?",
-      "CURTAIN_ROBOT_REPLY_MECH": "Менять. Весь набор."
+      "CURTAIN_ROBOT_REPLY_MECH": "Менять. Весь набор.",
+      "DAILY_DEMO_LOCK": "Ежедневный вызов недоступен в демо-версии"
   },
   "shared": {
    "BAN_MENU_CONTINUE": "Продолжить",
@@ -901,7 +900,8 @@
    "RUN_SAVE_NO_MAP": "В сохранении нет карты мира. Загрузка невозможна.",
    "RUN_SAVE_INVALID_MAP_CELL": "Ячейки карты повреждены. Загрузка невозможна.",
    "RUN_SAVE_INVALID_LAYER": "Этажа %d не существует. Загрузка невозможна.",
-   "RUN_SAVE_INVALID_NODE": "Ячейки карты (%d) нет. Загрузка невозможна."
+   "RUN_SAVE_INVALID_NODE": "Ячейки карты (%d) нет. Загрузка невозможна.",
+   "RUN_SAVE_FULL_VERSION": "Это сохранение полной версии — в демо-версии его нельзя продолжить"
   }
  }
 }

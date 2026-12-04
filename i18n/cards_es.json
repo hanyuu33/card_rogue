@@ -62,7 +62,7 @@
   },
   "8004": {
    "name": "Oso",
-   "effect_text": "Activar: en lugar de actuar, **esta carta recupera 6 de Vida** y luego se gira. Solo puede activarse una vez mientras esté en el campo."
+   "effect_text": "Activar: en lugar de actuar, esta carta recupera 6 de Vida y luego se gira. Solo puede activarse una vez mientras esté en el campo."
   },
   "8005": {
    "name": "Sombra",
@@ -171,7 +171,7 @@
   },
   "8038": {
    "name": "Armadura Infinita",
-   "effect_text": "**Una vez por turno**: cuando **esta carta en el campo** recibe una mejora, añade una «Reequipar» a la mano; esa carta **cuesta 0 mientras esté en la mano**."
+   "effect_text": "**Una vez por turno**: cuando esta carta en el campo recibe una mejora, añade una «Reequipar» a la mano; esa carta **cuesta 0** mientras esté en la mano."
   },
   "8039": {
    "name": "Mejora del Sistema",
@@ -279,7 +279,7 @@
   },
   "8066": {
    "name": "Reducción de Carga",
-   "effect_text": "Elige una carta de tu mazo y **destiérrala**. **Roba una carta adicional al comienzo del próximo turno**."
+   "effect_text": "Elige una carta de tu pila de robo y **destiérrala**. **Roba una carta adicional al comienzo del próximo turno**."
   },
   "8067": {
    "name": "Sombra Escindida",
@@ -548,7 +548,7 @@
   },
   "9049": {
    "name": "Ascenso de Engranajes",
-   "effect_text": "Al iniciar el combate, todas las unidades aliadas obtienen +1 de Poder; después, al comienzo de cada 2 turnos, todas las unidades aliadas obtienen +2 de Poder (permanente)."
+   "effect_text": "Al iniciar el combate, todas las unidades aliadas obtienen +1 de Poder; después, al comienzo de cada 2 turnos, todas las unidades aliadas obtienen +2 de Poder (este combate)."
   },
   "9050": {
    "name": "Ira de la Ballena",
@@ -1440,15 +1440,15 @@
   },
   "9298": {
    "name": "Gran Coro",
-   "effect_text": "Todas las cartas de tu mano quedan **desterradas** durante esta batalla. Añade a tu mano la misma cantidad de Aliados aleatorios de otras clases; su Coste pasa a ser 0 durante el resto de este combate."
+   "effect_text": "Todas las cartas de tu mano quedan desterradas durante esta batalla. Añade a tu mano la misma cantidad de Aliados aleatorios de otras clases; su Coste pasa a ser 0 durante el resto de este combate."
   },
   "9299": {
    "name": "Materia de Energía",
-   "effect_text": "Elige una carta de tu mazo; se convierte en «Bombardeo Cargado». Luego roba una carta."
+   "effect_text": "Elige una carta de tu pila de robo; se convierte en «Bombardeo Cargado». Luego roba una carta."
   },
   "9300": {
    "name": "Torre de Bombardeo",
-   "effect_text": "Al entrar, añade una «Bombardeo Cargado» a tu mazo. Al atacar, en su lugar juega una «Bombardeo Cargado» de tu mazo contra el objetivo."
+   "effect_text": "Al entrar, añade una «Bombardeo Cargado» a tu pila de robo. Al atacar, en su lugar juega una «Bombardeo Cargado» de tu pila de robo contra el objetivo."
   }
  }
 }

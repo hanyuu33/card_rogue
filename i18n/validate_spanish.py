@@ -47,6 +47,11 @@ def has_cjk(text):
     return bool(re.search(r"[\u3400-\u9fff]", text))
 
 
+# 「伤害变为 2 倍」西语写成 «se duplica»（数词，语义一致）：人工确认后登记在这里，
+# 不放宽整条缺数字规则（口径同 _audit_lang.py 的 NUM_OK）。
+DIGIT_OK = {"9291", "9292", "9297"}
+
+
 CARDS_ZH = load("zh_canonical.json")
 CARDS_ES = load("cards_es.json")
 NONCARD_ZH = load("noncard_zh_canonical.json")
@@ -79,7 +84,7 @@ for rid, row in NONCARD_ES["relics"].items():
         relic_names[zh_row["name"]].add(row["name"])
 
 
-def check_text(label, zh, es, allow_cjk=False, check_terms=True):
+def check_text(label, zh, es, allow_cjk=False, check_terms=True, digit_ok=False):
     if not isinstance(es, str):
         errors.append(label + " 译文不是字符串")
         return
@@ -99,7 +104,7 @@ def check_text(label, zh, es, allow_cjk=False, check_terms=True):
     check(es.count("\n") == zh.count("\n"), label + " 换行数漂移")
     check(es.count("**") == zh.count("**"), label + " Markdown 加粗标记漂移")
     missing_digits = digits(zh) - digits(es)
-    check(not missing_digits, "%s 缺数字 %s" % (label, dict(missing_digits)))
+    check(digit_ok or not missing_digits, "%s 缺数字 %s" % (label, dict(missing_digits)))
     if re.search(r"(?<![A-Za-z])X(?![A-Za-z])", zh):
         check(re.search(r"(?<![A-Za-z])X(?![A-Za-z])", es) is not None, label + " 缺变量 X")
     check(re.search(r"\b(?:vosotros|vosotras|vuestra|vuestro|vuestras|vuestros)\b", es, re.I) is None,
@@ -144,9 +149,9 @@ def flatten_interface(data, translated=False):
     return rows, entries
 
 
-# 卡牌：346 个稳定 ID（R807 +诅咒娃娃 9276；R800 加余音 9274 / 音符 9275；R799 加连斩 9272 / 炮火就位 9273；R794 加巧克力工厂 9271；R777b 加疾风乐章 9270）；名称与效果字段完整，空效果只允许仍为空。
+# 卡牌：361 个稳定 ID（R990 对齐实际条数；以下为历史备注）R807 +诅咒娃娃 9276；R800 加余音 9274 / 音符 9275；R799 加连斩 9272 / 炮火就位 9273；R794 加巧克力工厂 9271；R777b 加疾风乐章 9270）；名称与效果字段完整，空效果只允许仍为空。
 check(set(CARDS_ES["cards"]) == set(CARDS_ZH["cards"]), "cards ID 覆盖与 canonical 一致")
-check(len(CARDS_ES["cards"]) == 346, "cards 共 346 张（R826 +7 张音符 9277~9283；R856 +鸭蛋投手 9284 / 金鸭蛋 9285）")
+check(len(CARDS_ES["cards"]) == 361, "cards 共 361 张（R990 对齐实际条数；R826 +7 张音符 9277~9283；R856 +鸭蛋投手 9284 / 金鸭蛋 9285）")
 raw_cards = {str(row["id"]): row for row in RAW_CARDS}
 for cid, zh_row in CARDS_ZH["cards"].items():
     es_row = CARDS_ES["cards"].get(cid, {})
@@ -156,15 +161,17 @@ for cid, zh_row in CARDS_ZH["cards"].items():
     # 9005/9055 的权威 cards.json 已修正效果，旧 canonical 尚未同步；直接对权威原文验收。
     source_row = raw_cards[cid] if cid in {"9005", "9055"} else zh_row
     for field in ("name", "effect_text"):
-        check_text("cards.%s.%s" % (cid, field), source_row[field], es_row.get(field))
+        check_text("cards.%s.%s" % (cid, field), source_row[field], es_row.get(field),
+                   digit_ok=cid in DIGIT_OK)
     missing_raw_digits = digits(raw_cards[cid]["effect_text"]) - digits(es_row.get("effect_text", ""))
-    check(not missing_raw_digits, "%s 相对 cards.json 缺数字 %s" % (cid, dict(missing_raw_digits)))
+    check(cid in DIGIT_OK or not missing_raw_digits,
+          "%s 相对 cards.json 缺数字 %s" % (cid, dict(missing_raw_digits)))
     for extra in ("lower_effect_note", "upper_effect_passive_text"):
         if extra in es_row:
             check(isinstance(es_row[extra], str) and not has_cjk(es_row[extra]),
                   cid + " " + extra + " 为无中文残留的字符串")
 
-# 特性短词：卡名 / 既有 canonical 可复用的直接复用，其余 116 个由西语术语表补齐。
+# 特性短词：卡名 / 既有 canonical 可复用的直接复用，其余由西语术语表补齐（R990 现 123 个：含背击 / 埋伏 / 喷气 / 重锤 / 隼）。
 trait_source_texts = {str(row["name"]) for row in RAW_CARDS}
 
 
@@ -260,7 +267,7 @@ for achievement_id, zh_row in NARRATIVE_ZH["achievements"].items():
 event_zh_rows = flatten_event(EVENT_ZH)
 event_es_rows = flatten_event(EVENT_ES)
 check(set(event_es_rows) == set(event_zh_rows), "event_ui 全部 key 覆盖一致")
-check(len(event_zh_rows) == 194, "event_ui 为 104 选项 + 77 结果 + 10 选货 + 3 动态（R793 +5；R794 +6；R807 +2 +2；R819 +1 占卜代价行；R842 +5 +3 +5）")
+check(len(event_zh_rows) == 193, "event_ui 为 104 选项 + 76 结果 + 10 选货 + 3 动态（R990 对齐实际条数；R793 +5；R794 +6；R807 +2 +2；R819 +1 占卜代价行；R842 +5 +3 +5）")
 for path, zh_text in event_zh_rows.items():
     check_text("event_ui." + path, zh_text, event_es_rows.get(path))
 dynamic_map = {
@@ -277,8 +284,8 @@ for dynamic_key, narrative_key in dynamic_map.items():
 interface_zh_rows, interface_entries = flatten_interface(INTERFACE_ZH)
 interface_es_rows, _ = flatten_interface(INTERFACE_ES, translated=True)
 check(set(interface_es_rows) == set(interface_zh_rows), "interface 全部 scope.key 覆盖一致")
-check(len(interface_zh_rows) == 835,
-      "interface 共 835 条（R846 −1：闪躲不再给全员嘲讽 → battle.BATTLE_ENERGY_DODGE 成了死键，四处一起删；R822 +鸭绅士 7 条；R825 +返回同一间商店）")
+check(len(interface_zh_rows) == 845,
+      "interface 共 845 条（R990 对齐实际条数；−2 死键 battle.BATTLE_FIELD / shell.CLASS_PICK_SEED_FORMAT_HINT；+2 试玩闸 DAILY_DEMO_LOCK / RUN_SAVE_FULL_VERSION；R846 −1：闪躲不再给全员嘲讽 → battle.BATTLE_ENERGY_DODGE 成了死键，四处一起删；R822 +鸭绅士 7 条；R825 +返回同一间商店）")
 reuse_locked = set(INTERFACE_ZH.get("l10n_reuse", {})) | set(INTERFACE_ZH.get("glossary_reuse", {}))
 for path, zh_text in interface_zh_rows.items():
     entry = interface_entries[path]

@@ -14,7 +14,10 @@ extends RefCounted
 ## 纪律：`save()` 只在**值真的变了**时写盘（`Sfx` 每个场景都会建一次，
 ## 退出时无条件写会让每次切场景都动一次文件）。
 
-const PATH := "user://settings.cfg"
+## R990：设置文件路径。回归套件里几十处 set_* / save() 以前全都重写玩家真实的
+## settings.cfg；`set_test_mode()`（由 `RunSave.set_test_mode()` 统一带起）后只写测试文件。
+static var PATH := "user://settings.cfg"
+const TEST_PATH := "user://settings_test.cfg"
 
 static var sfx_on := true
 static var music_on := true
@@ -82,6 +85,11 @@ static func ensure_loaded() -> void:
 			if ov != "":
 				language = ov
 	_apply_locale()
+
+
+static func set_test_mode() -> void:
+	## R990：测试进程只写 `settings_test.cfg`（读仍可从玩家那份起底，与此前行为一致）。
+	PATH = TEST_PATH
 
 
 static func save() -> void:

@@ -27,6 +27,8 @@
 代码 / 场景 / JSON 引用 → 判为「图已有、游戏没用到」。默认只告警，`--strict` 下失败。
 判定刻意**保守**（宁可漏判也不误杀）：stem 本体、去掉版本后缀、前 6 字符，
 任一在文本里出现就算已接入。
+数据驱动的拼接族（`bg_<事件键>` / `bx_<特效名>`）另按「前缀 + 数据里真实存在的键」判定：
+源码里只有 `bg_%s` 这种模板，纯子串判断看不见后缀（R990）。
 
 ## 用法
 
@@ -158,6 +160,54 @@ def _load_text():
     return "\n".join(buf)
 
 
+# R990：数据驱动的拼接族 —— 源码里只有 `<前缀> + 键 + ".png"`，键来自数据而不是字面量。
+#   (前缀, 键源文件, 取键函数)：键源缺失 / 解析失败时返回空集 → 该族按原规则判（不会放宽）。
+CONCAT_FAMILIES = (
+    # UiAssets.event_bg_path(kind) -> res://assets/ui/bg_<事件键>.png
+    ("bg_", "i18n/event_ui_zh_canonical.json", "_event_ui_keys"),
+    # FxArt.path_of(name) -> res://assets/fx/bx_<特效名>.png
+    ("bx_", "scripts/fx_art.gd", "_fx_art_names"),
+)
+_concat_cache = {}
+
+
+def _event_ui_keys(text):
+    """事件分组键：event_ui 的 options / results / pickers 三节的分组名。"""
+    try:
+        d = json.loads(text)
+    except Exception:
+        return set()
+    keys = set()
+    for section in ("options", "results", "pickers"):
+        for group in (d.get(section, {}) if isinstance(d, dict) else {}):
+            keys.add(str(group))
+    return keys
+
+
+def _fx_art_names(text):
+    """特效名：fx_art.gd 里 `const XXX := "name"` 的小写值（机制专属 + 技能通用两族）。"""
+    return set(re.findall(r'const [A-Z][A-Z0-9_]* := "([a-z][a-z0-9_]*)"', text))
+
+
+def _concat_used(stem):
+    """stem 是不是「拼接前缀 + 该族数据里真实存在的键"。."""
+    for prefix, rel, loader in CONCAT_FAMILIES:
+        if not stem.startswith(prefix) or len(stem) <= len(prefix):
+            continue
+        if rel not in _concat_cache:
+            keys = set()
+            fp = os.path.join(ROOT, rel)
+            if os.path.isfile(fp):
+                try:
+                    keys = globals()[loader](io.open(fp, encoding="utf-8", errors="ignore").read())
+                except Exception:
+                    keys = set()
+            _concat_cache[rel] = keys
+        if stem[len(prefix):] in _concat_cache[rel]:
+            return True
+    return False
+
+
 def _stems(stem):
     """候选匹配串：本体 / 去版本后缀 / 首个下划线前 / 前 6 字符。
 
@@ -198,6 +248,8 @@ def unused_hits(paths, ids=None, text=None):
         # 名字被引用就是「接入」了。这里用纯子串判断（不加词边界）——
         # 程序拼路径时源码里只有 `art_frame_%s.png` 这种带下划线的前缀，
         # 加边界会把 `art_fr` 判成没出现，属于误杀。
+        if _concat_used(stem):
+            continue
         if any(c in text for c in _stems(stem)):
             continue
         hits.append((p, "文件名未被任何代码 / 场景 / 数据引用"))

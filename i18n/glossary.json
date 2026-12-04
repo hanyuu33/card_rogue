@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated": "2026-11-23",
+  "updated": "2026-12-04",
   "source_lang": "zh-CN",
   "targets": [
     "en",
@@ -429,6 +429,14 @@
     "跳跃": {
       "en": "Leap",
       "ja": "跳躍"
+    },
+    "背击": {
+      "en": "Backstab",
+      "ja": "背刺"
+    },
+    "埋伏": {
+      "en": "Ambush",
+      "ja": "伏撃"
     }
   },
   "kinds": {
@@ -2541,6 +2549,14 @@
     "鸭子队长登场": {
       "en": "Enter the Duck Captain",
       "ja": "アヒル隊長登場"
+    },
+    "喷气突袭": {
+      "en": "Jet Raid",
+      "ja": "ジェット急襲"
+    },
+    "重锤阵线": {
+      "en": "Hammer Line",
+      "ja": "重槌戦線"
     }
   },
   "events": {
@@ -2578,7 +2594,7 @@
     },
     "绝赞五换一": {
       "en": "Fantastic Five-for-One",
-      "ja": "絶賛5枚交換",
+      "ja": "絶賛・5枚を1枚に交換",
       "key": "hero"
     },
     "苹果与医生": {

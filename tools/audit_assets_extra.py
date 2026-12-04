@@ -119,6 +119,12 @@ fx_orphan = [f for f in fx_files if f not in fx_used]
 # ── ⑥ 会被打进包的临时目录 ────────────────────────────────────────────────
 pending = os.path.join(ROOT, "assets", "pics", "_pending")
 pend_png = [f for f in os.listdir(pending) if f.endswith(".png")] if os.path.isdir(pending) else []
+# R990：是否进包以 export_presets.cfg 为准 —— 逐处预设看 exclude_filter 有没有 `assets/pics/_pending/*`。
+# （旧文案写死「会一起打进包」，与六处预设的实际配置不符。）
+presets_text = read(os.path.join(ROOT, "export_presets.cfg"))
+preset_filters = re.findall(r"^exclude_filter=\"([^\"]*)\"", presets_text, re.M)
+presets_total = presets_text.count("\nname=") + (1 if presets_text.startswith("name=") else 0)
+pending_excluded = sum(1 for flt in preset_filters if "assets/pics/_pending/*" in flt)
 
 # ── 输出 ────────────────────────────────────────────────────────────────
 L = []
@@ -147,9 +153,13 @@ L.append("")
 L.append("⑤ 特效图 assets/fx 共 %d 张，未被引用 %d 张：%s"
          % (len(fx_files), len(fx_orphan), " ".join(fx_orphan) if fx_orphan else "无"))
 L.append("")
-L.append("⑥ assets/pics/_pending/ 里有 %d 张 png（含新补的 9192/9193 与孤儿 8083）" % len(pend_png))
-L.append("   export_presets 的 exclude_filter 只排除 `_*.png`（文件名下划线开头），")
-L.append("   不会命中 `_pending/` 目录内的 9192.png —— 这几张可能会一起打进包（体积冗余，不影响运行）。")
+L.append("⑥ assets/pics/_pending/ 里有 %d 张 png（候选图 / 被替换下来的旧图；R953b 已移出索引）" % len(pend_png))
+if preset_filters and pending_excluded == len(preset_filters):
+    L.append("   不进包：export_presets.cfg 的 %d 处 exclude_filter 都带 `assets/pics/_pending/*`；"
+             "进库由 .gitignore + pre-push 禁推名单拦。" % len(preset_filters))
+else:
+    L.append("   ⚠ %d / %d 处预设带 `assets/pics/_pending/*`（预设 %d 处）—— 有预设漏了排除，"
+             "这些图会一起打进包。" % (pending_excluded, len(preset_filters), presets_total))
 L.append("")
 
 io.open(OUT, "w", encoding="utf-8", newline="\n").write("\n".join(L))

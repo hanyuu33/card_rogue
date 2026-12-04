@@ -280,6 +280,11 @@ var _clock_hold_logged:= false
 ## 变形演出交给它自己的淡紫闪光（`battle_scene._ai_flash`）。
 ## 纯计数、不参与任何结算；每个新 GameEngine 归零。
 var afterimage_morph_seq := 0
+# R990：技能卡**结算前**的手牌对象快照 —— `_use_spell_body` 拍、`_afterimage_tick` 读一次即弃。
+# 只用来回答一件事：手牌里这张残像是不是「这张技能卡打出去之前就已经在手里」。
+var _afterimage_pre_hand: Dictionary = {}
+var _afterimage_pre_hand_valid := false
+
 ## R930 生蛋鸭（6018）：鸭蛋的**待放置**标记。
 ## 店长口径「描述从战斗开始改为我方第一个回合开始，第一回合蛋不会直接变」：
 ## 放置从 `apply_battle_start_relics()`（战斗开始）挪到 `_begin_turn(SIDE_SELF)`，
@@ -4403,15 +4408,17 @@ func _wizard_duck_act(cell: Vector2i, p: Placement) -> bool:
 func _free_cell_near(cell: Vector2i, side: String) -> Vector2i:
 	for d: Vector2i in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 		var c:= cell + d
-		if _valid_own_cell(c, side) and not state.board.has(c):
+		if _valid_own_cell(c, side) and not state.board.has(c) \
+				and not state.is_cell_sealed(c):   # R990 大蒜
 			return c
 	var rows:= range(FieldState.OPPONENT_ROWS) if side == SIDE_OPPONENT\
 	else range(FieldState.OPPONENT_ROWS, FieldState.BOARD_ROWS)
 	for r: int in rows:
 		for col in FieldState.BOARD_COLS:
 			var c2:= Vector2i(r, col)
-			if not state.board.has(c2):
-				return c2
+			if state.board.has(c2) or state.is_cell_sealed(c2):   # R990 大蒜
+				continue
+			return c2
 	return Vector2i(-1, -1)
 
 
@@ -4923,7 +4930,7 @@ func _kiln_hatch(side: String) -> void :
 				if c2.x < 0 or c2.x >= FieldState.BOARD_ROWS\
 				or c2.y < 0 or c2.y >= FieldState.BOARD_COLS:
 					continue
-				if state.board.has(c2):
+				if state.board.has(c2) or state.is_cell_sealed(c2):   # R990 大蒜
 					continue
 				spots.append(c2)
 			if spots.is_empty():
@@ -4956,7 +4963,7 @@ func _kiln_hatch(side: String) -> void :
 			if c.x < 0 or c.x >= FieldState.BOARD_ROWS\
 			or c.y < 0 or c.y >= FieldState.BOARD_COLS:
 				continue
-			if state.board.has(c):
+			if state.board.has(c) or state.is_cell_sealed(c):   # R990 大蒜
 				continue
 			# 每一只都放**副本**并把生命改成 X：库里的对象被同名卡共享，
 			# 直接改它会污染全局（第 29 轮实例级减费踩过同类坑）。
@@ -6534,6 +6541,7 @@ func _wisdom_surge() -> void :
 
 
 		var inst := _new_own_card(card)
+		_migrate_card_state(card, inst)   # R990：换实例必须搬家（抽到时已记的实例减费不丢）
 		state.hand.pop_back()
 		state.hand.append(inst)
 		got += 1
@@ -6701,9 +6709,9 @@ func _merge_fence(p: Placement, card: CardData) -> void:
 	## 分别记在 `fence_bonus_hp` / `fence_bonus_traits`，单位离场时由
 	## `_card_leaving_field` 一并还原（否则木栅栏会被永久「升级」成铁栅栏）。
 	var merged:= CardData.from_dict(p.card.to_dict())
-	# `CardData.from_dict` 的 traits 是**共享引用**（直接接了字典里那个 Array），
-	# 这里必须复制一份再改，否则下面的 append/erase 会连带改掉**卡库**里那张卡的
-	# traits —— 场上摆着的那堵墙与卡库共享同一个数组，一处改处处改。
+	# traits 再复制一份（R990 校正注释）：R613 起 `CardData.from_dict` 已在唯一反序列化口
+	# 切断共享引用，这一行只是无害的幂等兜底 —— 不再承担「防串改卡库」的职责；
+	# 真正的保证在 `card_data.gd` 的 `from_dict`（见那段 R613 注释）。
 	merged.traits = (p.card.traits as Array).duplicate()
 	merged.health = p.card.health + card.health
 	for t in card.traits:
@@ -6800,6 +6808,12 @@ func _play_from_hand_body(hand_index: int, cell: Vector2i) -> Placement:
 	var cap_msg:= _play_cap_blocked()
 	if cap_msg != "":
 		_log(cap_msg)
+		return null
+	# R990 大蒜：手牌里的单位不能落在封锁格。界面高亮早就按 `cell_sealed()` 过滤了，
+	# 这一刀守的是绕过界面的路径（联机回放 / 自动出牌 / AI）；与下面 R285 同样放在
+	# `_pay` 之前 → 拒放不扣费、卡留在手里。
+	if (card.kind == "盟友" or card.is_fort()) and state.is_cell_sealed(cell):
+		_log("%s 不能落在 %s（该格被大蒜封着，不可使用）" % [card.card_name, cell])
 		return null
 	# R285：**单位落点的引擎侧闸门**。界面（拖拽 / 点选）本来就只让自己半场高亮，
 	# 但引擎一直没有判 —— 联机回放、自动出牌、以后新加的效果卡都能把单位塞进对方后排。
@@ -9997,6 +10011,7 @@ func _auto_upgrade(side: String) -> void :
 	up.power += au_atk
 	up.health += au_hp
 	up.upgrade_stacks += 1       # R209：手牌里的改造同样记层（上场就有层）
+	_migrate_card_state(before, up)   # R990：换实例必须搬家（减费 / 免费 / 留手跟着走）
 	hand[pick] = up              # 原位替换：手牌顺序不变
 	_log("自主升级：「%s」在手牌里被改造 → 力量 +%d（%d）、生命 +%d（%d）" % [
 			before.card_name, au_atk, up.power, au_hp, up.health])
@@ -10796,6 +10811,15 @@ func _use_spell_body(hand_index: int, target = null, free_cast := false) -> Stri
 		var pc_t: Placement = state.unit_at(target)
 		if pc_t != null and pc_t.owner != SIDE_SELF:
 			_popcorn_quiet = false
+	# R990（体检 P1-1）：先拍一张「结算前手牌」的对象快照 → 出牌收尾的残像 tick
+	# 只激活**早就在手里**的残像。技能效果自己加进手的残像（彩虹诗 9269 摇到残像 9290）
+	# 此前会被同一张卡的收尾当场变成它自己的副本：第 3 个职业丢失、-1 减费挂在旧对象上。
+	# 这也正是 11111 行那条店长口径（「进手后没见过技能卡不能变形」）在「效果加牌」上的缺口。
+	_afterimage_pre_hand.clear()
+	for hc: CardData in state.hand:
+		if hc != null:
+			_afterimage_pre_hand[hc] = true
+	_afterimage_pre_hand_valid = true
 	var detail:= _run_spell_multi(card, target, SIDE_SELF, times)
 	if times > 1:
 		detail = "蓄力 ×%d → %s" % [times, detail]
@@ -11112,6 +11136,13 @@ func _afterimage_tick(played: CardData) -> void:
 	##    若先抽牌再 tick，刚抽到的残像会被这张卡激活，等于「进入手牌后没见过技能卡」
 	##    也能变形（店长口径明确否掉了这种读法）。
 	## ⚠️ 只动「手牌」：牌库 / 弃牌区里的残像保持原样，抽到手上时由 `_afterimage_sync()` 对齐。
+	## ⚠️ R990：只激活「这张技能卡结算**前**就在手里」的残像（读 `_use_spell_body` 拍的快照）。
+	##    技能效果自己加进手的残像不算 —— 它进手后还没见过技能卡，由下一次 tick / sync 激活。
+	##    换对象一律走 `_migrate_card_state()`：卡没离开手牌，实例级减费 / 免费 / 留手跟着走（R737 / R932）。
+	var pre_valid := _afterimage_pre_hand_valid
+	var pre := _afterimage_pre_hand
+	_afterimage_pre_hand_valid = false
+	_afterimage_pre_hand = {}
 	if played == null or played.kind != "技能":
 		return
 	if played.id == AFTERIMAGE_ID:
@@ -11127,9 +11158,15 @@ func _afterimage_tick(played: CardData) -> void:
 		var c: CardData = state.hand[i]
 		if c == null or not c.afterimage:
 			continue
+		if pre_valid and not pre.has(c):
+			continue   # R990：本张卡的效果刚加进手的 → 不激活
 		if c.id == proto.id and c.afterimage_armed and not c.unplayable:
 			continue   # 已经是这个形态：不换对象，免得打断界面对这张卡的引用（拖拽 / 飞入）
-		state.hand[i] = _afterimage_form(proto)
+		var g := _afterimage_form(proto)
+		if g == null:
+			continue
+		_migrate_card_state(c, g)
+		state.hand[i] = g
 		n += 1
 	if n > 0:
 		afterimage_morph_seq += 1
@@ -11157,7 +11194,11 @@ func _afterimage_sync() -> void:
 			continue
 		if c.id == proto.id and not c.unplayable:
 			continue
-		state.hand[i] = _afterimage_form(proto)
+		var g := _afterimage_form(proto)
+		if g == null:
+			continue
+		_migrate_card_state(c, g)   # R990：换实例必须搬家（与 tick 同口径）
+		state.hand[i] = g
 		n += 1
 	if n > 0:
 		afterimage_morph_seq += 1
@@ -12127,7 +12168,8 @@ func _infiltrate_cast(side: String, ally_cell: Vector2i, dst: Vector2i, card: Ca
 	var p := state.unit_at(ally_cell)
 	if p == null or p.owner != side or p.card.kind != "盟友":
 		return "（需要指定一个自己的盟友）"
-	if state.board.has(dst) or not unit_slot_allowed(dst, side):
+	if state.board.has(dst) or state.is_cell_sealed(dst) \
+			or not unit_slot_allowed(dst, side):   # R990 大蒜：封锁格不是「空格」
 		return "（目的地必须是空格，且不能是对方的后排）"
 	var path := move_path(ally_cell, dst, side)
 	state.move_unit(ally_cell, dst)
@@ -13675,6 +13717,11 @@ func remote_play(card: CardData, cell: Vector2i) -> Placement:
 		_log("对方放弃放置：%s 不是单位" % card.card_name)
 		_note_card_played(SIDE_OPPONENT, card)
 		return null
+	# R990 大蒜：对方手牌里的单位同样不能落在封锁格（对称闸门）。
+	if (card.kind == "盟友" or card.is_fort()) and state.is_cell_sealed(cell):
+		_log("对方放弃放置：%s 落在封锁格 %s" % [card.card_name, cell])
+		_note_card_played(SIDE_OPPONENT, card)
+		return null
 	# R285：敌方同样不许站进我方后排（对称闸门）。费用在函数开头已付、没有退款，
 	# 所以这里与「场地拒放」同口径：只记日志 + 记一次出牌，不做别的结算。
 	if (card.kind == "盟友" or card.is_fort()) and not hand_place_allowed_for(cell, SIDE_OPPONENT, card):
@@ -14811,7 +14858,7 @@ func _ice_wall(side: String, target) -> String:
 		if made >= ICE_WALL_COUNT:
 			break
 		var c:= Vector2i(cell.x, col)
-		if state.board.has(c):
+		if state.board.has(c) or state.is_cell_sealed(c):   # R990 大蒜（以前返回 null 却照样记「生成」）
 			continue
 		state.place(wall, c, side)
 		made += 1
@@ -14831,6 +14878,8 @@ func _iron_fence(side: String, target) -> String:
 		return "（只能在自己半场召唤铁栅栏）"
 	if state.board.has(cell):
 		return "（那一格已经有单位）"
+	if state.is_cell_sealed(cell):   # R990 大蒜（以前 place() 返回 null 后继续结算）
+		return "（那一格被大蒜封着，不可使用）"
 	var repo:= CardRepo.load_json()
 	var fence: CardData = repo.get_card(IRON_FENCE_ID)
 	if fence == null:
@@ -14902,7 +14951,11 @@ func _revive_spell(side: String) -> String:
 		revive_remaining = 0
 		return "手牌已满，无法取回盟友"
 	# 叠加记账：蓄力让这张卡生效 2 次 → 可以取回 2 张（一张一张选，选完才结束）
-	revive_remaining += 1
+	# R990（体检 P1-7；R969 铁律「份数按候选封顶」）：第二次生效时弃牌区那张**还没被选走**，
+	# 只看「候选非空」会把份数叠到 2 而候选只有 1 → 选走唯一那张后面板 0 候选空转、
+	# 回合永远推进不了（整局卡死）。这里同时按「弃牌区现有候选数」与「手牌空位」封顶。
+	revive_remaining = mini(revive_remaining + 1, mini(revive_options().size(),
+			FieldState.HAND_LIMIT - state.hand.size()))
 	revive_pending = true
 	_log("复活术：从弃牌区选择 %d 张盟友回到手牌" % revive_remaining)
 	return "从弃牌区选择 %d 张盟友回到手牌" % revive_remaining
@@ -14930,7 +14983,8 @@ func revive_recall(discard_index: int) -> bool:
 	state.discard.remove_at(discard_index)
 	state.hand.append(c)
 	revive_remaining -= 1
-	if revive_remaining <= 0:
+	# R990：候选空了 / 手牌满了也收口 —— 留着一个没有出口的待选就是卡死。
+	if revive_remaining <= 0 or revive_options().is_empty() or state.hand_full():
 		revive_pending = false
 		revive_remaining = 0
 	_log("复活术：%s 从弃牌区回到手牌（还要选 %d 张）" % [c.card_name, revive_remaining])
@@ -14957,7 +15011,9 @@ func _overhaul_spell(side: String) -> String:
 		overhaul_pending = false
 		overhaul_remaining = 0
 		return "手牌已满，无法取回"
-	overhaul_remaining += 1
+	# R990：与复活术同构 —— 份数按「弃牌区候选数」与「手牌空位」封顶（蓄力 ×2 + 候选 1 不卡死）。
+	overhaul_remaining = mini(overhaul_remaining + 1, mini(overhaul_options().size(),
+			FieldState.HAND_LIMIT - state.hand.size()))
 	overhaul_pending = true
 	_log("返修：从弃牌区选择 %d 张盟友或工事回到手牌（生命 +%d）"
 			% [overhaul_remaining, OVERHAUL_HP])
@@ -14997,7 +15053,8 @@ func overhaul_recall(discard_index: int) -> bool:
 	state.discard.remove_at(discard_index)
 	state.hand.append(up)
 	overhaul_remaining -= 1
-	if overhaul_remaining <= 0:
+	# R990：候选空了 / 手牌满了也收口（与复活术同口径）。
+	if overhaul_remaining <= 0 or overhaul_options().is_empty() or state.hand_full():
 		overhaul_pending = false
 		overhaul_remaining = 0
 	_log("返修：%s 从弃牌区回到手牌，生命 +%d → %d（本场战斗永久；还要选 %d 张）"
@@ -15021,7 +15078,9 @@ func _shadow_step_spell(side: String) -> String:
 		shadow_step_remaining = 0
 		return "手牌已满，无法取回"
 	# 叠加记账：蓄力让这张卡生效 2 次 → 可以取回 2 张（一张一张选）
-	shadow_step_remaining += 1
+	# R990：与复活术同构 —— 份数按「弃牌区现有张数」与「手牌空位」封顶。
+	shadow_step_remaining = mini(shadow_step_remaining + 1, mini(shadow_step_options().size(),
+			FieldState.HAND_LIMIT - state.hand.size()))
 	shadow_step_pending = true
 	shadow_step_label = "暗影步"
 	_log("暗影步：从弃牌区选择 %d 张卡回到手牌" % shadow_step_remaining)
@@ -15048,7 +15107,8 @@ func shadow_step_recall(discard_index: int) -> bool:
 	state.discard.remove_at(discard_index)
 	state.hand.append(c)
 	shadow_step_remaining -= 1
-	if shadow_step_remaining <= 0:
+	# R990：候选空了 / 手牌满了也收口（与复活术同口径）。
+	if shadow_step_remaining <= 0 or shadow_step_options().is_empty() or state.hand_full():
 		shadow_step_pending = false
 		shadow_step_remaining = 0
 	_log("暗影步：%s 从弃牌区回到手牌（还要选 %d 张）" % [c.card_name, shadow_step_remaining])
@@ -15155,6 +15215,8 @@ func _golem_spell(side: String, target) -> String:
 		return "（只能在自己半场召唤魔像）"
 	if state.board.has(cell):
 		return "（那一格已经有单位）"
+	if state.is_cell_sealed(cell):   # R990 大蒜（以前 place() 返回 null 后继续结算）
+		return "（那一格被大蒜封着，不可使用）"
 	var repo:= CardRepo.load_json()
 	var golem: CardData = repo.get_card(GOLEM_ID)
 	if golem == null:
@@ -15754,6 +15816,17 @@ func wish_options() -> Array[int]:
 	return out
 
 
+func wish_cancel() -> void:
+	## R990（体检 P1-7）：许愿（9168）的**取消口**。面板上一直有「放弃许愿」按钮
+	##（battle_scene 的 pick 配置 `cancel_label`），但界面取消分发里没有 "wish" 分支、
+	## 引擎也没有这个口 —— 按钮是死的。放弃 = 什么都不拿（这张卡已按「次元」离手，不退）。
+	if not wish_pending:
+		return
+	wish_pending = false
+	_log("许愿：放弃")
+	action.emit("wish_cancel", {})
+
+
 func wish_pick(deck_index: int) -> bool:
 	## 许愿的结算口：把卡组第 deck_index 张**取出来**放进手牌（卡组里就没有了）。
 	## ⚠️ 只做下界与状态校验：手牌上限由这张卡自己让出的位置保证（打出时已经离手）。
@@ -16237,6 +16310,10 @@ func preview_hit_damage(p: Placement, amount: int, is_attack := false,
 		amount2 += _rapid_enemy_bonus
 	if in_spell and not is_attack and p.owner == SIDE_OPPONENT and p.cannot_act_next_turn():
 		amount2 += _swift_rune_extra(amount2)
+	# R990 正义背刺（6064，R586）：与两个落地口的 `dmg *= jb_mult` **同判据、同位置**
+	#（易伤 / 极速 / 快速符文之后，一次性防御 / 代受 / 减伤链之前）。R586 漏了这处镜像：
+	#    对满血敌人悬停显示 X、实扣 2X。
+	amount2 *= _justice_backstab_mult(p, true)
 	if amount2 <= 0:
 		return {"dmg": 0, "tag": ""}
 	# ② 一次性防御：`_hit_unit` 与 `_op_deal_damage` 对它们处理不同（单目标技能卡**不**消耗
@@ -16274,6 +16351,12 @@ func preview_hit_damage(p: Placement, amount: int, is_attack := false,
 	var dmg:= amount2
 	if dmg > 0 and p.card.traits.has(RHINO_TRAIT):
 		dmg = maxi(1, dmg - RHINO_DAMAGE_REDUCE)
+	# R990：与 `_unit_damage_taken()` 的 ①a2 同判据、同位置（犀牛之后、重甲战车之前）
+	#    —— 组合产物带的半卡永续减伤。R568 漏了这处镜像：写着减 N、悬停仍报原数。
+	if dmg > 0 and not p.card.assemble.is_empty():
+		var pr: int = int((p.card.assemble.get("passive", {}) as Dictionary).get("reduce", 0))
+		if pr > 0:
+			dmg = maxi(1, dmg - pr)
 	if dmg > 0 and p.card.id == HEAVY_TANK_ID and p.upgrade_stacks > 0:
 		dmg = maxi(1, dmg - p.upgrade_stacks * HEAVY_TANK_REDUCE_PER_STACK)
 	if dmg > 0 and p.dmg_reduce > 0:
@@ -16282,6 +16365,12 @@ func preview_hit_damage(p: Placement, amount: int, is_attack := false,
 	if (dmg > 0 and in_spell and is_mass_produced(p.card)
 			and state.has_sun_forge(p.owner)):
 		dmg = maxi(1, dmg - SUN_FORGE_SPELL_REDUCE)
+	# R990 龟壳（6078，R797）：与 `_unit_damage_taken()` 的 ①g **同判据、同位置**
+	#    （太阳熔炉之后、枭熊之怒之前；flat 减伤、至少仍受 1 点）。
+	#    R797 漏了这处镜像：带龟壳时己方「上回合未攻击」单位悬停报的数比实扣多 2。
+	if (dmg > 0 and p.owner == SIDE_SELF and not p.attacked_prev_turn
+			and RunState.has_relic(SHELL_RELIC_ID)):
+		dmg = maxi(1, dmg - SHELL_REDUCE)
 	# R467 枭熊之怒（9212）：与 `_unit_damage_taken()` 的 ①d 同位置同理
 	if dmg > 0 and p.card.traits.has(OWLBEAR_TRAIT) and p.health * 2 > p.card.health \
 			and _zone_has(state.enemy_effects, OWLBEAR_INSTINCT_TRAIT):
@@ -16979,7 +17068,10 @@ func _knockback(side: String, target, steps: int, dir_override:= Vector2i.ZERO) 
 			break
 		# R676：落点也过 `unit_slot_allowed` —— 横向推碰不到行边界，但「把单位推进
 		# 对方后排行」这种非法落点必须在唯一口里拦掉，不能指望每个调用方自己记。
-		if state.board.has(nxt) or not unit_slot_allowed(nxt, p.owner):
+		# R990 大蒜：封锁格是硬墙 —— 推到它跟前就停（与「被单位挡住」同一口径：
+		# 击退 9004 少走满 2 格照旧补撞击伤害；绝不把单位推进 / 穿过封锁格）。
+		if state.board.has(nxt) or state.is_cell_sealed(nxt) \
+				or not unit_slot_allowed(nxt, p.owner):
 			break
 		cell = nxt
 		moved += 1
@@ -17213,7 +17305,7 @@ func _viper_slip(attacker: Placement, dst: Vector2i, defender_side: String) -> v
 	var nxt := Vector2i(dst.x + facing, dst.y)
 	if not unit_slot_allowed(nxt, attacker.owner):
 		return
-	if state.board.has(nxt):
+	if state.board.has(nxt) or state.is_cell_sealed(nxt):   # R990 大蒜：封锁格穿不进去
 		return
 	state.move_unit(src, nxt)
 	_log("蝰蛇：从 %s 穿到目标前方 %s" % [src, nxt])
@@ -17429,6 +17521,10 @@ func _can_hold(cell: Vector2i, side: String) -> bool:
 		return false
 	if state.board.has(cell):
 		return false
+	# R990 大蒜：封锁格「不可使用」—— 召唤 / 落点判据的唯一口，以前漏了这一条，
+	# 选中之后 `FieldState.place()` 返回 null → 召唤物静默丢失（百眼动员还会空引用）。
+	if state.is_cell_sealed(cell):
+		return false
 	# R285：行归属走唯一口（越界 + 对方后排都不行）
 	return unit_slot_allowed(cell, side)
 
@@ -17483,7 +17579,7 @@ func _curse_doll_return() -> void :
 	var back := 0
 	var i := state.discard.size() - 1
 	while i >= 0:
-		var c: CardData = state.discard[i]
+		var c: CardData = _own_card(state.discard[i])   # R990：进手前先独立化（R737 唯一口）
 		if c != null and c.id == CURSE_DOLL_ID:
 			state.discard.remove_at(i)
 			if _grant_to_hand(c, "诅咒娃娃"):
@@ -17603,7 +17699,7 @@ func _jar_spot(side: String) -> Vector2i:
 	var free: Array[Vector2i] = []
 	for col in FieldState.BOARD_COLS:
 		var c:= Vector2i(row, col)
-		if not state.board.has(c):
+		if not state.board.has(c) and not state.is_cell_sealed(c):   # R990 大蒜
 			free.append(c)
 	if not free.is_empty():
 		return free[rng.randi_range(0, free.size() - 1)]
@@ -17995,7 +18091,7 @@ func _argos_summon_spot(side: String) -> Vector2i:
 	var br:= back_row(side)
 	for col: int in FieldState.BOARD_COLS:
 		var c:= Vector2i(br, col)
-		if not state.board.has(c):
+		if not state.board.has(c) and not state.is_cell_sealed(c):   # R990 大蒜
 			return c
 	return _random_free_half_cell(side)
 
@@ -19495,6 +19591,11 @@ func _leap(src: Vector2i, dst: Vector2i, side: String) -> void:
 		return
 	if dst != src and state.board.has(dst):
 		_log("跳跃落点 %s 已有单位" % dst)
+		return
+	if dst != src and state.is_cell_sealed(dst):
+		# R990 大蒜：`leap_cells()` 已排除封锁格，这一刀守的是绕过候选表的直接调用
+		#（回放 / 工具 / 以后新加的效果）。
+		_log("跳跃落点 %s 被大蒜封着（不可使用）" % dst)
 		return
 	var path: Array[Vector2i] = [src, dst]
 	if dst != src:
@@ -23549,8 +23650,8 @@ func _assassin_cells(src: Vector2i) -> Array[Vector2i]:
 			continue
 		for col in FieldState.BOARD_COLS:
 			var c:= Vector2i(r, col)
-			if not state.board.has(c):
-				out.append(c)
+			if not state.board.has(c) and not state.is_cell_sealed(c):
+				out.append(c)   # R990 大蒜：暗杀者闪现候选排除封锁格（否则 move() 拒绝 → 白掉一次行动）
 	return out
 
 

@@ -103,7 +103,7 @@
       "DECLINE_CARGO": "請け負わない（立ち去る）"
     },
     "delivery_done": {
-      "SETTLE_CARGO": "決済：デッキの「積み荷」%d枚 × 各1回ドロー",
+      "SETTLE_CARGO": "決済：デッキの「積み荷」%d枚 × 各1回抽選",
       "LEAVE_WITHOUT_DELIVERY_REWARD": "報酬を受け取らない（離れる）"
     },
     "relic_chest": {
@@ -276,7 +276,7 @@
     },
     "relic_chest": {
       "RELIC_CHEST_EMPTY": "宝箱は空だった（報酬レリックをすべて所持済み）",
-      "RELIC_CHEST_REWARD_PENDING": "レリック「%s」が出た。1枚選んでデッキに加える（未受取：報酬ポップアップを参照）"
+      "RELIC_CHEST_REWARD_PENDING": "レリック「%s」が出た。（未受取：報酬ポップアップを参照）"
     },
     "treasure": {
       "TREASURE_CARD_REWARD_PENDING": "カード報酬が出た。1枚選んでデッキに加える（未受取：報酬ポップアップを参照）"

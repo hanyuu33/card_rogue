@@ -214,6 +214,11 @@ func _ready() -> void:
 	# 旧顺序会先 advance_layer → forfeit_pending_rewards，奖励就被换层规则误吞了。
 	if RunState.run_active and RunState.boss_beaten and RunState.pending_reward_count() == 0:
 		var nxt := GameLayers.next_layer(RunState.current_layer)
+		# R990：试玩版打到第二层 Boss 即胜 —— 这条回退分支以前没有试玩判定。
+		#（读档闸 `RunSave.demo_blocked_reason()` 已把「二层 Boss 已胜」的完整版档拦在外面，
+		# 这里是纵深防御：真走到了也只留在本层，不进第三层。）
+		if GameBuild.is_demo() and RunState.current_layer >= GameLayers.LAYER_TWO:
+			nxt = 0
 		if nxt > 0:
 			RunState.advance_layer(nxt)
 	# 兜底：直接打开地图场景（调试）时临时开一局，避免空场景

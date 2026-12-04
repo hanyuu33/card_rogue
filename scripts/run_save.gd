@@ -96,6 +96,10 @@ static func set_test_mode() -> void:
 	TRACE_FILE = TEST_TRACE_PATH
 	CLEARED_PATH = TEST_CLEARED_PATH     # R640：通关墓碑同样不许写玩家那份
 	_wipe_test_files()                   # R686：换路径 ≠ 干净，旧测试档要一并清掉
+	# R990：战斗记录 / 设置文件同样换测试路径。全部测试入口（test_engine / test_smoke /
+	# test_reward / test_trap_input + tools/verify_*）都从这里进来，一处切换全覆盖。
+	RunState.set_records_test_mode()
+	GameSettings.set_test_mode()
 
 
 static func _wipe_test_files() -> void:
@@ -107,7 +111,8 @@ static func _wipe_test_files() -> void:
 	## 现在归位到源头，任何入口调 `set_test_mode()` 都自动干净，也包括以后的 test_reward。
 	## ⚠️ 只删测试路径，**永远不碰** `REAL_SAVE_PATH` / `REAL_CLEARED_PATH`。
 	for p: String in [TEST_SAVE_PATH, TEST_CLEARED_PATH, TEST_TRACE_PATH,
-			TEST_SAVE_PATH + ".tmp", TEST_SAVE_PATH + ".prev"]:
+			TEST_SAVE_PATH + ".tmp", TEST_SAVE_PATH + ".prev",
+			RunState.TEST_RECORDS_PATH, GameSettings.TEST_PATH]:   # R990
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
@@ -169,6 +174,9 @@ static func _resumable() -> bool:
 		return true
 	if bool((d as Dictionary).get("run_finished", false)):
 		return false
+	# R990：试玩版不续「完整版的档」（见 `demo_blocked_reason()`）—— 按钮不亮，档原样留着。
+	if demo_blocked_reason(d as Dictionary) != "":
+		return false
 	# R958：先认 `run_id` —— 它才是「这一局」。老档（没有 run_id）才退回 seed 口径，
 	# 免得升级之后把还能玩的进度判死。
 	var _resume_run := int((d as Dictionary).get("run_id", 0))
@@ -177,6 +185,31 @@ static func _resumable() -> bool:
 	if is_cleared(int((d as Dictionary).get("run_seed", 0))):
 		return false
 	return true
+
+
+static func demo_blocked_reason(d: Dictionary) -> String:
+	## R990：试玩版「这份档能不能续」的闸门 —— 四道试玩闸以前只守**新开局**入口，
+	## 读档恢复这一条路一处都不复检：完整版的档能让试玩版以难度 13 / 机械之心 / 第三层续上。
+	## 返回空串 = 可以续；否则是给日志看的原因。**只读，不修数据。**
+	##   * 每日局：试玩版不开放每日挑战；
+	##   * 职业：不在 `DEMO_CLASSES` 白名单；
+	##   * 难度：超过 `DEMO_MAX_DIFFICULTY`（不钳 —— 钳了再写回去会改掉玩家完整版那一局）；
+	##   * 层数：已进第三层，或第二层 Boss 已打完（试玩版到这里就是通关，没有后续内容）。
+	if not GameBuild.is_demo():
+		return ""
+	if str(d.get("daily_date", "")) != "":
+		return "每日挑战局"
+	var cls := str(d.get("player_class", ""))
+	if not UnlockSystem.DEMO_CLASSES.has(cls):
+		return "职业「%s」不在试玩版白名单" % cls
+	if int(d.get("difficulty", 0)) > UnlockSystem.DEMO_MAX_DIFFICULTY:
+		return "难度 %d 超过试玩版上限" % int(d.get("difficulty", 0))
+	var lay := int(d.get("current_layer", GameLayers.LAYER_DEFAULT))
+	if lay > GameLayers.LAYER_TWO:
+		return "已进第 %d 层" % lay
+	if lay == GameLayers.LAYER_TWO and bool(d.get("boss_beaten", false)):
+		return "第二层 Boss 已打完"
+	return ""
 
 
 static func protects_save() -> bool:
@@ -563,6 +596,16 @@ static func load_run() -> bool:
 	# R486：**体检**。`_readable()` 只证明「包能解开」，解出来的东西可以荒谬到根本没法继续
 	# （卡组全是已下架的卡 / 地图是空的 / 停在第九层）。以前这种档会被 `apply()` 硬读进来，
 	# 然后在战斗里炸，或者表现成「卡组凭空少牌」—— 玩家完全不知道是档的问题。
+	# R990：试玩版闸门 —— 完整版的档（别的职业 / 每日局 / 超出试玩难度 / 二层已打完）在试玩版里不续：
+	# **既不隔离也不删**。它可能是玩家完整版正在进行的一局，只是同一台机器装了两份。
+	var demo_why := demo_blocked_reason(d)
+	if demo_why != "":
+		push_warning("RunSave：试玩版不续完整版的档（%s）" % demo_why)
+		_trace("LOAD-BLOCK(demo_scope) %s" % demo_why)
+		_fail("demo_scope", GameI18n.ui("shared", "RUN_SAVE_FULL_VERSION", "这份存档来自完整版，试玩版不能继续"),
+				false, "试玩版不续完整版的档")
+		_blocked_stamp = _stamp_of(SAVE_PATH)
+		return false
 	var v := validate(d)
 	if not bool(v.get("ok", false)):
 		var kind := str(v.get("kind", "content"))

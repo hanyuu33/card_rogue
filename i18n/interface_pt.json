@@ -506,7 +506,6 @@
    "BATTLE_TURN_OPPONENT": "Turno do oponente",
    "BATTLE_TURN_NET_OPPONENT": "%s está jogando",
    "BATTLE_LEVEL": "Fase: %s",
-   "BATTLE_FIELD": "Campo de batalha",
    "BATTLE_HP_SELF": "Vida aliada",
    "BATTLE_HP_OPPONENT": "Vida do inimigo",
    "BATTLE_ENEMY_EFFECTS": "Efeitos do inimigo: %d",
@@ -685,7 +684,6 @@
    "CLASS_PICK_SEED_BLANK": "Em branco = aleatório a cada partida",
    "CLASS_PICK_BAN_QUOTA": "Cartas vetadas: %d / Limite: %d",
    "CLASS_PICK_SEED_TITLE": "Semente aleatória",
-   "CLASS_PICK_SEED_FORMAT_HINT": "Repita a partida: use 10 caracteres (A-Z/0-9)",
    "CLASS_PICK_SEED_INVALID": "Use 10 caracteres: maiúsculas ou números",
    "CLASS_PICK_EMPTY_TITLE": "Escolha o espírito que vai te acompanhar…",
    "CLASS_PICK_EMPTY_HINT": "Toque no retrato para ver o personagem.\nEscolha a dificuldade e confirme.",
@@ -806,7 +804,8 @@
       "CURTAIN_ROBOT_GREETING_MECH": "Boa estrutura a sua. Consertar ou trocar?",
       "CURTAIN_ROBOT_REPLY_DRUID": "Eles quebram mais devagar que as pessoas.",
       "CURTAIN_ROBOT_REPLY_ROGUE": "A da bancada. Quanto?",
-      "CURTAIN_ROBOT_REPLY_MECH": "Trocar. O conjunto inteiro."
+      "CURTAIN_ROBOT_REPLY_MECH": "Trocar. O conjunto inteiro.",
+      "DAILY_DEMO_LOCK": "O desafio diário não está disponível na demo"
   },
   "shared": {
    "BAN_MENU_CONTINUE": "Continuar",
@@ -901,7 +900,8 @@
    "RUN_SAVE_NO_MAP": "Falta o mapa. Falha ao carregar.",
    "RUN_SAVE_INVALID_MAP_CELL": "Estrutura das casas do mapa corrompida.\nFalha ao carregar.",
    "RUN_SAVE_INVALID_LAYER": "Andar %d inexistente. Falha ao carregar.",
-   "RUN_SAVE_INVALID_NODE": "Casa do mapa inexistente (%d).\nFalha ao carregar."
+   "RUN_SAVE_INVALID_NODE": "Casa do mapa inexistente (%d).\nFalha ao carregar.",
+   "RUN_SAVE_FULL_VERSION": "Este save é da versão completa e não pode ser continuado na demo"
   }
  }
 }

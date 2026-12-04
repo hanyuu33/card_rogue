@@ -652,6 +652,10 @@ func status_badges() -> Array[Dictionary]:
 ## 单位上场后一堆加成只记在 Placement 上（不烤进 CardData），漏一个字段，
 ## 续档回来那张卡的数字就静默变回卡面值。
 ## ⚠️ **新增 Placement 字段时必须同步加进 _SAVE_FIELDS**，否则该字段续档归零。
+##    R990 起由 `_test_r990f` 用 `get_property_list()` 遍历**全部**脚本变量做机器检查，
+##    漏任何一个直接红（card 走 CardData.to_dict、七个集合字段在 to_save() 手工序列化）。
+##    影响面说明：正式续档自 R477 起回到开打之前、不走这条路（见 game_engine.save_battle
+##    头注释）；这条链路服务调试 / 回放 / 工具与单测往返。
 ##    `card` 走 CardData.to_dict（与复制 / 离场还原 / 联机同一条通道）。
 const _SAVE_FIELDS: Array[String] = [
 	"tapped", "moved", "did_move", "health", "owner", "entry_seq",
@@ -684,6 +688,12 @@ const _SAVE_FIELDS: Array[String] = [
 	# R983 超级发条：三个都是「本回合内」的状态，但跨场景重进（战斗中存档）必须还在 ——
 	# 漏存 = 读档回来额外那一轮凭空消失 / 或者眩晕永远不会来。
 	"spring_spd", "spring_extra_pending", "spring_stun_next",
+	# R990 补齐（体检 P2-9）：此前 94 个脚本变量里只有这 6 个漏在表外 ——
+	#   图腾 7008 的力量 / 板甲 6070·墙砖 6072 的额外生命 / 板甲的移速上限 /
+	#   蜂蜜 6079 的移速 / 兵 6071 的双行动 / 龟壳 6078 的「上回合攻击过」。
+	#   其中 `relic_bonus_hp` 尤其要存：离场时 `_card_leaving_field()` 靠它把道具给的
+	#   血减回去，漏存 = 回放还原后单位离场漏减。
+	"totem_atk", "relic_bonus_hp", "speed_cap", "honey_spd", "pawn_ally_twice", "attacked_prev_turn",
 ]
 
 

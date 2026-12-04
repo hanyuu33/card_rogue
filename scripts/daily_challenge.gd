@@ -107,6 +107,10 @@ static func begin_attempt(cfg: Dictionary) -> bool:
 	var date := str(cfg.get("date", ""))
 	if not valid_date(date):
 		return false
+	# R990：试玩版不开放每日挑战（固定难度 2 + 全职业轮换 + 写 Steam 榜，三样都在试玩闸门外）。
+	# 界面按钮已置灰，这里是引擎侧兜底 —— 任何路径都开不出试玩版的每日局。
+	if GameBuild.is_demo():
+		return false
 	_ensure_loaded()
 	if _attempts.has(date):
 		return false

@@ -461,7 +461,6 @@
       "BATTLE_TURN_OPPONENT": "Turno del rival",
       "BATTLE_TURN_NET_OPPONENT": "%s está actuando",
       "BATTLE_LEVEL": "Nivel: %s",
-      "BATTLE_FIELD": "Campo de batalla",
       "BATTLE_HP_SELF": "Tu Vida",
       "BATTLE_HP_OPPONENT": "Vida enemiga",
       "BATTLE_ENEMY_EFFECTS": "Efectos enemigos %d",
@@ -640,7 +639,6 @@
       "CLASS_PICK_SEED_BLANK": "En blanco = aleatoria en cada partida",
       "CLASS_PICK_BAN_QUOTA": "Prohibiciones de cartas · %d prohibidas / %d espacios",
       "CLASS_PICK_SEED_TITLE": "Semilla aleatoria",
-      "CLASS_PICK_SEED_FORMAT_HINT": "O introduce 10 caracteres (A-Z / 0-9) para repetir la misma partida",
       "CLASS_PICK_SEED_INVALID": "La semilla debe tener 10 caracteres: letras mayúsculas / dígitos",
       "CLASS_PICK_EMPTY_TITLE": "Elige al espíritu que te acompañará…",
       "CLASS_PICK_EMPTY_HINT": "Selecciona un retrato para ver su clase, luego elige una dificultad y confirma",
@@ -761,7 +759,8 @@
       "CURTAIN_ROBOT_GREETING_MECH": "Buena estructura la tuya. ¿Reparar o cambiar?",
       "CURTAIN_ROBOT_REPLY_DRUID": "Se rompen más despacio que la gente.",
       "CURTAIN_ROBOT_REPLY_ROGUE": "La del banco. ¿Cuánto?",
-      "CURTAIN_ROBOT_REPLY_MECH": "Cambiar. El juego completo."
+      "CURTAIN_ROBOT_REPLY_MECH": "Cambiar. El juego completo.",
+      "DAILY_DEMO_LOCK": "El reto diario no está disponible en la demo"
     },
     "shared": {
       "BAN_MENU_CONTINUE": "Reanudar",
@@ -856,7 +855,8 @@
       "RUN_SAVE_NO_MAP": "Este guardado no tiene mapa y no se puede usar",
       "RUN_SAVE_INVALID_MAP_CELL": "La estructura de una casilla del mapa de este guardado está dañada y no se puede usar",
       "RUN_SAVE_INVALID_LAYER": "Este guardado está en el Nivel %d, que no existe, y no se puede usar",
-      "RUN_SAVE_INVALID_NODE": "Este guardado está en una casilla del mapa que no existe (%d) y no se puede usar"
+      "RUN_SAVE_INVALID_NODE": "Este guardado está en una casilla del mapa que no existe (%d) y no se puede usar",
+      "RUN_SAVE_FULL_VERSION": "Esta partida es de la versión completa y no se puede continuar en la demo"
     },
     "daily": {
       "MOD_RICH": "Acaudalado",

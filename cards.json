@@ -3770,7 +3770,7 @@
       "class": "暗影刺客",
       "traits": [],
       "affixes": [],
-      "effect_text": "选卡组一张卡，使其**消失**。**下个回合开始时多抽一张卡**。",
+      "effect_text": "选抽牌库一张卡，使其**消失**。**下个回合开始时多抽一张卡**。",
       "target_mode": "none",
       "color": "",
       "image": ""

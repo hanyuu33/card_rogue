@@ -369,7 +369,7 @@ g["events"] = named([
     ("挣扎", "Struggle", "足掻き", {"key": "struggle"}),
     ("鸭之凝视", "Gaze of the Duck", "アヒルの眼差し", {"key": "gaze"}),
     ("鸭梨山大", "Mount Duckpear", "アヒル梨山", {"key": "pear", "note": "压力山大谐音"}),
-    ("绝赞五换一", "Fantastic Five-for-One", "絶賛5枚交換", {"key": "hero"}),
+    ("绝赞五换一", "Fantastic Five-for-One", "絶賛・5枚を1枚に交換", {"key": "hero"}),
     ("苹果与医生", "An Apple and the Doctor", "リンゴと医者", {"key": "apple_doctor"}),
     ("奥秘之泉", "Arcane Spring", "秘術の泉", {"key": "arcane"}),
     ("遗忘之泉", "Spring of Oblivion", "忘却の泉", {"key": "oblivion"}),

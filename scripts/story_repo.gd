@@ -116,6 +116,10 @@ func episode_state(ep_id: String) -> String:
 	# 但「条件够了」不等于「有东西可看」—— 列表里给金色亮点、点开却是空占位，比锁更糟。
 	# ⚠️ 只影响**显示判定**，不动 `unlocked_stories` 的记账：将来把正文填进 stories.json，
 	#    条件早就达成的玩家会立刻变成 ready（不用再补一次性迁移）。
+	# R990：试玩版一律上锁 —— 「已读」判定排在解锁判定之前，完整版读过的段落
+	# 以前会在试玩版的故事页里继续可读。
+	if GameBuild.is_demo():
+		return STATE_LOCKED
 	if not has_content(ep_id):
 		return STATE_LOCKED
 	if ProfileData.is_story_read(ep_id):

@@ -461,7 +461,6 @@
       "BATTLE_TURN_OPPONENT": "相手のターン",
       "BATTLE_TURN_NET_OPPONENT": "%s 行動中",
       "BATTLE_LEVEL": "レベル：%s",
-      "BATTLE_FIELD": "戦場",
       "BATTLE_HP_SELF": "自分のHP",
       "BATTLE_HP_OPPONENT": "敵のHP",
       "BATTLE_ENEMY_EFFECTS": "敵の効果 %d",
@@ -640,7 +639,6 @@
       "CLASS_PICK_SEED_BLANK": "空欄＝毎回ランダム",
       "CLASS_PICK_BAN_QUOTA": "カード禁止リスト · 禁止 %d / 枠 %d",
       "CLASS_PICK_SEED_TITLE": "ランダムシード",
-      "CLASS_PICK_SEED_FORMAT_HINT": "または10文字（A-Z / 0-9）を入力して同じ冒険を再現",
       "CLASS_PICK_SEED_INVALID": "シードは10桁：大文字英字 / 数字",
       "CLASS_PICK_EMPTY_TITLE": "共に旅をする精霊を選んで……",
       "CLASS_PICK_EMPTY_HINT": "アイコンでクラスを確認し、難易度を選んで確定",
@@ -732,7 +730,7 @@
       "SETTINGS_SEED_CURRENT_RANDOM": "現在：ランダム",
       "SETTINGS_SEED_CURRENT_CODE": "現在：%s",
       "SETTINGS_SEED_PLACEHOLDER": "空欄＝ランダム（10桁）",
-      "SETTINGS_SEED_TIP": "空欄＝ランダム。英数字10桁で次のシードを固定（1回で消去）。",
+      "SETTINGS_SEED_TIP": "空欄＝ランダム。大文字英字 / 数字 10 桁で次のシードを固定（1回で消去）。",
       "SETTINGS_SEED_FOOTER": "ヒント：シードはマップ・ドロップ・カード抽選を固定します。同じシードで同じ冒険を再現できます。",
       "SETTINGS_BACK_LABEL": "← %s",
       "SETTINGS_FOE_SPEED_VALUE": "×%.1f",
@@ -761,7 +759,8 @@
       "CURTAIN_ROBOT_GREETING_MECH": "いい構造だ。直すか、替えるか。",
       "CURTAIN_ROBOT_REPLY_DRUID": "人より壊れにくい。",
       "CURTAIN_ROBOT_REPLY_ROGUE": "作業台のそれ、いくらだ？",
-      "CURTAIN_ROBOT_REPLY_MECH": "替える。一式で。"
+      "CURTAIN_ROBOT_REPLY_MECH": "替える。一式で。",
+      "DAILY_DEMO_LOCK": "体験版ではデイリーチャレンジは遊べません"
     },
     "shared": {
       "BAN_MENU_CONTINUE": "続ける",
@@ -856,7 +855,8 @@
       "RUN_SAVE_NO_MAP": "セーブデータにマップがないため、使用できない",
       "RUN_SAVE_INVALID_MAP_CELL": "セーブデータのマップセル構造が破損しているため、使用できない",
       "RUN_SAVE_INVALID_LAYER": "セーブデータの現在層が存在しない第%d層なため、使用できない",
-      "RUN_SAVE_INVALID_NODE": "セーブデータの現在位置がマップに存在しないセル（%d）なため、使用できない"
+      "RUN_SAVE_INVALID_NODE": "セーブデータの現在位置がマップに存在しないセル（%d）なため、使用できない",
+      "RUN_SAVE_FULL_VERSION": "このセーブデータは製品版のもののため、体験版では続けられません"
     },
     "daily": {
       "MOD_RICH": "富裕",

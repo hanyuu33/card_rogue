@@ -62,7 +62,7 @@
   },
   "8004": {
    "name": "Bear",
-   "effect_text": "Activate: instead of acting, **this card restores 6 Health**, then tap this card. Can only be activated once while on the field."
+   "effect_text": "Activate: instead of acting, this card restores 6 Health, then tap this card. Can only be activated once while on the field."
   },
   "8005": {
    "name": "Shade",
@@ -171,7 +171,7 @@
   },
   "8038": {
    "name": "Infinite Armor",
-   "effect_text": "**Once per turn**: when **this card on the field** receives an Upgrade, add an \"Upgrade\" to your Hand; that card **costs 0 while in your Hand**."
+   "effect_text": "**Once per turn**: when this card on the field receives an Upgrade, add an \"Upgrade\" to your Hand; that card **costs 0** while in your Hand."
   },
   "8039": {
    "name": "System Upgrade",
@@ -407,7 +407,7 @@
   },
   "9013": {
    "name": "Duck Power",
-   "effect_text": "At the start of each turn, all friendly units gain +1 Power (up to +4 per unit)."
+   "effect_text": "At the start of battle, all friendly units gain +1 Power; then, at the start of every 2 turns, all friendly units gain +1 Power (up to +4 per unit)."
   },
   "9014": {
    "name": "Ancient Hollowbone Dragon",
@@ -548,7 +548,7 @@
   },
   "9049": {
    "name": "Gear Ascension",
-   "effect_text": "At the start of each turn, all friendly units gain +2 Power (permanent)."
+   "effect_text": "At the start of battle, all friendly units gain +1 Power; then, at the start of every 2 turns, all friendly units gain +2 Power (this battle)."
   },
   "9050": {
    "name": "Whale's Wrath",
@@ -1440,15 +1440,15 @@
   },
   "9298": {
    "name": "Grand Chorus",
-   "effect_text": "All cards in your Hand are **Banished** for this battle. Add the same number of random Allies of other classes to your Hand; their cost becomes 0 for the rest of this battle."
+   "effect_text": "All cards in your Hand are Banished for this battle. Add the same number of random Allies of other classes to your Hand; their cost becomes 0 for the rest of this battle."
   },
   "9299": {
    "name": "Energy Matter",
-   "effect_text": "Choose a card in your deck; it becomes \"Charged Bombardment\". Then draw a card."
+   "effect_text": "Choose a card in your Draw Pile; it becomes \"Charged Bombardment\". Then draw a card."
   },
   "9300": {
    "name": "Cannon Tower",
-   "effect_text": "When played, add one \"Charged Bombardment\" to your deck. When attacking, instead play one \"Charged Bombardment\" from your deck against the target."
+   "effect_text": "When played, add one \"Charged Bombardment\" to your Draw Pile. When attacking, instead play one \"Charged Bombardment\" from your Draw Pile against the target."
   }
  }
 }

@@ -31,12 +31,14 @@ static func is_class_unlocked(cid: String) -> bool:
 	## 该职业当前是否可选。
 	## R761：隐藏职业（吟游诗人）**不参与解锁体系** —— 它没有故事条件、也不该写进
 	## 玩家档案的 `unlocked_classes`：开关打开就整份可用，关着根本不上界面。
-	if PlayerClass.is_hidden_class(cid):
-		return PlayerClass.bard_enabled()
-	# R814：试玩版走白名单，**不看账号档案** —— 试玩包的 profile 可能来自完整版，
-	## 拿它判会让试玩版把机械之心也开出来。
+	# R990：**先判试玩白名单，再判隐藏职业**（三条查询同一个顺序）—— 以前隐藏职业分支在前面，
+	# 试玩包只要带 `--bard` 启动参数就能把吟游诗人开出来，而它的卡不在试玩基线里。
 	if GameBuild.is_demo():
 		return DEMO_CLASSES.has(cid)
+	# R814：试玩版走白名单，**不看账号档案** —— 试玩包的 profile 可能来自完整版，
+	# 拿它判会让试玩版把机械之心也开出来。
+	if PlayerClass.is_hidden_class(cid):
+		return PlayerClass.bard_enabled()
 	if not GameBuild.is_release():
 		return true
 	if cid == PlayerClass.DRUID:
@@ -47,11 +49,11 @@ static func is_class_unlocked(cid: String) -> bool:
 static func difficulty_cap(cid: String) -> int:
 	## 该职业当前**可选到的最高难度**（含）。
 	## R761：隐藏职业不给难度进度留档（它只给店长自测），开关打开即最高档。
-	if PlayerClass.is_hidden_class(cid):
-		return RunState.DIFFICULTY_COUNT - 1
-	# R814：试玩版封在难度 1（`DEMO_MAX_DIFFICULTY`），与职业无关、也不读档案。
+	## R990：试玩版先封顶（否则试玩包带 `--bard` 时隐藏职业能拿满档）。
 	if GameBuild.is_demo():
 		return mini(DEMO_MAX_DIFFICULTY, RunState.DIFFICULTY_COUNT - 1)
+	if PlayerClass.is_hidden_class(cid):
+		return RunState.DIFFICULTY_COUNT - 1
 	if not GameBuild.is_release():
 		return RunState.DIFFICULTY_COUNT - 1
 	return clampi(ProfileData.class_difficulty(cid), 0, RunState.DIFFICULTY_COUNT - 1)

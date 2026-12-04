@@ -258,7 +258,7 @@
   },
   "9049": {
    "name": "Ascensão das Engrenagens",
-   "effect_text": "No início do combate, todas as unidades aliadas ganham +1 de Força. Depois, a cada 2 turnos, elas ganham +2 de Força no início do turno pelo restante da partida."
+   "effect_text": "No início do combate, todas as unidades aliadas ganham +1 de Força. Depois, a cada 2 turnos, elas ganham +2 de Força no início do turno pelo restante desta batalha."
   },
   "9050": {
    "name": "Fúria da Baleia",
@@ -730,7 +730,7 @@
   },
   "8066": {
    "name": "Alívio de carga",
-   "effect_text": "Escolha uma carta do Baralho para **Banir**. **Compre uma carta a mais no início do próximo turno**."
+   "effect_text": "Escolha uma carta da Pilha de compra para **Banir**. **Compre uma carta a mais no início do próximo turno**."
   },
   "8067": {
    "name": "Sombra dividida",
@@ -1438,7 +1438,7 @@
   },
   "9298": {
    "name": "Grande coro",
-   "effect_text": "Bana todas as cartas da Mão. Adicione à Mão o mesmo número de Aliados aleatórios de outras classes. O Custo deles passa a 0 nesta partida."
+   "effect_text": "Bana todas as cartas da Mão. Adicione à Mão o mesmo número de Aliados aleatórios de outras classes. O Custo deles passa a 0 nesta batalha."
   },
   "9299": {
    "name": "Matéria energética",

@@ -93,6 +93,11 @@ func _make_buttons() -> void:
 
 
 func _sync_daily_button() -> void:
+	# R990：试玩版不开放每日挑战 —— 按钮置灰并说明原因（引擎侧 `begin_attempt()` 同样兜底）。
+	if GameBuild.is_demo():
+		_daily_btn.disabled = true
+		_daily_btn.text = _t("DAILY_DEMO_LOCK", "试玩版不开放每日挑战")
+		return
 	_daily_btn.disabled = not _attempt.is_empty()
 	_daily_btn.text = (_t("DAILY_USED", "今日已挑战") if not _attempt.is_empty()
 			else _t("DAILY_START", "开始今日挑战"))
