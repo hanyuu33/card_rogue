@@ -81,7 +81,7 @@ func _overflow() -> bool:
 func _layout_menu() -> void:
 	## 三块（标题 / 列表 / 确认）作为一组垂直居中；语言变多时列表先长到 6 行再滚动。
 	var menu_h := _menu_height()
-	var hint_h := 18.0 if _overflow() else 0.0
+	var hint_h := 26.0 if _overflow() else 0.0
 	var total := 82.0 + 12.0 + menu_h + hint_h + 16.0 + BTN_H + 12.0 + 18.0
 	var top := maxf(28.0, (size.y - total) * 0.5)
 	var menu_y := top + 82.0 + 12.0
@@ -91,7 +91,7 @@ func _layout_menu() -> void:
 
 func _confirm_rect() -> Rect2:
 	var menu_h := _menu_height()
-	var hint_h := 18.0 if _overflow() else 0.0
+	var hint_h := 26.0 if _overflow() else 0.0
 	var total := 82.0 + 12.0 + menu_h + hint_h + 16.0 + BTN_H + 12.0 + 18.0
 	var top := maxf(28.0, (size.y - total) * 0.5)
 	var y := top + 82.0 + 12.0 + menu_h + hint_h + 16.0
@@ -171,10 +171,15 @@ func _draw() -> void:
 			Color(0.92, 0.87, 0.76, 0.92))
 
 	if _overflow():
-		draw_string(_font, Vector2(_menu.position.x, _menu.end.y + 14.0),
-				L10n.t("language.scroll_hint", _selected),
+		# R994：`_menu` 是 Control 节点，没有 Rect2 的 `end` —— 语言数超过 6 行
+		# （繁中加进来后正好第 7 种）才会走到这里，之前一直没触发过。
+		# ⚠️ 这行落在**浅色纸张**上（列表已是米白纸面，不是深色书页），
+		# 奶油色小字在这里只有 1:1 对比，实测截图看不见 —— 改羊皮纸墨色。
+		var hint := L10n.t("language.scroll_hint", _selected)
+		var hint_y := _menu.position.y + _menu.size.y + 22.0
+		draw_string(_font, Vector2(_menu.position.x, hint_y), hint,
 				HORIZONTAL_ALIGNMENT_CENTER, _menu.size.x, UiTheme.FS_MICRO,
-				Color(0.94, 0.90, 0.80, 0.92))
+				Color("332a1e", 0.92))
 
 	var btn := _confirm_rect()
 	var hov := _hover_btn

@@ -1,3 +1,64 @@
+## 2026-12-05 R994 繁中（zh_hant）语言落地
+
+店长要求：**先建术语表再翻译**，且语言选择列表里**繁中必须排在简中旁边**。
+
+### 一、做法
+
+繁中不是「再翻一遍」，而是**同一种语言的另一套字形 + 台湾用词**。底本仍是简中权威文件
+（`zh_canonical.json` 等），转换器 `i18n/_zh_hant_core.py` 三层：人工定案词 → OpenCC
+`s2twp`（台灣正體 + 詞彙替換）→ 兜底修正。术语表先钉死，正文转换时同一批词被强制替换，
+运行时 `GameI18n._collect_glossary` 也读这张表补短词 —— 所以「格擋 / 抽牌庫 / 鍵盤」这类
+短词不会出现两种写法。
+
+| 文件 | 作用 |
+|---|---|
+| `i18n/_zh_hant_core.py` | 转换核心：`OVERRIDES`（项目定案）、`LOCAL_FIX`（语境保护）、`POST_FIX`（兜底） |
+| `i18n/build_glossary_zh_hant.py` | 从 `glossary.json` 派生术语表，592 条 / 24 个分区 |
+| `i18n/glossary_zh_hant.json` | **术语表**（先于译文交付）。`terms` 平铺供运行时，`sections` 按原分区供人工审 |
+| `i18n/build_zh_hant.py` | 生成 7 份译文：cards / noncard / narrative / event_ui / interface / traps / l10n |
+| `i18n/validate_zh_hant.py` | 结构校验：键集 / 占位符 / 换行 / 残留简体字 |
+
+### 二、术语定案（会导致「看起来对、其实错」的几条）
+
+| 简中 | 繁中 | 为什么必须人工定 |
+|---|---|---|
+| 字段 | **關鍵字** | 本作指卡牌关键词（Keyword / AFFIX_DEFS），OpenCC 会转成「欄位」（数据库语义） |
+| 远程 | **遠距離** | 指 `attack_range` 射程；OpenCC 转「遠端」（remote / IT 语义） |
+| 循环 | **循環** | OpenCC 当作程式术语转「迴圈」 |
+| 激光炮 | **雷射砲** | OpenCC 给港式「鐳射」 |
+| 概率 | **機率** | 统一书写，全库只留「機率」 |
+| 普通过关 | **普通通關** | OpenCC 把「通过」拆成 through →「普透過關」 |
+| 芝士 | **起司** | 台湾不叫芝士（雪豹事件的诱饵） |
+| 麻痹 / 自愈 | **麻痺 / 自癒** | 台湾标准字形 |
+| 全屏 / 自定义 | **全螢幕 / 自訂** | 台湾 UI 习惯 |
+| 接入 / 消失 / 改造 / 素體 / 合體 / 組合 | 同词形 | 机制专名，沿用不另造 |
+
+### 三、代码接线
+
+| 文件 | 改动 |
+|---|---|
+| `scripts/l10n.gd` | `LANGUAGES` 在 `zh` 后插入 `zh_hant`（顺序即界面顺序）；`t()` 对繁中缺条目回退**简中**而不是 en；`system_language()` 认 `zh_TW / zh_HK / zh_Hant / zh_MO` |
+| `scripts/game_i18n.gd` | `LANGS` 加 `zh_hant`；`_lang_chain("zh_hant")` 只返回自己一段 —— 缺条目不落英文，由调用方的权威简体原文兜底 |
+| `scripts/game_settings.gd` | `_apply_locale()`：`zh_hant` → `TranslationServer.set_locale("zh_TW")` |
+| `scripts/language_pick_scene.gd` | **修既有崩溃**：`_menu.end.y` 对 Control 非法，语言数超过 6（本轮第 7 种）才走到这行；改成 `position.y + size.y` |
+| `scripts/test_engine.gd` | 5 条 R994 断言：注册表顺序、原生写法、l10n 外置文案、卡名/效果正文为繁体、繁中链不落英文 |
+
+### 四、验证
+
+- `python i18n/validate_zh_hant.py`：七域 **0 问题**（卡片 722 / 道具职业 189 / 叙事 204 /
+  事件 UI 193 / 界面 888 / 陷阱 38 / 骨架 73，键集、`%s`·`%d`、换行全对齐，残留简体 0）。
+- `_verify.py` 十三套全绿（engine 条数含本轮 +5）。
+
+### 五、已知边界
+
+- 繁中是**规则转换 + 人工定案**，不是逐句人工重写：语法与语序沿用简中原句，只换字形与
+  台湾用词。若某句简中本身拗口，繁中会照抄那份拗口。
+- `i18n/_audit_lang.py`（数字漂移审计）尚未登记 `zh_hant`：它的量词表是简中字形
+  （张/个/点），繁体要另写一套。繁中当下靠 `validate_zh_hant.py` 保结构，数字一致性靠
+  源文本同源保证（同一份底本、同一套 `%s` 替换）。
+- 繁中与简中共用 `source_map` 结构，简繁同形的词（接通 / 消失 / 技能）不进反向表 ——
+  反查失败时原样返回，结果与原文一致，无显示风险。
+
 ## 2026-12-02 R961 击杀归因修复（恶魔鸭反击 / 量产型赫菲斯托斯）
 
 店长报了两个现象：**恶魔鸭新能力没做击杀判定**、**量产型赫菲斯托斯效果没限定自身击杀**。
@@ -5675,3 +5736,38 @@ trap_input 77 / fort_auto 55 全通过。
     `pics` 只有 7 张超大图（1254² / 1322×1190）。首屏耗时尚未量化，先埋点。
   - 旧档（无 run_id）仍走 seed 判据：历史上「同种子已通关」的旧档无法区分，行为不变。
 - 下一步：补首屏四时点埋点（片头 `_ready` / 下一页资源就绪 / 下一页首帧 / 首次可交互）后，再决定要不要调预热顺序。
+
+## 2026-12-04 森林精魄横扫首帧
+按角色三视图与 P1c 场景生成首帧，文件为 art_src/2026-12-03_steam片头_R986/raw/forest_spirit_sweep_01.png。使用 System.Drawing 双三次采样导出 2048×1152。目检确认手势和石桥，头顶卷发留白小于 6%。git status 遇到访问拒绝，未提交或推送。后续可复核头顶安全区。
+
+
+R989 S1 第 2 帧：以 0001.png 为底，仅在角色内部合成姿态，写入 frames_src/S1/0002.png。System.Drawing 回读确认 2048×1152。git status 执行被拒，未提交或推送。下一步与第 3 帧连播检查。
+
+R989 S1 第 3 帧：按 0002.png 的镜头生成手腕、肘和肩部姿态，仅在角色内部合成到 frames_src/S1/0003.png。System.Drawing 回读尺寸，框外沿用上一帧像素。下一步连播复核下沉幅度。git status 执行被拒，未提交或推送。
+补充：0002.png 实际回读为 1672×941；合成后将整幅图双三次重采样到 2048×1152，已回读确认最终尺寸。
+
+## 2026-12-04 Steam 片头 S1 第 4 帧
+由 0003.png 生成蹲身蓄力姿态，落图 frames_src/S1/0004.png。合成保留人物编辑区以外的原背景，放大至 2048×1152。用 System.Drawing 重新读取 PNG 确认尺寸。人物近旁背景仍有细节漂移，下一步可在连续播放时复核。Git 可执行文件拒绝访问，本轮未提交、未推送。
+
+## S1 frame 5 · 2026-12-04
+Created frames_src/S1/0005.png from 0004.png for the Steam intro. Used the original plate outside the edited pose. Verified the PNG opens at 2048×1152 with System.Drawing.Image.FromFile. Sequence playback pending. Git status was denied by the environment. No commit or push.
+
+## S1 frame 8 · 2026-12-04
+Generated frames_src/S1/0008.png from frame 7 for the crescent release. Resampled 1672×941 to 2048×1152 and verified the saved PNG dimensions using System.Drawing.Image.FromFile. The generated background has small detail variations. Next check is sequence playback. Git execution denied. No commit or push.
+
+## R989 · S1 第 9 帧
+以 0008.png 续绘投掷动作，输出 frames_src/S1/0009.png。System.Drawing.Image.FromFile 核验交付尺寸 2048×1152，由 1672×941 重采样。已目视对照场景构图；背景逐像素一致性未验证。git status --short --branch 遇到拒绝访问，未提交或推送。后续在可写 Git 环境核对差异并提交本帧和交接条目。
+
+## R989 · S1 第 10 帧
+以 0009.png 为底续绘伸臂与月牙右移，落图 frames_src/S1/0010.png。System.Drawing.Image.FromFile 核验重采样后的 2048×1152，生成尺寸为 1672×941。目视核对构图，背景细节有漂移，膝部大多在画外。git status --short --branch 被拒绝访问；未提交、未推送，其他未提交内容未知。下一步在可写 Git 环境核查差异后提交本帧及交接记录。
+
+## 2026-12-04 · Steam 片头 S1 第 11 帧
+以 0010.png 为底，内置 imagegen 局部动作续帧：右肘回收、手腕略降、月牙移出右缘，发梢和裙叶跟随。产物 art_src/2026-12-03_steam片头_R989/frames_src/S1/0011.png。检查：对照两帧目检构图、手势及月牙位置；用 System.Drawing.Image.FromFile 回读确认 2048×1152（由 1672×941 重采样）。背景未验证逐像素相同。git status --short --branch 执行被拒绝，未提交或推送。下一步：序列合成时连播检查。
+
+### R989 · S1 第 12 帧
+以 0011.png 为参考生成收势帧，新增 frames_src/S1/0012.png。目视检查右臂、辫子和右缘月牙退场；用 System.Drawing.Image.FromFile 复核成品为 2048×1152（由 1672×941 重采样）。背景未做逐像素一致性验证。当前分支 main，git.exe 执行被拒，未提交、未推送。下一步在可写 Git 环境复核差异并提交本帧及本条记录。
+
+S2 frame 2 — generated frames_src/S2/0002.png. Verified 2048x1152 with System.Drawing. Eye lands near 64% versus 71% requested and background details drift. Pending continuity correction. Git executable access denied, no commit.
+
+### 2026-12-04 · Steam S2 第 3 帧
+目标与范围：从 0002.png 接续生成 frames_src/S2/0003.png。System.Drawing 读取复核为 2048×1152。原生输出经放大；目测眼位约 58%，未达到 69.5%，背景可见重绘。下一步：复核眼位与连续性。分支 main；git.exe 执行被拒，未提交、未推送。

@@ -4,10 +4,13 @@ extends RefCounted
 ## 只负责**界面骨架**：标题页 / 设置页 / 首次语言选择。卡牌、道具、事件正文仍由
 ## `i18n/*.json` 的翻译流水线处理，本文件**不读也不改**那些文件，避免和并行翻译互相覆盖。
 ##
-## 新增语言只改两处：
+## 新增语言要改三处（R994 起）：
 ##   1. `LANGUAGES` 加一条 `{code, native, en}`（列表顺序就是界面顺序）；
-##   2. `TEXT` 里给需要的 key 补该语言的译文。缺译自动回退 en → zh → key，
-##      所以语言可以先出现在选择列表里，再逐条补文案，不会崩、不会空白。
+##   2. `TEXT` 里给需要的 key 补该语言的译文，**或者**放一份 `i18n/l10n_<code>.json`
+##      （`t()` 先查外置文件，繁中就走外部文件，免得往 260 行的表里塞一整列）；
+##   3. `GameI18n.LANGS` 与 `_lang_chain()` —— 内容层（卡牌 / 道具 / 事件）的语言链在那边。
+##      缺译自动回退 en → zh → key，所以语言可以先出现在选择列表里再补文案，不会崩、不会空白。
+##      **同文字变体（繁中）例外**：缺条目回退简中而不是英文，见 `t()` 里的注释。
 ##
 ## 为什么不用 Godot `tr()`：当前翻译正文是运行时 JSON，不是 `.translation` 资源；
 ## 这里用显式 key 查表，既方便逐条核对，也避免 `TranslationServer` 在本版本被空表拖成全空。
@@ -16,8 +19,10 @@ const DEFAULT_LANG := "zh"
 const FALLBACK_LANG := "en"
 
 ## 语言注册表（唯一来源）。`native` 用该语言自己的写法，永远不翻译。
+## 顺序即界面顺序：繁中必须紧跟简中（店长 2026-12-05 定），方便中文玩家一眼看到。
 const LANGUAGES := [
 	{"code": "zh", "native": "中文", "en": "Chinese (Simplified)"},
+	{"code": "zh_hant", "native": "繁體中文", "en": "Chinese (Traditional)"},
 	{"code": "en", "native": "English", "en": "English"},
 	{"code": "ja", "native": "日本語", "en": "Japanese"},
 	{"code": "es", "native": "Español", "en": "Spanish"},
@@ -217,10 +222,13 @@ static func english_name(code: String) -> String:
 static func system_language() -> String:
 	## 首次启动的默认高亮：系统是日文就日文、中文就中文，其余先给英文。
 	## 不自动落盘 —— 玩家点「进入游戏」才算完成首次选择。
+	## R994：繁中系统（zh_TW / zh_HK / zh_Hant）高亮繁中行，而不是简中。
 	var loc := OS.get_locale().to_lower()
 	if loc.begins_with("ja"):
 		return "ja"
 	if loc.begins_with("zh"):
+		if loc.contains("hant") or loc.contains("tw") or loc.contains("hk") or loc.contains("mo"):
+			return "zh_hant"
 		return "zh"
 	if loc.begins_with("es"):
 		return "es"
@@ -236,6 +244,8 @@ static func t(key: String, lang := "") -> String:
 	## 查表：指定语言 → 该语言 → en → zh → key。`lang` 为空时用当前设置。
 	## 显式指定但未注册的 code（例如未来语言先加了列表、文案还没补）→ 英文兜底；
 	## 设置文件里存到未知值时 `current()` 会回落到中文，保证界面永远有字。
+	## R994：zh_hant 是中文的另一种写法，缺条目回退**简中**而不是英文 ——
+	## 繁体玩家宁可看到简体，也不该看到一句英文跳出来。
 	var code := current()
 	if lang != "":
 		code = lang.strip_edges().to_lower()
@@ -248,6 +258,8 @@ static func t(key: String, lang := "") -> String:
 	var row: Dictionary = TEXT.get(key, {})
 	if row.has(code):
 		return str(row[code])
+	if code == "zh_hant" and row.has(DEFAULT_LANG):
+		return str(row[DEFAULT_LANG])
 	if row.has(FALLBACK_LANG):
 		return str(row[FALLBACK_LANG])
 	if row.has(DEFAULT_LANG):

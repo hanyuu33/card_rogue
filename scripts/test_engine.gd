@@ -40385,6 +40385,41 @@ func _init() -> void:
 
 			"R660 语言：注册表可扩展且当前三语齐全")
 
+	# ---- R994 繁中（zh_hant）----
+	# 注册表顺序：繁中必须紧跟简中（店长要求，中文玩家一眼看到两种写法）。
+	var r992_zh_idx := -1
+	var r992_hant_idx := -1
+	for i in L10n.LANGUAGES.size():
+		var code := str(L10n.LANGUAGES[i].get("code", ""))
+		if code == "zh":
+			r992_zh_idx = i
+		elif code == "zh_hant":
+			r992_hant_idx = i
+	check(r992_hant_idx == r992_zh_idx + 1 and r992_zh_idx >= 0,
+			"R994 语言：繁中注册项紧跟简中（zh=%d / zh_hant=%d）"
+			% [r992_zh_idx, r992_hant_idx])
+	check(L10n.native_name("zh_hant") == "繁體中文",
+			"R994 语言：繁中原生写法是繁體中文（%s）" % L10n.native_name("zh_hant"))
+	# 界面骨架文案走外置 l10n_zh_hant.json（TEXT 表不必逐条补繁中列）。
+	check(L10n.t("settings.language", "zh_hant") == "語言"
+			and L10n.t("settings.title", "zh_hant").find("設") >= 0,
+			"R994 语言：繁中界面文案取 l10n_zh_hant（%s）"
+			% L10n.t("settings.language", "zh_hant"))
+	# 内容层：卡名 / 效果正文都要有繁中译文，而不是回落原文。
+	var r992_bak: String = GameSettings.language
+	GameSettings.language = "zh_hant"
+	GameI18n.reset_cache()
+	var r992_name: String = GameI18n.card_name(9269, "彩虹诗")
+	var r992_src: String = GameI18n.source("随机 3 个不同其他职业，各将一张随机盟友或技能卡加入手卡，其费用本局 -1。")
+	check(r992_name == "彩虹詩", "R994 译文：zh_hant 卡名走 i18n（%s）" % r992_name)
+	check(r992_src.find("隨機") >= 0 and r992_src.find("费用") < 0,
+			"R994 译文：zh_hant 效果正文是繁体（%s）" % r992_src.left(30))
+	# 缺条目回退：繁中链只有自己一段，缺译由调用方的简体原文兜底，不落英文。
+	check(GameI18n._lang_chain("zh_hant").size() == 1,
+			"R994 语言：繁中缺条目回退简体原文，不回退 en")
+	GameSettings.language = r992_bak
+	GameI18n.reset_cache()
+
 	var r660_menu = LanguageMenu.new()
 
 	root.add_child(r660_menu)

@@ -1,0 +1,330 @@
+{
+  "version": 1,
+  "updated": "2026-12-05",
+  "source": "i18n/event_ui_zh_canonical.json",
+  "options": {
+    "common": {
+      "LEAVE": "離開"
+    },
+    "rest": {
+      "REST_HEAL": "在這裡休息（回覆 %d 生命）",
+      "ADD_FIREWOOD": "新增柴火（從卡組刪除一張卡）",
+      "BBQ_AVAILABLE": "烤肉（獲得工具「烤肉」，佔一個工具欄位）",
+      "BBQ_OWNED_DISABLED": "已持有「烤肉」（工具，戰鬥裡點一下就能吃）",
+      "BBQ_NO_SLOT_DISABLED": "工具欄已滿 —— 先騰出一個欄位再來烤",
+      "LEAVE_WITHOUT_BBQ": "離開（不烤肉）"
+    },
+    "whisper": {
+      "TAKE_WHISPER": "獲得「鴨之低語」",
+      "DECLINE_WHISPER": "放棄（不受低語影響）"
+    },
+    "gaze": {
+      "TAKE_RICE": "獲得「一袋米抗幾樓」",
+      "LOOK_AWAY": "別過頭去（放棄）"
+    },
+    "pear": {
+      "TAKE_PEAR": "獲得「鴨梨」",
+      "PUSH_PEAR_AWAY": "把梨推開（放棄）"
+    },
+    "apple_doctor": {
+      "TAKE_APPLE": "收下蘋果（遠離醫生）",
+      "LEAVE_WITHOUT_APPLE": "放棄並離開"
+    },
+    "moon": {
+      "TAKE_MOON_FOR_GOLD": "失去 %d 金幣，拿走「月亮」",
+      "TAKE_MOON_NO_GOLD_DISABLED": "身上沒有金幣，換不到「月亮」",
+      "TAKE_COIN": "拿走「硬幣」"
+    },
+    "furnace": {
+      "INVEST_RELIC": "投入「%s」",
+      "INVEST_LEGENDARY_RELIC": "投入「%s」（傳奇 · 換回 2 件）",
+      "LEAVE_NO_RELICS": "離開（道具欄裡沒有可投入的東西）",
+      "LEAVE_WITHOUT_INVESTING": "離開（不投入）"
+    },
+    "core_contract": {
+      "SIGN_CONTRACT": "訂立契約（「咒縛」+ 一張「代償」）",
+      "CONTRACT_SIGNED_DISABLED": "契約已經簽過了",
+      "TAKE_CORE": "獲取核心（收下道具「核心」）",
+      "CORE_FORMED_DISABLED": "核心已經成形（戰鬥結束時在獎勵頁兌換）",
+      "CORE_CHARGING_DISABLED": "核心還在醞釀（累計失去 %d / %d 點生命）",
+      "CORE_NO_PAIR_DISABLED": "卡組裡湊不出一張可獻祭的傷害技能牌和另一張尚未附魔的傷害技能牌",
+      "LEAVE_WITHOUT_TOUCHING": "什麼都不碰（離開）"
+    },
+    "hero": {
+      "TRADE_FIVE_FOR_HERO": "換！交出 5 張不同名的卡，獲得「英雄」",
+      "TRADE_INSUFFICIENT_DISABLED": "湊不出 %d 種不同的卡",
+      "LEAVE_WITHOUT_HERO_TRADE": "不換（退出事件）",
+      "LEAVE_INSUFFICIENT": "退出事件"
+    },
+    "arcane": {
+      "TAKE_CHARM": "獲取護符：獲得道具「奧秘護符」",
+      "TAKE_CHARM_OWNED_DISABLED": "繼續（已戴護符）",
+      "DRINK_SPRING": "喝下泉水：隨機 3 張效果 / 技能牌中選 1 張加入卡組",
+      "LEAVE_WITH_OWNED_CHARM": "離開（不要新的牌）",
+      "LEAVE_WITHOUT_ARCANE_REWARD": "離開（兩個都不要）"
+    },
+    "divination": {
+      "START_DIVINATION": "進行占卜（失去 %d 點最大生命）",
+      "LEAVE_WITHOUT_DIVINATION": "離開（不占卜）",
+      "LEAVE_WITHOUT_INTERPRETING": "離開（不去解讀）",
+      "WHALE_FIGHT": "我會為它而戰（獲得「鯨魚之怒」）",
+      "WHALE_COMMAND": "它將聽我差遣（獲得「許願」）",
+      "LIQUID_NEED": "你會需要它（獲得道具「泉水」）",
+      "LIQUID_DANGER": "它很危險（獲得道具「思想鋼印」）",
+      "THORN_PATH": "在充滿困難的道路上前行（獲得「烈火之劍」）",
+      "THORN_EMBRACE": "擁抱傷痛（獲得道具「荊棘指環」）",
+      "FEAST_GENEROUS": "是慷慨的賜予（獲得道具「聖餐」）",
+      "FEAST_MERCY": "是最後的憐憫（獲得道具「雕像」）"
+    },
+    "card_merchant": {
+      "TRANSFORM_CARD": "換卡：選一張卡變成隨機本職業獎勵卡",
+      "BARTER_FOR_BIG_CHEST": "易物：交出 5 費及以上卡（X 費除外）換一個大寶箱",
+      "BARTER_NO_ELIGIBLE_DISABLED": "易物：（卡組裡沒有 5 費及以上的卡）",
+      "SELL_RANDOM_CARD": "折價：隨機失去一張非詛咒卡換 %d 金幣",
+      "SELL_NO_ELIGIBLE_DISABLED": "折價：（卡組裡只剩詛咒卡）",
+      "LEAVE_WITHOUT_MERCHANT_TRADE": "離開（什麼都不換）"
+    },
+    "lake_lady": {
+      "LIE_LOSE_CARD": "謊言：失去「%s」",
+      "LIE_NO_ELIGIBLE_DISABLED": "謊言：（卡組裡沒有能失去的卡）",
+      "TRUTH_RANDOM_EPIC": "誠實：獲得一張隨機史詩卡",
+      "LEAVE_WITHOUT_SPEAKING": "離開（什麼也不說）"
+    },
+    "oblivion": {
+      "FORGET_CARD": "遺忘：從卡組中選擇一張卡刪除",
+      "LEAVE_WITHOUT_DELETING": "離開（不刪卡）"
+    },
+    "smith": {
+      "FORGE_CARD": "鍛造：把卡組中的一張卡變成 2 費「鐵柵欄」",
+      "LEAVE_WITHOUT_FORGING": "離開（不鍛造）"
+    },
+    "delivery": {
+      "ACCEPT_CARGO": "承運：平鋪挑選 1~%d 張「貨物」加入卡組",
+      "DECLINE_CARGO": "不接（轉身離開）"
+    },
+    "delivery_done": {
+      "SETTLE_CARGO": "兌付：卡組 %d 張貨物 × 各抽一次",
+      "LEAVE_WITHOUT_DELIVERY_REWARD": "不要報酬（離開）"
+    },
+    "relic_chest": {
+      "OPEN_RELIC_CHEST": "開啟寶箱（獲得 1 個隨機獎勵道具）",
+      "LEAVE_EMPTY_HANDED": "空手離開"
+    },
+    "snow_leopard": {
+      "SILENCE_FOR_PIPE": "雪豹閉嘴（獲得道具「菸斗」）",
+      "FEED_CHEESE_FOR_CARD": "投餵起司（獲得卡片「雪豹」）"
+    },
+    "adventurer": {
+      "READ_NOTE": "檢視筆記（獲得道具「冒險筆記」）",
+      "TAKE_FLINT": "拿取工具（獲得道具「燧石」）"
+    },
+    "martial": {
+      "LEARN_BRAWL": "學點簡單的（獲得「亂打」）",
+      "LEARN_KICK": "學點真本事（2 場戰鬥後獲得「飛踢」）",
+      "LEARN_PUNCH": "要學就學絕技（2 場精英 / Boss 後獲得「衝拳」）",
+      "LEAVE_WITHOUT_LEARNING": "離開（什麼都不學）"
+    },
+    "flyer": {
+      "USE_FLYER": "使用飛行器（飛到一個沒去過的房間）",
+      "LEAVE_WITHOUT_MOVING": "不移動（離開）"
+    },
+    "cave": {
+      "EXPLORE_CAVE": "探索（與梟熊交手，勝利後獲得史詩卡「梟熊」）"
+    },
+    "treasure": {
+      "OPEN_CARD_CHEST": "開啟寶箱（獲得卡牌獎勵）",
+      "LEAVE_WITHOUT_OPENING": "不開啟（轉身離開）"
+    },
+    "sword": {
+      "TAKE_SWORD": "拔劍（失去 %d 最大生命，獲得「聖劍」）",
+      "MAX_HP_LOW_DISABLED": "最大生命不足（拔劍需失去 %d 點）",
+      "ALREADY_OWNED_DISABLED": "已持有「聖劍」（不必再拔）",
+      "LEAVE_THE_SWORD": "轉身離開（不碰那把劍）"
+    },
+    "dragon_slab": {
+      "MIGHT": "「強力的龍」：為一張盟友或工事附魔力量 +8",
+      "NOBLE": "「尊貴的龍」：獲得「稀有價值」",
+      "NO_ALLY_DISABLED": "卡組裡沒有可附魔的盟友或工事",
+      "LETHAL_DISABLED": "生命不足（這樣選會當場倒下）",
+      "LEAVE": "離開（不碰這塊石板）"
+    },
+    "factory": {
+      "FACTORY_STAGE_1": "試吃一塊（獲得 1 巧克力）",
+      "FACTORY_STAGE_2": "再來一塊（失去 %d 最大生命，獲得 1 巧克力）",
+      "FACTORY_STAGE_3": "停不下來（失去 %d 最大生命，獲得 1 巧克力）",
+      "FACTORY_STAGE_4": "包下整座工廠（失去 %d 最大生命，獲得卡片「巧克力工廠」）",
+      "FACTORY_DISABLED": "最大生命不足（這一塊要失去 %d 最大生命）",
+      "FACTORY_LEAVE": "離開（聞著就很甜）"
+    },
+    "struggle": {
+      "ACCEPT_STRUGGLE": "接受掙扎（失去 %d 生命，獲得「金屬龍」）",
+      "LEAVE_UNCHANGED": "轉身離開（保持現狀）"
+    },
+    "statue": {
+      "PRAY": "祭拜（接下來三場戰鬥必定掉落工具）",
+      "SMASH": "摧毀（工具欄用「石頭」填滿）",
+      "LEAVE": "繞過去（什麼都不做）"
+    },
+    "haunted_house": {
+      "EXPLORE": "推門進去（傳奇道具 ＋ 史詩卡牌，代價是「詛咒娃娃」）",
+      "LEAVE": "掉頭離開（這棟房子不該有人住）"
+    }
+  },
+  "pickers": {
+    "delivery": {
+      "title": "運送委託 · 挑選貨物",
+      "note": "點幾張收幾張（%d~%d 張）；貨物被破壞時會從卡組中刪除",
+      "confirm_label": "接下貨物",
+      "cancel_label": "不接（收起）",
+      "short": "運送委託"
+    },
+    "dragon_slab": {
+      "title": "龍石板 · 挑選一張盟友或工事",
+      "note": "只能選還沒附魔的盟友或工事（每張卡只有一個附魔位）",
+      "confirm_label": "附上「力量 +8」",
+      "cancel_label": "再想想（收起）",
+      "short": "龍石板"
+    }
+  },
+  "results": {
+    "whisper": {
+      "WHISPER_ALREADY_HEARD": "你已經聽見過低語了——前路仍由命運決定。",
+      "WHISPER_RELIC_GAINED": "「鴨之低語」已加入道具欄：%s"
+    },
+    "gaze": {
+      "GAZE_ALREADY_HAVE_RICE": "那袋米你已經扛在肩上了——鴨眼仍在注視，卻不再給你更多。",
+      "GAZE_RELIC_GAINED": "「一袋米抗幾樓」已加入道具欄：%s"
+    },
+    "pear": {
+      "PEAR_ALREADY_HAVE": "鴨梨已經背在肩上了——往後的每一次受傷，都會讓你更「強大」一點。",
+      "PEAR_RELIC_GAINED": "「鴨梨」已加入道具欄：%s"
+    },
+    "apple_doctor": {
+      "APPLE_DOCTOR_ALREADY_HAVE": "蘋果你已經收下過了——醫生不再理你。",
+      "APPLE_DOCTOR_RELIC_GAINED": "「蘋果」已收進道具欄：%s"
+    },
+    "moon": {
+      "MOON_ALREADY_TAKEN": "石臺上已經空了——兩樣東西只剩一樣，而你只拿得走一樣。",
+      "MOON_CARD_GAINED": "「%s」已加入卡組，%d 金幣留在了石臺上。",
+      "MOON_COIN_GAINED": "「%s」已加入卡組。"
+    },
+    "hero": {
+      "HERO_TRADE_RESTORE": "交易完成：「英雄」已加入卡組（換走 %d 張）",
+      "HERO_TRADE_AVAILABLE": "卡組現有 %d 種不同的卡——夠換。",
+      "HERO_TRADE_UNAVAILABLE": "卡組只有 %d 種不同的卡，這筆買賣做不成（只能退出）。",
+      "HERO_TRADE_COMPLETED": "換走 %d 張（%s）——「%s」已加入卡組"
+    },
+    "card_merchant": {
+      "CARD_MERCHANT_ALREADY_TRADED": "這一處你已經做過一筆交易了。",
+      "CARD_MERCHANT_NO_SELLABLE_CARD": "卡組裡沒有可以折價的卡（詛咒不算）。",
+      "CARD_MERCHANT_CARD_SOLD": "「%s」被折價收走，換來 %d 金幣。"
+    },
+    "lake_lady": {
+      "LAKE_LADY_ALREADY_DONE": "水面已經平靜了。",
+      "LAKE_LADY_LIE_RESULT": "謊言應驗：「%s」從卡組裡消失了。",
+      "LAKE_LADY_TRUTH_RESULT": "實話換來的禮物：「%s」已加入卡組。"
+    },
+    "oblivion": {
+      "OBLIVION_ALREADY_DONE": "你已經在泉裡遺忘過一張卡了。"
+    },
+    "smith": {
+      "SMITH_ALREADY_DONE": "你已經在工匠那裡鍛造過一張卡了。"
+    },
+    "delivery": {
+      "DELIVERY_ACCEPTED_RESTORE": "已接取 %d 張貨物——第二層的第一個事件房，貨主會按張兌付報酬。",
+      "DELIVERY_ACCEPTED": "已接取 %d 張貨物（3 費工事 0/6/0）——第二層第一個事件房兌付報酬。"
+    },
+    "delivery_done": {
+      "DELIVERY_DONE_CARGO_SETTLED": "%d 張貨物全部兌付",
+      "DELIVERY_DONE_CARD_REWARDS": "卡牌獎勵 ×%d",
+      "DELIVERY_DONE_GOLD_REWARD": "%d 金幣",
+      "DELIVERY_DONE_RELIC_REWARDS": "隨機道具 ×%d",
+      "DELIVERY_DONE_CHOCOLATE_REWARD": "隱藏大獎·巧克力 ×%d！",
+      "DELIVERY_DONE_CARGO_REMOVED": "%d 張貨物已從卡組移除",
+      "DELIVERY_DONE_RESULT_PREFIX": "兌付結果：",
+      "DELIVERY_DONE_PENDING_SUFFIX": "（待領獎勵見右上懸浮窗）"
+    },
+    "snow_leopard": {
+      "SNOW_LEOPARD_PIPE_RESTORE": "「菸斗」已收進道具欄——下一場戰鬥的第一回合生效；之後每次路過篝火都會重新點著。",
+      "SNOW_LEOPARD_CAT_RESTORE": "「雪豹」已加入卡組——它攻擊時會把一張手牌的費用壓低一個回合。",
+      "SNOW_LEOPARD_PIPE_GAINED": "「菸斗」已收進道具欄：%s",
+      "SNOW_LEOPARD_CAT_GAINED": "「%s」已加入卡組：%s"
+    },
+    "adventurer": {
+      "ADVENTURER_NOTE_SUCCESS": "「冒險筆記」已收進道具欄：地圖上一間還沒去過的房間變成了大寶箱——回到地圖時會看見那格亮著金光。",
+      "ADVENTURER_NOTE_NO_UNEXPLORED_ROOM": "「冒險筆記」已收進道具欄——只是地圖上已經沒有沒去過的房間了，紙上什麼也沒寫。",
+      "ADVENTURER_FLINT_GAINED": "「燧石」已收進道具欄——回到地圖後任選一格，把那盞火點起來。"
+    },
+    "martial": {
+      "MARTIAL_BRAWL_GAINED": "「亂打」已加入卡組：2 費，對隨機 2 個敵人各造成 10 點傷害。",
+      "MARTIAL_PUNCH_DELAYED": "「衝拳」已經掛在單上：再打贏 %d 場精英 / Boss 戰鬥就自動加入卡組。",
+      "MARTIAL_KICK_DELAYED": "「飛踢」已經掛在單上：再打贏 %d 場戰鬥就自動加入卡組。"
+    },
+    "flyer": {
+      "FLYER_READY": "飛行器已就緒——回到地圖後，挑一個沒去過的房間，它就把你送過去。"
+    },
+    "rest": {
+      "REST_BANDAGE_HEAL_RESULT": "止血繃帶：回覆 %d 點生命",
+      "REST_HEAL_RESULT": "篝火的溫暖湧上心頭……回覆 %d 點生命（當前 %d / %d）%s",
+      "REST_ENCHANT_MASTER_SUFFIX": "；附魔大師給「%s」附上了「%s」",
+      "REST_BBQ_RESULT": "「烤肉」已收進工具欄——戰鬥裡輕點它就能吃，回覆 25% 最大生命。"
+    },
+    "arcane": {
+      "ARCANE_CHARM_GAINED": "「奧秘護符」已加入道具欄：%s（本次泉水只給一份獎勵）",
+      "ARCANE_CHARM_ALREADY_OWNED": "「奧秘護符」你已經戴在身上了——不過泉水還是可以喝（本次只給一份）。",
+      "ARCANE_DRINK_REWARD_PENDING": "「喝下泉水」：請在獎勵懸浮窗裡從 3 張效果 / 技能牌中挑一張（本次只給一份）。"
+    },
+    "relic_chest": {
+      "RELIC_CHEST_EMPTY": "寶箱是空的（獎勵道具已全部擁有）",
+      "RELIC_CHEST_REWARD_PENDING": "開出道具「%s」（待領：見獎勵懸浮窗）"
+    },
+    "treasure": {
+      "TREASURE_CARD_REWARD_PENDING": "開出卡牌獎勵（待領：見獎勵懸浮窗）"
+    },
+    "sword": {
+      "SWORD_GAINED": "失去 %d 點最大生命（現 %d / %d）——「聖劍」已收進行囊"
+    },
+    "dragon_slab": {
+      "MIGHT_GAINED": "附魔「力量 +8」已烤進你選的那張卡（力量 %d → %d）",
+      "NOBLE_GAINED": "「稀有價值」已收進道具欄：撕掉 %d 張同名卡，失去 %d 點生命（現 %d / %d）",
+      "NOBLE_NONE": "「稀有價值」已收進道具欄：沒有超過 3 張的同名卡，一張也沒撕"
+    },
+    "factory": {
+      "FACTORY_FREE": "甜的。巧克力 +1（已有 %d 塊）",
+      "FACTORY_PAID": "用 %d 點最大生命換了一塊巧克力（上限 %d / %d，已有 %d 塊）",
+      "FACTORY_CARD": "失去 %d 點最大生命（現 %d / %d）——「巧克力工廠」已加入卡組"
+    },
+    "struggle": {
+      "STRUGGLE_CARD_GAINED": "失去 %d 生命（當前 %d/%d）——「%s」已加入卡組"
+    },
+    "furnace": {
+      "FURNACE_NO_OPTIONS": "爐子盯著你空空的雙手，什麼也沒說。",
+      "FURNACE_RELIC_MISSING": "「%s」已經不在道具欄裡了。",
+      "FURNACE_NO_REWARD": "「%s」投進爐裡，爐子只吐出一口熱氣——沒有能給你的道具了。",
+      "FURNACE_REWARDS_PENDING": "「%s」投進爐裡，爐子吐出 %d 件道具：%s。請在獎勵懸浮窗裡收下。"
+    },
+    "core_contract": {
+      "CORE_CONTRACT_CURSE_GAINED": "獲得道具「咒縛」，一張「%s」已加入你的卡組。（咒縛：%s）",
+      "CORE_CONTRACT_CORE_GAINED": "「核心」收進了道具欄：戰鬥中累計失去 %d 點生命後成形，這一場結束時的獎勵頁裡會多出一次兌換 —— 獻祭一張傷害技能牌，把它第一段傷害附到另一張尚未附魔的傷害技能牌上。用掉之後失效。"
+    },
+    "divination": {
+      "DIVINATION_COST_PAID": "（占卜的代價：失去 %d 點最大生命 → %d / %d）",
+      "DIVINATION_CARD_GAINED": "「%s」已加入卡組。",
+      "DIVINATION_RELIC_GAINED": "「%s」已收進道具欄。"
+    },
+    "statue": {
+      "STATUE_PRAY": "已祭拜：接下來 %d 場戰鬥，每次勝利都必定掉落一件工具。",
+      "STATUE_SMASH": "雕像塌了：工具欄裡塞進 %d 塊「石頭」（拖到敵人身上砸 15 點傷害）。",
+      "STATUE_SMASH_FULL": "雕像塌了，可你的工具欄已經滿了 —— 碎塊只能留在原地。"
+    },
+    "haunted_house": {
+      "EXPLORED": "「詛咒娃娃」已加入卡組，它不會走。一件傳奇道具和一組史詩卡牌在上面等你挑。",
+      "EXPLORED_NO_RELIC": "「詛咒娃娃」已加入卡組，它不會走。傳奇道具已全部拿過，上面只剩一組史詩卡牌。"
+    }
+  },
+  "rest_dynamic": {
+    "REST_DYNAMIC_SACRAMENT_HEAL": "\n\n【聖餐】回覆了 %d 點生命（現 %d / %d）。",
+    "REST_DYNAMIC_BANDAGE_HEAL": "\n\n【止血繃帶】回覆了 %d 點生命（現 %d / %d）。",
+    "REST_DYNAMIC_PIPE_RELIGHT": "\n\n【菸斗】火光一明一暗——菸斗重新點著了，下一場戰鬥的第一回合效果恢復。"
+  }
+}

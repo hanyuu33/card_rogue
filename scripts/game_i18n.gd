@@ -3,10 +3,13 @@ extends RefCounted
 ## 运行时 JSON 翻译桥（R668）。
 ##
 ## 权威中文与战斗逻辑保持原样；本模块只在显示层按稳定 ID / scope.key 取译文。
-## 支持 zh / en / ja / es / ru / pt（以 `LANGS` 为准），缺条目时回退 en，再回退调用方给的中文。
+## 支持 zh / zh_hant / en / ja / es / ru / pt（以 `LANGS` 为准），缺条目时回退 en，再回退调用方给的中文。
 ## `source()` 另供旧场景做原文查找与已格式化模板匹配，不把 %d 已代入的提示漏回中文。
+##
+## R994 繁中：`zh_hant` 只读 `i18n/*_zh_hant.json`，**不回退 en** —— 缺条目直接让调用方给
+## 的权威简体中文兜底（同一种文字，玩家读得懂），避免繁中界面里突然冒出英文句子。
 
-const LANGS := ["zh", "en", "ja", "es", "ru", "pt"]
+const LANGS := ["zh", "zh_hant", "en", "ja", "es", "ru", "pt"]
 static var _domains := {}
 static var _source_maps := {}
 static var _source_templates := {}
@@ -52,6 +55,9 @@ static func _lang_chain(lang: String) -> Array[String]:
 	if lang == "zh":
 		return out
 	out.append(lang)
+	if lang == "zh_hant":
+		# R994：繁中缺条目就交给调用方的权威简体原文兜底，不落英文。
+		return out
 	if lang != "en":
 		out.append("en")
 	return out

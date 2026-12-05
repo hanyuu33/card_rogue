@@ -233,6 +233,8 @@ static func _apply_locale() -> void:
 	match language:
 		"zh":
 			TranslationServer.set_locale("zh_CN")
+		"zh_hant":
+			TranslationServer.set_locale("zh_TW")
 		"ja":
 			TranslationServer.set_locale("ja")
 		"en":
