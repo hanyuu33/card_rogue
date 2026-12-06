@@ -4143,7 +4143,11 @@ func _ref_button_hits() -> void:
 					and bool(_lake_pick.get("ok", false)) \
 					and int(m["id"]) == int(_lake_pick.get("card_id", -1)):
 				bref["deck_index"] = int(_lake_pick.get("index", -1))
-			_ref_btn_hits.append({"rect": b.get_global_rect(), "ring": ring,
+			# `rect` = 整块按钮（画悬停环用）；`hit` = 这一段文字自己的区间（命中用）。
+			var bhit: Rect2 = bgr
+			if m.get("rect") is Rect2:
+				bhit = m["rect"]
+			_ref_btn_hits.append({"rect": bgr, "hit": bhit, "ring": ring,
 					"corner": cr, "ref": bref})
 
 

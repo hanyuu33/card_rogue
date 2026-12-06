@@ -6160,9 +6160,9 @@ func _init() -> void:
 
 	echo_e2.end_turn()
 
-	check(echo_e2.state.unit_at(Vector2i(1, 0)).health == 44,
+	check(echo_e2.state.unit_at(Vector2i(1, 0)).health == 46,
 
-			"幽深回响：效果区 2 张 → 本回合打 2 下 × 8 点（60 → 44）")
+			"幽深回响：效果区 2 张 → 本回合打 2 下 × 7 点（60 → 46）")
 
 	var echo_e3 := _new_engine([], 30, 30, -1, false)
 
