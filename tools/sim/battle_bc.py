@@ -29,7 +29,8 @@ from solver import GreedySolver
 from train_ppo import Policy
 
 
-def collect(env, solver, pool, levels, tier_of, n_games, rnd, max_steps=200):
+def collect(env, solver, pool, levels, tier_of, n_games, rnd, max_steps=200,
+            only_wins=False):
     """跑 n_games 局贪心，返回 (states, masks, idxs, rets) 与统计。
 
     `rets` 是**回报折扣和**（不再引导），只用来给价值头一个可用的初值：
@@ -76,7 +77,15 @@ def collect(env, solver, pool, levels, tier_of, n_games, rnd, max_steps=200):
             nxt = env.step(a)
             rr.append(float(nxt.get("reward", 0.0)))
             obs = nxt
+        games += 1
+        won = obs.get("result") == "胜利"
+        wins += 1 if won else 0
+        hp_loss += (hp0 - obs["hp"]) / max(1, obs["max_hp"]) * 100.0
         if not ss:
+            continue
+        # R1021：只学赢局（自模仿 / 专家迭代）。输局的轨迹是「怎么输的」，
+        # 拿它当示范等于教策略复现失败路线 —— 这一点在老师只有 44% 时尤其致命。
+        if only_wins and not won:
             continue
         # 折扣回报（从后往前）
         ret = 0.0
@@ -85,9 +94,6 @@ def collect(env, solver, pool, levels, tier_of, n_games, rnd, max_steps=200):
             ret = rr[t] + 0.99 * ret
             rets[t] = ret
         S.extend(ss); M.extend(mm); I.extend(ii); R.extend(rets)
-        games += 1
-        wins += 1 if obs.get("result") == "胜利" else 0
-        hp_loss += (hp0 - obs["hp"]) / max(1, obs["max_hp"]) * 100.0
     stat = {"games": games, "wins": wins,
             "hp_loss": hp_loss / max(1, games), "samples": len(S)}
     return (np.asarray(S, dtype=np.float32), np.asarray(M, dtype=np.bool_),
@@ -144,6 +150,12 @@ def main():
     # R1021：与 train_ppo 同口径的架构开关（预热产出的 ckpt 必须能和后续续训对上）
     ap.add_argument("--arch", default="v1", choices=["v1", "v2"])
     ap.add_argument("--hidden", type=int, default=256)
+    # R1021：示范来源。greedy = 规则老师（老口径）；policy:<ckpt> = 自模仿 / 专家迭代
+    ap.add_argument("--solver", default="greedy",
+                    help="greedy | index | policy:<ckpt>")
+    ap.add_argument("--only-wins", action="store_true",
+                    help="只把赢下来的局当示范（自模仿必开）")
+    ap.add_argument("--sample", action="store_true", help="策略示范时按概率采样（默认贪心）")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--dump", default="", help="把示范数据存成 .npz，便于复跑")
     args = ap.parse_args()
@@ -160,11 +172,22 @@ def main():
         raise SystemExit("没有匹配的关卡")
     pool = DeckPool.load(args.decks) if args.decks else None
 
-    solver = GreedySolver()
+    # R1021：示范来源可以是规则老师，也可以是**已经练出来的策略**（自模仿 / 专家迭代）。
+    # 后者是打破「老师只有 44%」这个天花板的手段：让当前策略跑一堆局，
+    # 只把**赢下来的**那些轨迹当成示范，再克隆一轮 —— 赢局里含有老师给不出的走法。
+    if str(args.solver).startswith("policy:"):
+        from solver import load_solver
+        solver = load_solver(args.solver, device=args.device, greedy=not args.sample)
+    elif str(args.solver) == "index":
+        from solver import load_solver
+        solver = load_solver("index", device=args.device)
+    else:
+        solver = GreedySolver()
     print("示范来源：内置贪心 │ 关卡 %d 个 │ 卡组池 %s │ 目标 %d 局"
           % (len(levels), args.decks or "初始卡组", args.games))
     t_s = __import__("time").perf_counter()
-    S, M, I, R, st = collect(env, solver, pool, levels, tier_of, args.games, rnd)
+    S, M, I, R, st = collect(env, solver, pool, levels, tier_of, args.games, rnd,
+                             only_wins=args.only_wins)
     print("收集完：%d 局 / %d 帧 │ 贪心胜 %d (%.0f%%) │ 均掉血 %.1f%% │ %.1fs"
           % (st["games"], st["samples"], st["wins"], 100.0 * st["wins"] / max(1, st["games"]),
              st["hp_loss"], __import__("time").perf_counter() - t_s))

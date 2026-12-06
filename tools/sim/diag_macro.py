@@ -61,6 +61,10 @@ def main():
                      str(run.get("cur", "?")), float(val), float(pwin), mark))
             print("       选项：%s" % " / ".join(
                 "[%d]%s" % (i, s) for i, s in enumerate(labels)))
+            # R1021：只打选项看不出它**选了哪一个** —— 之前判断「为什么卡住」时
+            #   全靠猜。这里把实际落点补上，绕圈/回头/选贵卡之类一眼可见。
+            print("       → 选 [%d] %s"
+                  % (a, labels[a] if 0 <= a < len(labels) else "?"))
             prev = key
             o = env.step(a)
         print("  结局：%s │ 层 %d │ 血 %d │ 战斗 %d/%d │ 决策 %d"

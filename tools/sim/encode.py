@@ -29,8 +29,8 @@ KIND_INDEX = {k: i for i, k in enumerate(KIND_NAMES)}
 N_CELLS = 18          # 6 行 × 3 列
 HAND_MAX = 10         # FieldState.HAND_LIMIT
 PICK_SLOTS = 100      # 待选槽：普通候选 0..59 / skip 60，组合 槽*30+下标 / 提交 90 / 取消 91
-ID_BUCKETS = 16       # 卡牌身份的哈希桶数（手牌）
-CELL_ID_BUCKETS = 8   # 棋盘单位的身份哈希桶数（R1012）
+ID_BUCKETS = 64       # 卡牌身份的哈希桶数（手牌）—— R1021：16 太粗
+CELL_ID_BUCKETS = 32  # 棋盘单位的身份哈希桶数 —— R1021：8 太粗
 
 # ---- 状态：全局 36 + 棋盘 18×20 + 手牌 10×27 = 666（R1021）
 # ⚠️ R1021：补两处「策略看不见但决定胜负」的量 ——
