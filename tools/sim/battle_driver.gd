@@ -42,6 +42,34 @@ const LOSE_PENALTY := -3.0
 ## 改成 0.05（全清 60 点 = +3.0，与 `WIN_BONUS` 同量级）+ 掉血降到 0.07：
 ## 挡 8 点 = +0.56、杀 5 血 = +0.25，比例从 8:1 收回到 2.2:1。
 const FOE_HP_PER_POINT := 0.05
+## ── R1038：击杀加成（按「被清掉单位的攻击力」计价） ──
+##
+## 为什么必须单独有这一项：`FOE_HP_PER_POINT` 打死一只 5 血单位只给 +0.25，
+## 与「打掉 5 点血」**完全同价** —— 但打死它还**永久消掉了它之后每回合的输出**。
+## 上面那句注释「剩下的血一次性也算进来，等于击杀加成」是**假的**：那只是同一把尺子
+## 量剩余血量，量不到「未来每回合少挨多少」。
+##
+## 实测代价（`eval_by_level`，同卡组 `decks_macro_s15`，普通·难 + 精英·易 各 114 局，
+## 模型 `ppo_v12` vs 六行贪心）：
+##   骑士冲锋   100%/22.5 血  vs  100%/**9.9** 血
+##   夜鸭阵      83%/30.3 血  vs  **100%**/9.6 血
+##   白魔法鸭护阵 67%/46.7 血  vs  **100%**/16.4 血
+##   鸭子窑      33%/15.6 血  vs  **100%**/4.5 血
+##   → 合计 47% vs 54%。**模型不是赢不了，是每场多花 10~30 血**；
+##     而六行贪心的全部智慧就是「斩杀 → 出牌 → 打最脆 → 靠近 → end」——
+##     它根本不防守，反而更省血，因为**打得快就不会挨打**。
+##
+## 在「上限检查」的整局里这是致命的：多花 20 血 ≈ 少买 4 次「+5 上限」（200 金）。
+##
+## 计价：敌方场上单位攻击力总和在一步内的**净下降** × 0.15。
+##   杀一个 4 攻单位 = +0.6，与「格挡 8 点」(8/70×100×0.07 = +0.56) 同量级 ——
+##   于是「清威胁」和「挡一下」终于平起平坐，而不是 2.2:1 偏向防守。
+##   ⚠️ 用「净下降」而不是「单位数减少」：敌方补召唤会抵消，
+##      这正好是想要的语义（清场又被填满 = 没有净收益）。
+##   ⚠️ 上限检查：一个典型关 3 单位 × 4 攻 = 12 攻，全清 +1.8，
+##      略低于 `WIN_BONUS`(2.0) —— 清场是赢的前奏，但不能替代赢。
+##   ⚠️ 降攻类卡也会因此得分（降 4 攻 = +0.6）。这是对的：降攻真的省血。
+const KILL_PER_POW := 0.15
 ## 每一步的小额成本（见 `step()` 里的说明）：正常对局 30~40 手 ≈ -0.12~-0.16，
 ## 而「磨 200+ 手」≈ -0.8 —— 拖延在回报里从「免费」变成「亏」。
 ##
@@ -141,6 +169,25 @@ func _foe_hp_sum() -> int:
 	return s
 
 
+## 敌方**场上单位**的攻击力总和（不含敌方英雄本体）。
+## 用于 R1038 的击杀加成：一步内这个数的净下降 = 被清掉 / 被降攻掉的威胁。
+## ⚠️ 用 `effective_power()` 而不是某个字段 —— `Placement` **没有** `pow` 成员，
+##   攻击力是「卡面 + 增益 − 减益 + 成长曲线」算出来的（`placement.gd:340`）。
+##   这也正好让「降攻」类卡自然得分（降 4 攻 = +0.6），且是真实省下的血。
+## ⚠️ 只算 board，不算 `hp_opp` —— 打 Boss 本体的血由 `FOE_HP_PER_POINT` 计价，
+##   否则「打 Boss」会被重复计两次。
+func _foe_pow_sum() -> int:
+	if env == null:
+		return 0
+	var st = env.state
+	var s := 0
+	for cell in st.board:
+		var u: Placement = st.board[cell]
+		if u.owner != GameEngine.SIDE_SELF:
+			s += maxi(0, int(u.effective_power()))
+	return s
+
+
 ## 走一步。返回 {"ok", "obs", "reward", "done", "exec"}；动作非法时 ok=false + err。
 func step(arr: Array) -> Dictionary:
 	if env == null:
@@ -157,6 +204,7 @@ func step(arr: Array) -> Dictionary:
 		return {"ok": false, "err": "有待选（%s），必须先选完" % PK_NAMES[pid], "pending": PK_NAMES[pid]}
 	var hp_before: int = st.hp_self
 	var foe_before: int = _foe_hp_sum()
+	var foe_pow_before: int = _foe_pow_sum()
 
 	var executed := true
 	match kind:
@@ -180,6 +228,9 @@ func step(arr: Array) -> Dictionary:
 				# 否则「靠选卡打出来的伤害」在回报里是零。
 				var pcut: int = maxi(0, foe_before - _foe_hp_sum())
 				var prew: float = float(pcut) * FOE_HP_PER_POINT
+				# R1038：选卡/待选也可能清掉单位（炮决、役使），击杀加成同口径。
+				var ppow_cut: int = maxi(0, foe_pow_before - _foe_pow_sum())
+				prew += float(ppow_cut) * KILL_PER_POW
 				if e.over:
 					prew += WIN_BONUS if e.result == "胜利" else LOSE_PENALTY
 				return {"ok": true, "obs": _obs(), "reward": prew, "done": _done(),
@@ -215,6 +266,9 @@ func step(arr: Array) -> Dictionary:
 	# 打死单位时它剩下的血一次性也算进来，等于「击杀加成」，不需要额外计击杀数。
 	var foe_cut: int = maxi(0, foe_before - _foe_hp_sum())
 	rew += float(foe_cut) * FOE_HP_PER_POINT
+	# R1038：击杀加成 —— 敌方**场上攻击力总和**的净下降（见顶部 `KILL_PER_POW`）。
+	var foe_pow_cut: int = maxi(0, foe_pow_before - _foe_pow_sum())
+	rew += float(foe_pow_cut) * KILL_PER_POW
 	if e.over:
 		rew += WIN_BONUS if e.result == "胜利" else LOSE_PENALTY
 	return {"ok": true, "obs": _obs(), "reward": rew, "done": _done(), "exec": executed}
