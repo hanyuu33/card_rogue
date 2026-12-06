@@ -358,15 +358,19 @@ def _split_plan(p):
     return p.strip(), ""
 
 
-def expand_play(plans, kindmap):
+def expand_play(plans, hand_map, kindmap=None):
     """`h2:r3c0` → `[h2, h2, r3c0]`；`h3:r4c1`（盟友）→ `[h3, r4c1]`。
 
     技能 / 效果 / 诅咒：点第一下只是选中，第二下才「使用」（进入选目标或直接结算）。
     盟友 / 工事：点第一下选中，然后点棋盘格放下，**不需要**点第二下。
+    `needs_target` 为假（`乱打` / `流星雨` / `智慧` 这类）时，第二下就结算完了，
+    再补一个格子只是多点一下空处 —— 直接忽略掉，并在说明里讲清楚。
+
     返回 (targets, 逐条展开说明)。
     """
     out = []
     notes = []
+    kindmap = kindmap or {}
     for p in plans:
         lhs, rhs = _split_plan(p)
         m = re.match(r"^h(\d+)$", lhs)
@@ -377,13 +381,19 @@ def expand_play(plans, kindmap):
                     out.append(x)
                     notes.append(x)
             continue
-        k = kindmap.get(int(m.group(1)), "")
+        idx = int(m.group(1))
+        info = hand_map.get(idx) or {}
+        k = info.get("kind") or kindmap.get(idx, "")
+        needs_target = info.get("needs_target")
         if k in ("技能", "效果", "诅咒"):
             out.extend([lhs, lhs])
             notes.append("%s(%s)×2" % (lhs, k or "?"))
             if rhs:
-                out.append(rhs)
-                notes.append(rhs)
+                if needs_target is False:
+                    notes.append("（这张不需要目标，已忽略 %s）" % rhs)
+                else:
+                    out.append(rhs)
+                    notes.append(rhs)
         else:
             out.append(lhs)
             notes.append("%s(%s)" % (lhs, k or "-"))
@@ -398,9 +408,11 @@ def play(plans, timeout=120.0):
 
     例：`play h2:r3c0 h3:r4c1 end`
     """
-    txt = state()
-    kindmap = parse_hand_kinds(txt)
-    targets, notes = expand_play(plans, kindmap)
+    s = snapshot()
+    b = s.get("battle") or {}
+    hand_map = {h["index"]: h for h in (b.get("hand") or [])}
+    kindmap = {} if hand_map else parse_hand_kinds(state())
+    targets, notes = expand_play(plans, hand_map, kindmap)
     rep = seq(targets, timeout)
     rep["expanded"] = targets
     rep["notes"] = notes

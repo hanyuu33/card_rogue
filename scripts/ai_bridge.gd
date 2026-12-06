@@ -706,23 +706,26 @@ func _state_tags(p: Placement) -> String:
 	return "[" + " ".join(t) + "]"
 
 
+func _card_kind(c: CardData) -> String:
+	## 卡种的中文名。describe 的手牌行和 /json 的 hand[].kind 共用这一份，
+	## 免得两处各写一套、改一处漏一处（工事那一支以前就在 _card_brief 里漏过）。
+	if c.is_spell():
+		return "技能"
+	if c.is_effect():
+		return "效果"
+	if c.is_field():
+		return "场地"
+	if c.is_curse():
+		return "诅咒"
+	if c.is_fort():
+		return "工事"
+	return "盟友"
+
+
 func _card_brief(e: GameEngine, c: CardData) -> String:
 	var cost := e.cost_of(c)
 	var pay := "可出" if e.can_pay_card(c) else "费用不足"
-	var kind := "盟友"
-	if c.is_spell():
-		kind = "技能"
-	elif c.is_effect():
-		kind = "效果"
-	elif c.is_field():
-		kind = "场地"
-	elif c.is_curse():
-		kind = "诅咒"
-	elif c.is_fort():
-		# ⚠️ 这一支以前漏了 → 工事（木栅栏 8001 等）落到默认值被显示成「盟友」。
-		# 踩过：靠这个字段判「自然之力 9051 能回几点费用」（它数的是**盟友**，
-		# 工事不算），视图把工事写成盟友 → 误以为花 1 费回 3 费，实际净 0。
-		kind = "工事"
+	var kind := _card_kind(c)
 	var stat := ""
 	if c.power > 0 or c.health > 0:
 		stat = " %d/%d 射%d 移%d" % [c.power, c.health, c.attack_range, c.move_speed]
@@ -759,8 +762,15 @@ func _battle_json(s: Variant) -> Dictionary:
 	var hand: Array = []
 	for i in st.hand.size():
 		var c: CardData = st.hand[i]
+		# R996：手牌带上 `kind` 与 `needs_target`。
+		# 客户端要靠这两位决定「这张牌该点几下」：技能 / 效果 / 诅咒是
+		# 「选中 → 使用（→ 目标）」，盟友 / 工事是「选中 → 放格」；
+		# 而像 `乱打`（随机 2 个敌人）、`流星雨`、`智慧` 这种 `needs_target` 为假，
+		# 点完第二下就结算完了，再补一个格子只会是多点一下空处。
+		# 以前客户端是解析 describe 的中文括号猜种类、再一律补目标 —— 猜错就多一步。
 		hand.append({"index": i, "name": c.card_name, "id": c.id,
-				"cost": e.cost_of(c), "payable": e.can_pay_card(c)})
+				"cost": e.cost_of(c), "payable": e.can_pay_card(c),
+				"kind": _card_kind(c), "needs_target": c.needs_target()})
 	var tg: Array = []
 	for t: Dictionary in _battle_targets(s):
 		tg.append({"id": t["id"], "hint": t["hint"]})
