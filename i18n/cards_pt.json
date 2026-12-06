@@ -590,7 +590,7 @@
   },
   "9079": {
    "name": "Invocação de Golem",
-   "effect_text": "Invoque um Golem na sua metade do campo. Ao usar a primeira Habilidade de cada turno, esta carta recebe Custo -1 neste turno se estiver na Mão."
+   "effect_text": "Invoque um Golem na sua metade do campo. Ao usar a primeira Habilidade de cada turno, esta carta recebe Custo -1 nesta partida se estiver na Mão."
   },
   "9080": {
    "name": "Golem",

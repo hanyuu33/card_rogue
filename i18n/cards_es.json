@@ -668,7 +668,7 @@
   },
   "9079": {
    "name": "Golemancia",
-   "effect_text": "Invoca un Gólem en tu mitad del campo. La primera vez que uses una carta de Habilidad cada turno, esta carta de la mano cuesta -1 este turno."
+   "effect_text": "Invoca un Gólem en tu mitad del campo. La primera vez que uses una carta de Habilidad cada turno, esta carta de la mano cuesta 1 menos este combate."
   },
   "9080": {
    "name": "Gólem",

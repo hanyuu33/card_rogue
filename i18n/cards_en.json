@@ -668,7 +668,7 @@
   },
   "9079": {
    "name": "Golemancy",
-   "effect_text": "Summon a Golem in your half of the field. The first time you use a Skill card each turn, this card in your Hand costs -1 this turn."
+   "effect_text": "Summon a Golem in your half of the field. The first time you use a Skill card each turn, this card in your Hand costs 1 less this battle."
   },
   "9080": {
    "name": "Golem",

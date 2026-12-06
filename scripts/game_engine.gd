@@ -1387,7 +1387,9 @@ const LEGACY_FIELD_COST_CUT := 1
 # 并获得永久改造：生命 +3（烤进副本、本场战斗永久，口径同系统升级）。
 const OVERHAUL_ID:= 9127
 const OVERHAUL_HP:= 3
-# 魔像术（9079 技能）：在己方半场召唤魔像；每用一张技能，手卡里这张本回合 -1。
+# 魔像术（9079 技能，R1009）：在己方半场召唤魔像；每回合**第一次**用技能卡，手卡里这张
+# **本局 -1**（记 `card_discount`，本场累减、回合结束不清）；卡本身带「保存」。
+# ⚠️ R1009 之前是「本回合 -1」（`turn_card_discount`，回合结束随表清空）—— 别改回去。
 const GOLEM_SPELL_ID:= 9079
 const GOLEM_ID:= 9080
 const GOLEM_TRAIT:= "魔像"
@@ -4523,6 +4525,7 @@ func _migrate_card_state(old_card: CardData, new_card: CardData) -> void:
 	_move_key(state.hand_cost_delta, old_card, new_card)
 	_move_key(state.hand_cost_turn, old_card, new_card)
 	_move_key(state.turn_card_discount, old_card, new_card)
+	_move_key(state.golem_cut_turn, old_card, new_card)   # R1009 魔像术的「本回合触发过」标记
 	var tk: int = state.turn_keep.find(old_card)
 	if tk >= 0:
 		state.turn_keep[tk] = new_card
@@ -5434,7 +5437,8 @@ func end_turn(skip_enemy: bool = false) -> void :
 		# 使魔之夜的乌鸦只在给的那一回合免费 → 回合结束清掉免费名单
 		if not state.turn_free.is_empty():
 			state.turn_free.clear()
-		# 魔像术（9079）的本回合手卡减费同样只在当回合有效
+		# ⚠️ 魔像术（9079）自 R1009 起改「本局 -1」，**不再进这张表**（走 card_discount）；
+		# 这张表现在只服务影魔 8007 / 报废 8071 / 取牌类，照旧清空。
 		if not state.turn_card_discount.is_empty():
 			state.turn_card_discount.clear()
 		# R276：随心组装 9144「变化出的盟友卡本回合 -1」同样只在当回合有效
@@ -5707,16 +5711,28 @@ func _instance_discount(card: CardData, side:= SIDE_SELF) -> int:
 func _turn_instance_discount(card: CardData, side:= SIDE_SELF) -> int:
 
 
-	## 本回合这张**手卡**的减费（魔像术 9079：每用一张技能 -1；我方回合结束清空）。
+	## 本回合这张**手卡**的减费（影魔 8007 / 报废 8071 / 取牌类；我方回合结束清空）。
+	## ⚠️ 魔像术 9079 自 R1009 起改「本局 -1」，已搬去 `card_discount`，不在本表。
 	if side != SIDE_SELF:
 		return 0
 	return int(state.turn_card_discount.get(card, 0))
 
 
+func _golem_cut_this_turn(card: CardData) -> bool:
+	## R1009 魔像术（9079）：「每回合第一次用技能卡」的幂等判据。
+	## 减费本身是**本局累减**（`state.card_discount`），但触发仍限每回合一次 ——
+	## 所以另用 `golem_cut_turn` 记「上次触发时的己方回合号」。
+	## ⚠️ 按回合号而不是「回合结束清零」：续档 / 演示重放丢钩子也不会多送一次
+	##    （口径同 `haste_pick_turn_self` / 传承记忆 `legacy_turn`）。
+	if card == null:
+		return false
+	return int(state.golem_cut_turn.get(card, -1)) == state.self_turn_no
+
+
 func _turn_discount_taken(card: CardData) -> bool:
 	## R624（店长口径）：**同一张卡一个回合只能吃一次减费**。
 	## 判据 = 两张「回合级减费表」里这张卡是否已经有正数项：
-	##   * `turn_card_discount` —— 魔像术 9079 / 影魔 8007 / 报废 8071 / 取牌类；
+	##   * `turn_card_discount` —— 影魔 8007 / 报废 8071 / 取牌类（魔像术 9079 R1009 已搬走）；
 	##   * `hand_cost_turn`     —— 雪豹 8081 / 机械臂 6065 / 随心组装 9144 / 森林的朋友们 9183。
 	## ⚠️ **负数 = 涨价**（不眠 9101 的「0 费卡本回合 +1」），不占减费额度 ——
 	##    涨过价的卡本回合仍然可以被减一次。
@@ -10981,7 +10997,8 @@ func _spell_play_tick() -> void:
 	##     多段技能按**段数**算（龙息 4×5 → 5 段、流星雨 X 颗 → X 段、弹跳飞刀 → 3 段）；
 	##     蓄力让同一张技能生效 2 次，两轮的段数一起累加；**不分敌我**（砸到自家单位 /
 	##     己方 HP 行照样算）。一段伤害都没有的技能（蓄力 / 魔像术这种纯召唤）不减费。
-	##   * 魔像术 9079：每用一张技能卡本回合 -1（回合结束清空）—— 与伤害段数**无关**，
+	##   * 魔像术 9079（R1009）：每回合**第一次**用技能卡 → 本局 -1（记 `card_discount`，
+	##     本场战斗内一直累减、不随回合清空）—— 与伤害段数**无关**，
 	##     它自己召唤不造成伤害，也照样 -1。
 	## ⚠️ 陨石术按 **id** 认，不按「留手」字段：素体 8025 也是留手（回合结束不弃），
 	##    但它的卡面没有任何减费条款 —— 按字段认会让它每用一张技能白拿 1 费减免。
@@ -10989,9 +11006,13 @@ func _spell_play_tick() -> void:
 	for c: CardData in state.hand:
 		if c.id == METEOR_ID and hits > 0:
 			state.card_discount[c] = int(state.card_discount.get(c, 0)) + hits
-		# R624：魔像术本回合**只减一次**（第二张技能不再往上叠），与「同一张卡一回合一次」同口径。
-		if c.id == GOLEM_SPELL_ID and not _turn_discount_taken(c):
-			state.turn_card_discount[c] = int(state.turn_card_discount.get(c, 0)) + 1
+		# R1009（店长口径）：「本回合 -1」→「本局 -1」。减费改记实例级 `card_discount`
+		#（本场一直累加、回合结束不清 —— 与陨石术 9077 / La 9282 同一条路）。
+		# R624 的「一回合只减一次」保留，判据换成 `golem_cut_turn`（按己方回合号幂等）。
+		# ⚠️ 别再用 `_turn_discount_taken()` —— 它读的是 turn 表，本卡已不再往里写。
+		if c.id == GOLEM_SPELL_ID and not _golem_cut_this_turn(c):
+			state.golem_cut_turn[c] = state.self_turn_no
+			state.card_discount[c] = int(state.card_discount.get(c, 0)) + 1
 
 
 func _note_card_played(side: String, played: CardData = null) -> void:

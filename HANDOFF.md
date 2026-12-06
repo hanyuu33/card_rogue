@@ -4149,11 +4149,30 @@ manifest 的 9018 条目已更新 ref / prompt / note。
 
 ## 2026-11-12 R624 同一张卡一回合只减一次费 / 复制品不继承附魔
 - 店长口径两条：①**同一张卡的减费一个回合不能生效两次**；②**复制卡的事件 / 遗物不能复制卡上的附魔**。
-- ① 唯一判据 `GameEngine._turn_discount_taken(card)`：两张**回合级**减费表（`turn_card_discount` / `hand_cost_turn`）任一已有正数 → 本回合不再减（负数 = 涨价，不占额度）。接入三处：`_discount_hand_skills`（影魔 8007 / 组合 `hand_skill_discount`）、`_discount_random_hand`（雪豹 8081 / 组合 `hand_discount`，候选池直接排除已减过的卡）、`_spell_play_tick` 的魔像术 9079。永久减费（`card_discount`：陨石术 9077 / 灵魂收割者）与「新入手 / 刚变化出来」的卡（机械臂 6065 / 随心组装 9144 / 森林的朋友们 9183 / 取牌）不在此列 —— 后者天然是新实例。
+- ① 唯一判据 `GameEngine._turn_discount_taken(card)`：两张**回合级**减费表（`turn_card_discount` / `hand_cost_turn`）任一已有正数 → 本回合不再减（负数 = 涨价，不占额度）。接入三处：`_discount_hand_skills`（影魔 8007 / 组合 `hand_skill_discount`）、`_discount_random_hand`（雪豹 8081 / 组合 `hand_discount`，候选池直接排除已减过的卡）、`_spell_play_tick` 的魔像术 9079（⚠️ 魔像术 R1009 起已迁出，见「R1009」段）。永久减费（`card_discount`：陨石术 9077 / 灵魂收割者）与「新入手 / 刚变化出来」的卡（机械臂 6065 / 随心组装 9144 / 森林的朋友们 9183 / 取牌）不在此列 —— 后者天然是新实例。
 - ② 新增 `RunState.strip_enchant(card)`：只认 `c.enchant`，按 `enchant_mod()` 反算把 cost / power / health 减回去、erase 附魔 affix、删掉「【附魔】…」标注、清 `enchant` + `enchant_label`。接入 `_spawn_self_clone`（野兔 9032）与 `_duplicate_spell`（复制术 9165，注意放在 `affixes` 复制**之后**，否则又把附魔 affix 抄回来；力量基数改成 `copy.power + p.upgrade_atk`）。本局永久成长 `card_growth` **不属于附魔**，照旧跟着卡种走。
 - 卡组级复制（鸭血 6024 `duplicate_deck_cards`）本来就走 `deck_mods.append({})`，实测复制品 cost 回原价、`enchant` 为空；这次补了回归锁。事件侧没有「复制卡」入口（鸭鸭工匠 = 变形、五换一 = 删 5 加 1、遗忘之泉 = 删）。
 - 文案：9079 魔像术「每使用一张技能卡…-1」→「每回合第一次使用技能卡时…-1」（机制改了文案必须同步）。8007 影魔 / 8081 雪豹保留原文（通用规则不重复写进卡面）。
 - 回归：新增 9 条断言（两张影魔只减一次 / 跨 `hand_cost_turn` 不叠 / 野兔复制品 / 复制术复制品 / 鸭血 deck_mods / 2 条源码锁），魔像术原「累加」断言改成「仍 3 费」。六套全绿：assemble 0 / engine **5796✓** 0✗ / reward 26 / bgm 39 / smoke 68 / mana PASS；userdata 备份后逐文件还原 `RESTORE_VERIFY OK`。
+
+## 2026-12-07 R1009 魔像术 9079：「本回合 -1」改「本局 -1」+ 自带「保存」
+- 店长口径两句：「费用改为本局 -1」「新增：保存」。
+- **减费换表**：`turn_card_discount`（回合级、回合结束清空）→ `card_discount`（实例级、本场累减、回合结束不清）。
+  与陨石术 9077 / La 9282 同一条路，`cost_of` 显示 = 判定 = 实扣仍然同一个口。
+- **一回合一次的触发限制保留**（R624 口径不变）：判据换成 `_golem_cut_this_turn(card)`，
+  记 `state.golem_cut_turn[card] = state.self_turn_no`（**按己方回合号幂等**）。
+  ⚠️ 不能用 `_turn_discount_taken()` —— 它读的是 turn 表，本卡已不再往里写，继续用会变成「一回合多次技能多次永久减」。
+  ⚠️ 也别用「回合结束清零」：续档 / 演示重放丢钩子会多送一次（口径同 `haste_pick_turn_self`）。
+- **「保存」**= `cards.json` 的 `affixes: ["保存"]`（与蓄势 9156 / 诅咒娃娃 9276 一致，**效果文本不写「保存」二字**，卡面靠绿色 affix 徽标显示）。
+  它同时把「弃牌后重新抽到会丢减费」这条隐患堵掉 —— 卡不再离手，`card_discount` 自然不丢。
+- **换实例要搬家**：`_migrate_card_state()` 补 `_move_key(state.golem_cut_turn, ...)`，
+  否则同回合内一变身就能把「这回合已减过」标记洗掉、白再减一次。
+- 文案（六语 + 简繁）：「本回合费用 -1」→「本局费用 -1」；en `this turn` → `this battle`、ja「このターン」→「この戦闘中」、
+  es `este turno` → `este combate`、ru「до конца хода」→「до конца партии」、pt `neste turno` → `nesta partida`。
+- 回归：engine **7891✓ / 0✗**（新增 6 条：记实例表、自带保存、回合结束仍在手、换回合仍 3 费、新回合再 -1 到 2 费、R624 源码锁改口径）；
+  `_verify.py` **13 套全绿**；六语校验（`validate_spanish` / `validate_zh_hant` / `_audit_lang --all`）0 失败。
+- ⚠️ 写 i18n 补丁时踩了一次：把**整句**塞进「句末片段」的锚点 → en/ja 前缀重复一遍。改多语文本时，
+  old/new 两侧必须是**同粒度**的片段（都取整段或都取句尾）。
 
 
 ## 2026-11-13 R646 元素入场逐段发射间隔压到 70ms（停留不动）

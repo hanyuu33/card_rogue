@@ -1818,27 +1818,43 @@ func _init() -> void:
 
 	check(mv_e.cost_of(mv_e.state.hand[0]) == 4, "魔像术：手卡起始 4 费")
 
+	var gs_c: CardData = mv_e.state.hand[0]
+
 	mv_e.use_spell(1, null)
 
-	check(mv_e.cost_of(mv_e.state.hand[0]) == 3, "魔像术：本回合用过 1 张技能 → 3 费")
+	check(mv_e.cost_of(gs_c) == 3, "魔像术：本回合用过 1 张技能 → 3 费")
 
 	mv_e.state.hand.append(repo.get_card(8002))
 
 	mv_e.use_spell(1, null)
 
-	check(mv_e.cost_of(mv_e.state.hand[0]) == 3,
+	check(mv_e.cost_of(gs_c) == 3,
 
 			"R624：魔像术用过 2 张技能仍是 3 费（同一张卡一回合只减一次）")
 
-	check(mv_e.state.turn_card_discount.size() == 1 and mv_e.state.card_discount.is_empty(),
+	# R1009：减费从「本回合」改「本局」—— 记 card_discount，回合表一行都不写。
+	check(mv_e.state.turn_card_discount.is_empty()
+			and int(mv_e.state.card_discount.get(gs_c, 0)) == 1,
 
-			"魔像术：减费记在「本回合减费」表（不污染永久表）")
+			"R1009：魔像术减费记「本局」实例表（card_discount），回合表不写")
+
+	check(gs_c.has_affix("保存"), "R1009：魔像术自带「保存」")
 
 	mv_e.state.energy = 20
 
-	mv_e.end_turn()
+	mv_e.end_turn(true)   # 跳过敌方，立刻回到新的我方回合（不跑 AI 干扰手牌）
 
-	check(mv_e.state.turn_card_discount.is_empty(), "魔像术：回合结束后本回合减费清空")
+	check(mv_e.state.hand.has(gs_c), "R1009：带「保存」→ 回合结束仍在手牌")
+
+	check(mv_e.cost_of(gs_c) == 3, "R1009：换回合后仍 3 费（本局减费不清回原价）")
+
+	mv_e.state.energy = 20
+
+	mv_e.state.hand.append(repo.get_card(8002))
+
+	mv_e.use_spell(mv_e.state.hand.size() - 1, null)
+
+	check(mv_e.cost_of(gs_c) == 2, "R1009：新回合第一次用技能 → 再 -1（累计本局 -2）")
 
 
 
@@ -77390,9 +77406,13 @@ func _test_r592b() -> void:
 
 			and r621_eng_src.contains("if n > 0 and not _turn_discount_taken(c):")
 
-			and r621_eng_src.contains("if c.id == GOLEM_SPELL_ID and not _turn_discount_taken(c):"),
+			and r621_eng_src.contains("func _golem_cut_this_turn(card: CardData) -> bool:")
 
-			"R624 源码锁：本回合减费唯一判据 `_turn_discount_taken()` 已接入影魔 / 魔像术")
+			and r621_eng_src.contains("if c.id == GOLEM_SPELL_ID and not _golem_cut_this_turn(c):")
+
+			and r621_eng_src.contains("state.card_discount[c] = int(state.card_discount.get(c, 0)) + 1"),
+
+			"R624 源码锁（R1009 改）：影魔仍走回合表 `_turn_discount_taken()`；魔像术改「本局 -1」→ `_golem_cut_this_turn()` + `card_discount`")
 
 	check_src(r621_rs_src.contains("static func strip_enchant(c: CardData) -> bool:")
 

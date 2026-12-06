@@ -182,7 +182,14 @@ var self_cannon_plays := 0
 ## 记账口唯一 = `GameEngine._note_card_changed()`：手牌变化走 `_transform_hand_card()`，
 ## 卡组变化走惊喜运单 8079 / 库存整理 9184。与 `self_cannon_plays` 并列、**回合不清零**。
 var self_card_changes := 0
-var turn_card_discount := {}    # CardData -> int：本回合这张**手卡**费用 -N（魔像术 9079；回合结束清空）
+var turn_card_discount := {}    # CardData -> int：本回合这张**手卡**费用 -N（影魔 8007 / 报废 8071 等；回合结束清空）
+## R1009：魔像术（9079）「每回合第一次用技能卡 → 本局 -1」的**幂等表**。
+## CardData -> int = 上次触发时的**己方回合号**（读 `state.self_turn_no`）。
+## ⚠️ 减费本身记 `card_discount`（本场一直累减、回合结束不清）；本表只管
+##    「这一回合触发过没有」，所以不参与 `cost_of` 的计算。
+## ⚠️ 用回合号幂等而不是「回合结束清零」：续档 / 演示重放丢钩子也不会多送一次
+##    （口径同 `haste_pick_turn_self` / 传承记忆 `legacy_turn`）。
+var golem_cut_turn := {}
 var turn_card_raise := 0         # 本回合**手卡全体**费用 +N（契约签订者 8024；回合结束清空）
 ## R458 咒缚（6058）：本场战斗「第一张卡 -3 费」的额度还没用掉（用掉即 false）。
 ## 字段名沿用 R458 的历史名，语义是**减 `GameEngine.CURSE_DISCOUNT` 费**（R497 由「免费」改来）。
