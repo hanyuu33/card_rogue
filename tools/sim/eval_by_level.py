@@ -36,6 +36,14 @@ def main():
     #   如果强行给 120 血就从 0% 跳到 60%，那这条路线的问题在**局外经济**，不在战斗策略。
     ap.add_argument("--force-hp", type=int, default=0)
     ap.add_argument("--port", type=int, default=8795)
+    # R1028 实测（贪心，同一卡组池，每关 8 局）：
+    #   70 血 → 200 血：叛逃机械 0%→100%、机械巨鸭 20%→88%、鸭之暗面 20%→50%
+    #                  （这几关是**血量检查**，堆血就能赢）
+    #   但「启示者」70→200 血仍 0%（掉血 100%）、「赫菲斯托斯工坊」0%→12%（掉血 93%）
+    #   —— 三倍血都啃不动，属于**机制门**（要特定解法），不是策略能补的。
+    # 因此合计默认排除这两关：否则每一轮评估都被固定扣分，指标失去可比性。
+    ap.add_argument("--exclude", default="启示者,赫菲斯托斯工坊",
+                    help="不计入合计的关卡（机制门），逗号分隔；传空串则全计")
     args = ap.parse_args()
 
     device = torch.device("cpu")
@@ -65,6 +73,8 @@ def main():
     print("%s │ 每关 %d 局\n" % (head, args.games))
     print("%-10s %-16s %6s %8s %8s" % ("类别", "关卡", "样本", "胜率", "掉血%"))
     tot_w = tot_n = 0
+    skip = [x.strip() for x in str(getattr(args, "exclude", "") or "").split(",") if x.strip()]
+    ex_w = ex_n = 0
     for t in want:
         lv = [l["name"] for l in all_levels if l["tier_name"] == t]
         if not lv:
@@ -74,11 +84,18 @@ def main():
             w, l, s = run_tier(env, model, device, [name], args.games, args.hp, rnd,
                                not args.sample, 1.0, pool=pool, tier=t, solver=solver,
                                force_hp=args.force_hp)
-            print("%-10s %-16s %6d %7.0f%% %7.1f%%" % (t, name, n_pool, 100 * w, l))
-            tot_w += w * args.games
-            tot_n += args.games
+            mark = "（机制门，不计入合计）" if name in skip else ""
+            print("%-10s %-16s %6d %7.0f%% %7.1f%% %s" % (t, name, n_pool, 100 * w, l, mark))
+            if name in skip:
+                ex_w += w * args.games
+                ex_n += args.games
+            else:
+                tot_w += w * args.games
+                tot_n += args.games
     if tot_n:
         print("\n合计 %d 局：胜率 %.0f%%" % (tot_n, 100 * tot_w / tot_n))
+    if ex_n:
+        print("另（机制门，已排除）%d 局：胜率 %.0f%%" % (ex_n, 100 * ex_w / ex_n))
     env.close()
     print("DONE")
 

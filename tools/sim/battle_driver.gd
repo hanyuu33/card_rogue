@@ -571,7 +571,18 @@ func _legal() -> Array:
 		var u: Placement = st.unit_at(cell)
 		if u == null or u.owner != GameEngine.SIDE_SELF or u.tapped:
 			continue
+		# ⚠️ R1029：**嘲讽**必须在这里就过滤掉。
+		#   引擎的 `attack()` 里有一句 `_taunt_ok(src, side, card, dst)`：
+		#   射程内有嘲讽单位时，除它以外的目标一律拒绝（只写日志、不改状态）。
+		#   而 `attack_targets()` 只按射程/朝向算，**不管嘲讽** —— 于是动作列表里
+		#   混进「射程内但被嘲讽挡住」的攻击，掩码说合法、引擎静默丢弃：
+		#   实测「机甲巨兵」一局里策略反复提交 ['attack', 11, 8]（我方树人打爆裂机甲，
+		#   而旁边 r3c1 站着铁壁卫兵），状态一动不动 400 步 → 判成「空结局」，
+		#   在评估里显示成「0% 胜、只掉 30% 血」，看起来像策略问题，其实是动作集坏了。
+		var tnt: Array = e._taunt_targets(cell, GameEngine.SIDE_SELF, u.card)
 		for dst in e.attack_targets(cell, GameEngine.SIDE_SELF, u.card):
+			if not tnt.is_empty() and not tnt.has(dst):
+				continue
 			out.append(["attack", cell.x * 3 + cell.y, dst.x * 3 + dst.y])
 		if not u.card.is_fort() and not u.moved:
 			for dst in _move_cells(e, cell, GameEngine.SIDE_SELF):

@@ -190,10 +190,35 @@ func _do_reset(r: Dictionary) -> Dictionary:
 			RunState.relics.append(int(x))
 	RunState.difficulty = int(r.get("difficulty", 0))
 	drv = DRIVER.new(repo, lvl, deck, hp, seed_v, seed_v, max_hp)
+	_noop = 0
+	_last_sig = ""
 	return {"ok": true, "obs": _obs(), "done": _done()}
 
 
 # ---------------------------------------------------------------- 动作
+
+## R1029：**空转熔断**。掩码与引擎判据一旦不一致（实测：嘲讽挡住的目标仍在
+## 动作列表里，引擎静默拒收），策略会一直选同一个被拒动作，400 步全白烧 ——
+## 评估侧表现为「0% 胜、只掉 30% 血、平均 3 回合」，训练侧表现为
+## 一条无信息的截断轨迹。这里做最后一道防线：**连续 3 次没有任何状态变化**
+## 就替他结束回合，并在 obs 里标 `auto_end`，方便统计还剩多少这类情况。
+var _noop := 0
+var _last_sig := ""
+
+func _state_sig(o: Dictionary) -> String:
+	# 有界滚动哈希：不能直接用 acc*131 累乘（单位一多就溢出 64 位）。
+	# ⚠️ 也别写 `o.get("board") or []` —— GDScript 的 `or` 返回 **bool**，
+	#    这里踩过一次：签名恒为 null → 熔断几乎每回合都触发、把回合强行结束掉。
+	var bd: Array = o.get("board", [])
+	var hnd: Array = o.get("hand", [])
+	var acc := 7
+	for u in bd:
+		acc = (acc * 131 + int(u.get("hp", 0)) * 7 + int(u.get("pow", 0)) * 3 \
+			+ int(u.get("r", 0)) * 11 + int(u.get("c", 0)) * 13 \
+			+ int(u.get("own", 0)) * 17) % 1000003
+	return "%s|%s|%s|%s|%s|%d|%d" % [str(o.get("turn")), str(o.get("energy")),
+			str(o.get("hp")), str(o.get("hp_opp")), str(o.get("pending_id")),
+			acc, hnd.size()]
 
 func _do_step(r: Dictionary) -> Dictionary:
 	if drv == null:
@@ -201,7 +226,25 @@ func _do_step(r: Dictionary) -> Dictionary:
 	var a: Variant = r.get("a")
 	if a == null:
 		return {"ok": false, "err": "动作要 [kind, x, y]"}
-	return drv.step(a as Array)
+	var res: Dictionary = drv.step(a as Array)
+	if bool(res.get("ok", false)) and not bool(res.get("done", false)):
+		# ⚠️ GDScript 的 `or` 返回 **bool**（不是 Python 返回操作数），
+		#    写 `res.get("obs") or {}` 会把 Dictionary 赋成 true。
+		var o: Dictionary = res.get("obs", {})
+		var sig := _state_sig(o)
+		if sig == _last_sig:
+			_noop += 1
+		else:
+			_noop = 0
+		_last_sig = sig
+		if _noop >= 3 and int(drv._pending_id()) < 0:
+			_noop = 0
+			print("[空转熔断] 连续 3 次动作无状态变化，代替执行「结束回合」")
+			var res2: Dictionary = drv.step(["end", 0, 0])
+			res2["auto_end"] = true
+			_last_sig = _state_sig(res2.get("obs", {}))
+			return res2
+	return res
 
 
 func _done() -> bool:
