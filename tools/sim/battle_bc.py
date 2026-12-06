@@ -141,6 +141,9 @@ def main():
     ap.add_argument("--mb", type=int, default=256)
     ap.add_argument("--ent", type=float, default=0.0, help=">0 时加熵奖励，别把分布压成一点")
     ap.add_argument("--device", default="cpu")
+    # R1021：与 train_ppo 同口径的架构开关（预热产出的 ckpt 必须能和后续续训对上）
+    ap.add_argument("--arch", default="v1", choices=["v1", "v2"])
+    ap.add_argument("--hidden", type=int, default=256)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--dump", default="", help="把示范数据存成 .npz，便于复跑")
     args = ap.parse_args()
@@ -172,13 +175,14 @@ def main():
         np.savez_compressed(args.dump, S=S, M=M, I=I, R=R)
         print("示范数据已存 %s" % args.dump)
 
-    model = Policy().to(device)
+    model = Policy(args.hidden, args.arch).to(device)
     print("开始克隆 │ %d 帧 │ %d 轮 │ lr %g"
           % (st["samples"], args.epochs, args.lr))
     last = train_bc(model, S, M, I, R, device, args.epochs, args.lr, args.mb, args.ent)
 
     os.makedirs(args.out, exist_ok=True)
-    torch.save({"model": model.state_dict(), "iter": 0, "stage": 0, "bc": last},
+    torch.save({"model": model.state_dict(), "iter": 0, "stage": 0, "bc": last,
+                "arch": args.arch, "hidden": args.hidden},
                os.path.join(args.out, "last.pt"))
     print("已写 %s/last.pt（iter=0，接着跑 `train_ppo.py --resume --out %s`）"
           % (args.out, args.out))

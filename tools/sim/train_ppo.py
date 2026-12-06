@@ -39,29 +39,52 @@ from env_client import EnvClient
 
 HP_DEFAULT = 70
 NEG = -1e9
+A_EMB = 64      # arch=v2 的动作嵌入维度（logits = (h·W)·Eᵀ）
 
 
 # ---------------------------------------------------------------- 网络
 
 class Policy(nn.Module):
-    """308 → 256 → 256 → {policy 1119, value 1}。约 0.37M 参数。"""
+    """经典版 `arch=v1`：STATE_DIM → 256 → 256 → {policy 1119, value 1}。
 
-    def __init__(self, hidden=256):
+    `arch=v2`（R1021 起的实验臂）：三层身 + **动作嵌入 + 双线性打分头**。
+    动机：1119 个动作原本由一个 `Linear(256, 1119)` 硬摊开 —— 每个动作只有
+    256 个权重去表达「拿谁打谁 / 这张牌放哪格」这种**结构化**含义，容量与归纳偏置
+    都不对。v2 把动作变成 64 维向量，logits = (h W)·Eᵀ —— 相邻/同族的动作
+    （同一张牌打不同目标）可以共享 E 的邻域结构，参数量从 0.29M 涨到约 1.0M。
+    """
+
+    def __init__(self, hidden=256, arch="v1"):
         super().__init__()
-        self.body = nn.Sequential(
-            nn.Linear(STATE_DIM, hidden), nn.ReLU(),
-            nn.Linear(hidden, hidden), nn.ReLU(),
-        )
-        self.pi = nn.Linear(hidden, ACTION_DIM)
+        self.arch = str(arch)
+        self.hidden = int(hidden)
+        if self.arch == "v2":
+            self.body = nn.Sequential(
+                nn.Linear(STATE_DIM, hidden), nn.ReLU(),
+                nn.Linear(hidden, hidden), nn.ReLU(),
+                nn.Linear(hidden, hidden), nn.ReLU(),
+            )
+            self.a_emb = nn.Parameter(torch.randn(ACTION_DIM, A_EMB) * 0.05)
+            self.pi_proj = nn.Linear(hidden, A_EMB)
+            nn.init.orthogonal_(self.pi_proj.weight, 0.05)
+            nn.init.zeros_(self.pi_proj.bias)
+        else:
+            self.body = nn.Sequential(
+                nn.Linear(STATE_DIM, hidden), nn.ReLU(),
+                nn.Linear(hidden, hidden), nn.ReLU(),
+            )
+            self.pi = nn.Linear(hidden, ACTION_DIM)
+            # 小初始化：策略头一开始接近均匀，别让网络带着随机偏好起步
+            nn.init.orthogonal_(self.pi.weight, 0.01)
+            nn.init.zeros_(self.pi.bias)
         self.v = nn.Linear(hidden, 1)
-        # 小初始化：策略头一开始接近均匀，别让网络带着随机偏好起步
-        nn.init.orthogonal_(self.pi.weight, 0.01)
-        nn.init.zeros_(self.pi.bias)
         nn.init.orthogonal_(self.v.weight, 1.0)
         nn.init.zeros_(self.v.bias)
 
     def forward(self, x):
         z = self.body(x)
+        if self.arch == "v2":
+            return self.pi_proj(z) @ self.a_emb.t(), self.v(z).squeeze(-1)
         return self.pi(z), self.v(z).squeeze(-1)
 
 
@@ -111,6 +134,65 @@ def act(model, s, mask, device, greedy=False):
     dist = masked_dist(logits, m)
     idx = int(dist.sample())
     return idx, float(dist.log_prob(torch.tensor(idx, device=device))), float(value.item())
+
+
+def collect_parallel(envs, model, device, buf, levels, rnd,
+                     hp_lo=HP_DEFAULT, hp_hi=HP_DEFAULT, max_steps=400,
+                     pool=None, level_tier=None):
+    """多环境并发采样（R1021）。
+
+    为什么要这个：`collect()` 是**逐动作 RPC** —— 每一步都等 Godot 那边回包，
+    一来一回就把墙钟塞满了，采样吞吐 ≈ 1/延迟，跟策略算力无关。16 核机器上
+    同时开 N 个环境、每个线程各跑各的局，墙钟基本不变而样本数 ×N。
+
+    实现要点：
+      * 每个线程**自己的** env 连接、自己的 RNG、自己的一段缓冲 —— 不共享状态；
+      * 线程只做「编码 + 前向 + RPC」，torch 前向是只读的，CPU 上并发安全；
+      * 汇总时按 `d`（局末标记）隔断，GAE 不会把两条轨迹的首尾接起来算，
+        所以拼接顺序不影响优势估计。
+    """
+    if not envs:
+        return {"games": 0, "wins": 0, "hp_loss": 0.0, "steps": 0}
+    n_env = len(envs)
+    cap = len(buf.r)
+    part = max(1, cap // n_env)
+    parts = [Rollout(part) for _ in range(n_env)]
+    rnds = [random.Random(rnd.randint(1, 10 ** 9)) for _ in range(n_env)]
+    res = [None] * n_env
+
+    def _work(i):
+        res[i] = collect(envs[i], model, device, parts[i], levels, rnds[i],
+                         hp_lo, hp_hi, max_steps, pool, level_tier)
+
+    if n_env == 1:
+        _work(0)
+    else:
+        import threading
+        ths = [threading.Thread(target=_work, args=(i,), daemon=True)
+               for i in range(n_env)]
+        for t in ths:
+            t.start()
+        for t in ths:
+            t.join()
+
+    stats = {"games": 0, "wins": 0, "hp_loss": 0.0, "steps": 0}
+    at = 0
+    for b, r in zip(parts, res):
+        m = b.n
+        if m > 0:
+            buf.s[at:at + m] = b.s[:m]
+            buf.m[at:at + m] = b.m[:m]
+            buf.a[at:at + m] = b.a[:m]
+            buf.lp[at:at + m] = b.lp[:m]
+            buf.v[at:at + m] = b.v[:m]
+            buf.r[at:at + m] = b.r[:m]
+            buf.d[at:at + m] = b.d[:m]
+            at += m
+        if r:
+            for k in stats:
+                stats[k] += r[k]
+    buf.n = at
+    return stats
 
 
 def collect(env, model, device, buf, levels, rnd, hp_lo=HP_DEFAULT, hp_hi=HP_DEFAULT,
@@ -298,7 +380,13 @@ def main():
     ap.add_argument("--hp-max", type=int, default=110, help="训练局血量上限")
     ap.add_argument("--eval-games", type=int, default=12)
     ap.add_argument("--device", default="auto")
+    # R1021：架构实验臂。v1 = 老口径（2 隐层 + 平摊策略头，老 ckpt 只能用它）；
+    #   v2 = 3 隐层 + 动作嵌入双线性打分头（见 Policy 注释）。
+    ap.add_argument("--arch", default="v1", choices=["v1", "v2"])
+    ap.add_argument("--hidden", type=int, default=256)
     ap.add_argument("--port", type=int, default=8791, help="单场环境端口（可多开并行）")
+    # R1021：多环境并发采样。逗号分隔的额外端口，每个端口必须对应一个独立 env_server。
+    ap.add_argument("--ports", default="", help="额外环境端口，如 8797,8801")
     ap.add_argument("--decks", default="",
                     help="卡组池 JSON（collect_decks.py 产出）；给了就用整局真实卡组训练")
     ap.add_argument("--resume", action="store_true",
@@ -317,6 +405,17 @@ def main():
 
     env = EnvClient(port=args.port)
     all_levels = env.levels()
+    # R1021：多环境并发采样。--ports 给了就再开几个连接（同一个 env_server 进程
+    #   服务不了两个并发局 —— 状态是单份的，所以必须**每个端口一个独立进程**）。
+    envs = [env]
+    extra_ports = [int(p) for p in str(args.ports).split(",") if p.strip()] \
+        if args.ports else []
+    for p in extra_ports:
+        if p and p != args.port:
+            envs.append(EnvClient(port=p))
+    if len(envs) > 1:
+        print("并发采样：%d 个环境（端口 %s）"
+              % (len(envs), ",".join(str(p) for p in [args.port] + extra_ports if p)))
     if args.curriculum:
         stages = [t.strip() for t in args.stages.split(",") if t.strip()]
     else:
@@ -361,9 +460,11 @@ def main():
           % (device, " → ".join(stages), stages[0], len(train_levels),
              "按快照浮动" if pool is not None
              else "%d~%d" % (args.hp_min, args.hp_max)))
-    print("网络参数 %.2f 万" % (sum(p.numel() for p in Policy().parameters()) / 1e4))
+    print("网络参数 %.2f 万（arch=%s hidden=%d）"
+          % (sum(p.numel() for p in Policy(args.hidden, args.arch).parameters()) / 1e4,
+             args.arch, args.hidden))
 
-    model = Policy().to(device)
+    model = Policy(args.hidden, args.arch).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr, eps=1e-5)
     os.makedirs(args.out, exist_ok=True)
     csv_path = os.path.join(args.out, "log.csv")
@@ -376,6 +477,14 @@ def main():
         ck = os.path.join(args.out, "last.pt")
         if os.path.exists(ck):
             stt = torch.load(ck, map_location="cpu", weights_only=False)
+            # R1021：结构对不上就当场说清楚 —— 不然 load_state_dict 只会甩一串
+            # 形状不匹配的报错，看不出「是我换了 arch / hidden」。
+            if stt.get("arch") and str(stt["arch"]) != args.arch:
+                raise SystemExit("检查点 arch=%s，当前 --arch=%s，结构不兼容"
+                                 % (stt["arch"], args.arch))
+            if stt.get("hidden") and int(stt["hidden"]) != args.hidden:
+                raise SystemExit("检查点 hidden=%s，当前 --hidden=%s，结构不兼容"
+                                 % (stt["hidden"], args.hidden))
             model.load_state_dict(stt["model"])
             model.to(device)
             if stt.get("opt") is not None:
@@ -403,8 +512,9 @@ def main():
     for it in range(start_it, args.iters + 1):
         t0 = time.perf_counter()
         buf = Rollout(args.steps)
-        st = collect(env, model, device, buf, train_levels, rnd,
-                     args.hp_min, args.hp_max, pool=pool, level_tier=level_tier)
+        st = collect_parallel(envs, model, device, buf, train_levels, rnd,
+                              args.hp_min, args.hp_max, pool=pool,
+                              level_tier=level_tier)
         adv, ret = compute_gae(buf, args.gamma, args.lam)
         loss = update(model, opt, buf, adv, ret, device, args.epochs, args.mb,
                       args.clip, args.ent)
@@ -433,10 +543,12 @@ def main():
         if score > best:
             best = score
             torch.save({"model": model.state_dict(), "iter": it, "score": score,
-                        "stage": stage, "tiers": stages[:stage + 1]},
+                        "stage": stage, "tiers": stages[:stage + 1],
+                        "arch": args.arch, "hidden": args.hidden},
                        os.path.join(args.out, "best.pt"))
         torch.save({"model": model.state_dict(), "iter": it, "stage": stage,
-                    "opt": opt.state_dict()},
+                    "opt": opt.state_dict(), "arch": args.arch,
+                    "hidden": args.hidden},
                    os.path.join(args.out, "last.pt"))
         # ── 课程升阶：胜率够高、掉血够低、且在这个阶段已经练够轮数 ──
         if args.curriculum and stage + 1 < len(stages) \

@@ -78,13 +78,19 @@ class PolicySolver(Solver):
         self.device = torch.device(device)
         self.greedy = greedy
         self.temp = float(temperature)
-        self.model = model if model is not None else Policy()
+        self.model = model if model is not None else None
         if ckpt is not None:
             state = torch.load(os.path.expanduser(ckpt), map_location="cpu",
                                weights_only=False)
+            if self.model is None:
+                # R1021：按 ckpt 里记的 arch/hidden 重建，别拿默认结构硬套
+                self.model = Policy(int(state.get("hidden", 256)),
+                                    str(state.get("arch", "v1")))
             self.model.load_state_dict(state["model"])
             self.iter = int(state.get("iter", -1))
         else:
+            if self.model is None:
+                self.model = Policy()
             self.iter = -1
         self.model.to(self.device).eval()
         self.invalid = 0

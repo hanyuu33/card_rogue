@@ -483,7 +483,8 @@ func _obs() -> Dictionary:
 	if env == null:
 		return {"turn": 0, "side": "", "hp": 0, "max_hp": 0, "hp_opp": 0, "max_hp_opp": 0,
 				"energy": 0, "hand": [], "board": [], "result": "", "reason": "",
-				"pending": "", "pending_id": -1, "pending_opts": [], "actions": []}
+				"pending": "", "pending_id": -1, "pending_opts": [], "actions": [],
+				"deck_size": 0, "discard_size": 0, "relics": []}
 	var e = env.engine
 	var st = env.state
 	var pid := _pending_id()
@@ -520,6 +521,9 @@ func _obs() -> Dictionary:
 		"energy": st.energy, "hand": hand, "board": board,
 		# R1003：观测编码需要的规模量（不进 obs 的话编码侧只能恒填 0）
 		"deck_size": st.deck.size(), "discard_size": st.discard.size(),
+		# R1021：遗物必须进观测 —— 否则「带回血/增伤遗物」的局与裸装局在策略眼里
+		#   是同一个状态，等于拿随机噪声去污染策略。取 active（灰掉的已不生效）。
+		"relics": RunState.active_relics(),
 		"result": e.result, "reason": e.result_reason,
 		"pending": PK_NAMES[pid] if pid >= 0 else "",
 		"pending_id": pid,

@@ -93,8 +93,9 @@ def main():
     else:
         if not args.ckpt:
             raise SystemExit("要么给 --ckpt，要么给 --policy greedy")
-        model = Policy()
         st = torch.load(args.ckpt, map_location="cpu", weights_only=False)
+        # R1021：按 ckpt 记录的 arch/hidden 重建（v1/v2 结构不同，不能一律用默认）
+        model = Policy(int(st.get("hidden", 256)), str(st.get("arch", "v1")))
         model.load_state_dict(st["model"])
         model.to(device).eval()
         print("权重 %s（iter %s）│ 贪心=%s │ hp=%d │ 每类 %d 局"

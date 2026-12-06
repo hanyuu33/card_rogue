@@ -32,14 +32,25 @@ PICK_SLOTS = 100      # 待选槽：普通候选 0..59 / skip 60，组合 槽*30
 ID_BUCKETS = 16       # 卡牌身份的哈希桶数（手牌）
 CELL_ID_BUCKETS = 8   # 棋盘单位的身份哈希桶数（R1012）
 
-# ---- 状态：全局 18 + 棋盘 18×18 + 手牌 10×27 = 612
-GLOBAL_DIM = 18
+# ---- 状态：全局 36 + 棋盘 18×20 + 手牌 10×27 = 666（R1021）
+# ⚠️ R1021：补两处「策略看不见但决定胜负」的量 ——
+#   ① **遗物**：114 个卡组带的是不同遗物集，而观测里一个遗物维度都没有 →
+#      带 6022（回血）/ 6021（增伤）的局和裸装局在策略眼里是**同一个状态**，
+#      等于逼它学一个被随机噪声污染的策略。这里用 16 个哈希桶粗分遗物身份。
+#   ② **绝对血量**：格子里的 `hp/30` 一直被 clip 到 1.0 —— 136 血的鸭之暗面、
+#      60 血的精英、30 血的小怪在血条那一维上**完全一样**。精英 / Boss 的难度
+#      恰恰是「这堵墙还有多厚」，所以再加一条 /140 的粗刻度（保留比例维）。
+RELIC_BUCKETS = 16      # 遗物身份哈希桶数
+GLOBAL_RELIC_OFF = 20    # 遗物桶在全局段里的起始下标（前 20 维是标量）
+GLOBAL_DIM = GLOBAL_RELIC_OFF + RELIC_BUCKETS    # 36
 # ⚠️ R1012：棋盘格子原来 10 维，同样**没有单位身份** —— 「骑士」「巫师」
 #    「工事」在策略眼里只是「一个 5 攻 12 血的单位」。手牌补身份后胜率跳了 8 点，
 #    而精英 / Boss 的难度恰恰来自**对面站着谁**（巫师远程消耗、骑士冲锋、
 #    工事挡路），所以这里按同样办法补 8 个桶。线程是「不去重、先粗分」：
 #    桶冲突有，但真正需要区分的单位通常不会挤在同一桶里。
-CELL_DIM = 10 + CELL_ID_BUCKETS
+CELL_DIM = 10 + 2 + CELL_ID_BUCKETS     # +2 = 绝对血量粗刻度（/140）
+CELL_ABS_OFF = 10       # hp_abs / max_hp_abs
+CELL_ID_OFF = 12        # 单位身份桶
 # ⚠️ R1006：原来手牌 11 维只有「种类/费用/攻防/可支付」，**没有卡牌身份** ——
 #    于是「攻击」与任何同费同攻的技能在策略眼里完全一样，这直接封死了上限
 #    （实测课程训练在 75% 胜率上横了 60 轮）。这里补 ID_BUCKETS 个哈希桶：
@@ -93,11 +104,12 @@ def encode_state(obs, out=None):
     max_hp = max(1.0, _f(obs.get("max_hp"), 1.0))
     hand = obs.get("hand") or []
     board = obs.get("board") or []
+    relics = obs.get("relics") or []
     own = [b for b in board if b.get("own") == 1]
     foe = [b for b in board if b.get("own") != 1]
 
-    # ── 全局 18 维
-    g = (
+    # ── 全局 20 维
+    g = [
         _clip01(_f(obs.get("turn")) / 30.0),        # 0 回合（30 回合是上限量级）
         _clip01(hp / max_hp),                       # 1 我方血量比
         _clip01(_f(obs.get("hp_opp")) / 60.0),      # 2 敌方血量（关卡多为 60）
@@ -116,8 +128,16 @@ def encode_state(obs, out=None):
         _clip01(sum(_f(b.get("pow")) for b in own) / 40.0),      # 15 我方总攻
         _clip01(sum(_f(b.get("pow")) for b in foe) / 40.0),      # 16 敌方总攻
         _clip01(sum(_f(b.get("hp")) for b in own) / 120.0),      # 17 我方总血
-    )
-    v[:GLOBAL_DIM] = g
+        _clip01(_f(obs.get("max_hp_opp")) / 60.0),               # 18 敌方血量上限（Boss 30 一线）
+        _clip01(len(relics) / 8.0),                              # 19 遗物件数
+    ]
+    v[:GLOBAL_RELIC_OFF] = g
+    # ── 遗物身份（哈希桶，R1021）：让策略能区分「带没带回血 / 增伤遗物」
+    for rid in relics:
+        try:
+            v[GLOBAL_RELIC_OFF + hash_bucket(int(rid), RELIC_BUCKETS)] = 1.0
+        except (TypeError, ValueError):
+            pass
 
     # ── 棋盘 18 格 × 10 维（固定按格号摆放，空格全 0）
     base = GLOBAL_DIM
@@ -138,10 +158,13 @@ def encode_state(obs, out=None):
         v[o + 7] = _clip01(_f(b.get("rng")) / 5.0)
         v[o + 8] = _clip01(_f(b.get("spd")) / 5.0)
         v[o + 9] = _clip01(uhp / umax)
+        # 绝对血量粗刻度（R1021）：`hp/30` 会饱和，136 血 Boss 与 30 血小怪同值。
+        v[o + CELL_ABS_OFF + 0] = _clip01(uhp / 140.0)
+        v[o + CELL_ABS_OFF + 1] = _clip01(umax / 140.0)
         # 单位身份（哈希桶，R1012）。`id` 缺失（合成/临时单位）时桶位留空。
         bid = b.get("id")
         if bid is not None:
-            v[o + 10 + hash_bucket(int(bid), CELL_ID_BUCKETS)] = 1.0
+            v[o + CELL_ID_OFF + hash_bucket(int(bid), CELL_ID_BUCKETS)] = 1.0
 
     # ── 手牌 10 槽 × 11 维（present / cost / payable / kind×6 / pow / hp）
     base = GLOBAL_DIM + N_CELLS * CELL_DIM
