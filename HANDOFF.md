@@ -5876,3 +5876,18 @@ S2 frame 2 — generated frames_src/S2/0002.png. Verified 2048x1152 with System.
 
 ### 2026-12-04 · Steam S2 第 3 帧
 目标与范围：从 0002.png 接续生成 frames_src/S2/0003.png。System.Drawing 读取复核为 2048×1152。原生输出经放大；目测眼位约 58%，未达到 69.5%，背景可见重绘。下一步：复核眼位与连续性。分支 main；git.exe 执行被拒，未提交、未推送。
+
+## R1014 · 2026-12-07 契约核心的献祭数值改读「卡组实例」
+
+- 现象（店长实测）：拿「核心」6059 兑现附魔、祭品选「攻击」时，高难度下卡面攻击力已经是 4，
+  结算却塞进「伤害 +5」—— 白赚 1 点。
+- 根因：难度 >= `RunState.DIFF_STARTER_WEAK_FROM` 起的「初始卡削弱」只烤在**卡组实例**上
+  （`card_with_mod()` 把 `value` 5→4），卡库原型恒为 5。`core_contract_apply()` 当时直接
+  `repo.get_card()` 取原型算 `spell_first_hit()`，而奖励页（R469）展示走的是实例 → 显示 4、结算 5。
+- 修法：新增唯一口 `RunState.core_sacrifice_damage(repo, idx)`（走 `card_with_mod()`），
+  `core_contract_sources()` / `core_contract_apply()` 都改读它。附魔 `power` 不进这个数
+  （`spell_first_hit()` 只读 `value` / `SPELL_BASE_DMG`），所以展示与结算从此同源。
+- 顺带排查「木栅栏 8001 同病」：**没有**。叠栅栏（栅栏修复术 6021）读的是手里那张卡
+  = `build_deck()` 出的实例（高难度 6 血），6+6→12 正确；卡组面板 / 商店 / 奖励页
+  一律 `card_with_mod()`，图鉴刻意用原型（`starter_fence_hp_at()`）。已用 R1014 两条断言钉住。
+- 验证：engine 7902 通过 / 0 失败（新增 6 条 R1014），`_verify.py` 13 套全绿。

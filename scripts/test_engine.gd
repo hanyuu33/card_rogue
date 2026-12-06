@@ -68514,6 +68514,122 @@ func _init() -> void:
 
 	RunState.deck_mods = r458_sv_mods
 
+	# ---- R1014：契约核心的献祭数值必须读**卡组实例**（难度削弱后的卡面数）----
+
+	var r1014_sv_ids: Array = RunState.deck_ids.duplicate()
+
+	var r1014_sv_mods: Array = RunState.deck_mods.duplicate()
+
+	var r1014_sv_diff: int = RunState.difficulty
+
+	RunState.deck_ids = [8001, 8002, 8002]
+
+	RunState.deck_mods = []
+
+	RunState.ensure_deck_mods()
+
+	RunState.difficulty = 0
+
+	check(RunState.core_sacrifice_damage(r458_repo, 1) == 5
+
+			and RunState.core_sacrifice_damage(r458_repo, 0) == 0,
+
+			"R1014 核心：0 ～ %d 档攻击第一段 = 5（工事没段伤 = 0）"
+
+			% (RunState.DIFF_STARTER_WEAK_FROM - 1))
+
+	RunState.difficulty = RunState.DIFF_STARTER_WEAK_FROM
+
+	check(RunState.starter_attack_dmg() == 4
+
+			and RunState.core_sacrifice_damage(r458_repo, 1) == 4,
+
+			"R1014 核心：难度 %d 起攻击卡面 = 4，献祭数值跟卡面走（实际 %d，卡库原型仍 %d）"
+
+			% [RunState.DIFF_STARTER_WEAK_FROM, RunState.core_sacrifice_damage(r458_repo, 1),
+
+			GameEngine.spell_first_hit(r458_repo.get_card(8002))])
+
+	var r1014_ap := RunState.core_contract_apply(r458_repo, 1, 2)
+
+	check(bool(r1014_ap.get("ok", false)) and int(r1014_ap.get("dmg", 0)) == 4,
+
+			"R1014 核心结算：高难度献祭攻击只给 +4（以前给 5，白赚 1 点；%s）"
+
+			% str(r1014_ap))
+
+	var r1014_dst := RunState.card_with_mod(r458_repo, 1)   # 祭品删掉后接收卡前移
+
+	check(r1014_dst != null and r1014_dst.power == 4
+
+			and r1014_dst.enchant_label == "伤害 +4",
+
+			"R1014 核心结算：接收卡 +4（power %d / 名 %s）"
+
+			% [r1014_dst.power if r1014_dst != null else -1,
+
+			r1014_dst.enchant_label if r1014_dst != null else "?"])
+
+	RunState.difficulty = r1014_sv_diff
+
+	RunState.deck_ids = r1014_sv_ids
+
+	RunState.deck_mods = r1014_sv_mods
+
+	# ---- R1014：木栅栏叠栅栏在高难度也必须用**卡组实例**的 6 血 ----
+
+	var r1014f_sv_ids: Array = RunState.deck_ids.duplicate()
+
+	var r1014f_sv_mods: Array = RunState.deck_mods.duplicate()
+
+	var r1014f_sv_diff: int = RunState.difficulty
+
+	RunState.difficulty = RunState.DIFF_STARTER_WEAK_FROM
+
+	RunState.deck_ids = [8001, 8001, 8002]
+
+	RunState.deck_mods = []
+
+	RunState.ensure_deck_mods()
+
+	var r1014f_deck: Array[CardData] = RunState.build_deck(r458_repo)
+
+	check(r1014f_deck.size() == 3 and r1014f_deck[0].health == 6
+
+			and r458_repo.get_card(8001).health == 8,
+
+			"R1014 木栅栏：难度 %d 起卡组实例 6 血、卡库原型仍 8"
+
+			% RunState.DIFF_STARTER_WEAK_FROM)
+
+	var r1014f_e := _new_engine(r1014f_deck, 20, 20, -1, false)
+
+	r1014f_e.self_relics = [GameEngine.FENCE_REPAIR_RELIC_ID]
+
+	r1014f_e.start_game()
+
+	var r1014f_pl: Placement = r1014f_e.state.place(r1014f_deck[1], Vector2i(4, 1), GameEngine.SIDE_SELF)
+
+	var r1014f_hand: Array[CardData] = [r1014f_deck[2], r1014f_deck[0]]
+
+	r1014f_e.state.hand = r1014f_hand
+
+	r1014f_e.state.energy = 9
+
+	r1014f_e.play_from_hand(1, Vector2i(4, 1))
+
+	check(r1014f_pl.card.health == 12 and r1014f_pl.health == 12,
+
+			"R1014 木栅栏叠栅栏：6 + 6 → 12/12（读卡库原型会错成 16；实际 %d/%d）"
+
+			% [r1014f_pl.health, r1014f_pl.card.health])
+
+	RunState.difficulty = r1014f_sv_diff
+
+	RunState.deck_ids = r1014f_sv_ids
+
+	RunState.deck_mods = r1014f_sv_mods
+
 	# ⑥ 咒缚（R497：第一张卡「-3 费」；R756：那张卡不再涨价 —— 代价改成一张「代偿」）
 
 	var r458_cdeck: Array[CardData] = []

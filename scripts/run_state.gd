@@ -4808,6 +4808,24 @@ static func core_enchant_mod(value: int) -> Dictionary:
 			"label": "伤害 +%d" % v, "id": CORE_ENCHANT_ID}
 
 
+static func core_sacrifice_damage(repo: CardRepo, idx: int) -> int:
+	## R1014：契约核心「被献祭那张卡的第一段伤害」—— **必须读卡组第 idx 张的实际卡**。
+	## 为什么（店长实测）：难度 ≥ `DIFF_STARTER_WEAK_FROM` 时「攻击」5 伤被削到 4，
+	## 削的是**卡组实例**（`card_with_mod()` 把 `value` 改小），卡库原型永远是 5。
+	## 以前这里直接拿 `repo.get_card()` 去算 → 奖励页按 R469 写「伤害 +4」，
+	## 结算却塞进 +5：白赚 1 点。
+	## ⚠️ 附魔的 `power` **不进**这个数（`spell_first_hit()` 只读 `value` / `SPELL_BASE_DMG`），
+	##    所以与 `reward_panel._draw_core()` 的展示口径天然一致；本局成长（蓄势 / 猎杀）
+	##    跟着卡实例走，也照旧算进去。
+	## ⚠️ 本函数**只读**。
+	if idx < 0 or idx >= deck_ids.size():
+		return 0
+	var c := card_with_mod(repo, idx)
+	if c == null:
+		return 0
+	return GameEngine.spell_first_hit(c)
+
+
 static func core_contract_sources(repo: CardRepo) -> Array[int]:
 	## 契约的核心 · 选项 2 第一段：**可以献祭**的卡（= **卡组下标**，同名卡各占一项）。
 	## 判据：伤害技能卡 + 第一段伤害取得到 + 不是不可删除的卡（月亮 9180 / 硬币 9181 /
@@ -4821,7 +4839,7 @@ static func core_contract_sources(repo: CardRepo) -> Array[int]:
 			continue
 		if not c.is_damage_spell():
 			continue
-		if GameEngine.spell_first_hit(c) <= 0:
+		if core_sacrifice_damage(repo, i) <= 0:
 			continue
 		out.append(i)
 	return out
@@ -4860,7 +4878,7 @@ static func core_contract_apply(repo: CardRepo, src_idx: int, dst_idx: int) -> D
 	var dst := repo.get_card(int(deck_ids[dst_idx]))
 	if src == null or dst == null:
 		return {"ok": false, "reason": "no_card"}
-	var dmg: int = GameEngine.spell_first_hit(src)
+	var dmg: int = core_sacrifice_damage(repo, src_idx)
 	if dmg <= 0:
 		return {"ok": false, "reason": "no_damage"}
 	if not enchant_ok(CORE_ENCHANT_ID, dst, dst_idx):
