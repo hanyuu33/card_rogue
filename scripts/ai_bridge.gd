@@ -337,6 +337,8 @@ func act(d: Dictionary) -> Dictionary:
 		"battle": res = _battle_click(target)
 		"map": res = _map_click(target)
 		"shop": res = _shop_click(target)
+		"run_summary": res = _summary_click(target)
+		"event": res = _event_click(target)
 		"class_pick": res = _class_pick_click(target)
 		"relic_pick": res = _relic_pick_click(target)
 		"deck_edit": res = _deck_edit_click(target)
@@ -439,6 +441,8 @@ func snapshot() -> Dictionary:
 	out["can_rewind"] = not _battle_mark.is_empty()
 	if _kind() == "map":
 		out["links"] = _map_links()
+	if _kind() == "run_summary":
+		out["summary"] = RunState.run_summary.duplicate(true)
 	if _kind() == "battle" and s != null and s.engine != null:
 		out["battle"] = _battle_json(s)
 	return out
@@ -465,6 +469,11 @@ func _is_busy(s: Variant) -> String:
 			if anim is Dictionary and not (anim as Dictionary).is_empty():
 				return "过场动画中"
 			return ""
+		"run_summary":
+			# 五行在滚动、按钮还没淡出来 → 点了也会被 `_leaving` 吞掉，算「忙」。
+			if s.has_method("_btn_visible") and not bool(s.call("_btn_visible")):
+				return "结算动画中"
+			return ""
 	return ""
 
 
@@ -488,6 +497,16 @@ func _all_targets(s: Variant) -> Array:
 		"map": return _map_targets(s)
 		"shop": return _shop_targets(s)
 		"deck_edit": return _deck_edit_targets(s)
+		"event":
+			var ep := _event_pick_targets(s)
+			if not ep.is_empty():
+				return ep
+		"run_summary":
+			# 结算页（通关 / 失败）**整页自绘**，没有 Button 节点 → `_collect_buttons`
+			# 拿不到任何东西，AI 会以为「这局卡死了」。这里给一个固定的 b0。
+			# 点不下去时（动画没放完）由 `_summary_click` 拒绝，别在这里藏目标 ——
+			# 藏起来客户端只知道「没目标」，不知道「再等等」。
+			return [{"id": "b0", "hint": "确定（返回标题）"}]
 		"class_pick":
 			var arr: Array = []
 			var ids: Array = PlayerClass.ids()
@@ -536,6 +555,7 @@ func describe() -> String:
 		"class_pick": out.append_array(_class_pick_lines())
 		"relic_pick": out.append_array(_relic_pick_lines())
 		"deck_edit": out.append_array(_deck_edit_lines(s))
+		"run_summary": out.append_array(_summary_lines())
 		_: out.append_array(_button_lines(s))
 	return "\n".join(out)
 
@@ -574,6 +594,7 @@ func _kind_cn() -> String:
 		"story": return "故事"
 		"curtain": return "开场"
 		"record_list": return "战绩"
+		"run_summary": return "结算"
 		"ban": return "禁用卡"
 	return _kind()
 
@@ -1268,8 +1289,12 @@ func _map_lines(s: Variant) -> Array[String]:
 
 
 func _map_links() -> Array:
-	## 路线图：每个「未走房间 / 当前房」直接相邻的同集合房间。
-	## 判定与地图点击同源（`RogueMap.doors_between`），不自己算坐标。
+	## 路线图：**整张地图**的相邻关系（含已走过的房间）。
+	##
+	## ⚠️ R997：原来是「未走房间 / 当前房」的子图，把走过的房间剔掉了。看起来更清爽，
+	## 但 AI 要去远处的新房间时，最短路径常常**穿过走过的房间**——子图里没有这些点，
+	## 寻路直接断在断点上，于是「明明连通却报没有可走的门」（实测停在 n25）。
+	## 走过的房间在这里只是**图上的点**，不代表要把它当目的地（那由 targets 的 hint 标明）。
 	var cells: Array = RunState.map_cells
 	if cells.is_empty():
 		return []
@@ -1279,7 +1304,7 @@ func _map_links() -> Array:
 		keep.append(cur)
 	for c: Dictionary in cells:
 		var cid := int(c.get("id", -1))
-		if cid < 0 or cid == cur or RunState.cleared_ids.has(cid):
+		if cid < 0 or cid == cur:
 			continue
 		keep.append(cid)
 	keep.sort()
@@ -1309,6 +1334,12 @@ func _map_targets(s: Variant) -> Array:
 	## 只列**没去过**的房间 —— 已走过的房间走进去什么都不会发生，
 	## 列出来只会让 AI 在两张图之间来回踱步（实测过）。
 	## 万一同行都走完了（死路），退化成「全部可达」，至少不卡死。
+	## ⚠️ R997：**全列**（含走过的中转）—— 原来的 `fresh if not fresh.is_empty() else all`
+	## 在「新房间都很远、第一步必须先踩一间走过的房」时会把路全堵死：实测停在 n25，
+	## 巧克力还剩 10，`可点目标` 却是空的（所有邻居都走过），AI 只能报「没有可走的门」。
+	## `RunState.can_reach()` 的语义本来就是「走过的连通区 + 它们的相邻格」，走过的那几间
+	## 可以零消耗穿行、`map_scene._enter_node()` 会自己把中间那段静默走掉 —— 所以把中转房
+	## 列出来是安全的；这里靠 **hint 标明「已走过」** 让调用方自己决定要不要拿它当目的地。
 	var fresh: Array = []
 	var all: Array = []
 	var cells: Array = RunState.map_cells
@@ -1317,11 +1348,14 @@ func _map_targets(s: Variant) -> Array:
 		var cid := int(c.get("id", -1))
 		if cid < 0 or cid == cur or not _map_reachable(s, cid):
 			continue
-		var item := {"id": "n%d" % cid, "hint": "走进 %s" % _cell_type_cn(c)}
+		var typ := _cell_type_cn(c)
+		var walked := RunState.cleared_ids.has(cid)
+		var item := {"id": "n%d" % cid,
+			"hint": ("穿过 %s（已走过）" % typ) if walked else ("走进 %s" % typ)}
 		all.append(item)
-		if not RunState.cleared_ids.has(cid):
+		if not walked:
 			fresh.append(item)
-	var out: Array = fresh if not fresh.is_empty() else all
+	var out: Array = all if not all.is_empty() else fresh
 	if RunState.pending_reward_count() > 0:
 		out.append({"id": "reward", "hint": "打开待领奖励"})
 	return out
@@ -1614,6 +1648,12 @@ func _button_lines(s: Variant) -> Array[String]:
 			for ln in txt.split("\n"):
 				out.append("  " + ln)
 	out.append("")
+	var pt := _event_pick_targets(s)
+	if not pt.is_empty():
+		out.append("可点目标（选卡页）：")
+		for t: Dictionary in pt:
+			out.append("  [%s] %s" % [str(t["id"]), str(t["hint"])])
+		return out
 	out.append("可点目标：")
 	if RunState.pending_reward_count() > 0:
 		for t: Dictionary in _reward_targets():
@@ -1672,6 +1712,116 @@ func _walk_buttons(n: Node, acc: Array) -> void:
 		if ch is Control and not (ch as Control).visible:
 			continue
 		_walk_buttons(ch, acc)
+
+
+# ---------------------------------------------------------------- 事件房的选卡页
+
+func _event_pick(s: Variant) -> Variant:
+	## 事件房里**正开着的** PickOverlay（哪个开着就用哪个）。
+	## ⚠️ 不要只盯 `_pick`：承运用 `_pick`，龙石板用 `_dragon_overlay`，
+	##    以后还会有第三、第四个。统一按「有 is_picking() 且为真」来找。
+	if s == null or _kind() != "event":
+		return null
+	for ch in s.get_children():
+		if ch.has_method("is_picking") and bool(ch.call("is_picking")):
+			if ch.has_method("selected_count") and ch.has_method("_card_rect"):
+				return ch
+	return null
+
+
+func _event_pick_targets(s: Variant) -> Array:
+	## 事件房里的平铺选卡页（`PickOverlay`）—— 承运（运送委托）/ 龙石板 /
+	## 以后任何往事件里塞选卡页的事件。
+	##
+	## ⚠️ R997：战斗那套 `p*/pok/pcancel` 只做在 `_battle_targets` 里，事件场景走的是
+	## 通用 `_collect_buttons` → AI 点了「承运」之后**一个可选目标都看不到**，
+	## 而局面指纹也不变（选卡页不写 RunState），于是被判成「点不动」直接放弃这次。
+	var out: Array = []
+	var pk: Variant = _event_pick(s)
+	if pk == null:
+		return out
+	var cards: Array = pk._cards
+	for i in cards.size():
+		var c: Variant = cards[i]
+		var nm := "第 %d 项" % i
+		var cs := 0
+		if c is CardData:
+			nm = (c as CardData).card_name
+			cs = (c as CardData).cost
+		out.append({"id": "p%d" % i, "hint": "选卡页：%s（%d费）" % [nm, cs]})
+	out.append({"id": "pok", "hint": "确认选好的卡（已选 %d 张）" % pk.selected_count()})
+	out.append({"id": "pcancel", "hint": "取消 / 收起选卡页"})
+	return out
+
+
+func _event_click(target: String) -> Dictionary:
+	var s: Variant = _scene()
+	if s == null:
+		return {"ok": false, "msg": "没有场景"}
+	var pk: Variant = _event_pick(s)
+	if pk != null and target.begins_with("p"):
+		if target == "pok":
+			var sel: Array = pk._selected.duplicate()
+			if sel.is_empty():
+				return {"ok": false, "msg": "还没选任何卡"}
+			# 走浮层自己的信号 —— 每个事件连的回调不一样（承运 / 龙石板 / …），
+			# 猜方法名迟早猜错。
+			pk.confirmed.emit(sel)
+			return {"ok": true, "msg": "确认选了 %d 张" % sel.size()}
+		if target == "pcancel":
+			pk.cancelled.emit()
+			return {"ok": true, "msg": "取消了选卡"}
+		var pi := int(target.substr(1))
+		if pi < 0 or pi >= (pk._cards as Array).size():
+			return {"ok": false, "msg": "选卡页没有 p%d" % pi}
+		pk._tap(pk._card_rect(pi).get_center())
+		return {"ok": true, "msg": "点了第 %d 张（已选 %d）" % [pi, pk.selected_count()]}
+	return _button_click(target)
+
+
+# ---------------------------------------------------------------- 结算页
+func _summary_click(target: String) -> Dictionary:
+	## 结算页（整局通关 / 失败）只有一个「确定」。页面自绘，没有 Button 节点，
+	## 所以走这里直接调它的 `_on_confirm()`（与玩家点按钮同一条路）。
+	## ⚠️ 按钮要等五行滚动 + 缓动放完才真正可点（`_btn_visible()`），
+	##    提前点会被它自己的 `_leaving` 判据吞掉 —— 这里先说清楚，别让 AI 以为成功了。
+	var s: Variant = _scene()
+	if s == null:
+		return {"ok": false, "msg": "没有场景"}
+	if target != "b0":
+		return {"ok": false, "msg": "结算页只能点 b0（确定）"}
+	if not s.has_method("_btn_visible"):
+		return {"ok": false, "msg": "这个场景不是结算页"}
+	if not bool(s.call("_btn_visible")):
+		return {"ok": false, "msg": "结算动画还没放完，稍等再点"}
+	s.call("_on_confirm")
+	return {"ok": true, "msg": "按下「确定」（回标题 / 继续选卡）"}
+
+
+func _summary_lines() -> Array[String]:
+	var out: Array[String] = []
+	out.append("")
+	out.append("── 结算 ──")
+	var d: Dictionary = RunState.run_summary
+	if d.is_empty():
+		out.append("（没有结算快照）")
+		out.append("")
+		return out
+	var is_lose := str(d.get("result", "")) == "lose"
+	out.append("结果：%s" % ("失败" if is_lose else "通关"))
+	out.append("职业：%s　难度 %d　种子 %s" % [
+			PlayerClass.name_of(str(d.get("class", ""))),
+			int(d.get("difficulty", 0)), RunState.seed_text()])
+	out.append("到达：第 %d 层　战斗 %d 场　精英 %d 场" % [
+			int(d.get("layer", 0)), int(d.get("battles", 0)), int(d.get("elites", 0))])
+	out.append("总伤害：%d　用时 %d 秒" % [
+			int(d.get("damage", 0)), int(d.get("seconds", 0))])
+	if not is_lose and int(d.get("layer", 0)) < GameLayers.LAYER_THREE:
+		out.append("（没进第三层：信物不齐 / 试玩版切片 / 本层已是最后一层）")
+	out.append("")
+	out.append("可点目标：")
+	out.append("  [b0] 确定（返回标题）")
+	return out
 
 
 func _button_click(target: String) -> Dictionary:
@@ -1995,6 +2145,23 @@ func _reward_targets() -> Array:
 					out.append({"id": "rc%d" % di,
 							"hint": "核心：献祭 / 附到卡组第 %d 张「%s」（%d费）" % [di, cnm, ccost]})
 			out.append({"id": "rws%d" % i, "hint": "奖励 %d：放弃这次核心兑换" % i})
+		else:
+			# ⚠️ R997：这里以前**没有兜底**。掉落「工具」（kind = tool）时一条目标都
+			# 列不出来，而 `pending_reward_count()` 依然算 1 → `_battle_targets` 只给
+			# `rwdone`：AI 反复点「关窗」，窗又自己弹回来，60 步原地空转
+			# （实测第 1 层「使魔鸭群」第 13 回合，战斗其实早就打赢了）。
+			# 工具 / 金币 / 最大生命这些都是「点一下就领」，全走
+			# `claim_pending_reward` 同一个口（见 run_state 里的 is_direct_reward 分支）。
+			var kind2 := str(e.get("kind", ""))
+			var what := kind2
+			if kind2 == "tool":
+				what = "工具（id %d）" % int(e.get("id", 0))
+			elif kind2 == RunState.BONUS_GOLD:
+				what = "金币"
+			elif kind2 == RunState.BONUS_HP:
+				what = "最大生命"
+			out.append({"id": "rw%d" % i, "hint": "奖励 %d：领取%s" % [i, what]})
+			out.append({"id": "rws%d" % i, "hint": "奖励 %d：放弃这项奖励" % i})
 	return out
 
 
