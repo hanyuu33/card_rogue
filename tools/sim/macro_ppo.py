@@ -27,7 +27,9 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from macro_encode import GLOBAL_DIM, MAX_OPTS, OPT_DIM, encode_global, encode_options
+from macro_encode import (CARD_STATS_N, GLOBAL_DIM, IDX_CARD_STATS,
+                          IDX_OPT_RARITY, MAX_OPTS, OPT_DIM,
+                          encode_global, encode_options)
 from run_env_client import RunEnvClient, wait_port
 
 NEG = -1e9
@@ -472,6 +474,22 @@ def warm_start(model, sd):
         print("热启动跳过：", " / ".join(dropped))
 
 
+def reset_card_weights(model):
+    """把选项塔第一层里「卡牌数值 / 稀有度」这些列的权重清零。
+
+    为什么清零而不是重练整张网：s12 的**地图与商店习惯是有价值的**（层均 1.40，
+    脚本基线只有 1.05），错的只有卡牌打分那一小块。而这块错得很彻底 ——
+    技能（占提供量 37~42%）命中率 0.0~0.5%，可对照实验证明技能换同费盟友
+    会让胜率从 55% 掉到 20%。清零后卡牌判断改由 R1035 的效果数值重建。
+    """
+    with torch.no_grad():
+        w = model.o[0].weight
+        cols = list(range(IDX_CARD_STATS, IDX_CARD_STATS + CARD_STATS_N))
+        cols.append(IDX_OPT_RARITY)
+        w[:, cols] = 0.0
+    print("已清零卡牌权重列：%s（共 %d 列）" % (cols, len(cols)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--iters", type=int, default=60)
@@ -503,6 +521,8 @@ def main():
     ap.add_argument("--seed", type=int, default=3)
     ap.add_argument("--out", default="runs/macro_a")
     ap.add_argument("--ckpt", default="")
+    ap.add_argument("--reset-card-w", action="store_true",
+                    help="热启动后把「卡牌数值 + 稀有度」那 11 列清零（见 macro_encode 同名注释）")
     ap.add_argument("--eval-only", action="store_true")
     args = ap.parse_args()
     # 小网络 + 小矩阵：多线程只增加调度开销。实测 21.2s/轮 → 13.2s/轮。
@@ -523,6 +543,8 @@ def main():
         state = torch.load(os.path.expanduser(args.ckpt), map_location="cpu",
                            weights_only=False)
         warm_start(model, state["model"])
+        if args.reset_card_w:
+            reset_card_weights(model)
     model.to(device)
     print("设备 %s │ 参数 %.2f 万 │ 状态 %d 维 / 选项 %d 维 / 最多 %d 个候选"
           % (device, sum(p.numel() for p in model.parameters()) / 1e4,

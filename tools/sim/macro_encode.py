@@ -18,6 +18,10 @@
    不是随便填的 100。改这里之前先看一眼 `run_env` 的 obs。
 """
 
+import json
+import os
+import re
+
 import numpy as np
 
 SCENES = ["map", "reward", "deck", "relic", "event", "shop", "battle", "over"]
@@ -42,8 +46,19 @@ CARD_KIND_INDEX = {k: i for i, k in enumerate(CARD_KINDS)}
 
 MAX_OPTS = 40                     # 实测最大是卡组编辑（≤35 张），留点余量
 
-# 全局：定长 28 维
-GLOBAL_DIM = 28
+# 全局：定长 28 维 → R1035 追加 10 维「卡组构成」→ 38
+_BASE_GLOBAL_DIM = 28
+GLOBAL_DIM = _BASE_GLOBAL_DIM + len(CARD_KINDS) + 3 + 1
+# ⚠️ R1035：卡组构成本来是**零维** —— 全局只有 `deck`（张数/40），选项里只有
+#   这张卡自己的 cost/pow/hp。于是「这张卡对我这套牌有没有用」在策略眼里
+#   根本不存在：选第 25 张牌时的打分和第 3 张时**一模一样**。
+#   症状（diag_macro 3 局）：层 2 带 26 张牌、卡种是「风元素+送葬+巨鼠+火焰箭」
+#   这种纯杂牌堆，没有任何方向。
+IDX_DECK_KIND = _BASE_GLOBAL_DIM                        # +0..5 各卡种张数 /20
+IDX_DECK_AVG_COST = IDX_DECK_KIND + len(CARD_KINDS)     # 均价 /6
+IDX_DECK_AVG_POW = IDX_DECK_AVG_COST + 1                # 均攻 /20
+IDX_DECK_AVG_HP = IDX_DECK_AVG_COST + 2                 # 均血 /30
+IDX_DECK_FOCUS = IDX_DECK_AVG_COST + 3                  # 最高频卡种占比（集中度）
 # 选项：7 + 10 + 4 + 2 + 3 + 4 + 9 + 4 + 11 + 5 + 1 + 1 = 56
 # ⚠️ R1026 教训：**新维必须追加在末尾，不能插在中间**。
 #    R1024 把「朝未探索区的距离」插在第 26 列，于是它后面所有列的语义整体右移一格；
@@ -70,6 +85,154 @@ IDX_PICK_IS2 = _BASE_OPT_DIM + len(ENCH_IDS)
 IDX_PICK_POS = IDX_PICK_IS2 + 1            # 卡组里的位置 /31
 IDX_PICK_MOD = IDX_PICK_IS2 + 2            # 这张卡已经带附魔了
 IDX_PICK_DEL = IDX_PICK_IS2 + 3            # 这一步是「删卡」而不是「附魔」
+
+## R1035 追加两件事（都追加在**末尾**，理由见上）：
+## ① 卡牌的**效果数值**。124 张技能 / 61 效果 / 6 场地 / 7 诅咒在 cards.json 里
+##    `power` / `health` 全是 0，真正的战力只写在中文 `effect_text` 里：
+##    火焰箭「对一个目标造成 17 点伤害」→ power=0 / health=0。
+##    于是网络眼里「2 费的火焰箭」和「2 费的击退」完全同分，唯一区别是费用。
+##    症状（stats_s12，20 局 657 次卡牌提供）：技能被提供 42.0%、只抓 0.5%；
+##    场地 5.6% / 0%；效果卡靠「费用 0」被抓 62.9% —— 抓牌只看费用和卡种。
+## ② 这张卡**跟当前卡组的关系**（同名卡种张数 / 占比 / 费用偏离均价）。
+EFF_DIMS = 7
+IDX_EFF_DMG = IDX_PICK_DEL + 1             # 伤害总量 /30
+IDX_EFF_HEAL = IDX_EFF_DMG + 1             # 治疗量 /20
+IDX_EFF_BLOCK = IDX_EFF_DMG + 2            # 格挡量 /20
+IDX_EFF_DRAW = IDX_EFF_DMG + 3             # 抽牌数 /4
+IDX_EFF_BUFF = IDX_EFF_DMG + 4             # 「+N」增益合计 /10
+IDX_EFF_SPAN = IDX_EFF_DMG + 5             # 0 单体 / 0.5 单体指向 / 1.0 范围
+IDX_EFF_HAS = IDX_EFF_DMG + 6              # 有没有 effect_text
+IDX_SAME_KIND = IDX_EFF_DMG + EFF_DIMS     # 卡组里同卡种张数 /20
+IDX_KIND_SHARE = IDX_SAME_KIND + 1         # 同卡种占比
+IDX_COST_DIFF = IDX_SAME_KIND + 2          # 这张卡费用 − 卡组均价（+0.5 居中）
+OPT_DIM = IDX_COST_DIFF + 1
+
+## 供「重训卡牌判断」用：选项里**只跟卡本身有关**的那几列。
+## 为什么需要：s12/s13 的抓牌统计是「技能被提供 37~42%、只抓 0~0.5%」，
+## 而对照实验（`swap_spells.py` + `eval_by_level`，普通·难 各 132 局）显示
+## 把技能换成**同费中位盟友**后胜率 55% → 20% —— 技能是卡组主力，不是废卡。
+## 也就是说 s12 的「一票否决技能」是**学歪了**的偏见，来源只能是这几列：
+##   ① 技能/效果/场地的 pow、hp 恒为 0 → 「0 费 0 攻 0 血」看着就是废；
+##   ② rarity 与卡种高度相关（盟友 66/133 落在 4~5，技能只有 17/124）
+##      → 「稀有度高＝好」被当成卡种代理。
+## `--reset-card-w` 把这 11 列清零，让卡牌判断改由 R1035 的效果数值重建，
+## 同时**保留**地图/商店习惯（它们不依赖这些列）。
+IDX_OPT_RARITY = N_KIND + len(TYPES) + 9                       # 选项的 rarity 标量
+IDX_CARD_STATS = (N_KIND + len(TYPES) + 9 + 4 + len(OPS) + len(ACTS))  # cost 起始
+CARD_STATS_N = 4 + len(CARD_KINDS)                             # cost/pow/hp/rng/ckind
+
+
+
+# ─────────────────────────────────────────────── 卡表（读一次，缓存在进程里）
+## 为什么在编码侧读 cards.json 而不是让 `run_env` 把效果数值算好送过来：
+##   ① 结算口径（伤害/治疗/抽牌）本来就写在文案里，GDScript 侧没有现成的聚合值；
+##   ② 这是**只读的静态表**，放在 python 侧改起来不用动常驻环境进程
+##      （改 .gd 就得重启 8 个环境，今天已经栽过一次）。
+_CARD_DB = None
+
+
+def _parse_effect(text):
+    """把一句中文 effect_text 折成几个粗数值（代理量，不求精确）。
+
+    「造成 17 点伤害」→ dmg 17；「回复 5 点生命」→ heal 5；「抽 2 张」→ draw 2。
+    ```
+    为什么用正则硬抠而不是读结构化字段：cards.json 里这批卡**根本没有**
+    结构化字段，`power` / `health` 都是 0，战力只活在文案里。
+    """
+    d = {"dmg": 0, "heal": 0, "block": 0, "draw": 0, "buff": 0}
+    t = str(text or "")
+    if not t:
+        return d
+    for m in re.finditer(r"([0-9]+)\s*点伤害", t):
+        d["dmg"] += int(m.group(1))
+    for m in re.finditer(r"(?:回复|恢复|治疗)\s*(?:至多\s*)?([0-9]+)", t):
+        d["heal"] += int(m.group(1))
+    for m in re.finditer(r"([0-9]+)\s*点(?:格挡|护甲)", t):
+        d["block"] += int(m.group(1))
+    for m in re.finditer(r"抽(?:牌)?\s*([0-9]+)", t):
+        d["draw"] += int(m.group(1))
+    for m in re.finditer(r"\+([0-9]+)", t):
+        d["buff"] += int(m.group(1))
+    return d
+
+
+def card_db():
+    global _CARD_DB
+    if _CARD_DB is not None:
+        return _CARD_DB
+    out = {}
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "..", "..", "cards.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, ValueError):
+        _CARD_DB = out
+        return out
+    items = raw.get("cards", raw) if isinstance(raw, dict) else raw
+    span_tab = {"unit": 0.5, "cell": 1.0, "self": 0.0, "none": 0.0}
+    for c in items if isinstance(items, list) else []:
+        if not isinstance(c, dict) or c.get("id") is None:
+            continue
+        try:
+            cid = int(c["id"])
+        except (TypeError, ValueError):
+            continue
+        e = _parse_effect(c.get("effect_text"))
+        txt = str(c.get("effect_text", "") or "").strip()
+        out[cid] = {
+            "kind": str(c.get("kind", "")),
+            "rarity": _f(c.get("rarity")),
+            "cost": _f(c.get("cost")),
+            "pow": _f(c.get("power")),
+            "hp": _f(c.get("health")),
+            "dmg": e["dmg"], "heal": e["heal"], "block": e["block"],
+            "draw": e["draw"], "buff": e["buff"],
+            "span": span_tab.get(str(c.get("target_mode", "") or ""), 0.0),
+            "has_eff": 1.0 if txt else 0.0,
+        }
+    _CARD_DB = out
+    return out
+
+
+def deck_stats(run):
+    """当前卡组构成：各卡种张数、均价、均攻/血、集中度。
+
+    `deck_ids` 里可能有 `cards.json` 查不到的 id（附魔后的合成 id / 诅咒等），
+    这类只计入总数，不污染均值 —— 与其瞎猜，不如让它缺席。
+    """
+    db = card_db()
+    cnt = {k: 0 for k in CARD_KINDS}
+    n = 0
+    tn = 0
+    tc = tp = th = 0.0
+    for raw in (run.get("deck_ids") or []):
+        cid = raw.get("id") if isinstance(raw, dict) else raw
+        try:
+            cid = int(cid)
+        except (TypeError, ValueError):
+            continue
+        tn += 1
+        m = db.get(cid)
+        if not m:
+            continue
+        n += 1
+        if m["kind"] in cnt:
+            cnt[m["kind"]] += 1
+        tc += m["cost"]
+        tp += m["pow"]
+        th += m["hp"]
+    top = max(cnt.values()) if cnt else 0
+    return {
+        "cnt": cnt, "n": n, "total": max(1, tn),
+        "avg_cost": (tc / n) if n else 0.0,
+        "avg_pow": (tp / n) if n else 0.0,
+        "avg_hp": (th / n) if n else 0.0,
+        "focus": (top / n) if n else 0.0,
+        "has": n > 0,
+    }
+
+
 
 
 def _f(x, default=0.0):
@@ -120,10 +283,18 @@ def encode_global(obs, out=None):
     # `-phi_prog` 就变成了恒负 → clip 到 0 —— 也就是说「我推进了多少」这一维
     # 从 R1019 起一直是死值（R1024 修）。
     v[27] = _clip01(_f(run.get("phi_prog")) / 35.0)
+    # ---- R1035：卡组构成（见 IDX_DECK_KIND 上方）----
+    ds = deck_stats(run)
+    for i, k in enumerate(CARD_KINDS):
+        v[IDX_DECK_KIND + i] = _clip01(ds["cnt"][k] / 20.0)
+    v[IDX_DECK_AVG_COST] = _clip01(ds["avg_cost"] / 6.0)
+    v[IDX_DECK_AVG_POW] = _clip01(ds["avg_pow"] / 20.0)
+    v[IDX_DECK_AVG_HP] = _clip01(ds["avg_hp"] / 30.0)
+    v[IDX_DECK_FOCUS] = _clip01(ds["focus"])
     return v
 
 
-def encode_option(x, gold):
+def encode_option(x, gold, ds=None):
     v = np.zeros(OPT_DIM, dtype=np.float32)
     k = KIND_INDEX.get(str(x.get("kind")), -1)
     v[k if k >= 0 else N_KIND - 1] = 1.0
@@ -182,17 +353,36 @@ def encode_option(x, gold):
         ei = ENCH_INDEX.get(str(x.get("ench", "")), -1)
         if ei >= 0:
             v[IDX_PICK_ENCH + ei] = 1.0
+    # ---- R1035：效果数值 + 与卡组的关系（见 EFF_DIMS 上方）----
+    if has_card:
+        m = card_db().get(int(x["card"])) if str(x.get("card", "")).lstrip("-").isdigit() else None
+        if m:
+            v[IDX_EFF_DMG] = _clip01(m["dmg"] / 30.0)
+            v[IDX_EFF_HEAL] = _clip01(m["heal"] / 20.0)
+            v[IDX_EFF_BLOCK] = _clip01(m["block"] / 20.0)
+            v[IDX_EFF_DRAW] = _clip01(m["draw"] / 4.0)
+            v[IDX_EFF_BUFF] = _clip01(m["buff"] / 10.0)
+            v[IDX_EFF_SPAN] = m["span"]
+            v[IDX_EFF_HAS] = m["has_eff"]
+            if ds is not None and ds.get("has"):
+                k = m["kind"]
+                same = ds["cnt"].get(k, 0)
+                v[IDX_SAME_KIND] = _clip01(same / 20.0)
+                v[IDX_KIND_SHARE] = _clip01(same / float(max(1, ds["n"])))
+                v[IDX_COST_DIFF] = _clip01(
+                    0.5 + (_f(x.get("cost")) - ds["avg_cost"]) / 12.0)
     return v
 
 
 def encode_options(obs):
     run = obs.get("run") or {}
     gold = _f(run.get("gold"))
+    ds = deck_stats(run)
     opts = (obs.get("opts") or [])[:MAX_OPTS]
     n = len(opts)
     m = np.zeros((n, OPT_DIM), dtype=np.float32)
     for i, x in enumerate(opts):
-        m[i] = encode_option(x, gold)
+        m[i] = encode_option(x, gold, ds)
     return m, n
 
 
