@@ -68,6 +68,10 @@ def play(env, diff, seed, solver, rnd, cap=400, battle_cap=3000, hp0=0):
                     # 重建出来的卡组比真游戏弱一大截（R1015 实测 97% → 62~75%）。
                     "deck_cards": env.deck(),
                     "won": None,
+                    # n_won 是环境侧的累计胜场（_battles_won），比 last_battle 可靠：
+                    # last_battle 只在结算那一帧写，客户端轮询常已错过，
+                    # 上一版用它判胜 → 全部快照 won=False（池里 101 份全 0% 胜）。
+                    "n_won0": int(run.get("n_won", 0)),
                     "bsteps": 0,
                 }
             g = 0
@@ -87,9 +91,13 @@ def play(env, diff, seed, solver, rnd, cap=400, battle_cap=3000, hp0=0):
                 o["result"] = o.get("result") or "战斗中卡死"
                 break
             if cur_snap is not None:
-                # `last_battle` 是 "胜 爆炎鸭阵(88)" / "负 鸭之暗面(0)" 这种串
-                lb = str(o["run"].get("last_battle") or "")
-                cur_snap["won"] = lb.startswith("胜")
+                # 判胜优先用累计胜场差（稳），last_battle 只作兜底
+                run2 = o["run"]
+                won = int(run2.get("n_won", 0)) > int(cur_snap.get("n_won0", 0))
+                if not won:
+                    lb = str(run2.get("last_battle") or "")
+                    won = lb.startswith("胜")
+                cur_snap["won"] = won
                 cur_snap["hp_after"] = int(o["run"].get("hp", 0))
                 snaps.append(cur_snap)
                 cur_snap = None

@@ -57,6 +57,13 @@ const R_LAYER_STEP := 15.0      ## 每推进一层（覆盖这一层累计的战
 const R_CLEAR := 60.0           ## 三层通关
 const R_NEAR := 10.0            ## 打通二层但三层上锁 / 信物不齐（结算标题「胜利？」）
 const R_LOSE := -10.0           ## 死亡：输赢为主，重罚
+## R1017：截断（步数/空转）原来**完全不扣分**，注释写的是「截断不是输」。
+## 但训练侧一局最多 260 次决策，于是「永远在两个房间之间来回走」成了
+## 严格优于「打一场可能输的战斗」的策略：绕圈 0 分 vs 死亡 −10 分。
+## 实测 macro_auto 每轮 16 局里有 5 局被截断（31%），层数钉死在 1.06。
+## 口径改成：没通关就是这局没通关 —— 截断与死亡同向但稍轻（−8 对 −10），
+## 因为截断有时是训练侧的预算边界，不该和「打输了」完全等价。
+const R_CUT := -8.0
 
 var repo: CardRepo
 var server: TCPServer
@@ -967,7 +974,7 @@ func _finish(kind: String, text: String) -> void:
 		"near":
 			ret += R_NEAR
 		"cut":
-			pass              # 截断不是输：不额外扣分（rollout 边界由训练侧当「未完成」处理）
+			ret += R_CUT
 		_:
 			ret += R_LOSE
 	RunState.run_active = false

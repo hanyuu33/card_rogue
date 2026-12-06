@@ -108,6 +108,9 @@ def pick_action(model, g, opts, mask, device, greedy=False, temp=1.0):
             float(v.item()), float(torch.sigmoid(w[0]).item()))
 
 
+CUT_PENALTY = -8.0   # 与 run_env.R_CUT 一致
+
+
 def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
             max_decisions=300, battle="auto", solver=None, gamma=0.998,
             phi_coef=1.0):
@@ -121,10 +124,12 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
     """
     stats = {"runs": 0, "clear": 0, "near": 0, "layer": 0.0, "steps": 0,
              "pred": 0.0, "battles": 0, "won": 0, "cut": 0, "by_type": {}}
+    battle_cap = 400
     while stats["runs"] < episodes and not buf.full():
         o = env.reset(difficulty=difficulty, seed=rnd.randint(1, 10 ** 9), battle=battle)
         idxs = []
         g_steps = 0
+        bguard = 0
         run0 = o.get("run") or {}
         phi_prev = float(run0.get("phi_prog", 0))
         layer_prev = int(run0.get("layer", 0))
@@ -134,6 +139,14 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
                     break
                 b = o.get("battle")
                 if not b:
+                    break
+                # ⚠️ 战斗步数必须单独计数：`g_steps` 只记局外决策，
+                #    战斗里若出现「同一动作不推进」（待选/引擎拒收），这里会**死循环**。
+                #    R1016 实测：ext 模式一局跑到 10 分钟没有一行日志，就是这个。
+                bguard += 1
+                if bguard > battle_cap:
+                    o = dict(o)
+                    o["result"] = o.get("result") or "战斗卡死"
                     break
                 o = env.bstep(solver.act(b))
                 continue
@@ -156,6 +169,7 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
             idxs.append(i)
             buf.n += 1
             o = env.step(a)
+            bguard = 0
             r = float(o.get("reward", 0.0))
             if phi_coef > 0:
                 run1 = o.get("run") or {}
@@ -172,6 +186,11 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
             g_steps += 1
             if buf.full():
                 break
+        # 客户端决策预算用尽、环境还没判定结束 —— 与 env 的 `R_CUT` 同口径扣分。
+        # 不扣的话「绕圈到超预算」是 0 分，比「打输了」的 −10 更划算，
+        # 策略会学成「永远不推进」（R1017 实测 31% 的局被截断、层数钉在 1.06）。
+        if (not o.get("done")) and idxs:
+            buf.r[idxs[-1]] = float(buf.r[idxs[-1]]) + CUT_PENALTY
         res = str(o.get("result", ""))
         outcome = 1.0 if res.startswith("通关") else (0.5 if res.startswith("胜利？") else 0.0)
         if idxs:
@@ -264,6 +283,8 @@ def evaluate(env, model, device, difficulty, games, seed0=77000, battle="auto",
         o = env.reset(difficulty=difficulty, seed=rnd.randint(1, 10 ** 9), battle=battle)
         p0 = None
         st = 0
+        bguard = 0
+        battle_cap = 400
         while not o["done"] and st < max_decisions:
             if o["scene"] == "battle":
                 if solver is None:
@@ -292,6 +313,7 @@ def evaluate(env, model, device, difficulty, games, seed0=77000, battle="auto",
                 a = n - 1
             o = env.step(a)
             st += 1
+            bguard = 0
         res = str(o.get("result", ""))
         rows.append({"result": res, "layer": o["run"]["layer"], "p0": p0 or 0.0,
                      "n_battles": o["run"]["n_battles"], "n_won": o["run"]["n_won"],
