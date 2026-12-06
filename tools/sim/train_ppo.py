@@ -138,7 +138,8 @@ def act(model, s, mask, device, greedy=False):
 
 def collect_parallel(envs, model, device, buf, levels, rnd,
                      hp_lo=HP_DEFAULT, hp_hi=HP_DEFAULT, max_steps=400,
-                     pool=None, level_tier=None, level_w=None):
+                     pool=None, level_tier=None, level_w=None,
+                     hp_ratio=(1.0, 1.0)):
     """多环境并发采样（R1021）。
 
     为什么要这个：`collect()` 是**逐动作 RPC** —— 每一步都等 Godot 那边回包，
@@ -162,7 +163,7 @@ def collect_parallel(envs, model, device, buf, levels, rnd,
 
     def _work(i):
         res[i] = collect(envs[i], model, device, parts[i], levels, rnds[i],
-                         hp_lo, hp_hi, max_steps, pool, level_tier, level_w)
+                         hp_lo, hp_hi, max_steps, pool, level_tier, level_w, hp_ratio)
 
     if n_env == 1:
         _work(0)
@@ -196,7 +197,8 @@ def collect_parallel(envs, model, device, buf, levels, rnd,
 
 
 def collect(env, model, device, buf, levels, rnd, hp_lo=HP_DEFAULT, hp_hi=HP_DEFAULT,
-            max_steps=400, pool=None, level_tier=None, level_w=None):
+            max_steps=400, pool=None, level_tier=None, level_w=None,
+            hp_ratio=(1.0, 1.0)):
     """填满缓冲。返回本批的局统计（胜/掉血/步数）。
 
     `hp_lo..hp_hi`：每局血量在区间内随机。为什么要随机而不是钉死 70 ——
@@ -206,6 +208,14 @@ def collect(env, model, device, buf, levels, rnd, hp_lo=HP_DEFAULT, hp_hi=HP_DEF
     `pool`：`deck_pool.DeckPool`。给了就用「整局里真实长出来的卡组 + 那一刻的进场血量」
     覆盖随机关卡血量 —— 初始卡组练到顶只有 40% 加权胜率（R1006 实测），
     墙在卡组不在训练，这一点只有把真实卡组喂进来才动得了。
+
+    `hp_ratio`（R1031）：进场血量**按比例压下去**再打，`max_hp` 不动。
+    为什么必须做：采集用的 solver 比自己强得多，采出来的快照血比均值 **0.82**、
+    70% 的样本 ≥75%（`decks_g21` 421 条实测）。而整局里 `by_type` 账算出来的真实分布是
+    逐场递减的 —— 一层 6 场、每场损 19% 上限 → 第 1..6 场进场血量约
+    100/81/62/43/24%，均值 **0.62**，且后半段全是残血局。
+    也就是说：训练集里「带伤打」几乎不存在，而整局里它是**多数情况**。
+    整局普通战 13.7 血/场（胜率 92.7%）这个数字，跟「策略从没在 40 血时做过决策」是一致的。
     """
     stats = {"games": 0, "wins": 0, "hp_loss": 0.0, "steps": 0}
     while not buf.full():
@@ -215,6 +225,10 @@ def collect(env, model, device, buf, levels, rnd, hp_lo=HP_DEFAULT, hp_hi=HP_DEF
         kw = _deck_for(pool, level_tier, level, rnd)
         if "hp" not in kw:
             kw["hp"] = rnd.randint(hp_lo, hp_hi)
+        # R1031：把进场血量按比例压下去（max_hp 不动）。`(1.0, 1.0)` = 旧行为。
+        r_lo, r_hi = hp_ratio
+        if r_hi < 1.0 or r_lo < 1.0:
+            kw["hp"] = max(1, int(round(float(kw["hp"]) * rnd.uniform(r_lo, r_hi))))
         obs = env.reset(level=level, seed=rnd.randint(1, 10 ** 9), **kw)
         hp0 = obs["hp"]
         guard = 0
@@ -378,6 +392,8 @@ def main():
     ap.add_argument("--promote-loss", type=float, default=35.0,
                     help="升阶附加条件：评估平均掉血 ≤ 此百分比")
     ap.add_argument("--min-stage-iters", type=int, default=6, help="每个阶段至少练多少轮")
+    ap.add_argument("--hp-ratio", default="1.0,1.0",
+                    help="进场血量比例区间（如 0.25,1.0），max_hp 不动；默认不缩放")
     ap.add_argument("--hp-min", type=int, default=70, help="训练局血量下限")
     ap.add_argument("--hp-max", type=int, default=110, help="训练局血量上限")
     ap.add_argument("--eval-games", type=int, default=12)
@@ -446,6 +462,17 @@ def main():
     eval_levels = list(train_levels)
     want = [stages[0]]
     hp_mid = (args.hp_min + args.hp_max) // 2
+    # R1031：进场血量的**训练侧**缩放区间（评估不缩放 —— 保证 `贪心胜` 与前几个 run 可比）
+    hp_ratio = (1.0, 1.0)
+    try:
+        _r = [float(x) for x in str(args.hp_ratio).split(",")[:2]]
+        if len(_r) == 2 and 0.0 < _r[0] <= _r[1] <= 1.0:
+            hp_ratio = (_r[0], _r[1])
+    except ValueError:
+        pass
+    if hp_ratio != (1.0, 1.0):
+        print("进场血量缩放：×%.2f~%.2f（max_hp 不动，模拟整局的逐场残血）"
+              % hp_ratio)
     # 关卡名 → 类别（卡组池按类别分桶，采样时要靠它把「这一关的类别」翻译出来）
     level_tier = {}
     for t, names in by_tier.items():
@@ -534,7 +561,8 @@ def main():
         buf = Rollout(args.steps)
         st = collect_parallel(envs, model, device, buf, train_levels, rnd,
                               args.hp_min, args.hp_max, pool=pool,
-                              level_tier=level_tier, level_w=level_w)
+                              level_tier=level_tier, level_w=level_w,
+                              hp_ratio=hp_ratio)
         adv, ret = compute_gae(buf, args.gamma, args.lam)
         loss = update(model, opt, buf, adv, ret, device, args.epochs, args.mb,
                       args.clip, args.ent)
