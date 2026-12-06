@@ -1,0 +1,108 @@
+"""续跑局外（macro）训练：重启 4 个整局环境 → 从上一段 ckpt 接到新一段。
+
+为什么单独写一个：`chain_s17.py` 把「热启动 ckpt」硬编码成 `macro_s16/best.pt`
+并且 `--out` 固定 `macro_s17`，续跑（从 s17 的 last.pt 接着跑、写到 s18）改不动参数。
+这里只做三件事，参数全部显式：
+
+  1. 按端口杀旧 `run_env`（端口独占，监听该端口的必然是环境进程，直接杀安全）；
+  2. 用**当前** `run_env.gd` 重新拉起（常驻进程启动那刻就把脚本编进去了，
+     改过 run_env.gd 就必须重启，否则训练连的是旧代码）；
+  3. 起 `macro_ppo --ckpt <src>/last.pt --out runs/<dst>`，日志写 `<dst>/train.log`。
+
+用法：
+  python resume_macro.py --src macro_s17 --dst macro_s18 --iters 300
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+import time
+
+SIM = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(SIM))
+GODOT = os.path.join(os.path.expanduser("~"), ".workbuddy", "binaries", "godot",
+                     "Godot_v4.3-stable_win64_console.exe")
+PORTS = (8796, 8798, 8799, 8800)
+
+
+def pids_on_port(port):
+    """枚举监听该端口的 PID（Windows：netstat -ano）。"""
+    import re
+    out = subprocess.run(["netstat", "-ano"], capture_output=True,
+                         text=True, errors="ignore").stdout
+    pat = re.compile(r":%d\s+\S+\s+LISTENING\s+(\d+)" % port)
+    return [int(m.group(1)) for ln in out.splitlines() for m in [pat.search(ln)] if m]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", default="macro_s17")
+    ap.add_argument("--dst", default="macro_s18")
+    ap.add_argument("--iters", type=int, default=300)
+    ap.add_argument("--episodes", type=int, default=32)
+    ap.add_argument("--stage-layer", type=int, default=1)
+    ap.add_argument("--eval-games", type=int, default=12)
+    args = ap.parse_args()
+
+    src = os.path.join(SIM, "runs", args.src)
+    dst = os.path.join(SIM, "runs", args.dst)
+    ckpt = os.path.join(src, "last.pt")
+    if not os.path.exists(ckpt):
+        print("找不到 %s" % ckpt)
+        return 1
+
+    boot = time.time()
+    for p in PORTS:
+        for pid in pids_on_port(p):
+            subprocess.run(["taskkill", "//F", "//PID", str(pid)],
+                           capture_output=True, text=True, errors="ignore")
+            print("  [%d] 杀 PID %d" % (p, pid))
+    time.sleep(3)
+    for p in PORTS:
+        left = pids_on_port(p)
+        if left:
+            print("  [%d] ⚠️ 仍被占用 %s" % (p, left))
+
+    for p in PORTS:
+        f = open(os.path.join(SIM, "runs", "_env%d.log" % p), "wb")
+        subprocess.Popen([GODOT, "--headless", "--path", ROOT,
+                          "--script", "res://tools/sim/run_env.gd",
+                          "--port=%d" % p, "--battle=auto"],
+                         cwd=ROOT, stdout=f, stderr=f,
+                         creationflags=0x00000008)
+    t0 = time.time()
+    ok = 0
+    while time.time() - t0 < 120:
+        ok = sum(1 for p in PORTS if pids_on_port(p))
+        if ok == len(PORTS):
+            break
+        time.sleep(3)
+    print("整局环境 %d/%d 在听（%.0fs）" % (ok, len(PORTS), time.time() - t0))
+    # 校验「是本次拉起的」：日志头里有监听成功，且文件是新写的
+    for p in PORTS:
+        lp = os.path.join(SIM, "runs", "_env%d.log" % p)
+        try:
+            head = open(lp, "rb").read(400).decode("utf-8", "ignore")
+        except OSError:
+            head = ""
+        print("  [%d] 监听成功=%s 本次写入=%s"
+              % (p, "监听 成功" in head, bool(head) and os.path.getmtime(lp) >= boot - 2))
+    if ok != len(PORTS):
+        print("⚠️ 端口没齐，仍继续起训练（macro_ppo 自己会 wait_port）")
+
+    os.makedirs(dst, exist_ok=True)
+    cmd = [sys.executable, "macro_ppo.py",
+           "--iters", str(args.iters), "--episodes", str(args.episodes),
+           "--diff", "0", "--max-decisions", "220", "--battle", "auto",
+           "--stage-layer", str(args.stage_layer),
+           "--ckpt", ckpt, "--out", dst,
+           "--port", "8796", "--ports", "8798,8799,8800",
+           "--eval-games", str(args.eval_games)]
+    print("启动：" + " ".join(cmd[1:]))
+    with open(os.path.join(dst, "train.log"), "wb") as f:
+        return subprocess.call(cmd, cwd=SIM, stdout=f, stderr=subprocess.STDOUT)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
