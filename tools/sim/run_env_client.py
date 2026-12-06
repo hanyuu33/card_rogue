@@ -1,0 +1,90 @@
+"""R1005：局外（整局）环境的 Python 客户端。
+
+与 `env_client.py`（单场）同一个风格：一个类、同步阻塞、行分隔 JSON。
+区别是这里的动作是**选项下标**（`obs["opts"][i]`），因为局外每个决策点的
+候选数量是变化的（地图可达邻居 / 商店货架 / 事件按钮 / 奖励候选）——
+这正是「每个选项算选择概率」需要的那种形态。
+
+用法：
+    from run_env_client import RunEnvClient
+    e = RunEnvClient()
+    o = e.reset(difficulty=13, seed=1234)
+    while not o["done"]:
+        o = e.step(0)          # 随便挑一个合法选项
+    print(o["result"], o["reward"])
+    e.close()
+"""
+
+import json
+import socket
+import time
+
+
+class RunEnvClient:
+    def __init__(self, host="127.0.0.1", port=8792, timeout=180.0):
+        self.sock = socket.create_connection((host, port), timeout=timeout)
+        self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.sock.settimeout(timeout)
+        self.buf = b""
+
+    # ---------------------------------------------------------------- 底层
+    def _rpc(self, obj):
+        self.sock.sendall((json.dumps(obj) + "\n").encode("utf-8"))
+        while b"\n" not in self.buf:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise RuntimeError("环境连接断开")
+            self.buf += chunk
+        line, self.buf = self.buf.split(b"\n", 1)
+        return json.loads(line.decode("utf-8"))
+
+    @staticmethod
+    def _unpack(r):
+        if not r.get("ok"):
+            raise RuntimeError(r.get("err"))
+        o = r["obs"]
+        o["reward"] = r.get("reward", 0.0)
+        o["done"] = r.get("done", False)
+        return o
+
+    # ---------------------------------------------------------------- 接口
+    def reset(self, difficulty=0, seed=0, cls=""):
+        return self._unpack(self._rpc({"cmd": "reset", "difficulty": difficulty,
+                                       "seed": seed, "cls": cls}))
+
+    def step(self, idx):
+        return self._unpack(self._rpc({"cmd": "step", "a": int(idx)}))
+
+    def obs(self):
+        return self._unpack(self._rpc({"cmd": "obs"}))
+
+    def levels(self):
+        return self._rpc({"cmd": "levels"})["levels"]
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+def wait_port(port=8792, timeout=40.0):
+    """等服务端口就绪（Godot 启动 + 读卡表约 1~3 秒）。"""
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            s = socket.create_connection(("127.0.0.1", port), timeout=1)
+            s.close()
+            return time.time() - t0
+        except OSError:
+            time.sleep(0.1)
+    raise RuntimeError("局外环境没起来（端口 %d）" % port)
+
+
+if __name__ == "__main__":
+    e = RunEnvClient()
+    o = e.reset(difficulty=0, seed=20261206)
+    print("开局 scene=%s 选项=%d" % (o["scene"], len(o["opts"])))
+    for x in o["opts"]:
+        print("   ", x["i"], x["label"])
+    e.close()

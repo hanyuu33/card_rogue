@@ -23,8 +23,12 @@ var engine: GameEngine
 var deck: Array[CardData] = []
 
 
+## max_hp：真游戏里 `state.max_hp_self = RunState.max_hp`，**上限独立于当前值**
+##    （休息 / 事件回血靠它）。≤0 = 退化成单关演示口径（上限 = 当前），与真游戏
+##    单关入口一致。整局训练必须显式传 RunState.max_hp，否则血量上限会被钉在当前值。
 func _init(repo_: CardRepo, lvl: Dictionary, deck_: Array[CardData], player_hp: int,
-		shuffle_seed: int = 0, rng_seed: int = 0) -> void:
+		shuffle_seed: int = 0, rng_seed: int = 0, max_hp: int = 0,
+		run_ctx: Dictionary = {}) -> void:
 	repo = repo_
 	level = lvl
 	for c in deck_:
@@ -34,7 +38,8 @@ func _init(repo_: CardRepo, lvl: Dictionary, deck_: Array[CardData], player_hp: 
 	srng.seed = shuffle_seed
 	state = FieldState.new(deck, player_hp, GameLevels.enemy_hp_of(lvl),
 			int(lvl["turn_limit"]), str(lvl["name"]), bool(lvl["shuffle"]), srng)
-	state.max_hp_self = player_hp
+	state.max_hp_self = max_hp if max_hp > 0 else player_hp
+
 
 	engine = GameEngine.new(state)
 	# 与 battle_scene 同步：死亡 / 原生效果延后结算（headless 下由 drive_enemy 收尾）
@@ -47,6 +52,16 @@ func _init(repo_: CardRepo, lvl: Dictionary, deck_: Array[CardData], player_hp: 
 	engine.battle_kind = _battle_kind(lvl)
 	engine.enemy_hp_infinite = bool(lvl.get("enemy_hp_infinite", false))
 	engine.win_on_boss = int(lvl.get("win_on_boss", 0))
+	# ── R1005：把 load_level() run 分支剩下的四处状态补齐。少任何一条，
+	#    「整局训练」读到的道具效果就和真游戏不是同一个 —— 例如勇气徽章按
+	#    battle_kind 生效（我给 "normal" 而真游戏给 "battle"）、水晶骰子按
+	#    dice_battle 生效、不锈钢盆按 basin_charge 累计。
+	#    run_ctx 由 run_env 传入；单场环境为空 → 取 RunState 现值（与 load_level 同源）。
+	engine.autoplay_stepwise = true
+	engine.dice_battle = bool(run_ctx.get("dice_battle", false))
+	engine.basin_charge = int(run_ctx.get("basin_charge", RunState.basin_charge))
+	engine.duck_revive_chance = float(run_ctx.get("duck_revive_chance",
+			RunState.duck_revive_chance))
 
 	_deploy_enemies()
 	state.apply_extra_actions(GameEngine.SIDE_OPPONENT)
@@ -90,12 +105,15 @@ func _enable_enemy_effects() -> void:
 
 
 func _battle_kind(lvl: Dictionary) -> String:
+	## 逐字对齐 battle_scene.load_level()：普通战是 "battle"，**不是** "normal"。
+	## ⚠️ 勇气徽章（6064）等按战斗类型生效的道具读这个字符串；给错值 = 道具静默失效，
+	##    而且不报错 —— 这种偏差在训练曲线里只会表现为「怎么学都学不动」。
 	var t := int(lvl.get("tier", GameLevels.TIER_NORMAL_EASY))
 	if t == GameLevels.TIER_BOSS:
 		return "boss"
-	if t == GameLevels.TIER_ELITE_EASY or t == GameLevels.TIER_ELITE_HARD:
+	if t >= GameLevels.TIER_ELITE_EASY:
 		return "elite"
-	return "normal"
+	return "battle"
 
 
 # ---------------------------------------------------------------- 驱动
