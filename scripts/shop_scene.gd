@@ -1916,7 +1916,21 @@ func _on_pick_click(pos: Vector2) -> void:
 		_ask_redraw()
 		return
 	_sel_pick = -1
+	_commit_pick(ci)
+
+
+func _commit_pick(ci: int) -> bool:
+	## 选卡覆盖层的**成交段**（R1030 抽出）。
+	## 为什么单独抽：这一段的入参本质只是「卡组里的哪一张」（`ci` = `_deck_cards` 下标），
+	## 跟坐标无关；而 headless 仿真器（tools/sim/run_env.gd）没有布局尺寸、点不到
+	## `_pick_card_rect()`，只能给下标。抽成唯一口之后两边共用同一份校验与扣钱顺序，
+	## 仿真器不必自己重写一遍 —— 重写必然漂移（删卡带锁 / 付不起 / 先删后扣）。
+	## 返回是否**真的成交**（false = 预检拦下，钱和卡都没动）。
+	if ci < 0 or ci >= _deck_cards.size():
+		return false
 	var d: Dictionary = _deck_cards[ci]
+	if not bool(d["ok"]):
+		return false          # 灰卡：真游戏在这里只弹提示，不成交
 	var idx: int = d["idx"]
 	# ---- 删除模式 ----
 	if _deleting:
@@ -1926,7 +1940,7 @@ func _on_pick_click(pos: Vector2) -> void:
 			_set_hint("金币不足（需要 %d）" % del_price)
 			_deleting = false
 			_ask_redraw()
-			return
+			return false
 		var del_card: CardData = null
 		if idx < RunState.deck_ids.size():
 			del_card = _repo.get_card(RunState.deck_ids[idx])
@@ -1937,13 +1951,13 @@ func _on_pick_click(pos: Vector2) -> void:
 			_set_hint(del_block)
 			_deleting = false
 			_ask_redraw()
-			return
+			return false
 		# 先删卡、再扣钱（R204）：删失败绝不白扣。
 		if not RunState.delete_deck_card(idx):
 			_set_hint(GameI18n.ui("shop", "SHOP_DELETE_FAILED", "删除失败"))
 			_deleting = false
 			_ask_redraw()
-			return
+			return false
 		_pay(del_price)   # R311：有盆就用盆抵（前面 `_can_pay` 已经把「付不起」挡掉了）
 		_row3[0]["sold"] = true
 		_sync_shop_state()      # R390
@@ -1951,7 +1965,7 @@ func _on_pick_click(pos: Vector2) -> void:
 		_deleting = false
 		_hover_enchant_card = -1
 		_ask_redraw()
-		return
+		return true
 	# ---- 附魔模式 ----
 	var ench: Dictionary = _row2[_enchanting]["ench"]
 	var price: int = _shelf_price(int(ench["price"]))   # R794b：难度加价
@@ -1959,14 +1973,14 @@ func _on_pick_click(pos: Vector2) -> void:
 		_set_hint("金币不足（需要 %d）" % price)
 		_enchanting = -1
 		_ask_redraw()
-		return
+		return false
 	var mod := _ench_mod(str(ench["id"]))
 	# 先落附魔、再扣钱（R204）：附魔失败（越界 / 已有附魔）绝不白扣金币。
 	if not RunState.enchant_deck_card(idx, mod):
 		_set_hint(GameI18n.ui("shop", "SHOP_ENCHANT_FAILED", "附魔失败"))
 		_enchanting = -1
 		_ask_redraw()
-		return
+		return false
 	_pay(price)   # R311：有盆就用盆抵（预检已过，这里不会失败）
 	_row2[_enchanting]["sold"] = true
 	_sync_shop_state()      # R390
@@ -1976,6 +1990,35 @@ func _on_pick_click(pos: Vector2) -> void:
 	_enchanting = -1
 	_hover_enchant_card = -1
 	_ask_redraw()
+	return true
+
+
+func pick_targets() -> Array:
+	## 选卡覆盖层的**可选目标**（R1030，给 headless 仿真器枚举用）。
+	## 只返回 `ok` 的卡：灰卡在真游戏里点了只弹一句提示、不会成交，
+	## 把它们放进选项池等于摆一排必输按钮（R1026「买不起的仍留在桌上」是同类坑）。
+	## 每条 = {ci 覆盖层下标 / idx 卡组下标 / 卡面字段 / mod 是否已附魔}。
+	var out := []
+	for i in _deck_cards.size():
+		var d: Dictionary = _deck_cards[i]
+		if not bool(d["ok"]):
+			continue
+		var c: CardData = d["card"]
+		if c == null:
+			continue
+		var ench_id := ""
+		if _enchanting >= 0 and _enchanting < _row2.size():
+			ench_id = str((_row2[_enchanting]["ench"] as Dictionary).get("id", ""))
+		out.append({
+			"ci": i, "idx": int(d["idx"]), "pos": int(d["idx"]),
+			"deck_n": int(RunState.deck_ids.size()),
+			"card": int(c.id), "cost": int(c.cost), "pow": int(c.power),
+			"hp": int(c.health), "ckind": str(c.kind), "rng": int(c.attack_range),
+			"rarity": int(c.rarity), "mod": c.enchant != "",
+			"ench": ench_id, "deleting": _deleting,
+			"label": "%s（卡组第 %d 张）" % [c.card_name, int(d["idx"]) + 1],
+		})
+	return out
 
 
 func _ench_mod(ench_id: String) -> Dictionary:

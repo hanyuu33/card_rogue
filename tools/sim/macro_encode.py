@@ -51,8 +51,25 @@ GLOBAL_DIM = 28
 #    （稀有度 / 费用 / 攻防 / 类型）全都读到了错位一格的权重上。
 #    症状：选择率统计里「稀有卡提供 152 次、抓 0 次；史诗 31 次、抓 0 次」，
 #    且选卡时有 67% 直接选「放弃这组卡」—— 策略对卡的内容完全是瞎的。
-OPT_DIM = (N_KIND + len(TYPES) + 4 + 2 + 3 + 4 + len(OPS) + len(ACTS)
-           + len(CARD_KINDS) + 5 + 1 + 1)
+## 加维前的定长（R1024 之后 = 56，末列是 dist_next）
+_BASE_OPT_DIM = (N_KIND + len(TYPES) + 4 + 2 + 3 + 4 + len(OPS) + len(ACTS)
+                 + len(CARD_KINDS) + 5 + 1 + 1)
+
+## R1030 追加：商店「选卡第二步」（附魔 / 删卡挑卡组里的一张）。
+## 为什么必须有自己的维：这一步的候选**全是卡**，靠 cost/pow/hp 已经能区分强弱，
+## 但「这是附什么魔 / 是删卡还是附魔 / 卡组里第几张」原本一个字都没有 ——
+## 8 种附魔的条件完全不同（费用 -1 只认高费卡、伤害 +8 只认盟友…），
+## 不告诉网络「这次附的是哪种」，它会学成「随机挑一张」。
+ENCH_IDS = ["costdown", "damage", "dimension", "save", "opening", "draw", "core", "brawn"]
+ENCH_INDEX = {e: i for i, e in enumerate(ENCH_IDS)}
+
+OPT_DIM = _BASE_OPT_DIM + len(ENCH_IDS) + 4
+IDX_DIST_NEXT = _BASE_OPT_DIM - 1          # 老末列，位置不动
+IDX_PICK_ENCH = _BASE_OPT_DIM              # +0..7 附魔种类 one-hot
+IDX_PICK_IS2 = _BASE_OPT_DIM + len(ENCH_IDS)
+IDX_PICK_POS = IDX_PICK_IS2 + 1            # 卡组里的位置 /31
+IDX_PICK_MOD = IDX_PICK_IS2 + 2            # 这张卡已经带附魔了
+IDX_PICK_DEL = IDX_PICK_IS2 + 3            # 这一步是「删卡」而不是「附魔」
 
 
 def _f(x, default=0.0):
@@ -155,7 +172,16 @@ def encode_option(x, gold):
     # 缺失（非走地图选项）或 -1（走完这条支线也没新格）记 0。
     dn = _f(x.get("dist_next"), -1.0)
     if dn >= 0.0:
-        v[OPT_DIM - 1] = 1.0 - _clip01(dn / 20.0)
+        v[IDX_DIST_NEXT] = 1.0 - _clip01(dn / 20.0)
+    # ---- R1030：商店选卡第二步 ----
+    if str(x.get("op", "")) == "pick2":
+        v[IDX_PICK_IS2] = 1.0
+        v[IDX_PICK_POS] = _clip01(_f(x.get("pos")) / 31.0)
+        v[IDX_PICK_MOD] = 1.0 if _f(x.get("mod")) > 0.5 else 0.0
+        v[IDX_PICK_DEL] = 1.0 if str(x.get("mode", "")) == "delete" else 0.0
+        ei = ENCH_INDEX.get(str(x.get("ench", "")), -1)
+        if ei >= 0:
+            v[IDX_PICK_ENCH + ei] = 1.0
     return v
 
 

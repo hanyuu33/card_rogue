@@ -113,6 +113,11 @@ var ret := 0.0              ## 本回合累计奖励（reset 时清零）
 ## 真实场景实例（事件 / 商店 / 卡组编辑）—— 决策期间常驻，离开时释放。
 var _ev = null
 var _shop = null
+## R1030：本局已作废的「选卡第二步」商品（键 "ench:slot" / "delete:slot"）。
+## 为什么需要：真游戏取消后货架原样、可以再点；仿真器若也允许这样，
+## 「进选卡页 → 取消」就成了零变化、零消耗的合法动作 —— 步惩罚只是变慢，
+## 空转熔断才是底线。直接把放弃过的商品标死，既省一个循环又不会误伤别的商品。
+var _pick_dead := {}
 var _deck = null
 ## 被拦截的转场目标（"这个场景点完想去哪"）—— 状态机用它确认意图。
 var _goto_target := ""
@@ -287,6 +292,12 @@ func _do_reset(req: Dictionary) -> Dictionary:
 	if hp0 > 0:
 		RunState.max_hp = hp0
 		RunState.hp = hp0
+	# `gold0`（**仅验证用**，R1030）：同样是把分布改假的参数，只给 `probe_shop_pick.py`
+	# 用 —— 商店附魔 60 金、删卡 50 金，随机策略在一层就被打死，金从没到过那个数，
+	# 「买下商品 → 枚举合格卡 → 成交」这条新路一次都走不到，等于没测。
+	var gold0 := int(req.get("gold0", 0))
+	if gold0 > 0:
+		RunState.gold = gold0
 	done = false
 	result = ""
 	step_i = 0
@@ -475,6 +486,8 @@ func _resolve_once() -> bool:
 		return true
 	if sc == "shop" and _shop != null and not opts.is_empty():
 		return true
+	if sc == "shop_pick" and _shop != null and not opts.is_empty():
+		return true
 	# ⑦ 常规地图
 	_enter_map()
 	return not opts.is_empty()
@@ -526,7 +539,11 @@ func _apply(o: Dictionary) -> void:
 		"event":
 			_do_event(str(o["act"]))
 		"shop":
-			_do_shop(o)
+			# 同一个 kind，两种子状态：货架 / 选卡第二步
+			if sc == "shop_pick":
+				_do_shop_pick(o)
+			else:
+				_do_shop(o)
 		_:
 			push_error("[run] 未知选项 %s" % str(o.get("kind", "")))
 
@@ -935,6 +952,9 @@ func _open_shop() -> void:
 		return
 	_shop = ps.instantiate()
 	root.add_child(_shop)
+	# R1030：`_pick_dead` 的键是**货位下标**，只对这一家店有意义。换店必须清空，
+	# 否则上一家店放弃过的「第 2 行第 0 号附魔」会把新店的同一个货位一起标死。
+	_pick_dead.clear()
 	sc = "shop"
 	_shop_opts()
 
@@ -975,14 +995,22 @@ func _shop_opts() -> void:
 					"price": p2, "trap": int(t.id),
 					"label": "买工具「%s」%d 金" % [t.trap_name, p2]})
 		else:
+			if _pick_dead.has("ench:%d" % i):
+				continue
 			var nm := str(_shop.call("_ench_name", e2))
+			# R1030：附魔也标价。原来这个选项**没有 price**，于是 R1026 的「买不起不摆上桌」
+			# 过滤直接放过它（price 缺失 = -1）—— 「金 0 还去点 25 金的附魔」又是白点一次。
+			var pe := int(_shop.call("_shelf_price", int((e2["ench"] as Dictionary).get("price", 0))))
 			opts.append({"i": opts.size(), "kind": "shop", "op": "ench", "row": 2, "slot": i,
-					"label": "附魔「%s」" % nm})
+					"price": pe, "ench": str((e2["ench"] as Dictionary).get("id", "")),
+					"label": "附魔「%s」%d 金" % [nm, pe]})
 	# 第三行：固定服务（删卡 / 最大生命 / 巧克力 / 屠戮匕首=信物）
 	var row3: Array = _shop.get("_row3")
 	for k in row3.size():
 		var e3: Dictionary = row3[k]
 		if bool(e3.get("sold", false)):
+			continue
+		if str(e3.get("key", "")) == "delete" and _pick_dead.has("delete:%d" % k):
 			continue
 		var key := str(e3.get("key", ""))
 		var p3 := int(_shop.call("_shelf_price", int(e3["price"]), key == "dagger"))
@@ -1018,17 +1046,22 @@ func _do_shop(o: Dictionary) -> void:
 		"trap":
 			_shop.call("_buy_trap", slot)
 		"ench":
-			# 附魔要在店里再选一张卡：走真场景的选卡页入口，把状态机切到 shop_pick
+			# R1030：附魔要再选一张卡。真场景靠点坐标进场，headless 走 `_commit_pick(ci)`；
+			# 「买下商品」≠「生效」，所以这里切到 shop_pick，而不是当场成交 / 当场放弃。
 			_shop.call("_start_enchant", slot)
-			_refresh_shop_pick("ench", slot)
-			return
+			if _enter_shop_pick("ench", slot):
+				return
+			# 没有一张合格卡（全是灰卡）：真游戏这一页只剩「取消」→ 商品就地作废
+			_shop.call("_cancel_pick")
+			_pick_dead["ench:%d" % slot] = true
 		"service":
 			var key := str(o.get("key", ""))
 			if key == "delete":
 				_shop.call("_buy_row3", slot)
-				if bool(_shop.get("_deleting")):
-					_refresh_shop_pick("delete", slot)
+				if _enter_shop_pick("delete", slot):
 					return
+				_shop.call("_cancel_pick")
+				_pick_dead["delete:%d" % slot] = true
 			else:
 				_shop.call("_buy_row3", slot)
 		"leave":
@@ -1042,13 +1075,63 @@ func _do_shop(o: Dictionary) -> void:
 		_shop_opts()
 
 
-## 附魔 / 删卡的第二步：选一张卡组里的卡。
-## ⚠️ 这一步**暂不进选项**（真场景靠点坐标成交，headless 下没有布局尺寸）。
-##    环境会把状态收起来直接离开，等于「放弃这次附魔 / 删卡」—— 这是当前的已知缺口，
-##    会在下一步把 `_on_pick_click` 的成交段抽成 `_commit_pick(idx)` 之后补上。
-func _refresh_shop_pick(_why: String, _slot: int) -> void:
-	_shop.set("_enchanting", -1)
-	_shop.set("_deleting", false)
+## 附魔 / 删卡的**第二步**：从卡组里挑一张（R1030 接上）。
+##
+## 为什么之前是缺口：真场景靠 `_pick_card_rect(i)` 的坐标命中，headless 下没有布局
+## 尺寸 → 点不到 → 只能「收起状态、直接离开」，等于每次附魔/删卡都被**静默放弃**。
+## 后果不是「少了一条动作」，而是**学出反向偏好**：选「附魔」的回报恒等于选「离开」，
+## 于是 `run_stats.py` 里 ench / trap 的选择率精确地是 0% —— 策略学到的是「别碰」，
+## 而不是「这东西没用」。R1030 把成交段抽成 `shop_scene._commit_pick(ci)`，这里就能
+## 用下标走同一条路（同一份校验、同一份扣钱顺序）。
+##
+## `mode` = "ench" / "delete"；`slot` = 第 2/3 行的货位下标（作废标记要按它记）。
+func _enter_shop_pick(mode: String, slot: int) -> bool:
+	if _shop == null:
+		return false
+	var ts: Array = _shop.call("pick_targets")
+	if ts.is_empty():
+		return false          # 一张合格卡都没有 → 交给调用方当场作废
+	sc = "shop_pick"
+	opts = []
+	for t: Dictionary in ts:
+		var e := {
+			"i": opts.size(), "kind": "shop", "op": "pick2",
+			"mode": mode, "slot": slot,
+			"ci": int(t.get("ci", -1)), "id": int(t.get("idx", -1)),
+			"pos": int(t.get("pos", 0)), "deck_n": int(t.get("deck_n", 0)),
+			"mod": 1 if bool(t.get("mod", false)) else 0,
+			"ench": str(t.get("ench", "")),
+			"card": int(t.get("card", 0)),
+			"label": str(t.get("label", "选这张")),
+		}
+		for k in ["cost", "pow", "hp", "rng", "rarity", "ckind"]:
+			e[k] = t.get(k, 0)
+		opts.append(e)
+	opts.append({"i": opts.size(), "kind": "shop", "op": "pick_cancel",
+			"mode": mode, "slot": slot,
+			"label": "放弃这次%s" % ("附魔" if mode == "ench" else "删卡")})
+	return true
+
+
+## 选卡第二步的动作落地。两种结果都要**回货架重建选项**（R1026 的同一条规矩：
+## 变化过的东西不能留在桌上），且失败与放弃都要把该商品标死（见 `_pick_dead`）。
+func _do_shop_pick(o: Dictionary) -> void:
+	if _shop == null:
+		return
+	var mode := str(o.get("mode", ""))
+	var slot := int(o.get("slot", -1))
+	var key := "%s:%d" % [mode, slot]
+	var ok := false
+	if str(o.get("op", "")) == "pick_cancel":
+		_shop.call("_cancel_pick")
+	else:
+		ok = bool(_shop.call("_commit_pick", int(o.get("ci", -1))))
+		if not ok:
+			_shop.call("_cancel_pick")   # 预检拦下（钱不够 / 带锁 / 已附魔）
+	if not ok:
+		_pick_dead[key] = true
+	sc = "shop"
+	_shop_opts()
 
 
 func _relic_opts() -> Array:
@@ -1099,7 +1182,11 @@ func _release_scenes_if_idle() -> void:
 	if sc != "event" and _ev != null:
 		_ev.queue_free()
 		_ev = null
-	if sc != "shop" and _shop != null:
+	if sc != "shop" and sc != "shop_pick" and _shop != null:
+		# ⚠️ R1030：`shop_pick`（附魔/删卡的选卡页）也必须留住商店场景。
+		#    原来只认 `sc == "shop"`，于是「买下附魔 → 进选卡页」的**下一步**就被
+		#    这里 queue_free 掉，`_resolve_once` 随即判「没有商店」→ 退回地图。
+		#    症状极隐蔽：`pick2` 选项一次都没出现过（不是崩，是这一步被静默吞掉）。
 		_shop.queue_free()
 		_shop = null
 	if sc != "deck" and _deck != null:
