@@ -73378,21 +73378,21 @@ func _init() -> void:
 
 	check(r541_siege != null and r541_siege.power == 15 and r541_siege.health == 50
 
-			and r541_siege.attack_range == 3 and r541_siege.move_speed == 1
+			and r541_siege.attack_range == 2 and r541_siege.move_speed == 1
 
 			and r541_siege.traits.has(GameEngine.SIEGE_TRAIT)
 
 			and r541_siege.traits.has(GameEngine.CONSTRUCT_TRAIT),
 
-			"R541 炮击构装体：15 攻 / 50 血 / 程 3 / 速 1，带「构装体」+「炮击」")
+			"R541 炮击构装体：15 攻 / 50 血 / 程 2 / 速 1，带「构装体」+「炮击」（R1012 程 3→2）")
 
 	check(r541_shield != null and r541_shield.power == 10 and r541_shield.health == 50
 
-			and r541_shield.attack_range == 1 and r541_shield.move_speed == 1
+			and r541_shield.attack_range == 1 and r541_shield.move_speed == 2
 
 			and r541_shield.traits.has(GameEngine.SHIELD_TRAIT),
 
-			"R541 护盾构装体：10 攻 / 50 血 / 程 1 / 速 1，带「护盾」")
+			"R541 护盾构装体：10 攻 / 50 血 / 程 1 / 速 2，带「护盾」（R1012 速 1→2）")
 
 	check(r541_swift != null and r541_swift.power == 10 and r541_swift.health == 50
 
