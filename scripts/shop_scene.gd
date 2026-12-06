@@ -961,6 +961,24 @@ func _row1_price(e: Dictionary) -> int:
 	return int(ceil(float(base) * OFF_PCT))
 
 
+func _draw_card_stats(card: CardData, rr: Rect2) -> void:
+	## R1008：商店里**没有格子**，而 R863 起力 / 程 / 速 / 生只在「战场格子底部」
+	## （`CardFace.draw_cell_stats()`）才画 —— 于是货架上的盟友 / 工事一个数都读不到。
+	## 修法：把卡面 rect 直接当**虚拟格子**喂给同一个绘制口，条贴在卡内下沿；
+	## 取数、染色（受伤红 / 上限被削黄 / X 费写 X）、字号自适应全走原口径，不写第二套
+	## （R301 / R387 都栽在「两套取数」上，别再分一份）。
+	## 非单位卡（技能 / 效果 / 诅咒）由 `cell_stats_values()` 回空 → 这里什么都不画。
+	## ⚠️ 卡宽 < 110 时不画：选卡页最多缩到 0.45（67px 宽），每格只剩 15px，
+	##    数字会缩成 2px 的糊点 —— 那个尺寸下由描述板那行文字兜底（`_draw_desc_plate`）。
+	if card == null or rr.size.x < 110.0:
+		return
+	# 条厚按**卡宽**取 17px（150 宽卡），不是照抄战场那 12px —— 实机图上 12px 条
+	# 的字只有 7px，四格里一夹两位数就糊成一条。17px → 字号 12px、每格 36px。
+	var strip: float = clampf(round(17.0 * (rr.size.x / 150.0)), 12.0, 19.0)
+	CardFace.draw_cell_stats(self, card, rr, _font_bold, card.health, -1, -1, -1, 0,
+			Color(0, 0, 0, 0), strip)
+
+
 func _draw_row1() -> void:
 	var rects := _row_rects()
 	var row: Rect2 = rects[0]["row"]
@@ -981,6 +999,9 @@ func _draw_row1() -> void:
 		var picked := not sold and _sel_row1 == i and _enchanting < 0
 		CardFace.draw(self, card, rr, card.health, hovered or picked, false, _font, _font_bold,
 				-1, false, false, true)
+		# R1008：单位卡补格底数值条（售罄的不用画 —— 后面那层黑罩会盖掉）。
+		if not sold:
+			_draw_card_stats(card, rr)
 		var off := bool(e.get("off", false))
 		var price := _row1_price(e)
 		_draw_price(rr, price, sold, off)
@@ -1410,10 +1431,18 @@ func _draw_desc_plate() -> void:
 	var width: float = minf(320.0, _vs().x - 24.0)
 	var eff: String = CardText.naturalize(card.effect_text).replace("\n", " ").strip_edges()
 	var lines := TextWrap.wrap_plain(_font, eff, width - 32.0, 18)
-	var rr := _desc_plate_rect(anchor, lines.size())
+	# R1008：盟友 / 工事的四项数值 —— 图鉴、牌库、奖励三处都有 `stats_line()` 文本，
+	# 只有商店两头都缺（没格子、也没这行字）。技能 / 效果卡不加：它们本来就没有
+	# 这四项，`stats_line()` 会回「直接使用」那种噪音。
+	var st := ""
+	if card.kind == "盟友" or card.kind == "工事":
+		st = CardFace.stats_line(card)
+	var st_h: float = 25.0 if st != "" else 0.0
+	var rr := _desc_plate_rect(anchor, lines.size() + (1 if st != "" else 0))
 	# 行数上限由几何口给出（板子高度已按屏幕夹过），多出来的行砍掉、末行补省略号。
-	var room: int = int((rr.size.y - 54.0) / 25.0)
+	var room: int = int((rr.size.y - 54.0 - st_h) / 25.0)
 	if lines.size() > room:
+		room = maxi(1, room)
 		lines = lines.slice(0, room)
 		lines[room - 1] = CardFace._ellipsize(_font,
 				str(lines[room - 1]) + "…", width - 32.0, 18)
@@ -1423,8 +1452,14 @@ func _draw_desc_plate() -> void:
 	draw_string(_font_bold, rr.position + Vector2(16, 26),
 			"%s   %s" % [card.card_name, meta],
 			HORIZONTAL_ALIGNMENT_LEFT, rr.size.x - 32.0, 18, UiTheme.PAGE_INK)
+	# R1008：数值行排在标题下、正文上（正文整体下移一格，高度已在几何口里加过）。
+	var body_y: float = 52.0
+	if st != "":
+		draw_string(_font_bold, rr.position + Vector2(16, 52), st,
+				HORIZONTAL_ALIGNMENT_LEFT, rr.size.x - 32.0, 16, UiTheme.PAGE_INK)
+		body_y += 25.0
 	for i in lines.size():
-		draw_string(_font, rr.position + Vector2(16, 52 + i * 25), str(lines[i]),
+		draw_string(_font, rr.position + Vector2(16, body_y + i * 25), str(lines[i]),
 				HORIZONTAL_ALIGNMENT_LEFT, rr.size.x - 32.0, 18, UiTheme.PAGE_INK)
 
 
@@ -1466,6 +1501,8 @@ func _draw_pick_overlay() -> void:
 		if ok:
 			CardFace.draw(self, d["card"], rr, int(d["card"].health), hovered, false,
 					_font, _font_bold, -1, false, false, true)
+			# R1008：附魔 / 删除挑卡时也要看得到四项数值（不可选的卡留暗，不画）。
+			_draw_card_stats(d["card"], rr)
 		else:
 			CardFace.draw(self, d["card"], rr, int(d["card"].health), false, false,
 					_font, _font_bold, -1, false, false, true)
