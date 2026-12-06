@@ -1151,6 +1151,7 @@ func _do_shop(o: Dictionary) -> void:
 			# 没有一张合格卡（全是灰卡）：真游戏这一页只剩「取消」→ 商品就地作废
 			_shop.call("_cancel_pick")
 			_pick_dead["ench:%d" % slot] = true
+			_mark_shelf_dead("row2", slot)
 		"service":
 			var key := str(o.get("key", ""))
 			if key == "delete":
@@ -1159,6 +1160,7 @@ func _do_shop(o: Dictionary) -> void:
 					return
 				_shop.call("_cancel_pick")
 				_pick_dead["delete:%d" % slot] = true
+				_mark_shelf_dead("row3", slot)
 			else:
 				_shop.call("_buy_row3", slot)
 		"leave":
@@ -1185,7 +1187,27 @@ func _do_shop(o: Dictionary) -> void:
 func _enter_shop_pick(mode: String, slot: int) -> bool:
 	if _shop == null:
 		return false
-	var ts: Array = _shop.call("pick_targets")
+	# ⚠️ R1036：这里原来是无参 `pick_targets()` —— 等于**一律按附魔判据**筛目标。
+	#   同 R1032 那次一摸一样：`_shop_opts` 里已经改成显式传参（附魔传 ench_id、
+	#   删卡传 deleting=true），这里忘了跟上。后果不是「少一个选项」，而是
+	#   **删卡永远成交不了**：`_buy_row3` 只置 `_deleting=true`、不扣钱，
+	#   回来 `pick_targets()` 按附魔规则算出一个空/错的集合 → 返回 false →
+	#   `_cancel_pick()`；而 `_pick_dead` 这一路又没能把商品摘掉，
+	#   于是「删除一张卡」原地重摆，点满 12 次被判空转、整局白扔。
+	#   实拍（`diag_macro`，s15 权重，一层商店，金 70 / 牌 17）：
+	#   步 11~22 连点删除卡 12 次，血 64/75 满着，结局「连续 12 次动作没有改变任何状态」。
+	var ts: Array = []
+	if mode == "delete":
+		ts = _shop.call("pick_targets", "", true)
+	else:
+		# 附魔的第二步也必须把**这一件**附魔的 id 传进去（判据同 `_shop_opts`）。
+		var eid := ""
+		var row2 = _shop.get("_row2")
+		if row2 is Array and slot >= 0 and slot < (row2 as Array).size():
+			var e2: Dictionary = row2[slot]
+			if e2.get("ench") is Dictionary:
+				eid = str((e2["ench"] as Dictionary).get("id", ""))
+		ts = _shop.call("pick_targets", eid)
 	if ts.is_empty():
 		return false          # 一张合格卡都没有 → 交给调用方当场作废
 	sc = "shop_pick"
@@ -1208,6 +1230,26 @@ func _enter_shop_pick(mode: String, slot: int) -> bool:
 			"mode": mode, "slot": slot,
 			"label": "放弃这次%s" % ("附魔" if mode == "ench" else "删卡")})
 	return true
+
+
+## 把某个商品在**本店内存里**标成售罄（不写存档）。`row` = "row2"（附魔/陷阱）/"row3"（服务）。
+##
+## ⚠️ R1036：`_pick_dead` 是按 "delete:<row3 下标>" 这种字符串键查的，一旦哪天
+##   选项重排、字段漂移让键对不上，失败的商品就原地重摆，点满 12 次被判空转 ——
+##   s15 实拍（`diag_macro`，一层商店，血 64/75、金 70、牌 17）：步 11~22 连点
+##   「删除一张卡」12 次，金与牌数纹丝不动，结局「连续 12 次动作没有改变任何状态」。
+##   这道保险**不依赖键**：`_shop_opts` 每个行循环的第一句就是 `if sold: continue`。
+##   ⚠️ 只改内存里的行数据，**不调 `_sync_shop_state()`** —— 存档里的售罄位不该被
+##   一个「没成交」的商品污染（`_restore_shop` 会按 key 反查，写进去会漂到别家店）。
+func _mark_shelf_dead(row: String, slot: int) -> void:
+	if _shop == null:
+		return
+	var arr = _shop.get("_%s" % row)
+	if not (arr is Array) or slot < 0 or slot >= (arr as Array).size():
+		return
+	var e = (arr as Array)[slot]
+	if e is Dictionary:
+		(e as Dictionary)["sold"] = true
 
 
 ## 选卡第二步的动作落地。两种结果都要**回货架重建选项**（R1026 的同一条规矩：
