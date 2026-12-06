@@ -113,7 +113,7 @@ CUT_PENALTY = -8.0   # 与 run_env.R_CUT 一致
 
 def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
             max_decisions=300, battle="auto", solver=None, gamma=0.998,
-            phi_coef=0.25):
+            phi_coef=0.25, stage_layer=0):
     """跑整批整局。
 
     `phi_coef > 0` 时做**势能型塑形**：`r += β·(γΦ(s') − Φ(s))`，
@@ -134,6 +134,7 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
         idxs = []
         g_steps = 0
         bguard = 0
+        stage_ok = False
         run0 = o.get("run") or {}
         phi_prev = float(run0.get("phi_prog", 0))
         layer_prev = int(run0.get("layer", 0))
@@ -175,28 +176,44 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
             o = env.step(a)
             bguard = 0
             r = float(o.get("reward", 0.0))
+            run1 = o.get("run") or {}
+            layer_now = int(run1.get("layer", layer_prev))
             if phi_coef > 0:
-                run1 = o.get("run") or {}
                 phi_now = float(run1.get("phi_prog", phi_prev))
-                layer_now = int(run1.get("layer", layer_prev))
                 # 只有在**同一层**内才结算势能差：换层会清空 cleared_ids，
                 # 势能会突然跳回 0，那一跳不是「后退」，不能扣分 ——
                 # 层推进的学分由 R_LAYER_STEP 那笔 +10 负责。
                 if layer_now == layer_prev:
                     r += phi_coef * (gamma * phi_now - phi_prev)
                 phi_prev = phi_now
-                layer_prev = layer_now
+            layer_prev = layer_now
             buf.r[i] = r
             g_steps += 1
+            # 分层课程（R1020）：`stage_layer>0` 时把「越过第 N 层」当这一段的成功终点。
+            # 为什么需要它 —— 整局 3 层一起练时，价值头看到的是「到二层就必死」，
+            # 即时胜率长期 0.00，优势估计基本是噪声，局外就在层数 1.0~1.4 之间横着。
+            # 切成一段一段，一层先练到稳定通过，再把目标抬到二层。
+            if stage_layer > 0 and layer_now > stage_layer:
+                stage_ok = True
+                break
             if buf.full():
                 break
-        # 客户端决策预算用尽、环境还没判定结束 —— 与 env 的 `R_CUT` 同口径扣分。
-        # 不扣的话「绕圈到超预算」是 0 分，比「打输了」的 −10 更划算，
-        # 策略会学成「永远不推进」（R1017 实测 31% 的局被截断、层数钉在 1.06）。
-        if (not o.get("done")) and idxs:
-            buf.r[idxs[-1]] = float(buf.r[idxs[-1]]) + CUT_PENALTY
+        if stage_ok and idxs:
+            # 这一段算成功：不扣截断分，胜率头目标记 1.0
+            buf.d[idxs[-1]] = 1.0
+            for i in idxs:
+                buf.out[i] = 1.0
+            stats["stage_ok"] = stats.get("stage_ok", 0) + 1
+        else:
+            # 客户端决策预算用尽、环境还没判定结束 —— 与 env 的 `R_CUT` 同口径扣分。
+            # 不扣的话「绕圈到超预算」是 0 分，比「打输了」的 −10 更划算，
+            # 策略会学成「永远不推进」（R1017 实测 31% 的局被截断、层数钉在 1.06）。
+            if (not o.get("done")) and idxs:
+                buf.r[idxs[-1]] = float(buf.r[idxs[-1]]) + CUT_PENALTY
         res = str(o.get("result", ""))
-        outcome = 1.0 if res.startswith("通关") else (0.5 if res.startswith("胜利？") else 0.0)
+        if stage_ok:
+            res = "stage_ok"
+        outcome = 1.0 if (res.startswith("通关") or stage_ok) else (0.5 if res.startswith("胜利？") else 0.0)
         if idxs:
             buf.d[idxs[-1]] = 1.0
             for i in idxs:
@@ -349,6 +366,8 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--gamma", type=float, default=0.998)
     ap.add_argument("--lam", type=float, default=0.95)
+    ap.add_argument("--stage-layer", type=int, default=0,
+                    help="分层课程：>0 时「越过第 N 层」即算这一段成功并结束（0=整局）")
     ap.add_argument("--phi-coef", type=float, default=0.25,
                     help="势能塑形系数（0 = 关掉，做消融用）")
     ap.add_argument("--clip", type=float, default=0.2)
@@ -405,7 +424,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     csv_path = os.path.join(args.out, "log.csv")
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerow(["iter", "runs", "clear", "near", "avg_layer",
+        csv.writer(f).writerow(["iter", "runs", "clear", "near", "stage_ok", "avg_layer",
                                 "battle_won", "battle_n", "hp_loss_battle",
                                 "hp_loss_elite", "hp_loss_boss", "pred_p", "cut",
                                 "loss", "sec"])
@@ -420,7 +439,8 @@ def main():
         buf = MacroBuf(cap)
         st = collect(env, model, device, buf, args.diff, rnd, args.episodes,
                      temp=args.temp, battle=args.battle, solver=solver,
-                     gamma=args.gamma, phi_coef=args.phi_coef)
+                     gamma=args.gamma, phi_coef=args.phi_coef,
+                     stage_layer=args.stage_layer)
         adv, ret = compute_gae(buf, args.gamma, args.lam)
         loss = update(model, opt, buf, adv, ret, device, args.epochs, args.mb,
                       args.clip, args.ent)
@@ -435,6 +455,7 @@ def main():
             100.0 * st["pred"] / n, loss, dw))
         with open(csv_path, "a", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow([it, st["runs"], st["clear"], st["near"],
+                                    st.get("stage_ok", 0),
                                     round(st["layer"] / n, 2), st["won"],
                                     st["battles"],
                                     None if pl[0] is None else round(pl[0], 1),
@@ -442,7 +463,8 @@ def main():
                                     None if pl[2] is None else round(pl[2], 1),
                                     round(st["pred"] / n, 3), st["cut"],
                                     round(loss, 4), round(dw, 1)])
-        score = st["clear"] * 10.0 + st["near"] * 2.0 + st["layer"] / n
+        score = (st["clear"] * 10.0 + st.get("stage_ok", 0) * 1.0
+                 + st["near"] * 2.0 + st["layer"] / n)
         if score > best:
             best = score
             torch.save({"model": model.state_dict(), "iter": it, "diff": args.diff},
