@@ -73,6 +73,20 @@ const R_CUT := -10.0
 ## 身上 335 金一分没花、身上 0 信物、上限只有 85 血，二层第一场就死。
 ## 这条只把「金币的价值」接到终局，不改变任何选项的评分口径。
 const R_GOLD_LEFT := 0.02
+## R1025：**每做一次局外决策扣一点点**（-0.02/步）。
+## 为什么需要：把「已走过的房间可以零消耗回走」和「回合数不设限」放在一起，
+## 会让「原地打转」变成**完全免费**的行为。实拍：策略在节点 28（商店）与 29（战斗）
+## 之间来回跳了 260 步，`战斗 2/2` 一次都没打，末态 `phi=-3`（新房间就在 3 步外），
+## 血还是满的 —— 它不是没路走，是**没有理由走**。
+## 而截断与死亡的罚分都是 −10，于是「打一场可能会输」与「白转到超时」同分，
+## 策略自然挑不花血的那条。加一个极小的步长代价就能把这两个排序分开，
+## 20 步 0.4 分、200 步 4 分，远小于一层 +15 / 通关 +60，不会改变「以输赢为主」。
+const R_STEP := -0.02
+## R1025：连续这么多步没推进任何新房间 → 直接结算为截断。
+## 目的有二：① 不把 220 步预算全喂给空转；② 让「转圈」这件事有一个明确的终点，
+## 而不是靠 MAX_DECISIONS 兜底（那样每局的回报长度都在 220 上下，优势估计极噪声）。
+## 60 步的余量：商店连买 + 战斗后连选奖励（实测最长约 20 步）都远达不到。
+const R_STALL_LIMIT := 60
 ## R1023：**上限点数与遗物**的增量单独给分（不靠 hp% 间接体现）。
 ## 为什么：`R_HP_PER_PCT` 是百分比口径，买「+5 最大生命」时 hp% 几乎不动，
 ## 于是「花钱变强」在回报里不可见（实拍：连买三次 +5 上限、150 金，hp% 71→74）。
@@ -126,6 +140,10 @@ var _last_battle := ""
 var _stats := {}
 ## 连续「动作成功但局面零变化」的次数（见 `_do_step` 的兜底）
 var _noop_streak := 0
+## 连续「没推进新房间」的决策数（R1025）。与 `_noop_streak` 的区别：
+## 空转是「局面一点没变」，而这个是「局变在变（人在走）但**没走到新地方**」——
+## 在两个已走过的房间之间来回跳就属于后者，`_fp()` 每次都会变，抓不到。
+var _stall := 0
 
 
 ## 局面指纹：只用于判断「这一步到底动没动」，不进观测。
@@ -278,6 +296,7 @@ func _do_reset(req: Dictionary) -> Dictionary:
 	_stats = {}
 	_last_battle = ""
 	_noop_streak = 0
+	_stall = 0
 	# 上一局若停在战斗中途，驱动器必须丢掉 —— 否则 bstep 会打在旧局的引擎上
 	_drv = null
 	sc = "map"
@@ -312,6 +331,7 @@ func _do_step(idx: int) -> Dictionary:
 	# （同一卡组 62 血 10% → 130 血 36%），遗物/上限正是血量的来源。
 	var max0: int = RunState.max_hp
 	var rel0: int = RunState.relics.size()
+	var clr0: int = RunState.cleared_ids.size()
 	_apply(o)
 	step_i += 1
 	_refresh()
@@ -321,6 +341,16 @@ func _do_step(idx: int) -> Dictionary:
 	var drel: int = int(RunState.relics.size()) - rel0
 	if drel > 0:
 		ret += float(drel) * R_RELIC
+	# R1025：每一步都有极小的代价（见 R_STEP 注释），让「原地打转」不再免费
+	ret += R_STEP
+	# R1025：走了 60 步还没踏进任何新房间 → 判定停滞并结算（见 R_STALL_LIMIT）
+	if not done:
+		if int(RunState.cleared_ids.size()) > clr0:
+			_stall = 0
+		else:
+			_stall += 1
+			if _stall >= R_STALL_LIMIT:
+				_finish("cut", "连续 %d 步没有推进新房间（原地打转）" % _stall)
 	# 兜底：动作成功但**局面一点没变**（奖励领不掉 / 面板清不掉之类）→ 计空转。
 	# 连续空转说明状态机卡在某个处理不掉的待办上，继续跑只会白烧 rollout。
 	if not done and _fp() == fp0:
@@ -502,16 +532,34 @@ func _apply(o: Dictionary) -> void:
 
 
 ## 走进一格：逐个照抄 `map_scene._commit_enter` + `_dispatch_node` 的判定顺序。
+##
+## R1025：**穿过已走过的房间**（对齐真游戏 `RunState.whisper_pick` 的口径）。
+## 真游戏里走进已走过的房间「什么都不会发生」，鸭之低语甚至把它写成
+## 「一路穿过走过的旧房间，直到踏进没走过的那间为止」（见 whisper_pick 注释 ①②③）。
+## 仿真器原来把这一步当成**一次决策**，于是「在两个已走过房间之间来回跳」成了
+## 合法、零消耗、零变化的动作。实测（新奖励口径、24 局）：19 局在同一个节点对上
+## 转满 60 步被判停滞，末态 `phi=-3`（新房间就在 3 步外）、血还是满的 ——
+## 它不缺路，缺的只是「别把这些空动作摆到策略面前」。
+## 现在：走进已走过的房间就自动沿 BFS 最短路继续走，直到踏进新房间为止。
 func _enter_node(id: int) -> void:
-	var cell := RunState.cell_of(id)
-	if cell.is_empty():
+	var guard := 0
+	var entered_new := false
+	while id >= 0 and guard < 40:
+		guard += 1
+		var cell0 := RunState.cell_of(id)
+		if cell0.is_empty():
+			return
+		var res := RunState.advance(id)
+		if not bool(res.get("ok", false)):
+			return
+		if bool(res.get("is_new", false)):
+			entered_new = true
+			break
+		# 已走过：什么都不发生（真游戏同口径）→ 朝最近的未探索格再走一步
+		id = _step_toward_frontier()
+	if not entered_new:
 		return
-	var res := RunState.advance(id)
-	if not bool(res.get("ok", false)):
-		return
-	if not bool(res.get("is_new", false)):
-		return                       # 原路返回：什么都不发生（真游戏同口径）
-	cell = RunState.resolve_event_kind(cell)
+	var cell := RunState.cell_of(RunState.current_node_id)
 	var dk := RunState.delivery_override_kind()
 	if dk != "" and str(cell.get("type", "")) == "event":
 		cell = cell.duplicate()
@@ -1089,6 +1137,32 @@ func _dist_unexplored_from(node_id: int) -> int:
 	if best >= (1 << 30):
 		return -1
 	return best
+
+
+## 从**当前**所在格朝最近的未探索格走一步，返回目标节点 id（走不动时返回 -1）。
+## 与 `_dist_unexplored_from` 同一张 BFS 表：挑「离未探索格更近」的邻居。
+## 只在「刚走过的房间还是旧的」时被 `_enter_node` 调用 —— 也就是真游戏里
+## 玩家会毫不停顿地穿过去的那些格子。
+func _step_toward_frontier() -> int:
+	var cur := RunState.current_node_id
+	if cur < 0:
+		return -1
+	var here := _dist_unexplored_from(cur)
+	if here < 0:
+		return -1                       # 全图已探索完，别乱走
+	var best_id := -1
+	var best := here
+	for c: Dictionary in RunState.available_nodes():
+		var nid := int(c.get("id", -1))
+		if nid < 0 or nid == cur:
+			continue
+		var d := _dist_unexplored_from(nid)
+		if d < 0:
+			continue
+		if d < best:
+			best = d
+			best_id = nid
+	return best_id
 
 
 func _obs() -> Dictionary:

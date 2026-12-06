@@ -313,6 +313,12 @@ def evaluate(env, model, device, difficulty, games, seed0=77000, battle="auto",
                 b = o.get("battle")
                 if not b:
                     break
+                # 与 collect() 同款守护。原来这里只声明了 bguard/battle_cap 却
+                # **从未自增也从未判断** —— 一旦某场战斗不推进（同一动作反复合法），
+                # 评估就永久卡死。实测 ext 模式 10 局跑 20 分钟仍不出结果（R1025）。
+                bguard += 1
+                if bguard > battle_cap:
+                    break
                 o = env.bstep(solver.act(b))
                 continue
             g = encode_global(o)
