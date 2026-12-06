@@ -861,7 +861,15 @@ var _ai_flash := {}          # 手牌序号 -> 变形开始时刻（ms）
 var _ai_seen := {}           # 手牌序号 -> 上一帧那张卡的 id
 var _ai_morph_seq := 0       # 已消费的「引擎变形序号」（见 GameEngine.afterimage_morph_seq）
 var _reject_flash := {}      # {"energy"?/"cell"?: {cell?, start, dur}} P2-15：目标红闪
-var _hp_pending: Dictionary = {} # 尚未在「命中演出」中体现的待扣生命：
+var _hp_pending: Dictionary = {}
+## R1013：上一帧看到的「实际 HP」（缺键 = 还没对齐过）。HP 兜底演出的唯一判据。
+## `_hp_pending` 非空 = 这一方已有专属演出（trample / hp / meteor / naval_gun / 攻击）
+## 冻过这一笔 → 兜底直接跳过，绝不重复飘字。
+var _hp_seen: Dictionary = {}
+## R1013：格间穿透线（践踏击穿下一个单位）—— **棋盘空间**，与格心一起随滚动。
+var _pierce_lines: Array = []
+## R1013：「漏到 HP」冲击线 —— **屏幕空间**（HP 横幅在棋盘外，不能跟着棋盘缩放）。
+var _hp_surge: Array = [] # 尚未在「命中演出」中体现的待扣生命：
 								 #   单位卡面 / HP 横幅 把显示数字冻结在「实际值 + 未演出伤害之和」，
 								 #   等对应的 hit / hp_hit 定时特效触发时才移除这一笔，数字才往下掉。
 var _bursts: Array = []         # {pos, start, dur, col, big}                 打击爆点（扩散环+火花）
@@ -4673,6 +4681,9 @@ func _setup_net() -> void:
 	_trap_fx.clear()
 	_battle_fx.clear()
 	_hp_pending.clear()
+	_hp_seen.clear()
+	_pierce_lines.clear()
+	_hp_surge.clear()
 	_shake_until = 0
 	_hover_card = null
 	_hover_pl = null
@@ -4985,6 +4996,9 @@ func load_level(lvl: Dictionary) -> void:
 	_trap_fx.clear()
 	_battle_fx.clear()
 	_hp_pending.clear()
+	_hp_seen.clear()
+	_pierce_lines.clear()
+	_hp_surge.clear()
 	_shake_until = 0
 	_hero_pick_idx = -1          # 换关/重开：待付代价的面板一并收掉
 	if _pick != null:
@@ -10149,6 +10163,7 @@ func _draw() -> void:
 	_draw_laser_aim()        # R722：激光巨炮的两列瞄准提示线（整列警告，压在准星同层）
 	_draw_highlights()
 	_draw_bursts()
+	_draw_pierce_lines()   # R1013：践踏的格间穿透线（棋盘空间）
 	_draw_clock_fx()     # R836：缺陷时钟的时针转动（压在爆点之上）
 	_draw_trap_fx()      # R669：陷阱触发素材图（压在卡牌之上、通用光带之下）
 	_draw_battle_fx()    # R670：通用特效素材图（断链 / 技能通用 / B 档）
@@ -10188,6 +10203,7 @@ func _draw() -> void:
 	_draw_deck_and_discard()
 	_draw_deck_fly()
 	_draw_hp_banner()
+	_draw_hp_surge()        # R1013：漏到 HP 的冲击线（屏幕空间，压在横幅上）
 	_draw_enemy_effects()
 	_draw_end_turn_big()     # R391：道具栏上方的大号「回合结束」
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)  # 结束震动，后续 UI 不抖
@@ -12649,6 +12665,9 @@ func _draw_cues() -> void:
 func _tick_anims() -> bool:
 	## 清理过期动画，返回是否仍有活动动画。
 	var n := _now()
+	# R1013：必须在下面「到点触发」之前 —— 兜底排的 hp_hit 要吃到同一帧的时钟，
+	# 而「先冻后画」也靠它抢在任何 _draw 之前（见 `_hp_auto_fx_tick` 的时序说明）。
+	_hp_auto_fx_tick(n)
 	var any := false
 	for key in _slides.keys():
 		var a: Dictionary = _slides[key]
@@ -12693,6 +12712,9 @@ func _tick_anims() -> bool:
 	_trap_fx = _trap_fx.filter(func(f): return n - int(f.start) < int(f.dur))
 	# R670：通用特效同理 —— 不收掉就会把 busy 永久钉死、回合推不动。
 	_battle_fx = _battle_fx.filter(func(f): return n - int(f["start"]) < int(f["dur"]))
+	# R1013：穿透 / 冲击线按自己的时长收掉（和上面几条同理：不收会把 busy 钉死）。
+	_pierce_lines = _pierce_lines.filter(func(ln): return n - int(ln.start) < int(ln.dur))
+	_hp_surge = _hp_surge.filter(func(sg): return n - int(sg.start) < int(sg.dur))
 	_meteors = _meteors.filter(func(m): return n < int(m.land))   # R430：落地即交给爆点
 	if not _naval_beam.is_empty() and n > int(_naval_beam.get("end", 0)):
 		_naval_beam = {}   # R431：光柱淡出后收掉（留着会让 busy 永远为真、队列不走）
@@ -13376,6 +13398,12 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 							"dmg": th_dmg, "def": th_pl}})
 			_say("⚡ 践踏！溢出伤害沿同列传给 %s（-%d）" % [
 					data.get("name", "?"), th_dmg])
+			# R1013：补一条**格间穿透线** —— 原来只有落点爆点，看不出「从上一具尸体穿过来」。
+			# 起点取 `from`（被击破的上一格），终点本格；线随命中那一下一起亮。
+			var th_from = data.get("from")
+			if th_from is Vector2i and (th_from as Vector2i).x >= 0:
+				_pierce_push(_cell_center(th_from), _cell_center(th_cell),
+						maxi(th_at, n), Color("ff8a3c"))
 		"trample":
 			# 打穿挡在 HP 前面的单位 → 多出来的伤害漏到玩家 HP。
 			# 排在这次攻击「命中」之后再播：弹体命中 → 击破 → 漏伤。
@@ -13402,6 +13430,11 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 						"dmg": tr_amt,
 						"label": "溢出 -%d" % tr_amt,
 						"hpkey": tr_key}})
+				# R1013：溢出到 HP 补一条冲进横幅的冲击线（原来只有爆点 + 播报，
+				# 「从场上漏过来的」这层因果读不出来）。屏幕空间，压在横幅之上。
+				_hp_surge_push(Vector2(GRID_X + GRID_W + 6.0, tr_y - 16.0),
+						Vector2(GRID_X + GRID_W + 46.0, tr_y), maxi(tr_at, n),
+						Color("ff7043"))
 				var tr_side_cn := "我方" if tr_side == GameEngine.SIDE_SELF else "敌方"
 				if data.has("atk_name"):
 					_say("⚔ %s 打穿 %s，溢出 %d 点直击%s HP！" % [data["atk_name"],
@@ -16821,6 +16854,97 @@ func _meteor_land_for(pos: Vector2) -> int:
 			continue
 		best = maxi(best, int(m["land"]))
 	return best
+
+
+func _hp_auto_fx_tick(n: int) -> void:
+	## R1013：**对玩家 HP 的伤害兜底演出**。
+	## `_damage_player()` 是 HP 伤害的唯一口，但它不发任何表现事件 —— 界面只靠各调用方
+	## 自己在 `action.emit(...)` 里顺手演。分配伤害（常数测量员 9260 溢出）/ 龙息 /
+	## 管风琴 / 金鸭蛋 / 诅咒娃娃 … 这些调用方只播报、不冻横幅 → 血数字**瞬间跳**，
+	## 屏幕上没有爆点、没有飘字、没有震屏（店长报「尤其是对玩家 HP」）。
+	## 这里改成界面侧兜底：任何路径掉血都一样有演出，以后新增的路径也不会再漏。
+	## ⚠️ 时序：必须在 `_tick_anims()` 出队**之前**、任何 `_draw` 之前跑 ——
+	##    否则这一帧已经按新值画过，下一帧再冻回旧值会「掉下去 → 跳回来 → 再掉」地闪。
+	## ⚠️ `_hp_pending` 非空 = 专属演出已经冻过这一笔 → 跳过（不重复）。
+	##    已核对的专属路径都是**收到事件当场**冻（trample 13390 / hp 13239 /
+	##    meteor 14965 / naval_gun 15831 / attack 13180），所以这里不会打架。
+	if engine == null:
+		return
+	var pairs := [["hp_self", engine.state.hp_self],
+			["hp_opp", engine.state.hp_opponent]]
+	for pr: Array in pairs:
+		var key := str(pr[0])
+		var actual := int(pr[1])
+		if not _hp_seen.has(key):
+			_hp_seen[key] = actual       # 第一帧只对齐，不补演
+			continue
+		var seen := int(_hp_seen[key])
+		if actual >= seen:
+			_hp_seen[key] = actual       # 回血也照常同步
+			continue
+		var lost := seen - actual
+		_hp_seen[key] = actual
+		if _shot_pending:
+			continue                     # 截图 / 演示：只同步数字，不排演出
+		if _hp_pending.has(key):
+			continue                     # 专属演出在管这一笔
+		_freeze_hp(key, lost)
+		var banner_y := GRID_Y + 22.0 if key == "hp_self" else GRID_Y + GRID_H - 20.0
+		var who := "我方" if key == "hp_self" else "敌方"
+		_delayed.append({"at": n + 140, "kind": "hp_hit",
+				"data": {"pos": Vector2(GRID_X + GRID_W + 46, banner_y),
+						"dmg": lost, "label": "-%d" % lost, "hpkey": key,
+						"say": "💥 %s HP -%d" % [who, lost]}})
+		_hp_surge_push(Vector2(GRID_X + GRID_W + 6.0, banner_y - 16.0),
+				Vector2(GRID_X + GRID_W + 46.0, banner_y), n, Color("ff5252"))
+
+
+func _hp_surge_push(from: Vector2, to: Vector2, start: int, col: Color) -> void:
+	## R1013：HP 横幅受击的冲击线（屏幕空间）。`dur` 与 `hp_hit` 的 140ms 延迟对齐。
+	_hp_surge.append({"from": from, "to": to, "start": start, "dur": 320, "col": col})
+
+
+func _draw_hp_surge() -> void:
+	## 画在 `_draw_hp_banner()` **之后**：线要从横幅边缘冲进去，被横幅盖住就白画了。
+	if _hp_surge.is_empty():
+		return
+	var n := _now()
+	for sg: Dictionary in _hp_surge:
+		var t := float(n - int(sg.start)) / float(sg.dur)
+		if t < 0.0 or t > 1.0:
+			continue
+		var col: Color = sg.get("col", Color("ff5252"))
+		var f: Vector2 = sg.from
+		var to: Vector2 = sg.to
+		var head := f.lerp(to, clampf(t * 1.9, 0.0, 1.0))
+		var fade := 1.0 - t
+		draw_line(f, head, Color(col.r, col.g, col.b, 0.26 * fade), 7.0)
+		draw_line(f, head, Color(col.r, col.g, col.b, 0.86 * fade), 2.5)
+		draw_circle(head, 3.0 + 4.5 * fade, Color(col.r, col.g, col.b, 0.9 * fade))
+
+
+func _pierce_push(from: Vector2, to: Vector2, start: int, col: Color) -> void:
+	## R1013：践踏「击穿下一个单位」的格间穿透线（**棋盘空间**，跟着格心滚动）。
+	_pierce_lines.append({"from": from, "to": to, "start": start, "dur": 300, "col": col})
+
+
+func _draw_pierce_lines() -> void:
+	## 画在 `_draw_bursts()` 之后：爆点在落点，线从上一具尸体穿进来，先线后爆才读得通。
+	if _pierce_lines.is_empty():
+		return
+	var n := _now()
+	for ln: Dictionary in _pierce_lines:
+		var t := float(n - int(ln.start)) / float(ln.dur)
+		if t < 0.0 or t > 1.0:
+			continue
+		var col: Color = ln.get("col", Color("ff8a3c"))
+		var f: Vector2 = ln.from
+		var to: Vector2 = ln.to
+		var head := f.lerp(to, clampf(t * 1.7, 0.0, 1.0))
+		var fade := 1.0 - t
+		draw_line(f, head, Color(col.r, col.g, col.b, 0.30 * fade), 6.0)
+		draw_line(f, head, Color(col.r, col.g, col.b, 0.90 * fade), 2.5)
+		draw_circle(head, 3.0 + 3.5 * fade, Color(col.r, col.g, col.b, 0.95 * fade))
 
 
 func _draw_bursts() -> void:
