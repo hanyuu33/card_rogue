@@ -426,6 +426,10 @@ func snapshot() -> Dictionary:
 		"scene": _kind(),
 		"layer": RunState.current_layer,
 		"node": RunState.current_node_id,
+		# R999：把「这一战是什么房间」直接给出来。奖励函数要按类别给战损
+		# 打折（精英/Boss 掉血是投资，普通战掉血是纯亏），客户端此前只能
+		# 在进战斗前从地图目标里截 hint 字符串猜，续档 / 重开后映射就丢。
+		"node_type": _node_type_of(RunState.current_node_id),
 		"hp": RunState.hp, "max_hp": RunState.max_hp,
 		"gold": RunState.gold, "chocolate": RunState.chocolate,
 		"class": RunState.player_class,
@@ -1373,6 +1377,19 @@ func _map_reachable(_s: Variant, id: int) -> bool:
 	return RunState.can_reach(id)
 
 
+func _node_type_of(id: int) -> String:
+	## 当前房间的原始类型（battle / elite / boss / event / rest / chest / shop / unknown）。
+	## 只在 run 中、且 id 落在 map_cells 范围内才有值；拿不到就回空串，
+	## 让调用方退回默认权重，而不是抛错。
+	if id < 0 or id >= RunState.map_cells.size():
+		return ""
+	var c: Dictionary = RunState.map_cells[id]
+	var t := str(c.get("type", ""))
+	if t == "":
+		t = str(c.get("display", ""))
+	return t
+
+
 func _cell_type_cn(c: Dictionary) -> String:
 	var t := str(c.get("type", ""))
 	if t == "":
@@ -2035,8 +2052,25 @@ func _deck_edit_click(target: String) -> Dictionary:
 		s._on_confirm()
 		return {"ok": true, "msg": "已确认"}
 	if target == "leave":
-		s._go_back()
-		return {"ok": true, "msg": "放弃了这次编辑，回地图"}
+		# R999：真根因不是 goto 被吞，是**待办没清干净**。
+		# `RunState.waiting_pick_scene()` 的判据是：
+		#     pending_deck_edit != ""  或  pending_relic > 0（且不是燧石）
+		# 「失忆药水」这类即时道具的待办记在 `pending_relic`，不跟着
+		# `pending_deck_edit` 走。原 `_go_back()` 只清后者，于是：
+		# 回地图 → 地图 `_ready` 判出「还有待办」→ 立刻送回 deck_edit →
+		# 18~200ms 一次来回，永远出不去（实测 scene 只在 none/deck_edit 之间闪）。
+		# 确认删除能走，是因为 `delete_deck_card()` 内部会把 `pending_relic` 置 -1。
+		# 放弃编辑 = 这次道具作废，两条待办都要清。
+		if RunState.pending_deck_edit != "":
+			RunState.pending_deck_edit = ""
+		if RunState.pending_relic > 0 and RunState.pending_relic != RunState.FLINT_RELIC_ID:
+			RunState.pending_relic = -1
+		if RunState.run_finished:
+			RunState.end_run()
+			SceneFx.goto("res://scenes/title.tscn", true)
+		else:
+			SceneFx.goto("res://scenes/map.tscn", true)
+		return {"ok": true, "msg": "放弃了这次编辑（道具作废），回地图"}
 	if not target.begins_with("d") or not target.substr(1).is_valid_int():
 		return {"ok": false, "msg": "卡组编辑的目标形如 d0 / ok / leave"}
 	var i := int(target.substr(1))
