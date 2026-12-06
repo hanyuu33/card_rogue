@@ -16860,6 +16860,19 @@ func _emergency_armor_cap(dmg: int) -> int:
 	return left
 
 
+func player_damage_cap_left() -> int:
+	## R1015（店长口径）：「每回合最多受到 N 点伤害」这类**锁血**效果，界面必须有剩余量读数。
+	## 玩家 HP 侧的实现是应急装甲 6074（`_emergency_armor_cap()`），这里只负责**读**。
+	## 返回 -1 = 没这件道具（界面不画读数）；0 = 本回合额度已吃满（打不进血）。
+	## 回合口径与结算口同一把 key（`turn_number`）：换回合后 key 失配 → 额度自动归零。
+	## ⚠️ **只读**：绝不在这里写 `_armor_turn_key` / `_armor_turn_taken` ——
+	##    结算口是按 key 自复位，这里抢先写 key 会把「本回合已受」洗成 0（额度白送）。
+	if not RunState.has_relic(EMERGENCY_ARMOR_RELIC_ID):
+		return -1
+	var taken: int = _armor_turn_taken if _armor_turn_key == turn_number else 0
+	return maxi(0, EMERGENCY_ARMOR_CAP - taken)
+
+
 func _wild_form_first_hit(attacker: Placement, raw: int) -> int:
 	## 荒野形态 6022（R60 重做）：每场战斗中**第一次**自己的 HP 被敌方普通攻击打中 →
 	## 这次伤害 -WILD_FORM_REDUCE（最少 1），并对攻击者造成 WILD_FORM_RETALIATE 点伤害。

@@ -68514,6 +68514,89 @@ func _init() -> void:
 
 	RunState.deck_mods = r458_sv_mods
 
+	# ---- R1015：锁血剩余量的唯一读数口（战场格缝那块牌 / 我方血条芯片都读它）----
+	# 店长口径：「每回合最多受到 X 点伤害的效果，需要显示本回合还能受到多少伤害」。
+	# 这里钉语义：满额 = 上限、挨打后 = 上限 − **实际扣掉的血**、吃满 = 0、换回合回满、
+	# 没道具 = -1（界面据此不画）。两块牌的位置与画法在 smoke 里钉。
+
+	var r1015_sv_relics: Array = RunState.relics.duplicate()
+
+	RunState.relics = [GameEngine.EMERGENCY_ARMOR_RELIC_ID]
+
+	var r1015_e := _new_engine([], 40, 40, -1, false)
+
+	r1015_e.start_game()
+
+	check(r1015_e.player_damage_cap_left() == GameEngine.EMERGENCY_ARMOR_CAP,
+
+			"R1015 玩家侧锁血：开局满额 %d" % r1015_e.player_damage_cap_left())
+
+	check(r1015_e._emergency_armor_cap(8) == 8 and r1015_e.player_damage_cap_left() == 12,
+
+			"R1015 玩家侧锁血：挨 8 点后剩 12（读数 = 上限 − 实际扣血，实得 %d）"
+
+			% r1015_e.player_damage_cap_left())
+
+	check(r1015_e._emergency_armor_cap(99) == 12 and r1015_e.player_damage_cap_left() == 0,
+
+			"R1015 玩家侧锁血：吃满后读数归 0、超出部分全免（实得 %d）"
+
+			% r1015_e.player_damage_cap_left())
+
+	# 换回合：只用 `turn_number` 失配复位，不扫状态（结算口与读数口同一把 key）
+	r1015_e.turn_number += 1
+
+	check(r1015_e.player_damage_cap_left() == GameEngine.EMERGENCY_ARMOR_CAP,
+
+			"R1015 玩家侧锁血：换回合额度自动回满（实得 %d）"
+
+			% r1015_e.player_damage_cap_left())
+
+	RunState.relics = []
+
+	check(r1015_e.player_damage_cap_left() == -1,
+
+			"R1015 玩家侧锁血：没有应急装甲 6074 → -1（界面不画读数）")
+
+	RunState.relics = r1015_sv_relics
+
+	# 单位侧：赫尔墨斯 9140 / 量产型 9188 —— 同一块牌读 `damage_cap_left()`，口径必须一致
+	var r1015_u_e := _new_engine([], 40, 40, -1, false)
+
+	r1015_u_e.start_game()
+
+	var r1015_hermes := CardData.from_dict(
+			CardRepo.load_json().get_card(GameEngine.HERMES_ID).to_dict())
+
+	var r1015_p: Placement = r1015_u_e.state.place(r1015_hermes, Vector2i(4, 1),
+			GameEngine.SIDE_SELF)
+
+	check(r1015_u_e.damage_cap_left(r1015_p) == GameEngine.HERMES_DMG_CAP,
+
+			"R1015 单位侧锁血：赫尔墨斯开局满额 %d" % r1015_u_e.damage_cap_left(r1015_p))
+
+	r1015_u_e._cap_turn_damage(r1015_p, 8)
+
+	check(r1015_u_e.damage_cap_left(r1015_p) == GameEngine.HERMES_DMG_CAP - 8,
+
+			"R1015 单位侧锁血：挨 8 点后剩 %d（与引擎封顶同一口）"
+
+			% r1015_u_e.damage_cap_left(r1015_p))
+
+	r1015_u_e._cap_turn_damage(r1015_p, 99)
+
+	check(r1015_u_e.damage_cap_left(r1015_p) == 0,
+
+			"R1015 单位侧锁血：吃满后读数归 0")
+
+	check(GameEngine.is_damage_capped(8001) == false
+
+			and GameEngine.is_damage_capped(GameEngine.HERMES_ID)
+
+			and GameEngine.is_damage_capped(GameEngine.HERMES_MASS_ID),
+
+			"R1015 名单仍只在 `is_damage_capped()` 一处（木栅栏不算）")
+
 	# ---- R1014：契约核心的献祭数值必须读**卡组实例**（难度削弱后的卡面数）----
 
 	var r1014_sv_ids: Array = RunState.deck_ids.duplicate()

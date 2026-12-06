@@ -106,6 +106,14 @@ func _initialize() -> void:
 				RunState.pending_node = {"type": "battle"}
 				RunState.pending_level = RunState.next_level({"type": "battle"}),
 			_check_r1013_hp_fx],
+		# R1015（店长口径）：「每回合最多受到 X 点伤害」要能看见**本回合还剩多少**，
+		# 位置在卡片右侧那条格缝。只有真场景能验「画在那儿 / 接进了 `_draw()`」。
+		["res://scenes/battle.tscn", func():
+				_reset()
+				RunState.start_run(_map())
+				RunState.pending_node = {"type": "battle"}
+				RunState.pending_level = RunState.next_level({"type": "battle"}),
+			_check_r1015_cap_plate],
 		["res://scenes/battle.tscn", func():
 				_reset()
 				RunState.start_run(_map())
@@ -3520,6 +3528,69 @@ func _smoke_fail(msg: String) -> void:
 ## 判 dev 的唯一口径 = `export_presets.cfg` 存在（`*.cfg` 不进 pck）。
 ## 用法：`if _src_guard_skip("xxx"): return` 放在 `var src := ...` 之前；
 ##      源码段若夹在函数中间，用 `if not src.is_empty():` 包住，后续断言照跑。
+func _check_r1015_cap_plate(scene: Variant) -> void:
+	## R1015：锁血剩余量读数（战场格缝 / 我方血条内）。
+	## ⚠️ smoke 的检查是同步调用，画得对不对只能靠实拍（`tools/_shot_r1015_cap_plate.gd`
+	##    出了 full / left / zero 三张），这里钉的是**接线与口径**：
+	##    · 读数只认引擎的 `damage_cap_left()` / `player_damage_cap_left()`，不许界面再算一遍；
+	##    · 战场那块排在「状态环之后、复位棋盘变换之前」（压在环上、跟着棋盘滚动）；
+	##    · HP 芯片排在 `_draw_hp_surge()` 之后（不被冲击线盖）；
+	##    · 几何必须落在格子右侧空缝里（不压卡、不叠到邻格）。
+	if scene.engine == null:
+		_smoke_fail("R1015：战斗场景没建起引擎")
+		return
+	var src := FileAccess.get_file_as_string("res://scripts/battle_scene.gd")
+	if src.is_empty():
+		_smoke_fail("R1015：读不到 battle_scene.gd")
+		return
+	var need: Array[String] = [
+		"func _draw_board_damage_caps() -> void:",
+		"func _draw_cap_plate(box: Rect2, left: int, cap: int) -> void:",
+		"func _draw_cap_chip(box: Rect2, left: int, cap: int) -> void:",
+		"func _draw_hp_damage_cap_plate() -> void:",
+		"var left: int = engine.damage_cap_left(p)",
+		"var left: int = engine.player_damage_cap_left()",
+		"\t_draw_board_damage_caps()",
+		"\t_draw_hp_damage_cap_plate()",
+	]
+	for f in need:
+		if not src.contains(f):
+			_smoke_fail("R1015：battle_scene.gd 少了「%s」" % f)
+			return
+	# 顺序：战场块必须在状态环之后、`draw_set_transform(_shake_cur…)` 复位之前
+	var i_aura := src.find("\t_draw_board_state_auras()")
+	var i_cap := src.find("\t_draw_board_damage_caps()")
+	var i_reset := src.find("\tdraw_set_transform(_shake_cur, 0.0, Vector2.ONE)", i_aura)
+	if i_aura < 0 or i_cap < 0 or i_reset < 0 or not (i_aura < i_cap and i_cap < i_reset):
+		_smoke_fail("R1015：战场读数块必须排在状态环之后、棋盘变换复位之前")
+		return
+	# HP 芯片排在冲击线之后（否则漏血时数字被线糊掉）
+	var i_surge := src.find("\t_draw_hp_surge()")
+	var i_hpcap := src.find("\t_draw_hp_damage_cap_plate()")
+	if i_surge < 0 or i_hpcap < 0 or not (i_surge < i_hpcap):
+		_smoke_fail("R1015：HP 侧读数必须排在 `_draw_hp_surge()` 之后")
+		return
+	# 引擎侧读数口存在且只读（不许在读数里写 `_armor_turn_key`）
+	var esrc := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+	var i_acc := esrc.find("func player_damage_cap_left() -> int:")
+	if i_acc < 0:
+		_smoke_fail("R1015：引擎缺 `player_damage_cap_left()`")
+		return
+	var tail := esrc.substr(i_acc, 900)
+	# ⚠️ 只认真正的**赋值**（`_armor_turn_key = turn_number`）—— 写成裸 `_armor_turn_key =`
+	#    会误命中读数口自己那句 `_armor_turn_key == turn_number`（实见 SMOKE FAIL R1015）。
+	if tail.contains("_armor_turn_key = turn_number"):
+		_smoke_fail("R1015：读数口不许写 `_armor_turn_key`（会把本回合已受洗成 0）")
+		return
+	# 几何：格子右侧空缝 —— 板宽 + 右边距必须小于「格宽 − 卡宽」的一半
+	var gutter: float = (scene.CELL_W - scene.BOARD_CARD_W) * 0.5
+	if scene.CAP_PLATE_W + 2.0 > gutter:
+		_smoke_fail("R1015：读数板宽 %.1f 塞不进格缝 %.1f（会压卡或越格）"
+				% [scene.CAP_PLATE_W, gutter])
+		return
+	print("SMOKE OK R1015：锁血剩余量（格缝牌 + 我方血条芯片，读数唯一口）")
+
+
 func _check_r1013_hp_fx(scene: Variant) -> void:
 	## R1013：店长报「践踏类伤害缺少特效，补全（尤其是对玩家 HP），分配伤害类也要」。
 	## 探针实测（`tools/_probe_r1013_hp_fx.gd` / `_probe_r1013_ui.gd`）的结论：

@@ -10193,6 +10193,7 @@ func _draw() -> void:
 	_draw_board_stats()
 	_draw_board_ready_auras()
 	_draw_board_state_auras()   # R884d：状态环压在就绪环之上（状态比「还能动」更紧急）
+	_draw_board_damage_caps()   # R1015：锁血剩余量（压在环之上 —— 它是数字）
 	draw_set_transform(_shake_cur, 0.0, Vector2.ONE)
 	_draw_grid_caption()
 	_draw_speech_bubbles()   # R386：对话气泡 —— 压在卡牌之上、面板与手牌之下
@@ -10204,6 +10205,7 @@ func _draw() -> void:
 	_draw_deck_fly()
 	_draw_hp_banner()
 	_draw_hp_surge()        # R1013：漏到 HP 的冲击线（屏幕空间，压在横幅上）
+	_draw_hp_damage_cap_plate()   # R1015：玩家 HP 侧锁血剩余量（排在冲击线之后，读数不被盖）
 	_draw_enemy_effects()
 	_draw_end_turn_big()     # R391：道具栏上方的大号「回合结束」
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)  # 结束震动，后续 UI 不抖
@@ -11023,6 +11025,114 @@ func _draw_board_cards() -> void:
 		_draw_board_unit(cell, p)
 	for pair2: Array in animating:
 		_draw_board_unit(pair2[0], pair2[1])
+
+
+## R1015（店长口径）：「每回合最多受到 N 点伤害」的锁血效果要能看见**本回合还剩多少**。
+## 位置 = 格子**卡片右侧那条空缝**（格宽 124 − 卡宽 66.3 ≈ 29px）：不压卡图、
+## 不压格底数值条、不溢出到邻格；玩家读「这张卡 → 右边那块牌」是一个视线动作。
+## 形状固定（战场格缝与「我方 HP」横幅右侧**同一块**）：免伤环图标 + 剩余数 + `/上限`。
+## ⚠️ 钉在**格子**上（`_cell_rect`），不跟卡的位移 / 击退 / 落下动画 —— 与 R884 数值条
+##    同一条纪律：读数是钉在格位上的，不是贴在卡上的。
+const CAP_PLATE_W := 26.0
+const CAP_PLATE_H := 58.0
+## 我方 HP 横幅内部的**横向芯片**（横幅 338×48，卡名与数值之间那段空着的位置）。
+const CAP_CHIP_W := 78.0
+const CAP_CHIP_H := 26.0
+
+
+func _draw_board_damage_caps() -> void:
+	## 战场单位侧：赫尔墨斯 9140 / 量产型 9188 的「每回合最多 20 点」。
+	## 判据与剩余量一律读引擎 `damage_cap_left()`（`-1` = 不吃这条上限 → 不画）。
+	## ⚠️ 额度吃满（== 0）时**照样画 0/20**：玩家要读得到「没额度了」。
+	##    卡面的力场与「免伤」槽位说的是「打不动」，这块牌说的是「为什么 / 还剩多少」。
+	if engine == null:
+		return
+	for pair: Array in engine.state.iter_board():
+		var cell: Vector2i = pair[0]
+		var p: Placement = pair[1]
+		if p == null:
+			continue
+		var left: int = engine.damage_cap_left(p)
+		if left < 0:
+			continue
+		var cr := _cell_rect(cell)
+		var box := Rect2(cr.end.x - CAP_PLATE_W - 2.0,
+				cr.position.y + (CELL - CAP_PLATE_H) * 0.5, CAP_PLATE_W, CAP_PLATE_H)
+		_draw_cap_plate(box, left, GameEngine.HERMES_DMG_CAP)
+
+
+func _draw_hp_damage_cap_plate() -> void:
+	## 玩家 HP 侧：应急装甲 6074 的「每回合最多 20 点」（`player_damage_cap_left()`）。
+	## 贴在我方血条横幅的**右**边（右下角那块本来就空着）——与战场格缝那块同形，
+	## 于是玩家只要见过一次，就知道「这个盾环牌 = 本回合还能吃多少」。
+	if engine == null:
+		return
+	var left: int = engine.player_damage_cap_left()
+	if left < 0:
+		return
+	# ⚠️ R1015b：**不能贴在横幅右边** —— 那块被右侧资源列（陷阱计数 / 抽牌库）占着，
+	#    叠上去像一块没人认领的黑牌。改到横幅**内部**：卡名「我方生命」与数值之间的空位。
+	var r := _hp_banner_rect(true)
+	var box := Rect2(r.position.x + 138.0, r.get_center().y - CAP_CHIP_H * 0.5,
+			CAP_CHIP_W, CAP_CHIP_H)
+	_draw_cap_chip(box, left, GameEngine.EMERGENCY_ARMOR_CAP)
+
+
+func _draw_cap_chip(box: Rect2, left: int, cap: int) -> void:
+	## 横向芯片（只给我方 HP 横幅内部用）：`[盾环] 12/20`。
+	## 与战场格缝那块**同一套符号**（盾环 + 分数），只是排成一行 —— 方块读「还剩多少」，
+	## 长条读「这一行是什么」，两种形状共用一眼就懂的同一组元素。
+	## ⚠️ 分数是 `剩余/上限`，不是 `已受/上限`：挨打后数字**变小**才对。
+	## ⚠️ R1015c（实拍后改）：**不铺深色底板** —— 横幅是羊皮纸材质，一块黑板贴上去
+	##    像外挂件、也不像「我方生命」的一部分。改成**墨色字 + 琥珀盾环**，
+	##    与左边「我方生命」那行同一种「直接写在羊皮上」的读法。
+	var live: bool = left > 0
+	var ink := Color(0.63, 0.36, 0.06) if live else Color(0.46, 0.45, 0.42)
+	var ic := Vector2(box.position.x + 9.0, box.get_center().y)
+	draw_arc(ic, 5.6, 0.0, TAU, 20, ink, 1.9)
+	draw_circle(ic, 2.0, ink)
+	_draw_string_nw(_font_bold, 15, "%d/%d" % [left, cap],
+			Vector2(box.position.x + 20.0, box.get_center().y + 6.0), ink, -1)
+
+
+func _draw_cap_plate(box: Rect2, left: int, cap: int) -> void:
+	## 锁血剩余量（R1015）的唯一画法 —— 战场格缝 / 我方 HP 横幅右侧共用。
+	## 读法：**盾环 + 剩余数 + /上限**；左侧那条竖条是额度表 —— **从下往上**填剩余，
+	## 挨打时条子往下退，「还能吃这么多」在空间上就成立了，不必只靠数字。
+	## ⚠️ 数字是**剩余**，不是已受、也不是「免伤量」（`damage_capped` 飘字那个才是已挡）。
+	## ⚠️ 剩余 0 时整块转灰、但**照常显示 `0/上限`**：静默消失等于让玩家以为效果没了。
+	var t: float = float(_now()) / 1000.0
+	var ratio: float = 0.0 if cap <= 0 else clampf(float(left) / float(cap), 0.0, 1.0)
+	var live: bool = left > 0
+	var pulse: float = (sin(t * 2.4) + 1.0) * 0.5
+	var edge := Color(1.0, 0.84, 0.36) if live else Color(0.56, 0.54, 0.51)
+	edge.a = (0.74 + 0.22 * pulse) if live else 0.60
+	# 底板与格底数值条同一块深墨 —— 这块是「读数」，不是装饰。
+	draw_rect(box, Color(0.055, 0.048, 0.052, 0.86), true)
+	draw_rect(box, Color(edge.r, edge.g, edge.b, 0.42), false, 1.0)
+	# 顶沿一道琥珀（与格底数值条同一种「这一格属于我」的读法）
+	draw_line(box.position + Vector2(1.0, 1.0), Vector2(box.end.x - 1.0, box.position.y + 1.0),
+			Color(edge.r, edge.g, edge.b, 0.55), 1.6)
+	# 额度表（左缘竖条）：底槽常暗，剩余从下往上填。
+	var bar_h: float = box.size.y - 8.0
+	var bar := Rect2(box.position + Vector2(3.0, 4.0), Vector2(4.0, bar_h))
+	draw_rect(bar, Color(0.0, 0.0, 0.0, 0.5), true)
+	var fill_h: float = bar_h * ratio
+	if fill_h > 0.5:
+		draw_rect(Rect2(Vector2(bar.position.x, bar.end.y - fill_h), Vector2(4.0, fill_h)),
+				edge, true)
+	# 盾环：手工画（`CardInfoBoxes.draw_glyph` 的 `immune` 是给 14px 圆槽用的，
+	# 4.4 半径下那圈 1.6px 的线在战场背景上直接消失 —— R1015b 实拍）。
+	# 形状仍是「粗环 + 中心实点」，与卡面右上角的「免伤」槽位一致。
+	var icx: float = box.position.x + 16.5
+	var icy: float = box.position.y + 14.0
+	draw_arc(Vector2(icx, icy), 5.4, 0.0, TAU, 20, edge, 2.0)
+	draw_circle(Vector2(icx, icy), 2.2, edge)
+	var num_col := Color(1.0, 0.96, 0.86) if live else Color(0.76, 0.74, 0.70)
+	_draw_string_center(_font_bold, 16, str(left),
+			Vector2(icx, box.position.y + 31.0), num_col, -1)
+	_draw_string_center(_font_bold, 10, "/%d" % cap,
+			Vector2(icx, box.position.y + 48.0), Color(edge.r, edge.g, edge.b, 0.92), -1)
 
 
 func _draw_board_stats() -> void:
@@ -18219,10 +18329,15 @@ func _draw_frame_corner(src: Rect2, at: Vector2, sz: Vector2) -> void:
 	draw_texture_rect_region(_frame_tex, Rect2(at, sz), src)
 
 
+func _hp_banner_rect(own: bool) -> Rect2:
+	## R1015：血条横幅矩形 —— `_draw_hp_banner()` 与「锁血剩余量」读数共用这一口
+	## （读数贴在横幅右侧，布局一改两边同时跟，不会各写一份 338/48 漂开）。
+	return Rect2(GRID_X + GRID_W + 18, GRID_Y + GRID_H - 48 if own else GRID_Y + 40, 338, 48)
+
+
 func _draw_hp_banner() -> void:
-	var x := GRID_X + GRID_W + 18
 	for own in [false, true]:
-		var r := Rect2(x, GRID_Y + GRID_H - 48 if own else GRID_Y + 40, 338, 48)
+		var r := _hp_banner_rect(own)
 		BattleHudMaterial.draw(self, r)
 		var col := Color("416449") if own else Color("8a4b49")
 		if _hp_icon != null:
