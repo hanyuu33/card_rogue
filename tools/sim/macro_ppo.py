@@ -236,6 +236,83 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
     return stats
 
 
+def merge_bufs(dst, parts):
+    """把多个线程的局部缓冲按行顺序拼进 dst；d 标记逐行保留（GAE 靠它分段）。"""
+    k = 0
+    for b in parts:
+        n = b.n
+        if n <= 0:
+            continue
+        dst.g[k:k + n] = b.g[:n]
+        dst.o[k:k + n] = b.o[:n]
+        dst.m[k:k + n] = b.m[:n]
+        dst.a[k:k + n] = b.a[:n]
+        dst.lp[k:k + n] = b.lp[:n]
+        dst.v[k:k + n] = b.v[:n]
+        dst.r[k:k + n] = b.r[:n]
+        dst.d[k:k + n] = b.d[:n]
+        dst.out[k:k + n] = b.out[:n]
+        k += n
+    dst.n = k
+
+
+def _merge_stats(a, b):
+    for k, v in b.items():
+        if k == "by_type":
+            for t, d in (v or {}).items():
+                acc = a["by_type"].setdefault(t, {"n": 0, "won": 0, "loss": 0, "max": 0})
+                for f in ("n", "won", "loss", "max"):
+                    acc[f] += int(d.get(f, 0))
+        elif k in a:
+            a[k] += v
+        else:
+            a[k] = v
+    return a
+
+
+def collect_parallel(envs, model, device, difficulty, rnd, episodes, **kw):
+    """多环境并发跑整批整局（R1028）。
+
+    为什么要它
+    ----------
+    战斗侧四环境并发后每轮 12k 步；局外一直是**单环境串行** —— 28 轮 × 16 局
+    = 448 局经验，而战斗已经跑了 4.7 万局。局外 `stage_ok` 从第 1 轮（4）到第 28 轮（2）
+    毫无趋势，很容易被读成「学不会」，实际是**采样量差三个数量级**：
+    一次 PPO 更新只喂 16 条轨迹、每条 60~120 步，优势估计基本是噪声。
+
+    GAE 不受拼接顺序影响（逐行 `d` 分段，天然按局切开），所以直接按行拼即可。
+    """
+    n_env = len(envs)
+    if n_env == 1:
+        buf = MacroBuf(max(1024, episodes * 80))
+        st = collect(envs[0], model, device, buf, difficulty, rnd, episodes, **kw)
+        return buf, st
+
+    from concurrent.futures import ThreadPoolExecutor
+    per = [episodes // n_env] * n_env
+    for i in range(episodes % n_env):
+        per[i] += 1
+    per = [max(1, x) for x in per]
+    parts = [MacroBuf(max(512, x * 80)) for x in per]
+    res = [None] * n_env
+    rnds = [random.Random(rnd.randint(1, 10 ** 9)) for _ in range(n_env)]
+
+    def _work(i):
+        res[i] = collect(envs[i], model, device, parts[i], difficulty, rnds[i],
+                         per[i], **kw)
+
+    with ThreadPoolExecutor(max_workers=n_env) as ex:
+        list(ex.map(_work, range(n_env)))
+
+    total = sum(p.n for p in parts)
+    buf = MacroBuf(max(1024, total + 8))
+    merge_bufs(buf, parts)
+    st = res[0]
+    for i in range(1, n_env):
+        st = _merge_stats(st, res[i])
+    return buf, st
+
+
 def compute_gae(buf, gamma, lam):
     adv = np.zeros(buf.n, dtype=np.float32)
     ret = np.zeros(buf.n, dtype=np.float32)
@@ -414,7 +491,11 @@ def main():
     ap.add_argument("--temp", type=float, default=1.0)
     ap.add_argument("--battle", default="auto", choices=["auto", "ext"])
     ap.add_argument("--solver", default="policy:runs/ppo_a/best.pt")
-    ap.add_argument("--port", type=int, default=8792, help="局外环境端口（可多开并行）")
+    ap.add_argument("--port", type=int, default=8792, help="局外环境端口（主）")
+    ap.add_argument("--ports", default="",
+                    help="额外整局环境端口（逗号分隔），如 8793,8798 —— 多环境并发采样")
+    ap.add_argument("--nthreads", type=int, default=1,
+                    help="torch 前向线程数；小网络多线程反而慢（实测 1.4x）")
     ap.add_argument("--eval-games", type=int, default=8)
     ap.add_argument("--max-decisions", type=int, default=150,
                     help="一局最多多少步局外决策（超过即截断）")
@@ -424,6 +505,12 @@ def main():
     ap.add_argument("--ckpt", default="")
     ap.add_argument("--eval-only", action="store_true")
     args = ap.parse_args()
+    # 小网络 + 小矩阵：多线程只增加调度开销。实测 21.2s/轮 → 13.2s/轮。
+    # 放在最前面，保证 evaluate / collect 的所有前向都用这个设置。
+    try:
+        torch.set_num_threads(max(1, int(args.nthreads)))
+    except Exception:
+        pass
 
     device = torch.device("cuda" if (args.device == "auto" and torch.cuda.is_available())
                           else ("cpu" if args.device == "auto" else args.device))
@@ -450,6 +537,15 @@ def main():
     wait_port(args.port, timeout=60.0)
     env = RunEnvClient(port=args.port)
 
+    envs = [env]
+    for p in [x for x in str(args.ports or "").replace(" ", "").split(",") if x]:
+        wait_port(int(p), timeout=60.0)
+        envs.append(RunEnvClient(port=int(p)))
+    if len(envs) > 1:
+        print("局外并发采样：%d 个环境（主 %d + %s）"
+              % (len(envs), args.port,
+                 ",".join(str(e.port) for e in envs[1:])))
+
     if args.eval_only:
         for gname, gd in (("贪心", True), ("采样", False)):
             rows, clear, near = evaluate(env, model, device, args.diff, args.eval_games,
@@ -475,11 +571,11 @@ def main():
     best = -1e9
     for it in range(1, args.iters + 1):
         t0 = time.perf_counter()
-        buf = MacroBuf(cap)
-        st = collect(env, model, device, buf, args.diff, rnd, args.episodes,
-                     temp=args.temp, battle=args.battle, solver=solver,
-                     gamma=args.gamma, phi_coef=args.phi_coef,
-                     stage_layer=args.stage_layer)
+        buf, st = collect_parallel(envs, model, device, args.diff, rnd, args.episodes,
+                                   temp=args.temp, battle=args.battle, solver=solver,
+                                   gamma=args.gamma, phi_coef=args.phi_coef,
+                                   stage_layer=args.stage_layer,
+                                   max_decisions=args.max_decisions)
         adv, ret = compute_gae(buf, args.gamma, args.lam)
         loss = update(model, opt, buf, adv, ret, device, args.epochs, args.mb,
                       args.clip, args.ent)
@@ -517,7 +613,11 @@ def main():
                                      max_decisions=args.max_decisions, greedy=gd)
         print("【%s】" % gname)
         _report(rows, clear, near)
-    env.close()
+    for e in envs:
+        try:
+            e.close()
+        except Exception:
+            pass
 
 
 def _report(rows, clear, near):

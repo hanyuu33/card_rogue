@@ -22,6 +22,8 @@ import time
 
 class RunEnvClient:
     def __init__(self, host="127.0.0.1", port=8792, timeout=180.0):
+        self.host = host
+        self.port = port
         self.sock = socket.create_connection((host, port), timeout=timeout)
         self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.sock.settimeout(timeout)
