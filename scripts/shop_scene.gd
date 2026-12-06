@@ -1993,30 +1993,45 @@ func _commit_pick(ci: int) -> bool:
 	return true
 
 
-func pick_targets() -> Array:
-	## 选卡覆盖层的**可选目标**（R1030，给 headless 仿真器枚举用）。
+func pick_targets(ench_id := "", deleting := false) -> Array:
+	## 选卡页的**可选目标**（R1030，给 headless 仿真器枚举用）。
 	## 只返回 `ok` 的卡：灰卡在真游戏里点了只弹一句提示、不会成交，
 	## 把它们放进选项池等于摆一排必输按钮（R1026「买不起的仍留在桌上」是同类坑）。
-	## 每条 = {ci 覆盖层下标 / idx 卡组下标 / 卡面字段 / mod 是否已附魔}。
+	##
+	## R1032：**两个入参可以显式给**。原来它只读 `_deck_cards`，而那个列表要等
+	## `_start_enchant()` / 删除模式把覆盖层打开才构建 —— 货架阶段调用恒返回空，
+	## 于是「附魔 / 删卡有没有合格目标」这个前置判断没法在**摆上桌之前**做。
+	## 给显式入参后，`pick_targets("costdown")` / `pick_targets("", true)` 在货架阶段就能答。
+	##
+	## 资格判据与 `_build_deck_cards()` 同源（`RunState.enchant_ok` / `remove_block_reason`），
+	## 不在这里抄第二份规则。
+	var eid := str(ench_id)
+	var del := bool(deleting)
+	if eid == "" and not del:
+		# 没显式指定 → 沿用覆盖层当前模式（供选卡页自己用）
+		if _enchanting >= 0 and _enchanting < _row2.size():
+			eid = str((_row2[_enchanting]["ench"] as Dictionary).get("id", ""))
+		del = _deleting
 	var out := []
-	for i in _deck_cards.size():
-		var d: Dictionary = _deck_cards[i]
-		if not bool(d["ok"]):
-			continue
-		var c: CardData = d["card"]
+	for i in RunState.deck_ids.size():
+		var c: CardData = RunState.card_with_mod(_repo, i)
 		if c == null:
 			continue
-		var ench_id := ""
-		if _enchanting >= 0 and _enchanting < _row2.size():
-			ench_id = str((_row2[_enchanting]["ench"] as Dictionary).get("id", ""))
+		var ok := (RunState.remove_block_reason(i) == "") if del else RunState.enchant_ok(eid, c, i)
+		if not ok:
+			continue
+		# ⚠️ `ci` 是**覆盖层下标**，必须与卡组 1:1（`_build_deck_cards()` 会把所有卡
+		# 都放进去、只是把不合格的标成 ok=false），不能写成 `out.size()`：
+		# 那样过滤过的序号会指向另一张卡，`_commit_pick(ci)` 的预检就会失败
+		# （实测整局 probe 出现 fail 8/16 —— 全是「成交被拦」而没有一次真成交）。
 		out.append({
-			"ci": i, "idx": int(d["idx"]), "pos": int(d["idx"]),
+			"ci": i, "idx": i, "pos": i,
 			"deck_n": int(RunState.deck_ids.size()),
 			"card": int(c.id), "cost": int(c.cost), "pow": int(c.power),
 			"hp": int(c.health), "ckind": str(c.kind), "rng": int(c.attack_range),
 			"rarity": int(c.rarity), "mod": c.enchant != "",
-			"ench": ench_id, "deleting": _deleting,
-			"label": "%s（卡组第 %d 张）" % [c.card_name, int(d["idx"]) + 1],
+			"ench": eid, "deleting": del,
+			"label": "%s（卡组第 %d 张）" % [c.card_name, i + 1],
 		})
 	return out
 

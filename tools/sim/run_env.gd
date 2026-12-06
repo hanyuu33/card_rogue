@@ -1059,8 +1059,12 @@ func _shop_opts() -> void:
 		else:
 			if _pick_dead.has("ench:%d" % i):
 				continue
-			# 没有任何一张能吃的卡 → 选卡页只剩「取消」＝零变化动作
-			if (_shop.call("pick_targets") as Array).is_empty():
+			# 没有任何一张能吃的卡 → 选卡页只剩「取消」＝零变化动作。
+			# ⚠️ 必须**显式把附魔种类传进去**：`pick_targets()` 无参时读的是覆盖层状态，
+			#    而货架阶段覆盖层还没打开 —— 恒返回空，会把所有附魔一刀切掉（实测
+			#    `probe_shop_pick` 的 `pick2_seen` 从 137 掉到 0）。
+			var eid := str((e2["ench"] as Dictionary).get("id", ""))
+			if (_shop.call("pick_targets", eid) as Array).is_empty():
 				continue
 			var nm := str(_shop.call("_ench_name", e2))
 			# R1030：附魔也标价。原来这个选项**没有 price**，于是 R1026 的「买不起不摆上桌」
@@ -1083,7 +1087,7 @@ func _shop_opts() -> void:
 				continue
 			if RunState.deck_ids.is_empty():
 				continue
-			if (_shop.call("pick_targets") as Array).is_empty():
+			if (_shop.call("pick_targets", "", true) as Array).is_empty():
 				continue
 		var key := str(e3.get("key", ""))
 		var p3 := int(_shop.call("_shelf_price", int(e3["price"]), key == "dagger"))
