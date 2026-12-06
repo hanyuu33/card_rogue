@@ -126,6 +126,13 @@ var _shop = null
 ## 「进选卡页 → 取消」就成了零变化、零消耗的合法动作 —— 步惩罚只是变慢，
 ## 空转熔断才是底线。直接把放弃过的商品标死，既省一个循环又不会误伤别的商品。
 var _pick_dead := {}
+## R1032：**「点了没反应」的选项名单**（通用兜底，按「局面对不上」自动发现）。
+## 为什么需要：灰按钮（买不起 / 栏位满 / 没有合格目标 / 模式没有对应分支）在真游戏里
+## 是画成灰的、点不动，仿真器却把它当正常动作 —— 于是策略连点 12 次撞空转熔断，
+## 一整局白扔。前面几轮逐个修了「买不起」「工具栏满」「没有合格卡」三类，
+## 但每加一种商品/模式就得再补一条判据（鸭血这次的漏就是这么来的）。
+## 这里换成从**结果**反推：动作走完局面一点没变 → 这一项就是灰的 → 下一轮直接摘掉。
+var _noop_dead := {}
 var _deck = null
 ## 被拦截的转场目标（"这个场景点完想去哪"）—— 状态机用它确认意图。
 var _goto_target := ""
@@ -374,10 +381,15 @@ func _do_step(idx: int) -> Dictionary:
 	# 连续空转说明状态机卡在某个处理不掉的待办上，继续跑只会白烧 rollout。
 	if not done and _fp() == fp0:
 		_noop_streak += 1
+		# R1032：这一项点了等于没点 —— 记进名单，下一轮不再摆到策略面前。
+		# 只靠熔断（12 次）是不够的：那 12 次决策是纯浪费，而且整局会因此被判死。
+		_noop_dead[_opt_key(o)] = true
+		_drop_noop_opts()
 		if _noop_streak >= 12:
 			_finish("cut", "连续 12 次动作没有改变任何状态（原地空转）")
 	else:
 		_noop_streak = 0
+		_noop_dead.clear()   # 局面动了 = 换了一个处境，旧名单不再适用
 	if not done and step_i >= MAX_DECISIONS:
 		_finish("cut", "超步数截断（%d 次决策）" % step_i)
 	return {"ok": true, "obs": _obs(), "reward": ret, "done": done,
@@ -523,6 +535,22 @@ func _enter_map() -> void:
 			"dist_next": _dist_unexplored_from(id),
 			"label": "走进 %s" % _type_cn(dt),
 		})
+	# R1032：**已走过的房间不上桌**。
+	# `_enter_node` 走进旧房间会自动沿最短路穿过、直到踏进新房间为止（R1025 的防呆），
+	# 于是「走进 店（已走过）」这个选项的标签是**店**、实际却把你送到下一间新房 ——
+	# 标签与实际结果不符，网络学到的是一堆噪声。实测（`probe_death_trace`，10 局）：
+	# 一层只有 6 个房间（`COLS=7`、起点占第 0 列），却走出了 12~13 次地图决策，
+	# 多出来的一半全是「在旧房间之间折返」。
+	# 注意：**全部邻居都走过时必须退回原样**，否则 `_finish("lose", "原地无路可走")`
+	# 会把「一格都没走错」的局判成失败。
+	var fresh: Array = []
+	for e: Dictionary in opts:
+		if int(e.get("cleared", 0)) == 0:
+			fresh.append(e)
+	if not fresh.is_empty():
+		opts = fresh
+	for i: int in opts.size():
+		opts[i]["i"] = i
 	if opts.is_empty():
 		# 无路可走（生成约束下不该发生）→ 直接结算，别把智能体钉死
 		_finish("lose", "原地无路可走")
@@ -905,7 +933,24 @@ func _deck_opts() -> Array:
 func _do_deck(di: int) -> void:
 	if _deck == null:
 		return
-	_deck.call("_apply", di)
+	var pr0: int = RunState.pending_relic
+	var mode := str(_deck.call("_mode"))
+	# R1032：**鸭血（duplicate）没有 `_apply` 分支** —— 它在真场景里是「点卡选中 → 点确定」
+	# 两步（`_on_confirm()` → `_apply_duplicate()`）。原来无条件调 `_apply`，
+	# 于是 duplicte 那一页点哪张都**什么也不发生**，12 次后撞空转熔断。
+	# 实测（`probe_death_trace`，10 局）：领到「鸭血」的那一局整局报废。
+	if mode == "duplicate":
+		_deck.call("_toggle_sel", di)
+		_deck.call("_on_confirm")
+	else:
+		_deck.call("_apply", di)
+	# 真游戏离开这一页时由 `map_scene` 收掉待办（`pending_relic = -1`）；仿真器没有那个场景，
+	# `_release_scenes()` 又把收尾一起扔掉 —— 不收的话 `waiting_pick_scene()` 恒非空，
+	# 同一页永远重开，比空转更彻底。只在这一步**真的成交**（`_done`）时收。
+	if bool(_deck.get("_done")):
+		RunState.pending_deck_edit = ""
+		if pr0 > 0:
+			RunState.pending_relic = -1
 	# `_apply` 末尾会挂一个 Timer 等 1.4~2.1s 再转场 —— 这里立刻释放场景，
 	# Timer 跟着消失，转场不会发生（状态机自己继续）。
 	_release_scenes()
@@ -967,10 +1012,16 @@ func _open_shop() -> void:
 	_shop_opts()
 
 
-## 构造商店选项（R1026）。两条「不上桌」规则：
+## 构造商店选项（R1026 + R1032）。三条「不上桌」规则：
 ## ① 已卖掉的不上桌；
 ## ② **买不起的不上桌** —— 真游戏里这些按钮是灰的、点不动，仿真器却当成正常动作，
 ##    于是「买不起还连点」变成零变化的空操作，12 次后被判「原地空转」直接结算。
+## ③ **点了也做不成的不上桌**（R1032）—— R1026 只挡了「钱不够」，实测还有三类：
+##    工具栏满时的陷阱（`_buy_trap` 直接 return）、
+##    卡组为空 / 持暗动力时的「删除一张卡」、
+##    一张合格卡都没有的附魔（`pick_targets()` 空）。
+##    每一类都让「点一下」= 零变化，12 次后撞空转熔断 —— `probe_death_trace` 实测
+##    10 局里有 2 局是**满血 70/70 在商店被判原地空转**，整局白扔。
 ## 实测（`probe_ladder --battle ext`）：金 7 时还在连点 13 金的卡，8/8 局全死在这里，
 ## 于是端到端评估得到「0/8 通关、一局 20 步」的假结果。
 ## 另：原来选项只在**进店那一刻**构造一次，买完不重建 —— 卖掉的、买不起的一直留在
@@ -997,6 +1048,9 @@ func _shop_opts() -> void:
 		if bool(e2.get("sold", false)):
 			continue
 		if str(e2.get("kind", "")) == "trap":
+			# 满栏时真游戏把按钮置灰、点了只弹一句提示 —— 不是一个可成交的动作
+			if RunState.trap_free_slots() <= 0:
+				continue
 			var t: TrapData = e2["trap"]
 			var p2 := int(_shop.call("_shelf_price", int(t.price)))
 			opts.append({"i": opts.size(), "kind": "shop", "op": "trap", "row": 2, "slot": i,
@@ -1004,6 +1058,9 @@ func _shop_opts() -> void:
 					"label": "买工具「%s」%d 金" % [t.trap_name, p2]})
 		else:
 			if _pick_dead.has("ench:%d" % i):
+				continue
+			# 没有任何一张能吃的卡 → 选卡页只剩「取消」＝零变化动作
+			if (_shop.call("pick_targets") as Array).is_empty():
 				continue
 			var nm := str(_shop.call("_ench_name", e2))
 			# R1030：附魔也标价。原来这个选项**没有 price**，于是 R1026 的「买不起不摆上桌」
@@ -1018,8 +1075,16 @@ func _shop_opts() -> void:
 		var e3: Dictionary = row3[k]
 		if bool(e3.get("sold", false)):
 			continue
-		if str(e3.get("key", "")) == "delete" and _pick_dead.has("delete:%d" % k):
-			continue
+		if str(e3.get("key", "")) == "delete":
+			# R1032：三种「点了也白点」的情况，逐条与 `_buy_row3` 的预检对齐
+			if _pick_dead.has("delete:%d" % k):
+				continue
+			if not RunState.shop_delete_allowed():
+				continue
+			if RunState.deck_ids.is_empty():
+				continue
+			if (_shop.call("pick_targets") as Array).is_empty():
+				continue
 		var key := str(e3.get("key", ""))
 		var p3 := int(_shop.call("_shelf_price", int(e3["price"]), key == "dagger"))
 		opts.append({"i": opts.size(), "kind": "shop", "op": "service", "row": 3, "slot": k,
@@ -1031,10 +1096,12 @@ func _shop_opts() -> void:
 	# 13 金的卡，12 次没改变任何状态 → 被判「原地空转」直接结算。8 局全是这样死的，
 	# 于是端到端评估得到「0/8 通关、一局只有 20 步」的**假结果** —— 死因是灰按钮
 	# 占着一个动作位，不是策略不会玩。灰按钮本来就不该是一个动作。
+	## 判据与 `shop_scene._can_pay()` 同源：盆还在就付得起，别把能买的挡掉（R1032）。
+	var can_pay_gold := RunState.has_basin()
 	var affordable: Array = []
 	for e: Dictionary in opts:
 		var pr := int(e.get("price", -1))
-		if pr > 0 and pr > RunState.gold:
+		if pr > 0 and not can_pay_gold and pr > RunState.gold:
 			continue
 		affordable.append(e)
 	opts = affordable
@@ -1212,6 +1279,30 @@ func _release_scenes() -> void:
 	if current_scene != null:
 		current_scene.queue_free()
 		current_scene = null
+
+
+## 选项的唯一标识：**只取「点哪个按钮」相关的字段**，不含价格/血量这些会变的量。
+## 同一张卡在下一轮里价格可能变（难度加价），但「点它」还是同一个动作。
+func _opt_key(o: Dictionary) -> String:
+	return "%s|%s|%s|%s|%s|%s" % [sc, str(o.get("kind", "")), str(o.get("id", "")),
+			str(o.get("slot", "")), str(o.get("op", "")), str(o.get("act", ""))]
+
+
+## 把名单里的选项从当前 `opts` 摘掉并重排下标。
+## 摘到只剩一项就停手：全摘空会让状态机无路可走（那才是真的死）。
+func _drop_noop_opts() -> void:
+	if opts.size() <= 1:
+		return
+	var keep: Array = []
+	for e: Dictionary in opts:
+		if _noop_dead.has(_opt_key(e)):
+			continue
+		keep.append(e)
+	if keep.is_empty() or keep.size() == opts.size():
+		return
+	opts = keep
+	for i: int in opts.size():
+		opts[i]["i"] = i
 
 
 ## 势能：当前格到「最近的未探索格」的步数（取负）。全探索完 = 0。
