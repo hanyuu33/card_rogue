@@ -40,10 +40,29 @@ class EnvClient:
     def levels(self):
         return self._rpc({"cmd": "levels"})["levels"]
 
-    def reset(self, level="爆炎鸭阵", seed=1, hp=70, deck_ids=None):
+    def reset(self, level="爆炎鸭阵", seed=1, hp=70, deck_ids=None,
+              max_hp=None, relics=None, difficulty=None, deck_cards=None):
+        """开一场。前三项是最小集合；后几项是 R1011/R1015 的保真参数：
+
+        * `max_hp`：整局里「上限」独立于「当前血」（常见 53/115），不给就退化成
+          「上限 = 当前血」，所有按上限百分比回血的道具都会变弱。
+        * `relics`：遗物 id 列表（`RunState.active_relics()` 的口径）。
+        * `difficulty`：敌方缩放用。
+        * `deck_cards`：**卡实例**列表（`CardData.to_dict()` 的形状）。优先于
+          `deck_ids`：id 会把商店附魔（-1 费 / +8 攻 / +2 力+10 血）与本局成长丢掉，
+          重建出来的卡组比真游戏更弱（实测 97% → 62~75%）。
+        """
         req = {"cmd": "reset", "level": level, "seed": seed, "hp": hp}
-        if deck_ids is not None:
-            req["deck_ids"] = deck_ids
+        if deck_cards:
+            req["deck_cards"] = list(deck_cards)
+        elif deck_ids is not None:
+            req["deck_ids"] = list(deck_ids)
+        if max_hp:
+            req["max_hp"] = int(max_hp)
+        if relics is not None:
+            req["relics"] = [int(x) for x in relics]
+        if difficulty is not None:
+            req["difficulty"] = int(difficulty)
         r = self._rpc(req)
         if not r.get("ok"):
             raise RuntimeError(r.get("err"))

@@ -155,9 +155,13 @@ func _do_reset(r: Dictionary) -> Dictionary:
 	var lvl: Dictionary = levels[lname]
 	var hp := int(r.get("hp", 70))
 	var seed_v := int(r.get("seed", 1))
-	# 卡组：starter 或 ids 列表（训练后期要换卡组）
+	# 卡组：starter / ids 列表 / **实例字典列表**（R1015 起优先用后者）
 	var deck: Array[CardData] = []
-	if r.has("deck_ids"):
+	if r.has("deck_cards"):
+		for d in (r["deck_cards"] as Array):
+			if d is Dictionary:
+				deck.append(CardData.from_dict(d))
+	elif r.has("deck_ids"):
 		for cid in (r["deck_ids"] as Array):
 			var c := repo.get_card(int(cid))
 			if c != null:
@@ -166,7 +170,26 @@ func _do_reset(r: Dictionary) -> Dictionary:
 		deck = repo.starter_deck()
 	if deck.is_empty():
 		return {"ok": false, "err": "卡组为空"}
-	drv = DRIVER.new(repo, lvl, deck, hp, seed_v, seed_v)
+	# ── R1011 战斗训练保真：把「这一场在整局里是什么」补上 ──
+	# 不补这三项，单场环境比真游戏**系统性地更难**，练出来的策略搬不进去：
+	#   ① `max_hp`：`SimEnv` 只有 hp>0 才当上限，否则上限=当前值。
+	#      整局打到 Boss 时常见 `hp 53 / max 115`，同一发「回复 20% 上限」在
+	#      单场环境里只能回 11 点、在整局回 23 点 —— 差一倍。
+	#   ② `relics`：`SimEnv` 读 `RunState.active_relics()`，而单场环境从不 start_run，
+	#      所以**一件遗物都没有**；整局里到精英时手上通常有 2~3 件。
+	#   ③ `difficulty`：敌方按 `RunState.scaled_enemy_card` 缩放。
+	# 实测依据见 R1010：同一个权重在整局里 普通战 96% / Boss 60%，
+	# 单场（无遗物、上限=当前血）只有 75% / 31%。
+	var max_hp := int(r.get("max_hp", 0))
+	# ⚠️ 一律**先清空**：不清的话上一局 reset 带进来的遗物会漏到下一局，
+	#    训练里就会时不时凭空多一件道具（静默、且只影响部分局）。
+	RunState.relics.clear()
+	RunState.spent_relics.clear()
+	if r.has("relics"):
+		for x in (r["relics"] as Array):
+			RunState.relics.append(int(x))
+	RunState.difficulty = int(r.get("difficulty", 0))
+	drv = DRIVER.new(repo, lvl, deck, hp, seed_v, seed_v, max_hp)
 	return {"ok": true, "obs": _obs(), "done": _done()}
 
 

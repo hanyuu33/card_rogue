@@ -29,11 +29,17 @@ KIND_INDEX = {k: i for i, k in enumerate(KIND_NAMES)}
 N_CELLS = 18          # 6 行 × 3 列
 HAND_MAX = 10         # FieldState.HAND_LIMIT
 PICK_SLOTS = 100      # 待选槽：普通候选 0..59 / skip 60，组合 槽*30+下标 / 提交 90 / 取消 91
-ID_BUCKETS = 16       # 卡牌身份的哈希桶数
+ID_BUCKETS = 16       # 卡牌身份的哈希桶数（手牌）
+CELL_ID_BUCKETS = 8   # 棋盘单位的身份哈希桶数（R1012）
 
-# ---- 状态：全局 18 + 棋盘 18×10 + 手牌 10×27 = 466
+# ---- 状态：全局 18 + 棋盘 18×18 + 手牌 10×27 = 612
 GLOBAL_DIM = 18
-CELL_DIM = 10
+# ⚠️ R1012：棋盘格子原来 10 维，同样**没有单位身份** —— 「骑士」「巫师」
+#    「工事」在策略眼里只是「一个 5 攻 12 血的单位」。手牌补身份后胜率跳了 8 点，
+#    而精英 / Boss 的难度恰恰来自**对面站着谁**（巫师远程消耗、骑士冲锋、
+#    工事挡路），所以这里按同样办法补 8 个桶。线程是「不去重、先粗分」：
+#    桶冲突有，但真正需要区分的单位通常不会挤在同一桶里。
+CELL_DIM = 10 + CELL_ID_BUCKETS
 # ⚠️ R1006：原来手牌 11 维只有「种类/费用/攻防/可支付」，**没有卡牌身份** ——
 #    于是「攻击」与任何同费同攻的技能在策略眼里完全一样，这直接封死了上限
 #    （实测课程训练在 75% 胜率上横了 60 轮）。这里补 ID_BUCKETS 个哈希桶：
@@ -132,6 +138,10 @@ def encode_state(obs, out=None):
         v[o + 7] = _clip01(_f(b.get("rng")) / 5.0)
         v[o + 8] = _clip01(_f(b.get("spd")) / 5.0)
         v[o + 9] = _clip01(uhp / umax)
+        # 单位身份（哈希桶，R1012）。`id` 缺失（合成/临时单位）时桶位留空。
+        bid = b.get("id")
+        if bid is not None:
+            v[o + 10 + hash_bucket(int(bid), CELL_ID_BUCKETS)] = 1.0
 
     # ── 手牌 10 槽 × 11 维（present / cost / payable / kind×6 / pow / hp）
     base = GLOBAL_DIM + N_CELLS * CELL_DIM

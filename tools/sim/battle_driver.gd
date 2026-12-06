@@ -24,6 +24,13 @@ const MAX_ACTIONS := 400      # 单次枚举上限，防止极端局面把一帧
 const HP_LOSS_PER_PCT := 0.10
 const WIN_BONUS := 2.0
 const LOSE_PENALTY := -3.0
+## R1014：**敌方掉血也给稠密奖励**。原来只有「我方掉血」和「终局输赢」两笔，
+## 而「打死一只敌人」在回报里是**零** —— 一场 50~60 步的战斗里，
+## 中间 40 步几乎拿不到任何反馈，信用分配只能靠终局反向传播。
+## 实测代价：混合五类训练在 0.50 加权胜率上横了 100 多轮，曲线只剩噪声。
+## 权重 0.02/点：全清 60 点血 ≈ +1.2，约为胜负分（±2/−3）的一半 ——
+## 推进算学分，但不至于盖过「赢」这件事。
+const FOE_HP_PER_POINT := 0.02
 
 const PK_NONE := -1
 const PK_NAMES := [
@@ -94,6 +101,20 @@ func pending_id() -> int:
 	return _pending_id()
 
 
+## 敌方「总血」= 敌方英雄血量 + 场上所有敌方单位的血量。
+## 用于 R1014 的稠密奖励：这个值的净减少就是「这一手打掉了多少」。
+func _foe_hp_sum() -> int:
+	if env == null:
+		return 0
+	var st = env.state
+	var s: int = int(st.hp_opponent)
+	for cell in st.board:
+		var u: Placement = st.board[cell]
+		if u.owner != GameEngine.SIDE_SELF:
+			s += maxi(0, int(u.health))
+	return s
+
+
 ## 走一步。返回 {"ok", "obs", "reward", "done", "exec"}；动作非法时 ok=false + err。
 func step(arr: Array) -> Dictionary:
 	if env == null:
@@ -109,6 +130,7 @@ func step(arr: Array) -> Dictionary:
 	if pid >= 0 and kind != "pick":
 		return {"ok": false, "err": "有待选（%s），必须先选完" % PK_NAMES[pid], "pending": PK_NAMES[pid]}
 	var hp_before: int = st.hp_self
+	var foe_before: int = _foe_hp_sum()
 
 	var executed := true
 	match kind:
@@ -128,7 +150,13 @@ func step(arr: Array) -> Dictionary:
 				if not forced:
 					forced = _force_clear(pid)
 				_drain_deferred()
-				return {"ok": true, "obs": _obs(), "reward": 0.0, "done": _done(),
+				# 待选同样可能造成敌方掉血（炮决 / 合并 / 役使等），奖励口径必须一致，
+				# 否则「靠选卡打出来的伤害」在回报里是零。
+				var pcut: int = maxi(0, foe_before - _foe_hp_sum())
+				var prew: float = float(pcut) * FOE_HP_PER_POINT
+				if e.over:
+					prew += WIN_BONUS if e.result == "胜利" else LOSE_PENALTY
+				return {"ok": true, "obs": _obs(), "reward": prew, "done": _done(),
 						"exec": false, "forced": forced}
 		"end":
 			e.end_turn()
@@ -153,6 +181,10 @@ func step(arr: Array) -> Dictionary:
 	var dmg: int = maxi(0, hp_before - st.hp_self)
 	var rew := -float(dmg) / float(maxi(1, st.max_hp_self)) * 100.0 * HP_LOSS_PER_PCT
 	_drain_deferred()
+	# 敌方总血（含场上单位与敌方英雄）的净减少 → 稠密奖励。
+	# 打死单位时它剩下的血一次性也算进来，等于「击杀加成」，不需要额外计击杀数。
+	var foe_cut: int = maxi(0, foe_before - _foe_hp_sum())
+	rew += float(foe_cut) * FOE_HP_PER_POINT
 	if e.over:
 		rew += WIN_BONUS if e.result == "胜利" else LOSE_PENALTY
 	return {"ok": true, "obs": _obs(), "reward": rew, "done": _done(), "exec": executed}

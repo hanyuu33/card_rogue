@@ -23,6 +23,14 @@ from encode import ActionMap, encode_state
 
 NEG = -1e9      # 掩码填充值（与 train_ppo 同值，避免两边 softmax 行为不一致）
 
+
+def _f(x, default=0.0):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return default
+
+
 try:
     import torch
 
@@ -117,10 +125,100 @@ class PolicySolver(Solver):
         return float(v.item())
 
 
+class GreedySolver(Solver):
+    """内置战斗贪心的 Python 复刻（与 `run_env._pick_battle_action` 逐条同口径）。
+
+    优先级：待选 > 能斩杀的攻击 > 出牌 > 打最脆的目标 > 靠近 > 结束回合。
+
+    存在意义有两个：
+      ① **它是当前真正的基线**。整局环境 `battle="auto"` 走的就是这套，
+         实测普通战掉血只有 15%，比我们练了几百轮的 PPO（20~30%）还好 ——
+         所以在说「策略变强了」之前，必须先跟它比，而不是跟随机比。
+      ② 它是**行为克隆的老师**（`battle_bc.py`）：1119 维动作空间里 PPO 的
+         样本效率极差，先从「会打的规则」起步，再让 PPO 超过它。
+    """
+
+    name = "greedy"
+
+    def __init__(self):
+        self.invalid = 0
+
+    def act(self, obs):
+        acts = obs.get("actions") or []
+        if not acts:
+            return ["end", 0, 0]
+        if str(acts[0][0]) == "pick":
+            return acts[0]
+        board = {}
+        for b in obs.get("board") or []:
+            board[(int(_f(b.get("r"))), int(_f(b.get("c"))))] = b
+        attacks, plays, moves = [], [], []
+        for a in acts:
+            k = str(a[0])
+            if k == "attack":
+                attacks.append(a)
+            elif k in ("play", "spell", "effect"):
+                plays.append(a)
+            elif k == "move":
+                moves.append(a)
+        lethal = self._lethal(attacks, board)
+        if lethal is not None:
+            return lethal
+        if plays:
+            return plays[0]
+        if attacks:
+            return self._weakest(attacks, board)
+        if moves and self._has_idle_unit(obs, board):
+            return moves[0]
+        return ["end", 0, 0]
+
+    @staticmethod
+    def _has_idle_unit(obs, board):
+        """还有「本回合没动过」的自方单位吗？
+
+        ⚠️ 为什么必须判：原来 `moves` 非空就动一步 → 一个只会来回挪的单位组合
+        会**永远不结束回合**（实测「寒冰防线」卡在 400 步、`result` 为空，
+        评估里被当成失败）。真游戏有回合上限，模拟器没有 —— 所以兜底要写在这里：
+        没有能动的单位就结束回合，让敌人动、让回合数往前走。
+        """
+        for b in board.values():
+            if b.get("own") != 1:
+                continue
+            if int(_f(b.get("moved"))) == 0 and _f(b.get("spd")) > 0:
+                return True
+        return False
+
+    @staticmethod
+    def _cell(code):
+        return (int(code) // 3, int(code) % 3)
+
+    def _lethal(self, attacks, board):
+        for a in attacks:
+            u = board.get(self._cell(a[2]))
+            me = board.get(self._cell(a[1]))
+            if u is None or me is None:
+                continue
+            if _f(me.get("pow")) >= _f(u.get("hp")):
+                return a
+        return None
+
+    def _weakest(self, attacks, board):
+        best, best_hp = attacks[0], 1 << 30
+        for a in attacks:
+            u = board.get(self._cell(a[2]))
+            if u is None:
+                continue
+            if _f(u.get("hp")) < best_hp:
+                best_hp, best = _f(u.get("hp")), a
+        return best
+
+
 def load_solver(spec=None, device="cpu", greedy=True):
-    """`spec` 形如 "policy:runs/ppo_c/best.pt" / "index" / None（默认 index）。"""
+    """`spec` 形如 "policy:runs/ppo_c/best.pt" / "index" / "greedy" / None（默认 index）。"""
     if not spec or spec == "index":
         return IndexSolver()
+    if spec == "greedy":
+        return GreedySolver()
     if spec.startswith("policy:"):
         return PolicySolver(ckpt=spec.split(":", 1)[1], device=device, greedy=greedy)
     raise ValueError("看不懂的求解器：%s" % spec)

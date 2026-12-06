@@ -48,10 +48,18 @@ class RunEnvClient:
         return o
 
     # ---------------------------------------------------------------- 接口
-    def reset(self, difficulty=0, seed=0, cls="", battle="auto"):
-        """battle="auto" 由环境内置贪心打完；"ext" 停下等 `bstep` 逐动作推进。"""
-        return self._unpack(self._rpc({"cmd": "reset", "difficulty": difficulty,
-                                       "seed": seed, "cls": cls, "battle": battle}))
+    def reset(self, difficulty=0, seed=0, cls="", battle="auto", hp0=0):
+        """battle="auto" 由环境内置贪心打完；"ext" 停下等 `bstep` 逐动作推进。
+
+        `hp0` **仅采集用**（`collect_decks.py`）：强行改写起点血量，
+        让还没练起来的策略也能走到精英 / Boss，把那里的卡组采下来。
+        训练与评测永远不给它。
+        """
+        req = {"cmd": "reset", "difficulty": difficulty, "seed": seed,
+               "cls": cls, "battle": battle}
+        if hp0:
+            req["hp0"] = int(hp0)
+        return self._unpack(self._rpc(req))
 
     def step(self, idx):
         return self._unpack(self._rpc({"cmd": "step", "a": int(idx)}))
@@ -65,6 +73,13 @@ class RunEnvClient:
 
     def levels(self):
         return self._rpc({"cmd": "levels"})["levels"]
+
+    def deck(self):
+        """卡组**实例**逐张字典（含商店附魔 / 本局成长），见 `run_env._deck_dump()`。"""
+        r = self._rpc({"cmd": "deck"})
+        if not r.get("ok"):
+            raise RuntimeError(r.get("err"))
+        return r.get("cards") or []
 
     def close(self):
         try:

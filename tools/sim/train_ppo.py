@@ -114,18 +114,24 @@ def act(model, s, mask, device, greedy=False):
 
 
 def collect(env, model, device, buf, levels, rnd, hp_lo=HP_DEFAULT, hp_hi=HP_DEFAULT,
-            max_steps=400):
+            max_steps=400, pool=None, level_tier=None):
     """填满缓冲。返回本批的局统计（胜/掉血/步数）。
 
     `hp_lo..hp_hi`：每局血量在区间内随机。为什么要随机而不是钉死 70 ——
     整局训练里进场血量是浮动的（一层 90~95，二层换层回满可能 120+），
     只在一个血量上练出来的策略，换血量后价值估计会整体偏掉。
+
+    `pool`：`deck_pool.DeckPool`。给了就用「整局里真实长出来的卡组 + 那一刻的进场血量」
+    覆盖随机关卡血量 —— 初始卡组练到顶只有 40% 加权胜率（R1006 实测），
+    墙在卡组不在训练，这一点只有把真实卡组喂进来才动得了。
     """
     stats = {"games": 0, "wins": 0, "hp_loss": 0.0, "steps": 0}
     while not buf.full():
         level = rnd.choice(levels)
-        hp = rnd.randint(hp_lo, hp_hi)
-        obs = env.reset(level=level, seed=rnd.randint(1, 10 ** 9), hp=hp)
+        kw = _deck_for(pool, level_tier, level, rnd)
+        if "hp" not in kw:
+            kw["hp"] = rnd.randint(hp_lo, hp_hi)
+        obs = env.reset(level=level, seed=rnd.randint(1, 10 ** 9), **kw)
         hp0 = obs["hp"]
         guard = 0
         while not obs["done"] and guard < max_steps and not buf.full():
@@ -144,6 +150,33 @@ def collect(env, model, device, buf, levels, rnd, hp_lo=HP_DEFAULT, hp_hi=HP_DEF
         stats["hp_loss"] += (hp0 - obs["hp"]) / max(1, obs["max_hp"]) * 100.0
         stats["steps"] += guard
     return stats
+
+
+def _deck_for(pool, level_tier, level, rnd):
+    """→ `env.reset` 的额外参数（空 dict = 初始卡组 + 区间随机血量）。
+
+    快照里有什么就补什么：卡组、进场血量、**血量上限**（53/115 这种）、**遗物**。
+    少了上限与遗物，单场环境比真游戏系统性更难（R1010 实测 75% vs 96%）。
+    """
+    if pool is None:
+        return {}
+    tier = (level_tier or {}).get(level, "")
+    e = pool.sample(tier, rnd)
+    if not e or not (e.get("deck") or e.get("deck_cards")):
+        return {}
+    if e.get("deck_cards"):
+        out = {"deck_cards": e["deck_cards"]}      # 优先：卡实例（含附魔/成长）
+    else:
+        out = {"deck_ids": [int(x) for x in e["deck"]]}
+    if int(e.get("hp") or 0) > 0:
+        out["hp"] = int(e["hp"])
+    if int(e.get("max_hp") or 0) > 0:
+        out["max_hp"] = int(e["max_hp"])
+    if e.get("relics"):
+        out["relics"] = [int(x) for x in e["relics"]]
+    if e.get("difficulty") is not None:
+        out["difficulty"] = int(e["difficulty"])
+    return out
 
 
 def compute_gae(buf, gamma, lam, last_v=0.0):
@@ -203,7 +236,8 @@ def update(model, opt, buf, adv, ret, device, epochs, mb_size, clip, ent_coef):
 
 
 @torch.no_grad()
-def evaluate(env, model, device, levels, n_games, seed0=91000, hp=HP_DEFAULT, greedy=True):
+def evaluate(env, model, device, levels, n_games, seed0=91000, hp=HP_DEFAULT, greedy=True,
+             pool=None, level_tier=None):
     """评估一局集的胜率/掉血。返回 (胜率, 平均掉血%, 平均步数)。
 
     ⚠️ greedy 与 sample **都要看**：初始化时 policy logits≈0，argmax 会退化成
@@ -214,7 +248,15 @@ def evaluate(env, model, device, levels, n_games, seed0=91000, hp=HP_DEFAULT, gr
     rnd = random.Random(seed0)
     wins, loss_pct, steps = 0, 0.0, 0
     for _ in range(n_games):
-        obs = env.reset(level=levels[_ % len(levels)], seed=rnd.randint(1, 10 ** 9), hp=hp)
+        # 铺开到**整个** levels 列表，而不是 `levels[_ % len]` ——
+        # 后者在 n_games < len(levels) 时只会取前 n 个关卡：
+        # 混合五类训练时前 12 个关卡全是普通档，评估值因此系统性偏低
+        # （R1011 实测训练 0.43 / 评估 0.75，差的不是策略是评估集的采样）。
+        level = levels[(_ * len(levels)) // max(1, n_games)]
+        kw = _deck_for(pool, level_tier, level, rnd)
+        if "hp" not in kw:
+            kw["hp"] = hp
+        obs = env.reset(level=level, seed=rnd.randint(1, 10 ** 9), **kw)
         hp0 = obs["hp"]
         g = 0
         while not obs["done"] and g < 400:
@@ -257,6 +299,10 @@ def main():
     ap.add_argument("--eval-games", type=int, default=12)
     ap.add_argument("--device", default="auto")
     ap.add_argument("--port", type=int, default=8791, help="单场环境端口（可多开并行）")
+    ap.add_argument("--decks", default="",
+                    help="卡组池 JSON（collect_decks.py 产出）；给了就用整局真实卡组训练")
+    ap.add_argument("--resume", action="store_true",
+                    help="接着 <out>/last.pt 的轮数与优化器状态继续（日志追加）")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default="runs/ppo1")
     args = ap.parse_args()
@@ -287,50 +333,96 @@ def main():
         print("⚠️ 关卡表里没有这些类别，已跳过：%s（有：%s）"
               % ("、".join(x.strip() for x in missing), "、".join(known)))
     stage = 0
-    train_levels = by_tier[stages[0]]
+    # `--curriculum 0` = 混合训练：`--tiers` 列出的类别**全部混在一起**采样。
+    # ⚠️ 只取第一个类别是错的（R1011 实测：写 5 个类别、训练日志却一直只有
+    #    「普通·易」，因为 `train_levels = by_tier[stages[0]]` 只认第一项）。
+    if args.curriculum:
+        train_levels = by_tier[stages[0]]
+    else:
+        train_levels = [n for t in stages for n in by_tier[t]]
     eval_levels = list(train_levels)
     want = [stages[0]]
     hp_mid = (args.hp_min + args.hp_max) // 2
-    print("设备 %s │ 课程 %s │ 起始 %s（%d 关）│ 训练血量 %d~%d"
+    # 关卡名 → 类别（卡组池按类别分桶，采样时要靠它把「这一关的类别」翻译出来）
+    level_tier = {}
+    for t, names in by_tier.items():
+        for n in names:
+            level_tier[n] = t
+    pool = None
+    if args.decks:
+        from deck_pool import DeckPool
+        pool = DeckPool.load(args.decks)
+        if pool is None or not pool.total():
+            print("⚠️ 卡组池为空（%s），退回初始卡组训练" % args.decks)
+            pool = None
+        else:
+            print("卡组池 %s：%s（共 %d 份）" % (args.decks, pool.summary(), pool.total()))
+    print("设备 %s │ 课程 %s │ 起始 %s（%d 关）│ 训练血量 %s"
           % (device, " → ".join(stages), stages[0], len(train_levels),
-             args.hp_min, args.hp_max))
+             "按快照浮动" if pool is not None
+             else "%d~%d" % (args.hp_min, args.hp_max)))
     print("网络参数 %.2f 万" % (sum(p.numel() for p in Policy().parameters()) / 1e4))
 
     model = Policy().to(device)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr, eps=1e-5)
     os.makedirs(args.out, exist_ok=True)
     csv_path = os.path.join(args.out, "log.csv")
-    with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerow(["iter", "stage", "tier", "games", "train_winrate",
-                                "train_hp_loss", "avg_steps", "train_loss",
-                                "greedy_winrate", "greedy_hp_loss",
-                                "sample_winrate", "sample_hp_loss", "sec"])
+    # ── R1014b：断点续训 ──
+    # 为什么必须有：这一晚上训练进程被外部原因终止过好几次（会话/任务清理），
+    # 每次都得从 0 重来，白扔掉十几到几十分钟的推进。`--resume` 会接着
+    # `last.pt` 里的轮数与优化器状态继续，日志**追加**而不是重写。
+    start_it = 1
+    if args.resume:
+        ck = os.path.join(args.out, "last.pt")
+        if os.path.exists(ck):
+            stt = torch.load(ck, map_location="cpu", weights_only=False)
+            model.load_state_dict(stt["model"])
+            model.to(device)
+            if stt.get("opt") is not None:
+                try:
+                    opt.load_state_dict(stt["opt"])
+                except (ValueError, KeyError):
+                    print("⚠️ 优化器状态对不上（网络结构变了？），只接着权重继续")
+            start_it = int(stt.get("iter", 0)) + 1
+            print("↩ 续训：从第 %d 轮继续（共 %d 轮）" % (start_it, args.iters))
+        else:
+            print("⚠️ --resume 但 %s 不存在，从头开始" % ck)
+    log_exists = os.path.exists(csv_path) and args.resume and start_it > 1
+    with open(csv_path, "a" if log_exists else "w", newline="", encoding="utf-8") as f:
+        if not log_exists:
+            csv.writer(f).writerow(["iter", "stage", "tier", "games", "train_winrate",
+                                    "train_hp_loss", "avg_steps", "train_loss",
+                                    "greedy_winrate", "greedy_hp_loss",
+                                    "sample_winrate", "sample_hp_loss", "sec"])
 
     print("\n%-4s %-3s %5s %5s %6s %6s %7s %6s %6s %6s %6s" % (
         "轮", "段", "局", "训练胜", "训练掉血", "步/局", "loss",
         "贪心胜", "贪心掉血", "采样胜", "采样掉血"))
     best = -1e9
     stage_iters = 0
-    for it in range(1, args.iters + 1):
+    for it in range(start_it, args.iters + 1):
         t0 = time.perf_counter()
         buf = Rollout(args.steps)
         st = collect(env, model, device, buf, train_levels, rnd,
-                     args.hp_min, args.hp_max)
+                     args.hp_min, args.hp_max, pool=pool, level_tier=level_tier)
         adv, ret = compute_gae(buf, args.gamma, args.lam)
         loss = update(model, opt, buf, adv, ret, device, args.epochs, args.mb,
                       args.clip, args.ent)
         dw = time.perf_counter() - t0
         gw, gl, _ = evaluate(env, model, device, eval_levels, args.eval_games,
-                             hp=hp_mid, greedy=True)
+                             hp=hp_mid, greedy=True, pool=pool, level_tier=level_tier)
         sw, sl, _ = evaluate(env, model, device, eval_levels, args.eval_games,
-                             seed0=92000, hp=hp_mid, greedy=False)
+                             seed0=92000, hp=hp_mid, greedy=False,
+                             pool=pool, level_tier=level_tier)
         g = max(1, st["games"])
         stage_iters += 1
         print("%-4d %-3s %5d %4.0f%% %5.1f%% %6.1f %7.3f %5.0f%% %5.1f%% %5.0f%% %5.1f%%" % (
             it, "s%d" % stage, g, 100.0 * st["wins"] / g, st["hp_loss"] / g,
             st["steps"] / g, loss, 100.0 * gw, gl, 100.0 * sw, sl))
         with open(csv_path, "a", newline="", encoding="utf-8") as f:
-            csv.writer(f).writerow([it, stage, stages[stage], g,
+            csv.writer(f).writerow([it, stage,
+                                    stages[stage] if args.curriculum else "+".join(stages),
+                                    g,
                                     round(st["wins"] / g, 4),
                                     round(st["hp_loss"] / g, 2), round(st["steps"] / g, 1),
                                     round(loss, 4), round(gw, 4), round(gl, 2),
@@ -343,7 +435,8 @@ def main():
             torch.save({"model": model.state_dict(), "iter": it, "score": score,
                         "stage": stage, "tiers": stages[:stage + 1]},
                        os.path.join(args.out, "best.pt"))
-        torch.save({"model": model.state_dict(), "iter": it, "stage": stage},
+        torch.save({"model": model.state_dict(), "iter": it, "stage": stage,
+                    "opt": opt.state_dict()},
                    os.path.join(args.out, "last.pt"))
         # ── 课程升阶：胜率够高、掉血够低、且在这个阶段已经练够轮数 ──
         if args.curriculum and stage + 1 < len(stages) \

@@ -330,6 +330,7 @@ def main():
     ap.add_argument("--temp", type=float, default=1.0)
     ap.add_argument("--battle", default="auto", choices=["auto", "ext"])
     ap.add_argument("--solver", default="policy:runs/ppo_a/best.pt")
+    ap.add_argument("--port", type=int, default=8792, help="局外环境端口（可多开并行）")
     ap.add_argument("--eval-games", type=int, default=8)
     ap.add_argument("--max-decisions", type=int, default=150,
                     help="一局最多多少步局外决策（超过即截断）")
@@ -362,8 +363,8 @@ def main():
         solver = load_solver(args.solver)
         solver.reset()
 
-    wait_port(8792)
-    env = RunEnvClient()
+    wait_port(args.port, timeout=60.0)
+    env = RunEnvClient(port=args.port)
 
     if args.eval_only:
         for gname, gd in (("贪心", True), ("采样", False)):

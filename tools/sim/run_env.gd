@@ -193,6 +193,11 @@ func _handle(line: String) -> void:
 			_send(_do_bstep(req.get("a", [])))
 		"levels":
 			_send({"ok": true, "levels": _level_names()})
+		# 卡组**实例**导出（R1015）：`deck_ids` 只有 id，丢掉了商店附魔与本局永久成长
+		# （`RunState.card_with_mod()`）。用 id 重建出来的卡组比真游戏**更弱** ——
+		# 实测同一个战斗策略：整局内 普通战 97% 胜，用 id 重建后只有 62~75%。
+		"deck":
+			_send({"ok": true, "cards": _deck_dump()})
 		"ping":
 			_send({"ok": true})
 		"quit":
@@ -206,6 +211,15 @@ func _send(d: Dictionary) -> void:
 	if peer == null:
 		return
 	peer.put_data((JSON.stringify(d) + "\n").to_utf8_buffer())
+
+
+## `RunState.build_deck()` 的**实际卡实例**逐张序列化（含附魔 / 成长 / 弱点）。
+## 只给 id 是不够的：那等于把「+8 伤害的锻造卡」还原成原卡。
+func _deck_dump() -> Array:
+	var out := []
+	for c: CardData in RunState.build_deck(repo):
+		out.append(c.to_dict())
+	return out
 
 
 # ══════════════════════════════════════════════════════════════ 开局
@@ -222,6 +236,15 @@ func _do_reset(req: Dictionary) -> Dictionary:
 	RunState.set_difficulty(diff)
 	RunState.start_run([], GameLayers.LAYER_DEFAULT, cls, seed_v)
 	# 起点回满（真游戏 start_run 的 max_hp/hp 已按难度算好，这里不用动）
+	#
+	# `hp0`（**仅采集用**）：强行改写起点血量。唯一用途是 `collect_decks.py`
+	# 要采「打到精英 / Boss 时手上的卡组」，而一个还没练起来的战斗策略活不到那儿 ——
+	# 卡组怎么长（选卡 / 商店 / 事件）完全走真实规则，这里只是让它活久一点。
+	# ⚠️ 训练与评测**永不给**这个参数（它会把血量分布改成假的）。
+	var hp0 := int(req.get("hp0", 0))
+	if hp0 > 0:
+		RunState.max_hp = hp0
+		RunState.hp = hp0
 	done = false
 	result = ""
 	step_i = 0
@@ -1012,6 +1035,11 @@ func _obs() -> Dictionary:
 		"cur": RunState.current_node_id,
 		"hp": RunState.hp, "max_hp": RunState.max_hp,
 		"gold": RunState.gold, "deck": RunState.deck_ids.size(),
+		# 卡组内容（不只是张数）。战斗训练要用**整局里真实长出来的卡组** ——
+		# 只用初始卡组练到顶也只有「普通·易 75% / 精英 35% / Boss 10%」（R1006 实测），
+		# 那道墙不在训练而在卡组。采集脚本据此把 (类别, 卡组) 快照存下来，
+		# 再喂回 env_server 的 `deck_ids`（R1010）。
+		"deck_ids": RunState.deck_ids,
 		"chocolate": RunState.chocolate, "difficulty": RunState.difficulty,
 		"keys": RunState.key_relics.size(), "keys_all": 1 if RunState.has_all_keys() else 0,
 		"third_open": 1 if RunState.can_enter_third_layer() else 0,
