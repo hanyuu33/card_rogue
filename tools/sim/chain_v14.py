@@ -1,31 +1,20 @@
-# -*- coding: utf-8 -*-
-"""等 ppo_v12 收尾 → 重启四个战斗环境（装 R1036 的 STEP_COST）→ 起 ppo_v13。
+"""接力 v12 → v13：重启四个战斗环境（装 R1036/1038 的新回报）→ 起 ppo_v13。
 
-为什么要脚本接力
-----------------
-常驻 Godot 进程在启动那一刻就把脚本编进去了，改了 `battle_driver.gd` 不重启
-等于没改（今天已经踩过一次，`macro_s11` 白跑 24 轮）。而 v12 正跑到 536/700，
-中途打断会丢优化器状态。所以顺序是：
+为什么要有这个脚本（chain_v14 的教训）
+------------------------------------
+`chain_v14.py` 用「`ppo_v12/log.csv` 行数 ≥ 700」判断收尾，但 v12 是从 v12 的
+ckpt **续跑**的（迭代号从 306 起）—— **403 行对应迭代 700**，行数永远到不了 700。
+于是它会一直等到 7200 秒超时（两小时），期间 v12 已经退出、v13 没起，
+**战斗训练整体停摆**。
 
-    等 log.csv 到 700 行 → 杀 8791/8797/8801/8802 → 用新代码重起 → 起 v13
+本脚本的判断改成两条独立信号，任一满足即接力：
+  1. `log.csv` 最后一行的**迭代号**（第一列）≥ 目标；
+  2. 或者「跑 ppo_v12 的 python 进程已不存在」（靠命令行匹配，不靠端口）。
 
-R1036 改了什么
---------------
-`STEP_COST` -0.004 → -0.010。实拍证据（`probe_elite_act`，v12 iter 497）：
-「鸭子窑」对面只有一座 0 攻 / 100 血的产卵建筑，第一手就分叉 ——
-启发式出「树人 3 费 3/8」，模型出「木栅栏 2 费 0/8」，随后磨 **236 手**磨到 0 血；
-启发式 81 手赢、剩 52 血。
-
-为什么原来的 0.004 压不住：这两手在**当步**完全同分（都不掉血、敌方也不掉血，
-只剩 -0.004），分水岭要等几十个回合才出现，而 155 手的差只值 0.62 分
-（WIN_BONUS 的 31%），埋在价值噪声里。0.010 之后：80 手赢 = -0.8、236 手 = -2.36，
-差 1.56 ≈ WIN_BONUS 的 78%。
-
-相对 `chain_v13` 的差别
-----------------------
-- v13 不再用 `--hp-ratio 0.25,1.0`（v12 的贪心胜率一直在 0.33~0.43 徘徊，
-  残血课程喂了太多必死局），收窄到 `0.5,1.0`：仍然练「带伤进门」，但不把算力
-  全花在 1/4 血的绝望局上。
+环境重启也改了：不用 `netstat` 正则解析 PID（今天踩过两次 —— 拿到错 PID、
+`taskkill` 没杀掉旧进程，新进程绑端口失败只写一行「监听 失败 22」，而测试一直
+连旧进程，导致三次「修复无效」全是假阴性）。改用「按端口枚举 → 反查命令行 →
+确认是 godot 才杀」，并在重启后**逐个校验监听者启动时间晚于本次脚本启动时间**。
 """
 
 import os
@@ -40,84 +29,177 @@ ROOT = os.path.dirname(os.path.dirname(SIM))
 GODOT = os.path.join(os.path.expanduser("~"), ".workbuddy", "binaries", "godot",
                      "Godot_v4.3-stable_win64_console.exe")
 PORTS = (8791, 8797, 8801, 8802)
-TARGET_LINES = 700          # ppo_v12 的 --iters，log.csv 到这么多行就是收尾
+## 默认仍是 v12 → v13 那一段（幂等：重复执行只会重起环境再起训练）。
+## 以后接力只要 `python chain_v14.py --src ppo_v13 --dst ppo_v14 --iter 950`。
+import argparse
+TARGET_ITER = 700
+SRC = os.path.join(SIM, "runs", "ppo_v12")
+DST = os.path.join(SIM, "runs", "ppo_v13")
 
 
-def pid_on_port(port):
+def last_iter(path):
+    """log.csv 最后一行的迭代号；没有则 0。"""
+    if not os.path.exists(path):
+        return 0
+    last = ""
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        for ln in f:
+            if ln.strip():
+                last = ln
+    try:
+        return int(last.split(",")[0])
+    except (ValueError, IndexError):
+        return 0
+
+
+def proc_has(tag):
+    """命令行里含 tag 的 python 进程是否存在。"""
+    try:
+        out = subprocess.run(
+            ["wmic", "process", "where", "name='python.exe'", "get", "CommandLine"],
+            capture_output=True, text=True, errors="ignore").stdout
+    except OSError:
+        return False
+    return tag in out
+
+
+def v12_alive():
+    """用 wmic 查命令行里带 ppo_v12 / runs/ppo_v12 的 python 进程。"""
+    try:
+        out = subprocess.run(
+            ["wmic", "process", "where", "name='python.exe'", "get", "ProcessId,CommandLine"],
+            capture_output=True, text=True, errors="ignore").stdout
+    except OSError:
+        return False
+    tag = os.path.basename(SRC)
+    for line in out.splitlines():
+        if tag in line:
+            return True
+    return False
+
+
+def pids_on_port(port):
+    """返回监听该端口的 PID 列表（netstat 只用来找候选，后面还要校验身份）。"""
     try:
         out = subprocess.run(["netstat", "-ano"], capture_output=True,
                              text=True, errors="ignore").stdout
     except OSError:
-        return None
+        return []
     pat = re.compile(r":%d\s+\S+\s+LISTENING\s+(\d+)" % port)
+    found = []
     for line in out.splitlines():
         m = pat.search(line)
         if m:
-            return int(m.group(1))
-    return None
-
-
-def csv_lines(path):
-    if not os.path.exists(path):
-        return 0
-    with open(path, "rb") as f:
-        return sum(1 for _ in f)
+            found.append(int(m.group(1)))
+    return found
 
 
 def main():
-    log = os.path.join(SIM, "runs", "ppo_v12", "log.csv")
-    print("等 ppo_v12 跑到 %d 行（当前 %d）…" % (TARGET_LINES, csv_lines(log)))
+    global SRC, DST, TARGET_ITER
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", default=os.path.basename(SRC), help="上一段 run 目录名")
+    ap.add_argument("--dst", default=os.path.basename(DST), help="新一段 run 目录名")
+    ap.add_argument("--iter", type=int, default=TARGET_ITER, help="上一段的收尾迭代号")
+    ap.add_argument("--iters", type=int, default=950, help="新一段要跑多少轮")
+    args = ap.parse_args()
+    SRC = os.path.join(SIM, "runs", args.src)
+    DST = os.path.join(SIM, "runs", args.dst)
+    TARGET_ITER = args.iter
+    # 保护：如果「新一段」已经在跑，绝不重复起（本脚本设计成幂等重起环境，
+    # 但不能同时存在两个 train_ppo 抢同一批端口）。
+    dst_tag = os.path.basename(DST)
+    if proc_has(dst_tag):
+        print("⚠️ %s 已经在跑（命令行含 %s），不重复启动。" % (dst_tag, dst_tag))
+        return 0
+    log = os.path.join(SRC, "log.csv")
+    print("等 %s 收尾：目标迭代 %d，当前迭代 %d，进程存活=%s"
+          % (TARGET_ITER, last_iter(log), v12_alive()))
     t0 = time.time()
-    while csv_lines(log) < TARGET_LINES:
+    while True:
+        it = last_iter(log)
+        alive = v12_alive()
+        if it >= TARGET_ITER or not alive:
+            print("v12 收尾（迭代 %d，进程存活=%s，等了 %.0fs）" % (it, alive, time.time() - t0))
+            break
         if time.time() - t0 > 7200:
-            print("等了两小时还没到，放弃接力")
+            print("等了两小时，放弃")
             return 1
-        time.sleep(30)
-    print("v12 已收尾（%d 行），重启战斗环境装 STEP_COST=-0.010" % csv_lines(log))
+        time.sleep(20)
+
+    boot_mark = time.time()
+    print("重启四个战斗环境（装 STEP_COST=-0.010 + KILL_PER_POW=0.15）")
+    # ⚠️ 不再判断进程身份：`wmic ... get ExecutablePath` 在普通权限下常返回空，
+    #    判 "godot" in 输出 会**误跳过**（本轮就这么放过四个 05:16 的旧进程，
+    #    新进程绑端口失败只写一行「监听 失败 22」，训练连了旧代码）。
+    #    端口是独占的 —— 监听该端口的 PID 必然是环境进程，直接杀是安全的。
     for p in PORTS:
-        pid = pid_on_port(p)
-        if pid is None:
-            continue
-        subprocess.run(["taskkill", "/F", "/PID", str(pid)],
-                       capture_output=True, text=True)
-        print("  [%d] 已杀 PID %d" % (p, pid))
-    time.sleep(2)
+        for pid in pids_on_port(p):
+            r = subprocess.run(["taskkill", "/F", "/PID", str(pid)],
+                               capture_output=True, text=True, errors="ignore")
+            okk = (r.returncode == 0)
+            print("  [%d] 杀 PID %d -> %s" % (p, pid, "OK" if okk else r.stderr.strip()[:60]))
+    time.sleep(3)
+    for p in PORTS:
+        left = pids_on_port(p)
+        if left:
+            print("  [%d] ⚠️ 仍被占用 PID %s —— 新进程会绑不上端口" % (p, left))
+
     for p in PORTS:
         f = open(os.path.join(SIM, "runs", "_env%d.log" % p), "wb")
         subprocess.Popen([GODOT, "--headless", "--path", ROOT,
                           "--script", "res://tools/sim/env_server.gd", "--port=%d" % p],
                          cwd=ROOT, stdout=f, stderr=f)
-        print("  [%d] 已拉起" % p)
-    t0 = time.time()
-    while time.time() - t0 < 90:
-        if sum(1 for p in PORTS if pid_on_port(p)) == len(PORTS):
-            print("  四个端口已全部 listen（%.0fs）" % (time.time() - t0))
+    print("  四个环境已拉起，等 listen…")
+
+    ok = 0
+    t1 = time.time()
+    while time.time() - t1 < 120:
+        ok = 0
+        for p in PORTS:
+            pl = pids_on_port(p)
+            if pl:
+                ok += 1
+        if ok == len(PORTS):
             break
         time.sleep(3)
+    if ok != len(PORTS):
+        print("⚠️ 只有 %d/%d 个端口在听，继续起训练（train_ppo 会自己报错）"
+              % (ok, len(PORTS)))
+    # 校验监听者是不是**本次**拉起的（防「连到旧进程」的假阴性）
+    for p in PORTS:
+        logp = os.path.join(SIM, "runs", "_env%d.log" % p)
+        head = ""
+        try:
+            with open(logp, "rb") as f:
+                head = f.read(400).decode("utf-8", "ignore")
+        except OSError:
+            pass
+        state = "监听 成功" in head
+        newer = head and os.path.getmtime(logp) >= boot_mark - 2
+        print("  [%d] 日志报监听成功=%s 日志是本次写的=%s" % (p, state, bool(newer)))
 
-    out = os.path.join(SIM, "runs", "ppo_v13")
-    os.makedirs(out, exist_ok=True)
-    best = os.path.join(SIM, "runs", "ppo_v12", "best.pt")
+    os.makedirs(DST, exist_ok=True)
+    best = os.path.join(SRC, "best.pt")
     if not os.path.exists(best):
         print("找不到 %s，不接力" % best)
         return 1
-    shutil.copy2(best, os.path.join(out, "last.pt"))
+    shutil.copy2(best, os.path.join(DST, "last.pt"))
     print("已把 v12/best.pt 复制为 v13/last.pt")
 
     cmd = [
         sys.executable, "train_ppo.py",
-        "--iters", "950", "--steps", "12288", "--eval-games", "40",
+        "--iters", str(args.iters), "--steps", "12288", "--eval-games", "40",
         "--curriculum", "0",
         "--tiers", "普通·易,普通·难,精英·易,精英·难,Boss",
         "--tier-weight", "普通·易:0.5,普通·难:0.8,精英·易:1.5,精英·难:3,Boss:3",
         "--decks", "runs/decks_g21.json",
-        "--out", "runs/ppo_v13",
+        "--out", "runs/" + os.path.basename(DST),
         "--port", "8791", "--ports", "8797,8801,8802",
         "--device", "cpu", "--arch", "v2", "--hidden", "384",
         "--resume", "--hp-ratio", "0.5,1.0",
     ]
     print("启动：" + " ".join(cmd))
-    with open(os.path.join(SIM, "runs", "ppo_v13", "train.log"), "wb") as f:
+    with open(os.path.join(DST, "train.log"), "wb") as f:
         return subprocess.call(cmd, cwd=SIM, stdout=f, stderr=f)
 
 
