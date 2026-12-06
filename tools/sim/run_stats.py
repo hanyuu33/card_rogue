@@ -244,6 +244,7 @@ def main():
         o = env.reset(difficulty=args.diff, seed=rnd.randint(1, 10 ** 9),
                       battle=args.battle)
         st = 0
+        bguard = 0
         while not o["done"] and st < args.max_decisions:
             if o["scene"] == "battle":
                 if solver is None:
@@ -251,12 +252,17 @@ def main():
                 b = o.get("battle")
                 if not b:
                     break
+                # 战斗步数单独计数（`st` 只记局外决策）：同一动作不推进时会死循环
+                bguard += 1
+                if bguard > 400:
+                    break
                 o = env.bstep(solver.act(b))
                 continue
             a = chooser.choose(o, rnd)
             tally.observe(o, a)
             o = env.step(a if a is not None and a < len(o["opts"]) else 0)
             st += 1
+            bguard = 0
         tally.finish_run(o)
         if (k + 1) % 10 == 0:
             print("... %d 局  通关 %d  均层 %.2f"

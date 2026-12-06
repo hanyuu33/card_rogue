@@ -356,6 +356,39 @@ def _fmt_pct(v):
     return "—" if v is None else "%.1f%%" % v
 
 
+def warm_start(model, sd):
+    """热启动：同形状直接抄，选项输入维变化时按列补齐（旧列原样，新列置 0）。
+
+    为什么需要它：R1024 给选项加了「朝未探索区的距离」这一维（OPT_DIM 55 → 56），
+    于是 `o.0.weight` 从 [H,55] 变 [H,56]，严格的 `load_state_dict` 会整份拒绝。
+    但**只有这一个参数**受影响，全局编码器、选项编码器后层、价值头全都可以照搬；
+    直接从头练等于把 11 轮（以及之前 macro_auto 300 轮）的成果全扔掉。
+    """
+    cur = model.state_dict()
+    merged, dropped, padded = {}, [], []
+    for k, v in sd.items():
+        if k not in cur:
+            dropped.append(k)
+            continue
+        if tuple(v.shape) == tuple(cur[k].shape):
+            merged[k] = v
+        elif (v.dim() == 2 and cur[k].dim() == 2
+              and v.shape[0] == cur[k].shape[0] and v.shape[1] < cur[k].shape[1]):
+            t = cur[k].clone()
+            # 新维度的列**置 0**：新特征一开始不该带着随机权重去扰动已学好的打分
+            t[:, :] = 0.0
+            t[:, : v.shape[1]] = v
+            merged[k] = t
+            padded.append("%s %s→%s" % (k, list(v.shape), list(cur[k].shape)))
+        else:
+            dropped.append("%s %s" % (k, list(v.shape)))
+    model.load_state_dict(merged, strict=False)
+    if padded:
+        print("热启动补齐：", " / ".join(padded))
+    if dropped:
+        print("热启动跳过：", " / ".join(dropped))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--iters", type=int, default=60)
@@ -396,7 +429,7 @@ def main():
     if args.ckpt:
         state = torch.load(os.path.expanduser(args.ckpt), map_location="cpu",
                            weights_only=False)
-        model.load_state_dict(state["model"])
+        warm_start(model, state["model"])
     model.to(device)
     print("设备 %s │ 参数 %.2f 万 │ 状态 %d 维 / 选项 %d 维 / 最多 %d 个候选"
           % (device, sum(p.numel() for p in model.parameters()) / 1e4,

@@ -73,6 +73,14 @@ const R_CUT := -10.0
 ## 身上 335 金一分没花、身上 0 信物、上限只有 85 血，二层第一场就死。
 ## 这条只把「金币的价值」接到终局，不改变任何选项的评分口径。
 const R_GOLD_LEFT := 0.02
+## R1023：**上限点数与遗物**的增量单独给分（不靠 hp% 间接体现）。
+## 为什么：`R_HP_PER_PCT` 是百分比口径，买「+5 最大生命」时 hp% 几乎不动，
+## 于是「花钱变强」在回报里不可见（实拍：连买三次 +5 上限、150 金，hp% 71→74）。
+## 而按关卡拆开的评估证明血量就是胜负本身：同一卡组 62 血 Boss 10% → 130 血 36%。
+## 量级：+1 上限 0.04（≈2 个百分点的战损分，且大于 1 枚金币的期末罚分 0.02）；
+##       1 件遗物 1.2（远小于一次死亡 −10，不至于为了信物去送死）。
+const R_MAXHP_PER_POINT := 0.04
+const R_RELIC := 1.2
 
 var repo: CardRepo
 var server: TCPServer
@@ -296,9 +304,23 @@ func _do_step(idx: int) -> Dictionary:
 	var fp0 := _fp()
 	var r0 := ret
 	ret = 0.0
+	# ── R1023：上限与遗物的增量必须单独给分 ──
+	# 现场证据（diag_macro 实拍一层商店）：策略连买三次「+5 最大生命」（150 金），
+	# 血 53/75 → 63/85，而 `R_HP_PER_PCT` 量的是**百分比** —— 71% → 74%，
+	# 几乎不动。于是「花钱变强」这件事在回报里完全不可见，只留下了金币的罚分。
+	# 另一条证据：整局下来信物恒为 0，而分类别评估显示 Boss 胜率对「这管血」极度敏感
+	# （同一卡组 62 血 10% → 130 血 36%），遗物/上限正是血量的来源。
+	var max0: int = RunState.max_hp
+	var rel0: int = RunState.relics.size()
 	_apply(o)
 	step_i += 1
 	_refresh()
+	var dmax: int = int(RunState.max_hp) - max0
+	if dmax > 0:
+		ret += float(dmax) * R_MAXHP_PER_POINT
+	var drel: int = int(RunState.relics.size()) - rel0
+	if drel > 0:
+		ret += float(drel) * R_RELIC
 	# 兜底：动作成功但**局面一点没变**（奖励领不掉 / 面板清不掉之类）→ 计空转。
 	# 连续空转说明状态机卡在某个处理不掉的待办上，继续跑只会白烧 rollout。
 	if not done and _fp() == fp0:
@@ -447,6 +469,7 @@ func _enter_map() -> void:
 			"known": 1 if known else 0,
 			"row": int(c.get("row", 0)), "col": int(c.get("col", 0)),
 			"cleared": 1 if RunState.cleared_ids.has(id) else 0,
+			"dist_next": _dist_unexplored_from(id),
 			"label": "走进 %s" % _type_cn(dt),
 		})
 	if opts.is_empty():
@@ -1043,6 +1066,29 @@ func _phi() -> int:
 	if best >= (1 << 30):
 		return 0
 	return -best
+
+
+## 从某个**候选**节点出发，走到最近未探索格的步数（-1 = 该格走进去之后没有未探索格）。
+## 为什么要按候选格算：局外最核心的决策是「往哪个方向走」，而原来的选项里只带了
+## 「这格是什么房型 / 是否已走过」，**没有任何「这一步是在推进还是在原地折返」的信息**。
+## 全局那维 `phi` 只描述「当前所在格」，而策略面对的是「从 A 走和从 B 走，哪边更接近
+## 没去过的地方」，这个差值在观测里根本不存在（R1024）。
+## 候选格自己若还没走过，dist 就是 0 —— 正是我们要的「这一步就是新房间」。
+func _dist_unexplored_from(node_id: int) -> int:
+	if node_id < 0:
+		return -1
+	var dist: Dictionary = RogueMap.steps_from(RunState.map_cells, node_id)
+	var best := 1 << 30
+	for c: Dictionary in RunState.map_cells:
+		var cid := int(c.get("id", -1))
+		if cid < 0 or RunState.cleared_ids.has(cid):
+			continue
+		var d := int(dist.get(cid, 1 << 30))
+		if d < best:
+			best = d
+	if best >= (1 << 30):
+		return -1
+	return best
 
 
 func _obs() -> Dictionary:

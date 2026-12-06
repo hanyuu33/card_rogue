@@ -44,8 +44,9 @@ MAX_OPTS = 40                     # 实测最大是卡组编辑（≤35 张）�
 
 # 全局：定长 28 维
 GLOBAL_DIM = 28
-# 选项：7 + 10 + 4 + 2 + 3 + 4 + 9 + 4 + 11 + 1 = 55
-OPT_DIM = (N_KIND + len(TYPES) + 4 + 2 + 3 + 4 + len(OPS) + len(ACTS)
+# 选项：7 + 10 +(4 已走/显露/隐藏/已知)+(2 行/列)+(3 价/可负担/有价)+(1 朝未探索距离)
+#       +4 +9 +4 +11 +5 +1 = 61（R1024 加了「这一格离未探索区还有多远」）
+OPT_DIM = (N_KIND + len(TYPES) + 4 + 2 + 3 + 1 + 4 + len(OPS) + len(ACTS)
            + len(CARD_KINDS) + 5 + 1)
 
 
@@ -93,7 +94,10 @@ def encode_global(obs, out=None):
     # 势能：到最近未探索格的步数（0 = 已经全探索完 / 不在图上）
     v[26] = _clip01(-_f(run.get("phi")) / 20.0)
     # 进度势能：本层已走过的格数（吃掉一块巧克力 = +1）
-    v[27] = _clip01(-_f(run.get("phi_prog")) / 35.0)
+    # ⚠️ R1019 把 gd 侧 `phi_prog` 从负数改成了**正数**（已走格数），这里原来写
+    # `-phi_prog` 就变成了恒负 → clip 到 0 —— 也就是说「我推进了多少」这一维
+    # 从 R1019 起一直是死值（R1024 修）。
+    v[27] = _clip01(_f(run.get("phi_prog")) / 35.0)
     return v
 
 
@@ -115,7 +119,13 @@ def encode_option(x, gold):
         v[o + 6] = _clip01(_f(price) / 150.0)
         v[o + 7] = 1.0 if _f(price) <= gold else 0.0
         v[o + 8] = 1.0
-    o += 9
+    # 「这一格离最近的未探索格还有几步」—— 局外唯一的**方向**信号。
+    # dist_next=0 表示这一格自己就是没去过的房间（直接推进），越大越像折返。
+    # 缺失（非走地图选项）或 -1（走完这条支线也没新格）一律记 0。
+    dn = _f(x.get("dist_next"), -1.0)
+    if dn >= 0.0:
+        v[o + 9] = 1.0 - _clip01(dn / 20.0)
+    o += 10
     v[o + 0] = _clip01(_f(x.get("rarity")) / 3.0)
     v[o + 1] = 1.0 if str(x.get("key", "")) == "dagger" else 0.0
     v[o + 2] = 1.0 if str(x.get("key", "")) == "maxhp" else 0.0
