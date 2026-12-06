@@ -29,11 +29,17 @@ KIND_INDEX = {k: i for i, k in enumerate(KIND_NAMES)}
 N_CELLS = 18          # 6 行 × 3 列
 HAND_MAX = 10         # FieldState.HAND_LIMIT
 PICK_SLOTS = 100      # 待选槽：普通候选 0..59 / skip 60，组合 槽*30+下标 / 提交 90 / 取消 91
+ID_BUCKETS = 16       # 卡牌身份的哈希桶数
 
-# ---- 状态：全局 18 + 棋盘 18×10 + 手牌 10×11 = 308
+# ---- 状态：全局 18 + 棋盘 18×10 + 手牌 10×27 = 466
 GLOBAL_DIM = 18
 CELL_DIM = 10
-HAND_DIM = 11
+# ⚠️ R1006：原来手牌 11 维只有「种类/费用/攻防/可支付」，**没有卡牌身份** ——
+#    于是「攻击」与任何同费同攻的技能在策略眼里完全一样，这直接封死了上限
+#    （实测课程训练在 75% 胜率上横了 60 轮）。这里补 ID_BUCKETS 个哈希桶：
+#    不做 embedding 表（要改网络结构与存盘格式），先让策略能**粗分**出是哪张牌；
+#    桶冲突有，但同费同类的两张牌通常也真的可互换。
+HAND_DIM = 11 + ID_BUCKETS
 STATE_DIM = GLOBAL_DIM + N_CELLS * CELL_DIM + HAND_MAX * HAND_DIM
 
 # ---- 动作：play 180 + spell 180 + effect 10 + attack 324 + move 324 + end 1 + pick 100
@@ -139,7 +145,16 @@ def encode_state(obs, out=None):
             v[o + 3 + ki] = 1.0
         v[o + 9] = _clip01(_f(c.get("pow")) / 20.0)
         v[o + 10] = _clip01(_f(c.get("hp")) / 30.0)
+        # 卡牌身份（哈希桶）。card id 未给（少数合成的临时卡）时桶位留空。
+        cid = c.get("id")
+        if cid is not None:
+            v[o + 11 + hash_bucket(int(cid))] = 1.0
     return v
+
+
+def hash_bucket(cid, buckets=ID_BUCKETS):
+    """卡牌 id → 桶。用固定乘子，保证跨进程 / 跨版本稳定（不能依赖 Python hash()）。"""
+    return (int(cid) * 2654435761) % buckets
 
 
 # ---------------------------------------------------------------- 动作索引

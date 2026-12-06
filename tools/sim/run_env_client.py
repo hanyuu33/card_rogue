@@ -48,12 +48,17 @@ class RunEnvClient:
         return o
 
     # ---------------------------------------------------------------- 接口
-    def reset(self, difficulty=0, seed=0, cls=""):
+    def reset(self, difficulty=0, seed=0, cls="", battle="auto"):
+        """battle="auto" 由环境内置贪心打完；"ext" 停下等 `bstep` 逐动作推进。"""
         return self._unpack(self._rpc({"cmd": "reset", "difficulty": difficulty,
-                                       "seed": seed, "cls": cls}))
+                                       "seed": seed, "cls": cls, "battle": battle}))
 
     def step(self, idx):
         return self._unpack(self._rpc({"cmd": "step", "a": int(idx)}))
+
+    def bstep(self, action):
+        """战斗内一步：action = ["play", 0, 7] 这类三元组（与单场环境逐字相同）。"""
+        return self._unpack(self._rpc({"cmd": "bstep", "a": list(action)}))
 
     def obs(self):
         return self._unpack(self._rpc({"cmd": "obs"}))

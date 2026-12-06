@@ -21,11 +21,19 @@ extends SceneTree
 ##    （GDScript 方法会遮蔽原生方法；`call_deferred` 按名字查方法，走的就是这条。）
 ##
 ## ── 协议（一行一个 JSON）──────────────────────────────────────
-##   reset  {"cmd":"reset", "difficulty":13, "seed":12345, "cls":""}
+##   reset  {"cmd":"reset", "difficulty":13, "seed":12345, "cls":"", "battle":"auto|ext"}
 ##   obs    {"cmd":"obs"}
 ##   step   {"cmd":"step", "a":3}                  # 选第 3 个选项（见 obs.opts）
+##   bstep  {"cmd":"bstep", "a":["play",0,7]}      # 战斗内逐动作（battle="ext" 时）
 ##   levels {"cmd":"levels"}                       # 本局可用关卡清单（调试）
 ##   ping / quit
+##
+## ── 战斗两种模式（R1006）──────────────────────────────────────
+##   auto  ：本文件用内置贪心把这场打完（基线 / 烟测用，不需要外部策略）
+##   ext   ：停住，`scene="battle"`，`obs.battle` 给整份战斗观测（含 actions）。
+##           客户端用**同一个 TCP 连接**逐动作推进 `bstep` —— 局面只有一份，
+##           没有「导出状态 → 另一个进程重放」的漂移风险。
+##           打完自动结算并回到下一个局外决策点（`battle_done=true`）。
 ##
 ## ── 观测（每个局外决策点）────────────────────────────────────
 ##   {"scene": "map|reward|deck|event|shop|relic|over",
@@ -39,14 +47,16 @@ const DRIVER = preload("res://tools/sim/battle_driver.gd")
 const DEFAULT_PORT := 8792
 
 ## ── 奖励口径（店长 R1005 定案：「局外以输赢为主，附带类别加权战斗损血」）──
-## 每一步战斗都按「掉血百分比 × 房间权重」给一点负奖励，让局外策略知道
-## 「这条路线打得很难看」；真正的学分来自终局输赢。
-const R_HP_PER_PCT := 0.10
+## R1006 重新标定：原来战损 0.10/百分点 意味着「一场掉 20% 血 = −2」，
+## 而「吃掉一块巧克力（进一格新房间）」只值 +1 —— 于是**绕圈躲战斗成了局部最优**：
+## 实测 150 步里 145 步走进已走过的格子，一层都推不动。这与「输赢为主、
+## 战损为辅」也相反：战损应该只用来在同分选项之间排序，不该盖过推进本身。
+const R_HP_PER_PCT := 0.02
 const ROOM_WEIGHT := {"battle": 1.0, "elite": 0.6, "boss": 0.4, "event": 1.0, "chest": 0.0}
-const R_LAYER_STEP := 10.0      ## 每推进一层
-const R_CLEAR := 50.0           ## 三层通关
-const R_NEAR := 8.0             ## 打通二层但三层上锁 / 信物不齐（结算标题「胜利？」）
-const R_LOSE := -3.0
+const R_LAYER_STEP := 15.0      ## 每推进一层（覆盖这一层累计的战损罚分）
+const R_CLEAR := 60.0           ## 三层通关
+const R_NEAR := 10.0            ## 打通二层但三层上锁 / 信物不齐（结算标题「胜利？」）
+const R_LOSE := -10.0           ## 死亡：输赢为主，重罚
 
 var repo: CardRepo
 var server: TCPServer
@@ -69,9 +79,15 @@ var _deck = null
 ## 被拦截的转场目标（"这个场景点完想去哪"）—— 状态机用它确认意图。
 var _goto_target := ""
 
-## 战斗驱动器（自动求解，不在局外暴露逐动作）
+## 战斗驱动器
 var _drv = null
-var _battle_policy := "greedy"      ## greedy = 合法动作里取第一个（= 先出牌再攻击）
+## true = 内置贪心自己打完（默认，基线/烟测用）
+## false = 停住等外部求解器（客户端逐动作 bstep）—— 训练走这条
+var _auto_battle := true
+var _battle_hp0 := 0        ## 进场血量（算掉血百分比）
+var _battle_max0 := 1       ## 进场上限（归一化除数）
+var _battle_w := 1.0        ## 房间类别权重（店长口径：精英/Boss 掉血算得轻）
+var _battle_prev_loss := 0  ## 本场已累计的净掉血（ext 模式逐步算差量用）
 var _rng := RandomNumberGenerator.new()
 ## 一局的决策步上限。**不是为了赢**，是因为「在同一批已走过的格子里来回走」是合法动作
 ## 但永远不会推进（巧克力只在**新**格子扣）—— 没有上限的话，一个来回走的策略能
@@ -80,6 +96,22 @@ const MAX_DECISIONS := 300
 var _battles := 0
 var _battles_won := 0
 var _last_battle := ""
+## 按房间种类分开统计战斗：`type -> {n, won, loss, max}`。
+## 通关率还是 0 的时候，「哪一类战斗在吃掉血量」才是能推动优化的刻度 ——
+## 只报一个总胜率会把「精英打得好、Boss 打崩」和「普通战全是补刀」混成同一个数。
+var _stats := {}
+## 连续「动作成功但局面零变化」的次数（见 `_do_step` 的兜底）
+var _noop_streak := 0
+
+
+## 局面指纹：只用于判断「这一步到底动没动」，不进观测。
+func _fp() -> String:
+	var labels := []
+	for x: Dictionary in opts:
+		labels.append(str(x.get("label", "")))
+	return "%s|%d|%d|%d|%d|%d|%d|%d|%s" % [sc, RunState.current_node_id,
+			RunState.hp, RunState.gold, RunState.deck_ids.size(), RunState.key_relics.size(),
+			RunState.pending_reward_count(), RunState.current_layer, str(labels)]
 
 
 # ══════════════════════════════════════════════════════════════ 转场拦截
@@ -157,6 +189,8 @@ func _handle(line: String) -> void:
 			_send({"ok": true, "obs": _obs()})
 		"step":
 			_send(_do_step(int(req.get("a", -1))))
+		"bstep":
+			_send(_do_bstep(req.get("a", [])))
 		"levels":
 			_send({"ok": true, "levels": _level_names()})
 		"ping":
@@ -183,6 +217,7 @@ func _do_reset(req: Dictionary) -> Dictionary:
 		seed_v = randi()
 	var cls := str(req.get("cls", ""))
 	_rng.seed = seed_v
+	_auto_battle = str(req.get("battle", "auto")) != "ext"
 	RunState.reset()
 	RunState.set_difficulty(diff)
 	RunState.start_run([], GameLayers.LAYER_DEFAULT, cls, seed_v)
@@ -193,7 +228,11 @@ func _do_reset(req: Dictionary) -> Dictionary:
 	ret = 0.0
 	_battles = 0
 	_battles_won = 0
+	_stats = {}
 	_last_battle = ""
+	_noop_streak = 0
+	# 上一局若停在战斗中途，驱动器必须丢掉 —— 否则 bstep 会打在旧局的引擎上
+	_drv = null
 	sc = "map"
 	_refresh()
 	return {"ok": true, "obs": _obs(), "reward": 0.0, "done": done}
@@ -211,16 +250,63 @@ func _do_step(idx: int) -> Dictionary:
 	if done or idx < 0 or idx >= opts.size():
 		return {"ok": false, "err": "无效选项 %d（共 %d）" % [idx, opts.size()],
 				"obs": _obs(), "reward": 0.0, "done": done}
+	if sc == "battle":
+		return {"ok": false, "err": "战斗进行中，请用 bstep 推进", "obs": _obs(),
+				"reward": 0.0, "done": done}
 	var o: Dictionary = opts[idx]
+	var fp0 := _fp()
 	var r0 := ret
 	ret = 0.0
 	_apply(o)
 	step_i += 1
 	_refresh()
+	# 兜底：动作成功但**局面一点没变**（奖励领不掉 / 面板清不掉之类）→ 计空转。
+	# 连续空转说明状态机卡在某个处理不掉的待办上，继续跑只会白烧 rollout。
+	if not done and _fp() == fp0:
+		_noop_streak += 1
+		if _noop_streak >= 12:
+			_finish("cut", "连续 12 次动作没有改变任何状态（原地空转）")
+	else:
+		_noop_streak = 0
 	if not done and step_i >= MAX_DECISIONS:
 		_finish("cut", "超步数截断（%d 次决策）" % step_i)
 	return {"ok": true, "obs": _obs(), "reward": ret, "done": done,
 			"took": o.get("label", ""), "acc": r0}
+
+
+## 战斗内一步（`battle="ext"`）。动作语义与 `env_server` 协议逐字相同
+## （play/spell/effect/attack/move/end/pick），唯一的实现是 `battle_driver`。
+##
+## 奖励口径与 `battle_driver` 一致但**归一化除数用进场时的上限**：整局里上限会变
+## （鸭梨抬高上限），用当前值会让「同一口血」在不同时刻折算成不同分数。
+func _do_bstep(arr: Array) -> Dictionary:
+	if done or sc != "battle" or _drv == null:
+		return {"ok": false, "err": "现在不在战斗里（scene=%s）" % sc,
+				"obs": _obs(), "reward": 0.0, "done": done}
+	var r0 := ret
+	ret = 0.0
+	var r: Dictionary = _drv.step(arr if arr is Array else [])
+	if not bool(r.get("ok", true)):
+		ret = r0
+		return {"ok": false, "err": str(r.get("err", "非法动作")), "obs": _obs(),
+				"reward": 0.0, "done": done}
+	# 用「相对进场血量的净损失」而不是「本步掉了多少」：战斗内回血时，
+	# 净损失会退回去，奖励随之回吐 —— 这样整场战斗的累计奖励恒等于净掉血，
+	# 与 auto 模式（一次性按净掉血算）完全同口径。
+	var new_loss: int = _battle_hp0 - int(_drv.env.state.hp_self)
+	ret += -float(new_loss - _battle_prev_loss) / float(_battle_max0) * 100.0 \
+			* R_HP_PER_PCT * _battle_w
+	_battle_prev_loss = new_loss
+	var ended: bool = bool(_drv.done())
+	if ended:
+		_settle_battle()
+		_refresh()
+		return {"ok": true, "obs": _obs(), "reward": ret, "done": done,
+				"battle_done": true, "took": "battle_end"}
+	sc = "battle"
+	opts = []
+	return {"ok": true, "obs": _obs(), "reward": ret, "done": false,
+			"battle_done": false, "took": str(arr[0]) if arr is Array and arr.size() > 0 else ""}
 
 
 ## 推进到「下一个需要决策的点」。
@@ -245,6 +331,10 @@ func _resolve_once() -> bool:
 		return true
 	if not RunState.run_active:
 		_finish("lose", "整局已结束")
+		return true
+	# ⓪ 战斗进行中（外部求解器驱动）—— 停在这里，由 bstep 一步一步推
+	if sc == "battle" and _drv != null and not _drv.done():
+		opts = []
 		return true
 	# ① 待领奖励（战斗 / 宝箱 / 事件入队的都在这里）—— R340：本批没处理完不许跳场景
 	if RunState.pending_reward_count() > 0:
@@ -395,8 +485,16 @@ func _run_battle_now() -> void:
 	var deck := RunState.build_deck(repo)
 	var seed_v := RunState.next_battle_seed()
 	_drv = DRIVER.new_from_run(repo, lvl, deck, RunState.hp, RunState.max_hp, seed_v)
-	var hp0: int = RunState.hp
-	var max0: int = maxi(1, RunState.max_hp)
+	# 进场快照：掉血按「进场时的上限」归一化（整局里上限会被道具抬高，用当前值
+	# 会让同一口血在不同时刻折算成不同分数）
+	_battle_hp0 = RunState.hp
+	_battle_max0 = maxi(1, RunState.max_hp)
+	_battle_w = float(ROOM_WEIGHT.get(str(RunState.pending_node.get("type", "")), 1.0))
+	_battle_prev_loss = 0
+	if not _auto_battle:
+		sc = "battle"
+		opts = []
+		return
 	var guard := 0
 	while not _drv.done() and guard < 4000:
 		guard += 1
@@ -404,16 +502,34 @@ func _run_battle_now() -> void:
 		if acts.is_empty():
 			break
 		_drv.step(_pick_battle_action(acts))
+	_settle_battle()
+
+
+## 战斗收尾：读结果 → 落账 → 释放驱动器。
+## `auto` / `ext` 两条路共用这一段 —— 「谁打的」不能影响「打完之后世界怎么变」。
+func _settle_battle() -> void:
 	var eng = _drv.env.engine
 	var win: bool = bool(eng.over and eng.result == "胜利")
 	var hp1: int = maxi(0, eng.state.hp_self)
 	var max1: int = int(eng.state.max_hp_self)
-	# 战斗奖励：按掉血百分比 × 房间类别权重（店长定案口径）
-	var w: float = float(ROOM_WEIGHT.get(str(RunState.pending_node.get("type", "")), 1.0))
-	ret += -float(hp0 - hp1) / float(max0) * 100.0 * R_HP_PER_PCT * w
+	var lvl: Dictionary = RunState.pending_level
+	# ext 模式已在每个 bstep 里按净差量累计，这里再补一次总账就会把同一口血扣两遍。
+	if _auto_battle:
+		ret += -float(_battle_hp0 - hp1) / float(_battle_max0) * 100.0 \
+				* R_HP_PER_PCT * _battle_w
 	_battles += 1
 	if win:
 		_battles_won += 1
+	# 按种类记账（见 `_stats` 的注释）。掉血用「净掉血 / 进场上限」的累计比，
+	# 不走单场平均 —— 上限会被道具抬高，单场百分比直接平均会偏。
+	var key := str(RunState.pending_node.get("type", "battle"))
+	var s: Dictionary = _stats.get(key, {"n": 0, "won": 0, "loss": 0, "max": 0})
+	s["n"] = int(s["n"]) + 1
+	if win:
+		s["won"] = int(s["won"]) + 1
+	s["loss"] = int(s["loss"]) + maxi(0, _battle_hp0 - hp1)
+	s["max"] = int(s["max"]) + _battle_max0
+	_stats[key] = s
 	_last_battle = "%s %s(%d)" % ["胜" if win else "负", str(lvl.get("name", "?")), hp1]
 	_after_battle(win, hp1, max1, int(eng.state.self_hp_damage_taken))
 	_drv = null
@@ -535,6 +651,15 @@ func _after_battle(win: bool, hp1: int, max1: int, taken: int) -> void:
 	RunState.complete_current()
 
 
+## 选项里的「这张卡是什么」—— 网络要按数值判断选哪张，不能只给卡名。
+## 与单场编码保持同一套字段名（cost/pow/hp/ckind），两条链路共用一套口径。
+func _card_feat(c: CardData) -> Dictionary:
+	if c == null:
+		return {}
+	return {"card": c.id, "cost": c.cost, "pow": c.power, "hp": c.health,
+			"ckind": c.kind, "rng": c.attack_range}
+
+
 # ────────────────────────────────────────────────────────────── 奖励
 func _reward_opts() -> Array:
 	var out := []
@@ -548,11 +673,13 @@ func _reward_opts() -> Array:
 			for ci in cands.size():
 				var cid := int(cands[ci])
 				var c := repo.get_card(cid)
-				out.append({
+				var e_pick := {
 					"i": out.size(), "kind": "reward", "op": "pick",
 					"entry": idx, "card": cid, "rarity": int(c.rarity) if c != null else 0,
 					"label": "选卡「%s」" % (c.card_name if c != null else str(cid)),
-				})
+				}
+				e_pick.merge(_card_feat(c), true)
+				out.append(e_pick)
 			out.append({"i": out.size(), "kind": "reward", "op": "skip", "entry": idx,
 					"label": "放弃这组卡"})
 		elif kind == "deck_delete":
@@ -593,15 +720,22 @@ func _reward_opts() -> Array:
 
 func _do_reward(o: Dictionary) -> void:
 	var idx := int(o.get("entry", -1))
+	var ok := false
 	match str(o.get("op", "")):
 		"pick":
-			RunState.pick_pending_card(idx, int(o.get("card", 0)))
+			ok = bool(RunState.pick_pending_card(idx, int(o.get("card", 0))))
 		"delete":
-			RunState.claim_deck_delete_reward(idx, int(o.get("deck", 0)))
+			ok = bool(RunState.claim_deck_delete_reward(idx, int(o.get("deck", 0))))
 		"claim":
-			RunState.claim_pending_reward(idx)
+			ok = bool(RunState.claim_pending_reward(idx))
 		"skip":
-			RunState.skip_pending_reward(idx)
+			ok = bool(RunState.skip_pending_reward(idx))
+	# ⚠️ 领取/选择**都可能被拒**（R1006 实测）：工具栏满时 `claim_pending_reward`
+	#    的 `gain_trap` 返回 false、条目仍是 pending，于是奖励面板永远给同一个
+	#    「领取工具」—— 随机基线在那一格原地转了 279 步。真游戏里玩家这时只能
+	#    「放弃」，所以这里同口径：本条处理不掉就置为已放弃，绝不让队列卡住。
+	if not ok:
+		RunState.skip_pending_reward(idx)
 	if RunState.pending_reward_count() == 0:
 		RunState.clear_pending_rewards()
 
@@ -624,10 +758,12 @@ func _deck_opts() -> Array:
 		if remove_mode and not RunState.deck_deletable(di):
 			continue
 		var c := repo.get_card(int(RunState.deck_ids[di]))
-		out.append({
+		var e_deck := {
 			"i": out.size(), "kind": "deck", "id": di,
 			"label": "选「%s」" % (c.card_name if c != null else "?"),
-		})
+		}
+		e_deck.merge(_card_feat(c), true)
+		out.append(e_deck)
 	return out
 
 
@@ -699,9 +835,11 @@ func _open_shop() -> void:
 			continue
 		var c: CardData = e["card"]
 		var price := int(_shop.call("_row1_price", e))
-		opts.append({"i": opts.size(), "kind": "shop", "op": "card", "row": 1, "slot": i,
+		var e_card := {"i": opts.size(), "kind": "shop", "op": "card", "row": 1, "slot": i,
 				"price": price, "card": c.id,
-				"label": "买卡「%s」%d 金" % [c.card_name, price]})
+				"label": "买卡「%s」%d 金" % [c.card_name, price]}
+		e_card.merge(_card_feat(c), true)
+		opts.append(e_card)
 	# 第二行：附魔（左 3）+ 陷阱（右 2）
 	var row2: Array = _shop.get("_row2")
 	for i in row2.size():
@@ -839,9 +977,39 @@ func _release_scenes() -> void:
 		current_scene = null
 
 
+## 势能：当前格到「最近的未探索格」的步数（取负）。全探索完 = 0。
+##
+## 为什么需要它：局外的原始奖励里「推进一层 +10 / 通关 +50」离决策点太远
+## （一局要 40~60 步），GAE 的有效视野只有 ~20 步 —— 于是策略只看得见「打输 −3、
+## 掉血为负」，学会了在已走过的格子之间来回走（实测 150 步里 145 步走进已走过格），
+## 靠「不打架」把分数保住。这是彻底的死局。
+##
+## 势能型塑形（Ng 1999）在数学上**不改变最优策略**，只把「离未探索区还有多远」
+## 这个信息变成每步都有的稠密信号：走近 +1、走远 −1。它不告诉智能体该进哪个房，
+## 只告诉它「你在浪费步数」。
+func _phi() -> int:
+	if RunState.current_node_id < 0:
+		return 0
+	var dist: Dictionary = RogueMap.steps_from(RunState.map_cells, RunState.current_node_id)
+	var best := 1 << 30
+	for c: Dictionary in RunState.map_cells:
+		var cid := int(c.get("id", -1))
+		if cid < 0 or RunState.cleared_ids.has(cid):
+			continue
+		var d := int(dist.get(cid, 1 << 30))
+		if d < best:
+			best = d
+	if best >= (1 << 30):
+		return 0
+	return -best
+
+
 func _obs() -> Dictionary:
 	var run := {
 		"layer": RunState.current_layer,
+		# 当前所在节点 id —— 玩家在界面上看得见自己在哪一格；缺了它，
+		# 策略与评测脚本都无法判断「这一步是不是原路返回」（R1006）。
+		"cur": RunState.current_node_id,
 		"hp": RunState.hp, "max_hp": RunState.max_hp,
 		"gold": RunState.gold, "deck": RunState.deck_ids.size(),
 		"chocolate": RunState.chocolate, "difficulty": RunState.difficulty,
@@ -850,9 +1018,31 @@ func _obs() -> Dictionary:
 		"relics": RunState.active_relics(),
 		"battles": RunState.battle_wins, "elites": RunState.elite_wins,
 		"n_battles": _battles, "n_won": _battles_won, "last_battle": _last_battle,
+		# 按房间种类的战斗账（n / won / loss / max），供「没通关时」看趋势
+		"by_type": _stats,
+		# 势能（见 `_phi()`）：训练侧据此做潜力塑形；不做塑形的策略可以直接忽略它
+		"phi": _phi(),
+		# 进度势能 = -(本层已走过格数)。吃掉一块巧克力（进新格）就 +1，
+		# 原路返回不加。这才是「推进」的稠密信号 —— 距离势能在本作里几乎恒为 -1
+		# （未探索格几乎总在隔壁），带不出任何梯度（R1006 实测）。
+		"phi_prog": -RunState.cleared_ids.size(),
 	}
-	return {
+	var out := {
 		"scene": sc, "opts": opts, "run": run,
 		"reward": ret, "done": done, "result": result, "step": step_i,
 		"pending_rewards": RunState.pending_reward_count(),
 	}
+	# 战斗态：把整份战斗观测挂出来（含 actions），客户端在同一连接上逐动作推。
+	# 战斗不在 sc="battle" 时给 null —— 客户端因此不需要分支判断「现在该用哪套动作」。
+	if sc == "battle" and _drv != null:
+		out["battle"] = _drv.obs()
+		var lvl: Dictionary = RunState.pending_level
+		out["battle_info"] = {
+			"level": str(lvl.get("name", "?")),
+			"tier": int(lvl.get("tier", -1)),
+			"node": str(RunState.pending_node.get("type", "")),
+			"hp0": _battle_hp0, "max0": _battle_max0, "weight": _battle_w,
+		}
+	else:
+		out["battle"] = null
+	return out

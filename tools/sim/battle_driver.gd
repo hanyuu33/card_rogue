@@ -127,6 +127,7 @@ func step(arr: Array) -> Dictionary:
 				var forced := _do_skip(pid)
 				if not forced:
 					forced = _force_clear(pid)
+				_drain_deferred()
 				return {"ok": true, "obs": _obs(), "reward": 0.0, "done": _done(),
 						"exec": false, "forced": forced}
 		"end":
@@ -151,9 +152,45 @@ func step(arr: Array) -> Dictionary:
 
 	var dmg: int = maxi(0, hp_before - st.hp_self)
 	var rew := -float(dmg) / float(maxi(1, st.max_hp_self)) * 100.0 * HP_LOSS_PER_PCT
+	_drain_deferred()
 	if e.over:
 		rew += WIN_BONUS if e.result == "胜利" else LOSE_PENALTY
 	return {"ok": true, "obs": _obs(), "reward": rew, "done": _done(), "exec": executed}
+
+
+## 把「延后结算」的两个队列推到底 —— 真游戏是**场景动画**在推，headless 里没人推。
+##
+## ⚠️ 这是 R1006 才补上的，漏了它的后果很隐蔽：
+##    `sim_env` 照 battle_scene 设了 `defer_death_effects` / `defer_primal_effects = true`，
+##    于是死亡效果进 `_death_effects`、原生效果进 `primal_queue`；而
+##    `_check_game_over()` 开头第一句就是 `if has_pending_primal_effects(): return false`。
+##    没人推 → 队列永不为空 → **判胜整条失效**：实测「鸭蛋投手」场上敌人清空、
+##    hp_opp=0 之后仍继续走到 145 回合，最后被当成战斗失败。表现就是「整局怎么都过不去」。
+##
+## 顺序按真游戏的时序：投射先落地（`resolve_primal_hit` 内部会补判胜），
+## 再结算死亡效果（召唤 / 加卡会重新让「清场」不成立，必须晚于落地）。
+func _drain_deferred() -> int:
+	if env == null:
+		return 0
+	var e = env.engine
+	var guard := 0
+	while guard < 256:
+		guard += 1
+		var did := false
+		if e.has_pending_primal_effects():
+			if not e.has_active_primal():
+				var hit: Dictionary = e.next_primal_hit()
+				if hit.is_empty() and not e.has_active_primal():
+					pass
+			if e.has_active_primal():
+				e.resolve_primal_hit()
+				did = true
+		if e.has_pending_death_effects():
+			e.flush_all_death_effects()
+			did = true
+		if not did:
+			break
+	return guard
 
 
 func _done() -> bool:

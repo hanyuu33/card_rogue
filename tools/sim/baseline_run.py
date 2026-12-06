@@ -21,20 +21,103 @@ NODE_ORDER = {"rest": 0, "event": 1, "chest": 2, "bigchest": 3, "shop": 4,
               "battle": 5, "unknown": 6, "start": 9, "elite": 7, "boss": 8}
 
 
-def choose_map(o, rnd):
+class MapPlanner:
+    """地图导航：记住走过的格子与门，隔壁没有新鲜格时朝最近的未探索格走。
+
+    为什么需要它：「原路返回」在真游戏里是合法且零消耗的动作（`advance()` 对走过的
+    格子只弹一句「什么都不会发生」）。所以一个只会挑「新鲜格」的笨策略一旦走进
+    死胡同（隔壁全是走过的），就只能在两格之间无限来回 —— 实测 300 步决策全花在
+    「大宝箱 ↔ 商店」上，看起来像环境卡死，其实是策略不会绕路。
+    真游戏的同类逻辑在 `RunState.whisper_pick()`（三档：隔壁有新鲜 → 全走过就朝最近
+    的未探索走一步 → 兜底）。这里按同一思路在 Python 侧重实现一份，**只用于基线**。
+    """
+
+    def __init__(self):
+        self.adj = {}         # id -> set(邻居)
+        self.cleared = set()  # 已知走过的
+        self.entered = set()  # 真的进去过（用于「还没探索」的判据）
+
+    def observe(self, o):
+        run = o.get("run") or {}
+        cur = int(run.get("cur", -1))
+        for x in o.get("opts") or []:
+            nid = int(x.get("id", -1))
+            if nid < 0:
+                continue
+            self.adj.setdefault(nid, set())
+            if cur >= 0:
+                self.adj.setdefault(cur, set()).add(nid)
+                self.adj[nid].add(cur)
+            if int(x.get("cleared", 0)) == 1:
+                self.cleared.add(nid)
+        if cur >= 0:
+            self.entered.add(cur)
+        return cur
+
+    def _next_step(self, cur):
+        """BFS 到最近的「已知但没进去过」的格子，返回从 cur 出发的第一步。"""
+        import collections
+        if cur < 0 or cur not in self.adj:
+            return None
+        prev = {cur: None}
+        dq = collections.deque([cur])
+        hit = None
+        while dq:
+            v = dq.popleft()
+            if v != cur and v not in self.entered:
+                hit = v
+                break
+            for w in self.adj.get(v, ()):
+                if w not in prev:
+                    prev[w] = v
+                    dq.append(w)
+        if hit is None:
+            return None
+        step = hit
+        guard = 0
+        while prev.get(step) is not None and prev[step] != cur and guard < 64:
+            step = prev[step]
+            guard += 1
+        return step if prev.get(step) == cur else None
+
+    def choose(self, o, rnd):
+        cur = self.observe(o)
+        opts = o["opts"]
+        fresh = [x for x in opts if int(x.get("cleared", 0)) == 0]
+        if fresh:
+            return _pick_by_order(fresh, o, rnd)["i"]
+        step = self._next_step(cur)
+        if step is not None:
+            for x in opts:
+                if int(x.get("id", -1)) == step:
+                    return x["i"]
+        return _pick_by_order(opts, o, rnd)["i"]
+
+
+def _pick_by_order(cands, o, rnd):
     hp = o["run"]["hp"] / max(1, o["run"]["max_hp"])
-    opts = o["opts"]
-    fresh = [x for x in opts if x.get("cleared") == 0] or opts
     risky = hp < 0.7
     scored = []
-    for x in fresh:
+    for x in cands:
         t = x.get("type", "unknown")
         order = NODE_ORDER.get(t, 6)
         if risky and t in ("elite", "boss"):
             order += 20
-        scored.append((order, rnd.random(), x["i"]))
-    scored.sort()
+        scored.append((order, rnd.random(), x))
+    scored.sort(key=lambda z: (z[0], z[1]))
     return scored[0][2]
+
+
+_PLANNER = MapPlanner()
+
+
+def reset_planner():
+    global _PLANNER
+    _PLANNER = MapPlanner()
+
+
+def choose_map(o, rnd):
+    return _PLANNER.choose(o, rnd)
 
 
 def choose_reward(o, rnd):
@@ -106,6 +189,7 @@ def choose(o, rnd):
 
 
 def play(env, diff, seed, rnd, cap=400):
+    reset_planner()
     o = env.reset(difficulty=diff, seed=seed)
     steps = 0
     battles = 0

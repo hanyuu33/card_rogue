@@ -1,0 +1,456 @@
+# -*- coding: utf-8 -*-
+"""局外 PPO（R1006）—— per-option 策略 + 两个头。
+
+店长的目标（原话）：「对每个选项算出选择概率 + 能够计算即时胜率（仅局外）」。
+这正好对应两个输出头：
+
+    logit_i = f(全局状态, 第 i 个选项)   → masked softmax → P(选第 i 个)
+    win     = g(全局状态)                → sigmoid      → 即时通关概率
+
+为什么「即时胜率」单独一个头、不复用 value：
+  value 拟合的是**折扣回报**（含掉血 / 层数这些塑形项），它的数值不是概率；
+  win 头直接用「这局最后通没通关」做 BCE，输出才是可读的百分比。
+  两者同时训练、可以互相校验（win ≈ 1 且层数低 → 说明回报塑形偏了）。
+
+用法：
+    python macro_ppo.py --iters 60 --episodes 8 --diff 0 --out runs/macro_a
+    python macro_ppo.py --eval-only --ckpt runs/macro_a/best.pt --games 20
+"""
+
+import argparse
+import csv
+import os
+import random
+import time
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+from macro_encode import GLOBAL_DIM, MAX_OPTS, OPT_DIM, encode_global, encode_options
+from run_env_client import RunEnvClient, wait_port
+
+NEG = -1e9
+
+
+class MacroPolicy(nn.Module):
+    def __init__(self, hidden=128):
+        super().__init__()
+        self.g = nn.Sequential(nn.Linear(GLOBAL_DIM, hidden), nn.ReLU(),
+                               nn.Linear(hidden, hidden), nn.ReLU())
+        self.o = nn.Sequential(nn.Linear(OPT_DIM, hidden), nn.ReLU(),
+                               nn.Linear(hidden, hidden), nn.ReLU())
+        self.score = nn.Sequential(nn.Linear(hidden * 2, hidden), nn.ReLU(),
+                                   nn.Linear(hidden, 1))
+        self.v = nn.Linear(hidden, 1)
+        self.w = nn.Linear(hidden, 1)
+        # 小初始化：策略头一开始接近均匀，不要带随机偏好
+        nn.init.orthogonal_(self.score[-1].weight, 0.01)
+        nn.init.zeros_(self.score[-1].bias)
+        nn.init.orthogonal_(self.v.weight, 1.0)
+        nn.init.orthogonal_(self.w.weight, 1.0)
+        nn.init.zeros_(self.w.bias)
+
+    def forward(self, g, opts, mask):
+        zg = self.g(g)                                   # [B,H]
+        b, k, _ = opts.shape
+        zo = self.o(opts.reshape(b * k, OPT_DIM)).reshape(b, k, -1)
+        h = torch.cat([zg.unsqueeze(1).expand(b, k, -1), zo], dim=-1)
+        logits = self.score(h).squeeze(-1).masked_fill(~mask, NEG)
+        return logits, self.v(zg).squeeze(-1), self.w(zg).squeeze(-1)
+
+
+class MacroBuf:
+    """按步存：全局向量 / 选项矩阵 / 掩码 / 选中下标 / logp / value / 回报 / 终局。
+
+    内存：40 选项 × 55 维 × 4096 步 ≈ 36 MB（float32）—— 可接受，
+    而且只有 rollout 期间存在。
+    """
+
+    def __init__(self, cap):
+        self.g = np.zeros((cap, GLOBAL_DIM), dtype=np.float32)
+        self.o = np.zeros((cap, MAX_OPTS, OPT_DIM), dtype=np.float32)
+        self.m = np.zeros((cap, MAX_OPTS), dtype=np.bool_)
+        self.a = np.zeros(cap, dtype=np.int64)
+        self.lp = np.zeros(cap, dtype=np.float32)
+        self.v = np.zeros(cap, dtype=np.float32)
+        self.r = np.zeros(cap, dtype=np.float32)
+        self.d = np.zeros(cap, dtype=np.float32)
+        self.out = np.zeros(cap, dtype=np.float32)
+        self.n = 0
+
+    def full(self):
+        return self.n >= len(self.r)
+
+
+def pad_opts(mat, n):
+    """把 n 个选项放进定长 [MAX_OPTS, OPT_DIM]，其余行为 0 且掩码 False。"""
+    o = np.zeros((MAX_OPTS, OPT_DIM), dtype=np.float32)
+    m = np.zeros(MAX_OPTS, dtype=np.bool_)
+    o[:n] = mat[:n]
+    m[:n] = True
+    return o, m
+
+
+@torch.no_grad()
+def pick_action(model, g, opts, mask, device, greedy=False, temp=1.0):
+    G = torch.from_numpy(g).to(device).unsqueeze(0)
+    O = torch.from_numpy(opts).to(device).unsqueeze(0)
+    M = torch.from_numpy(mask).to(device).unsqueeze(0)
+    logits, v, w = model(G, O, M)
+    logits = logits[0] / max(1e-6, temp)
+    if greedy:
+        idx = int(torch.argmax(logits))
+        return idx, 0.0, float(v.item()), float(torch.sigmoid(w[0]).item())
+    dist = torch.distributions.Categorical(logits=logits)
+    idx = int(dist.sample())
+    return (idx, float(dist.log_prob(torch.tensor(idx, device=device))),
+            float(v.item()), float(torch.sigmoid(w[0]).item()))
+
+
+def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
+            max_decisions=300, battle="auto", solver=None, gamma=0.998,
+            phi_coef=1.0):
+    """跑整批整局。
+
+    `phi_coef > 0` 时做**势能型塑形**：`r += β·(γΦ(s') − Φ(s))`，
+    Φ = `run["phi_prog"]` = -(本层已走格数)。
+    注意**不是**用「到最近未探索格的距离」：本作地图里未探索格几乎总在隔壁，
+    那个量恒为 -1，梯度为零（R1006 实测，白跑一轮）。
+    「已走格数」才真正等价于「吃掉了多少巧克力」，也就是离 Boss 有多近。
+    """
+    stats = {"runs": 0, "clear": 0, "near": 0, "layer": 0.0, "steps": 0,
+             "pred": 0.0, "battles": 0, "won": 0, "cut": 0, "by_type": {}}
+    while stats["runs"] < episodes and not buf.full():
+        o = env.reset(difficulty=difficulty, seed=rnd.randint(1, 10 ** 9), battle=battle)
+        idxs = []
+        g_steps = 0
+        run0 = o.get("run") or {}
+        phi_prev = float(run0.get("phi_prog", 0))
+        layer_prev = int(run0.get("layer", 0))
+        while not o["done"] and g_steps < max_decisions:
+            if o["scene"] == "battle":
+                if solver is None:
+                    break
+                b = o.get("battle")
+                if not b:
+                    break
+                o = env.bstep(solver.act(b))
+                continue
+            g = encode_global(o)
+            mat, n = encode_options(o)
+            if n == 0:
+                break
+            opts, mask = pad_opts(mat, n)
+            a, logp, val, pwin = pick_action(model, g, opts, mask, device,
+                                             greedy=False, temp=temp)
+            if a >= n:
+                a = n - 1
+            i = buf.n
+            buf.g[i] = g
+            buf.o[i] = opts
+            buf.m[i] = mask
+            buf.a[i] = a
+            buf.lp[i] = logp
+            buf.v[i] = val
+            idxs.append(i)
+            buf.n += 1
+            o = env.step(a)
+            r = float(o.get("reward", 0.0))
+            if phi_coef > 0:
+                run1 = o.get("run") or {}
+                phi_now = float(run1.get("phi_prog", phi_prev))
+                layer_now = int(run1.get("layer", layer_prev))
+                # 只有在**同一层**内才结算势能差：换层会清空 cleared_ids，
+                # 势能会突然跳回 0，那一跳不是「后退」，不能扣分 ——
+                # 层推进的学分由 R_LAYER_STEP 那笔 +10 负责。
+                if layer_now == layer_prev:
+                    r += phi_coef * (gamma * phi_now - phi_prev)
+                phi_prev = phi_now
+                layer_prev = layer_now
+            buf.r[i] = r
+            g_steps += 1
+            if buf.full():
+                break
+        res = str(o.get("result", ""))
+        outcome = 1.0 if res.startswith("通关") else (0.5 if res.startswith("胜利？") else 0.0)
+        if idxs:
+            buf.d[idxs[-1]] = 1.0
+            for i in idxs:
+                buf.out[i] = outcome
+        stats["runs"] += 1
+        stats["clear"] += 1 if res.startswith("通关") else 0
+        stats["near"] += 1 if res.startswith("胜利？") else 0
+        stats["cut"] += 1 if res.startswith("超步数") or res.startswith("连续") else 0
+        stats["layer"] += float(o["run"]["layer"])
+        stats["steps"] += g_steps
+        stats["battles"] += int(o["run"]["n_battles"])
+        stats["won"] += int(o["run"]["n_won"])
+        stats["pred"] += pwin if idxs else 0.0
+        # 按房间种类累计（见 run_env `_stats`）：通关还是 0 的时候，
+        # 「精英/Boss 各吃掉多少血」才是能指导优化的刻度。
+        for k, d in (o["run"].get("by_type") or {}).items():
+            acc = stats["by_type"].setdefault(str(k), {"n": 0, "won": 0, "loss": 0, "max": 0})
+            for f in ("n", "won", "loss", "max"):
+                acc[f] += int(d.get(f, 0))
+    return stats
+
+
+def compute_gae(buf, gamma, lam):
+    adv = np.zeros(buf.n, dtype=np.float32)
+    ret = np.zeros(buf.n, dtype=np.float32)
+    gae = 0.0
+    next_v = 0.0
+    for t in range(buf.n - 1, -1, -1):
+        if buf.d[t] > 0.5:
+            next_v = 0.0
+            gae = 0.0
+        delta = buf.r[t] + gamma * next_v - buf.v[t]
+        gae = delta + gamma * lam * gae
+        adv[t] = gae
+        ret[t] = gae + buf.v[t]
+        next_v = buf.v[t]
+    return adv, ret
+
+
+def update(model, opt, buf, adv, ret, device, epochs, mb, clip, ent, win_coef=1.0):
+    n = buf.n
+    adv_t = torch.from_numpy(adv).to(device)
+    adv_t = (adv_t - adv_t.mean()) / (adv_t.std() + 1e-6)
+    ret_t = torch.from_numpy(ret).to(device)
+    out_t = torch.from_numpy(buf.out[:n]).to(device).clamp(0.0, 1.0)
+    g_t = torch.from_numpy(buf.g[:n]).to(device)
+    o_t = torch.from_numpy(buf.o[:n]).to(device)
+    m_t = torch.from_numpy(buf.m[:n]).to(device)
+    a_t = torch.from_numpy(buf.a[:n]).to(device)
+    lp_t = torch.from_numpy(buf.lp[:n]).to(device)
+    losses = []
+    for _ in range(epochs):
+        perm = torch.randperm(n, device=device)
+        for k in range(0, n, mb):
+            idx = perm[k:k + mb]
+            logits, value, wlogit = model(g_t[idx], o_t[idx], m_t[idx])
+            dist = torch.distributions.Categorical(logits=logits)
+            logp = dist.log_prob(a_t[idx])
+            ratio = (logp - lp_t[idx]).exp()
+            surr = torch.min(ratio * adv_t[idx], ratio.clamp(1 - clip, 1 + clip) * adv_t[idx])
+            pl = -surr.mean()
+            vl = 0.5 * (value - ret_t[idx]).pow(2).mean()
+            # 胜率头：多标签 BCE，目标 1=通关 / 0.5=「胜利？」/ 0=失败
+            wl = -(out_t[idx] * torch.log(torch.sigmoid(wlogit) + 1e-6)
+                   + (1 - out_t[idx]) * torch.log(1 - torch.sigmoid(wlogit) + 1e-6)).mean()
+            e = dist.entropy().mean()
+            loss = pl + vl + win_coef * wl - ent * e
+            opt.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), 0.5)
+            opt.step()
+            losses.append(float((pl + vl + win_coef * wl).item()))
+    return float(np.mean(losses)) if losses else 0.0
+
+
+@torch.no_grad()
+def evaluate(env, model, device, difficulty, games, seed0=77000, battle="auto",
+             solver=None, max_decisions=150, greedy=True):
+    """跑整局评估。`greedy=False` = 按概率采样。
+
+    ⚠️ 两个都要看：未训练时 logits≈0，argmax 等于「永远选第一个选项」——
+       而第一个选项通常是地图上的第一个邻居，于是会一路走成绕圈。
+       只看贪心会把「初始化偏置」当成「策略变差」。
+    """
+    rnd = random.Random(seed0)
+    rows = []
+    for _ in range(games):
+        o = env.reset(difficulty=difficulty, seed=rnd.randint(1, 10 ** 9), battle=battle)
+        p0 = None
+        st = 0
+        while not o["done"] and st < max_decisions:
+            if o["scene"] == "battle":
+                if solver is None:
+                    break
+                b = o.get("battle")
+                if not b:
+                    break
+                o = env.bstep(solver.act(b))
+                continue
+            g = encode_global(o)
+            mat, n = encode_options(o)
+            if n == 0:
+                break
+            opts, mask = pad_opts(mat, n)
+            G = torch.from_numpy(g).to(device).unsqueeze(0)
+            O = torch.from_numpy(opts).to(device).unsqueeze(0)
+            M = torch.from_numpy(mask).to(device).unsqueeze(0)
+            logits, _, w = model(G, O, M)
+            if p0 is None:
+                p0 = float(torch.sigmoid(w[0]).item())   # 开局那一步的即时胜率
+            if greedy:
+                a = int(torch.argmax(logits[0]))
+            else:
+                a = int(torch.distributions.Categorical(logits=logits[0]).sample())
+            if a >= n:
+                a = n - 1
+            o = env.step(a)
+            st += 1
+        res = str(o.get("result", ""))
+        rows.append({"result": res, "layer": o["run"]["layer"], "p0": p0 or 0.0,
+                     "n_battles": o["run"]["n_battles"], "n_won": o["run"]["n_won"],
+                     "steps": st})
+    clear = sum(1 for r in rows if r["result"].startswith("通关"))
+    near = sum(1 for r in rows if r["result"].startswith("胜利？"))
+    return rows, clear, near
+
+
+def _type_loss(stats, key):
+    """某类房间的累计净掉血 / 累计上限（None = 这一批没打到这类房）。"""
+    d = (stats.get("by_type") or {}).get(key)
+    if not d or int(d.get("max", 0)) <= 0:
+        return None
+    return 100.0 * int(d["loss"]) / int(d["max"])
+
+
+def _fmt_pct(v):
+    return "—" if v is None else "%.1f%%" % v
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--iters", type=int, default=60)
+    ap.add_argument("--episodes", type=int, default=8, help="每轮跑几整局")
+    ap.add_argument("--diff", type=int, default=0)
+    ap.add_argument("--epochs", type=int, default=4)
+    ap.add_argument("--mb", type=int, default=64)
+    ap.add_argument("--lr", type=float, default=3e-4)
+    ap.add_argument("--gamma", type=float, default=0.998)
+    ap.add_argument("--lam", type=float, default=0.95)
+    ap.add_argument("--phi-coef", type=float, default=1.0,
+                    help="势能塑形系数（0 = 关掉，做消融用）")
+    ap.add_argument("--clip", type=float, default=0.2)
+    ap.add_argument("--ent", type=float, default=0.02)
+    ap.add_argument("--temp", type=float, default=1.0)
+    ap.add_argument("--battle", default="auto", choices=["auto", "ext"])
+    ap.add_argument("--solver", default="policy:runs/ppo_a/best.pt")
+    ap.add_argument("--eval-games", type=int, default=8)
+    ap.add_argument("--max-decisions", type=int, default=150,
+                    help="一局最多多少步局外决策（超过即截断）")
+    ap.add_argument("--device", default="auto")
+    ap.add_argument("--seed", type=int, default=3)
+    ap.add_argument("--out", default="runs/macro_a")
+    ap.add_argument("--ckpt", default="")
+    ap.add_argument("--eval-only", action="store_true")
+    args = ap.parse_args()
+
+    device = torch.device("cuda" if (args.device == "auto" and torch.cuda.is_available())
+                          else ("cpu" if args.device == "auto" else args.device))
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
+    rnd = random.Random(args.seed)
+
+    model = MacroPolicy()
+    if args.ckpt:
+        state = torch.load(os.path.expanduser(args.ckpt), map_location="cpu",
+                           weights_only=False)
+        model.load_state_dict(state["model"])
+    model.to(device)
+    print("设备 %s │ 参数 %.2f 万 │ 状态 %d 维 / 选项 %d 维 / 最多 %d 个候选"
+          % (device, sum(p.numel() for p in model.parameters()) / 1e4,
+             GLOBAL_DIM, OPT_DIM, MAX_OPTS))
+
+    solver = None
+    if args.battle == "ext":
+        from solver import load_solver
+        solver = load_solver(args.solver)
+        solver.reset()
+
+    wait_port(8792)
+    env = RunEnvClient()
+
+    if args.eval_only:
+        for gname, gd in (("贪心", True), ("采样", False)):
+            rows, clear, near = evaluate(env, model, device, args.diff, args.eval_games,
+                                         battle=args.battle, solver=solver,
+                                         max_decisions=args.max_decisions, greedy=gd)
+            print("【%s】" % gname)
+            _report(rows, clear, near)
+        env.close()
+        return
+
+    os.makedirs(args.out, exist_ok=True)
+    csv_path = os.path.join(args.out, "log.csv")
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        csv.writer(f).writerow(["iter", "runs", "clear", "near", "avg_layer",
+                                "battle_won", "battle_n", "hp_loss_battle",
+                                "hp_loss_elite", "hp_loss_boss", "pred_p", "cut",
+                                "loss", "sec"])
+    opt = torch.optim.Adam(model.parameters(), lr=args.lr, eps=1e-5)
+    cap = max(1024, args.episodes * 80)
+    print("\n%-4s %5s %4s %5s %5s %7s %6s %6s %6s %6s %7s %6s" % (
+        "轮", "局", "通关", "胜利?", "均层", "战斗", "普损", "精损", "Boss损",
+        "预测胜率", "loss", "秒"))
+    best = -1e9
+    for it in range(1, args.iters + 1):
+        t0 = time.perf_counter()
+        buf = MacroBuf(cap)
+        st = collect(env, model, device, buf, args.diff, rnd, args.episodes,
+                     temp=args.temp, battle=args.battle, solver=solver,
+                     gamma=args.gamma, phi_coef=args.phi_coef)
+        adv, ret = compute_gae(buf, args.gamma, args.lam)
+        loss = update(model, opt, buf, adv, ret, device, args.epochs, args.mb,
+                      args.clip, args.ent)
+        dw = time.perf_counter() - t0
+        n = max(1, st["runs"])
+        bw = st["won"] / max(1, st["battles"])
+        pl = [_type_loss(st, k) for k in ("battle", "elite", "boss")]
+        print("%-4d %5d %4d %5d %5.2f %7s %6s %6s %6s %6.0f%% %7.3f %6.1f" % (
+            it, st["runs"], st["clear"], st["near"], st["layer"] / n,
+            "%d/%d" % (st["won"], st["battles"]),
+            _fmt_pct(pl[0]), _fmt_pct(pl[1]), _fmt_pct(pl[2]),
+            100.0 * st["pred"] / n, loss, dw))
+        with open(csv_path, "a", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerow([it, st["runs"], st["clear"], st["near"],
+                                    round(st["layer"] / n, 2), st["won"],
+                                    st["battles"],
+                                    None if pl[0] is None else round(pl[0], 1),
+                                    None if pl[1] is None else round(pl[1], 1),
+                                    None if pl[2] is None else round(pl[2], 1),
+                                    round(st["pred"] / n, 3), st["cut"],
+                                    round(loss, 4), round(dw, 1)])
+        score = st["clear"] * 10.0 + st["near"] * 2.0 + st["layer"] / n
+        if score > best:
+            best = score
+            torch.save({"model": model.state_dict(), "iter": it, "diff": args.diff},
+                       os.path.join(args.out, "best.pt"))
+        torch.save({"model": model.state_dict(), "iter": it},
+                   os.path.join(args.out, "last.pt"))
+    print("\n完成。日志 %s" % csv_path)
+    for gname, gd in (("贪心", True), ("采样", False)):
+        rows, clear, near = evaluate(env, model, device, args.diff, args.eval_games,
+                                     battle=args.battle, solver=solver,
+                                     max_decisions=args.max_decisions, greedy=gd)
+        print("【%s】" % gname)
+        _report(rows, clear, near)
+    env.close()
+
+
+def _report(rows, clear, near):
+    n = max(1, len(rows))
+    print("\n评估 %d 局：通关 %d（%.0f%%）｜胜利？ %d｜均层 %.2f｜均决策 %.1f"
+          % (len(rows), clear, 100.0 * clear / n, near,
+             sum(r["layer"] for r in rows) / n,
+             sum(r["steps"] for r in rows) / n))
+    # 即时胜率的校准：把开局预测值分档，看「说七成」的实际是不是七成
+    buckets = {}
+    for r in rows:
+        b = min(4, int(r["p0"] * 5))
+        buckets.setdefault(b, []).append(1 if r["result"].startswith("通关") else 0)
+    print("即时胜率校准（开局 P → 实际通关）：")
+    for b in sorted(buckets):
+        v = buckets[b]
+        print("   %.1f~%.1f：预测均 %.0f%%  实际 %.0f%%  （%d 局）"
+              % (b / 5.0, (b + 1) / 5.0,
+                 100.0 * sum(r["p0"] for r in rows if min(4, int(r["p0"] * 5)) == b) / len(v),
+                 100.0 * sum(v) / len(v), len(v)))
+
+
+if __name__ == "__main__":
+    main()

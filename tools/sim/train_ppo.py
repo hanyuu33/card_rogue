@@ -113,11 +113,18 @@ def act(model, s, mask, device, greedy=False):
     return idx, float(dist.log_prob(torch.tensor(idx, device=device))), float(value.item())
 
 
-def collect(env, model, device, buf, levels, rnd, hp=HP_DEFAULT, max_steps=400):
-    """填满缓冲。返回本批的局统计（胜/掉血/步数）。"""
+def collect(env, model, device, buf, levels, rnd, hp_lo=HP_DEFAULT, hp_hi=HP_DEFAULT,
+            max_steps=400):
+    """填满缓冲。返回本批的局统计（胜/掉血/步数）。
+
+    `hp_lo..hp_hi`：每局血量在区间内随机。为什么要随机而不是钉死 70 ——
+    整局训练里进场血量是浮动的（一层 90~95，二层换层回满可能 120+），
+    只在一个血量上练出来的策略，换血量后价值估计会整体偏掉。
+    """
     stats = {"games": 0, "wins": 0, "hp_loss": 0.0, "steps": 0}
     while not buf.full():
         level = rnd.choice(levels)
+        hp = rnd.randint(hp_lo, hp_hi)
         obs = env.reset(level=level, seed=rnd.randint(1, 10 ** 9), hp=hp)
         hp0 = obs["hp"]
         guard = 0
@@ -237,9 +244,19 @@ def main():
     ap.add_argument("--lam", type=float, default=0.95)
     ap.add_argument("--clip", type=float, default=0.2)
     ap.add_argument("--ent", type=float, default=0.01)
-    ap.add_argument("--tiers", default="普通·易,普通·难", help="训练关卡类别（逗号分隔）")
+    ap.add_argument("--tiers", default="普通·易,普通·难", help="固定训练类别（--curriculum 0 时用）")
+    ap.add_argument("--stages", default="普通·易,普通·难,精英·易,精英·难,Boss",
+                    help="课程阶段（按顺序升阶，逗号分隔）")
+    ap.add_argument("--curriculum", type=int, default=1, help="1 = 按 --stages 自动升阶")
+    ap.add_argument("--promote", type=float, default=0.85, help="升阶阈值：评估胜率 ≥ 此值")
+    ap.add_argument("--promote-loss", type=float, default=35.0,
+                    help="升阶附加条件：评估平均掉血 ≤ 此百分比")
+    ap.add_argument("--min-stage-iters", type=int, default=6, help="每个阶段至少练多少轮")
+    ap.add_argument("--hp-min", type=int, default=70, help="训练局血量下限")
+    ap.add_argument("--hp-max", type=int, default=110, help="训练局血量上限")
     ap.add_argument("--eval-games", type=int, default=12)
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--port", type=int, default=8791, help="单场环境端口（可多开并行）")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default="runs/ppo1")
     args = ap.parse_args()
@@ -252,15 +269,31 @@ def main():
     np.random.seed(args.seed)
     rnd = random.Random(args.seed)
 
-    env = EnvClient()
+    env = EnvClient(port=args.port)
     all_levels = env.levels()
-    want = [t.strip() for t in args.tiers.split(",") if t.strip()]
-    train_levels = [l["name"] for l in all_levels if l["tier_name"] in want]
-    eval_levels = [l["name"] for l in all_levels if l["tier_name"] in want]
-    if not train_levels:
-        raise SystemExit("没有匹配的关卡类别：%s（有：%s）" % (
-            want, sorted({l["tier_name"] for l in all_levels})))
-    print("设备 %s │ 训练关卡 %d 个（%s）" % (device, len(train_levels), "、".join(want)))
+    if args.curriculum:
+        stages = [t.strip() for t in args.stages.split(",") if t.strip()]
+    else:
+        stages = [t.strip() for t in args.tiers.split(",") if t.strip()]
+    # 每个阶段 → 该类别下的关卡名列表；缺类别（关卡表里没有）就跳过，别直接崩。
+    by_tier = {}
+    for l in all_levels:
+        by_tier.setdefault(l["tier_name"], []).append(l["name"])
+    known = sorted(by_tier)
+    stages = [s for s in stages if s in by_tier] or [known[0]]
+    missing = [s for s in (args.stages.split(",") if args.curriculum else []) if s.strip()
+               and s.strip() not in by_tier]
+    if missing:
+        print("⚠️ 关卡表里没有这些类别，已跳过：%s（有：%s）"
+              % ("、".join(x.strip() for x in missing), "、".join(known)))
+    stage = 0
+    train_levels = by_tier[stages[0]]
+    eval_levels = list(train_levels)
+    want = [stages[0]]
+    hp_mid = (args.hp_min + args.hp_max) // 2
+    print("设备 %s │ 课程 %s │ 起始 %s（%d 关）│ 训练血量 %d~%d"
+          % (device, " → ".join(stages), stages[0], len(train_levels),
+             args.hp_min, args.hp_max))
     print("网络参数 %.2f 万" % (sum(p.numel() for p in Policy().parameters()) / 1e4))
 
     model = Policy().to(device)
@@ -268,31 +301,37 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     csv_path = os.path.join(args.out, "log.csv")
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerow(["iter", "games", "train_winrate", "train_hp_loss",
-                                "avg_steps", "train_loss", "greedy_winrate", "greedy_hp_loss",
+        csv.writer(f).writerow(["iter", "stage", "tier", "games", "train_winrate",
+                                "train_hp_loss", "avg_steps", "train_loss",
+                                "greedy_winrate", "greedy_hp_loss",
                                 "sample_winrate", "sample_hp_loss", "sec"])
 
-    print("\n%-4s %5s %5s %6s %6s %7s %6s %6s %6s %6s" % (
-        "轮", "局", "训练胜", "训练掉血", "步/局", "loss",
+    print("\n%-4s %-3s %5s %5s %6s %6s %7s %6s %6s %6s %6s" % (
+        "轮", "段", "局", "训练胜", "训练掉血", "步/局", "loss",
         "贪心胜", "贪心掉血", "采样胜", "采样掉血"))
     best = -1e9
+    stage_iters = 0
     for it in range(1, args.iters + 1):
         t0 = time.perf_counter()
         buf = Rollout(args.steps)
-        st = collect(env, model, device, buf, train_levels, rnd)
+        st = collect(env, model, device, buf, train_levels, rnd,
+                     args.hp_min, args.hp_max)
         adv, ret = compute_gae(buf, args.gamma, args.lam)
         loss = update(model, opt, buf, adv, ret, device, args.epochs, args.mb,
                       args.clip, args.ent)
         dw = time.perf_counter() - t0
-        gw, gl, _ = evaluate(env, model, device, eval_levels, args.eval_games, greedy=True)
+        gw, gl, _ = evaluate(env, model, device, eval_levels, args.eval_games,
+                             hp=hp_mid, greedy=True)
         sw, sl, _ = evaluate(env, model, device, eval_levels, args.eval_games,
-                             seed0=92000, greedy=False)
+                             seed0=92000, hp=hp_mid, greedy=False)
         g = max(1, st["games"])
-        print("%-4d %5d %4.0f%% %5.1f%% %6.1f %7.3f %5.0f%% %5.1f%% %5.0f%% %5.1f%%" % (
-            it, g, 100.0 * st["wins"] / g, st["hp_loss"] / g, st["steps"] / g,
-            loss, 100.0 * gw, gl, 100.0 * sw, sl))
+        stage_iters += 1
+        print("%-4d %-3s %5d %4.0f%% %5.1f%% %6.1f %7.3f %5.0f%% %5.1f%% %5.0f%% %5.1f%%" % (
+            it, "s%d" % stage, g, 100.0 * st["wins"] / g, st["hp_loss"] / g,
+            st["steps"] / g, loss, 100.0 * gw, gl, 100.0 * sw, sl))
         with open(csv_path, "a", newline="", encoding="utf-8") as f:
-            csv.writer(f).writerow([it, g, round(st["wins"] / g, 4),
+            csv.writer(f).writerow([it, stage, stages[stage], g,
+                                    round(st["wins"] / g, 4),
                                     round(st["hp_loss"] / g, 2), round(st["steps"] / g, 1),
                                     round(loss, 4), round(gw, 4), round(gl, 2),
                                     round(sw, 4), round(sl, 2), round(dw, 1)])
@@ -302,8 +341,21 @@ def main():
         if score > best:
             best = score
             torch.save({"model": model.state_dict(), "iter": it, "score": score,
-                        "tiers": want}, os.path.join(args.out, "best.pt"))
-        torch.save({"model": model.state_dict(), "iter": it}, os.path.join(args.out, "last.pt"))
+                        "stage": stage, "tiers": stages[:stage + 1]},
+                       os.path.join(args.out, "best.pt"))
+        torch.save({"model": model.state_dict(), "iter": it, "stage": stage},
+                   os.path.join(args.out, "last.pt"))
+        # ── 课程升阶：胜率够高、掉血够低、且在这个阶段已经练够轮数 ──
+        if args.curriculum and stage + 1 < len(stages) \
+                and stage_iters >= args.min_stage_iters \
+                and sw >= args.promote and sl <= args.promote_loss:
+            stage += 1
+            stage_iters = 0
+            train_levels = by_tier[stages[stage]]
+            eval_levels = list(train_levels)
+            want = stages[:stage + 1]
+            print("   ⤴ 升阶 → %s（%d 关）｜上一阶段 采样胜 %.0f%% 掉血 %.1f%%"
+                  % (stages[stage], len(train_levels), 100.0 * sw, sl))
     env.close()
     print("\n完成。日志 %s，最佳权重 %s/best.pt" % (csv_path, args.out))
 
