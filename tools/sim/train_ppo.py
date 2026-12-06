@@ -138,7 +138,7 @@ def act(model, s, mask, device, greedy=False):
 
 def collect_parallel(envs, model, device, buf, levels, rnd,
                      hp_lo=HP_DEFAULT, hp_hi=HP_DEFAULT, max_steps=400,
-                     pool=None, level_tier=None):
+                     pool=None, level_tier=None, level_w=None):
     """多环境并发采样（R1021）。
 
     为什么要这个：`collect()` 是**逐动作 RPC** —— 每一步都等 Godot 那边回包，
@@ -162,7 +162,7 @@ def collect_parallel(envs, model, device, buf, levels, rnd,
 
     def _work(i):
         res[i] = collect(envs[i], model, device, parts[i], levels, rnds[i],
-                         hp_lo, hp_hi, max_steps, pool, level_tier)
+                         hp_lo, hp_hi, max_steps, pool, level_tier, level_w)
 
     if n_env == 1:
         _work(0)
@@ -196,7 +196,7 @@ def collect_parallel(envs, model, device, buf, levels, rnd,
 
 
 def collect(env, model, device, buf, levels, rnd, hp_lo=HP_DEFAULT, hp_hi=HP_DEFAULT,
-            max_steps=400, pool=None, level_tier=None):
+            max_steps=400, pool=None, level_tier=None, level_w=None):
     """填满缓冲。返回本批的局统计（胜/掉血/步数）。
 
     `hp_lo..hp_hi`：每局血量在区间内随机。为什么要随机而不是钉死 70 ——
@@ -209,7 +209,9 @@ def collect(env, model, device, buf, levels, rnd, hp_lo=HP_DEFAULT, hp_hi=HP_DEF
     """
     stats = {"games": 0, "wins": 0, "hp_loss": 0.0, "steps": 0}
     while not buf.full():
-        level = rnd.choice(levels)
+        # R1022：给了类别权重就按权重抽关（rnd.choices 在 Python 3.6+ 可用）
+        level = (rnd.choices(levels, weights=level_w, k=1)[0]
+                 if level_w else rnd.choice(levels))
         kw = _deck_for(pool, level_tier, level, rnd)
         if "hp" not in kw:
             kw["hp"] = rnd.randint(hp_lo, hp_hi)
@@ -387,6 +389,8 @@ def main():
     ap.add_argument("--port", type=int, default=8791, help="单场环境端口（可多开并行）")
     # R1021：多环境并发采样。逗号分隔的额外端口，每个端口必须对应一个独立 env_server。
     ap.add_argument("--ports", default="", help="额外环境端口，如 8797,8801")
+    # R1022：类别加权采样，如 "精英·难:3,Boss:3,普通·易:0.5"
+    ap.add_argument("--tier-weight", default="")
     ap.add_argument("--decks", default="",
                     help="卡组池 JSON（collect_decks.py 产出）；给了就用整局真实卡组训练")
     ap.add_argument("--resume", action="store_true",
@@ -447,6 +451,22 @@ def main():
     for t, names in by_tier.items():
         for n in names:
             level_tier[n] = t
+    # R1022：按类别加权采样。默认每关等概率 —— 但 Boss 只有 7 关、精英·难 9 关，
+    #   两者加起来只占 16% 的批次，而它们才是墙（实测 Boss 15~20%、精英·难 10~15%）。
+    #   加权等于把训练预算挪到真正丢分的地方；权重只影响**采样比例**，不改评估口径。
+    tier_w = {}
+    for kv in str(args.tier_weight or "").split(","):
+        if ":" in kv:
+            t, w = kv.split(":", 1)
+            try:
+                tier_w[t.strip()] = float(w)
+            except ValueError:
+                pass
+    level_w = None
+    if tier_w:
+        level_w = [max(1e-3, float(tier_w.get(level_tier.get(n, ""), 1.0)))
+                   for n in train_levels]
+        print("类别加权：" + " / ".join("%s×%g" % (k, v) for k, v in tier_w.items()))
     pool = None
     if args.decks:
         from deck_pool import DeckPool
@@ -514,7 +534,7 @@ def main():
         buf = Rollout(args.steps)
         st = collect_parallel(envs, model, device, buf, train_levels, rnd,
                               args.hp_min, args.hp_max, pool=pool,
-                              level_tier=level_tier)
+                              level_tier=level_tier, level_w=level_w)
         adv, ret = compute_gae(buf, args.gamma, args.lam)
         loss = update(model, opt, buf, adv, ret, device, args.epochs, args.mb,
                       args.clip, args.ent)

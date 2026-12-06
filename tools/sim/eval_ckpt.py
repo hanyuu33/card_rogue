@@ -20,7 +20,7 @@ from train_ppo import NEG, Policy, act
 
 
 def run_tier(env, model, device, levels, games, hp, rnd, greedy, temp, max_steps=400,
-             pool=None, tier="", solver=None):
+             pool=None, tier="", solver=None, force_hp=0):
     wins, loss, steps = 0, [], []
     for k in range(games):
         lv = levels[k % len(levels)]
@@ -42,6 +42,10 @@ def run_tier(env, model, device, levels, games, hp, rnd, greedy, temp, max_steps
                     kw["relics"] = [int(x) for x in e["relics"]]
                 if e.get("difficulty") is not None:
                     kw["difficulty"] = int(e["difficulty"])
+        if force_hp > 0:                      # R1022：强行给血量（诊断「是血不够还是策略不行」）
+            kw["hp"] = int(force_hp)
+            if int(kw.get("max_hp") or 0) < force_hp:
+                kw["max_hp"] = int(force_hp)
         if "hp" not in kw:
             kw["hp"] = hp
         obs = env.reset(level=lv, seed=rnd.randint(1, 10 ** 9), **kw)
