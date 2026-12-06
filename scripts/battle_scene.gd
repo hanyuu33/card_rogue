@@ -13408,8 +13408,10 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 			# 打穿挡在 HP 前面的单位 → 多出来的伤害漏到玩家 HP。
 			# 排在这次攻击「命中」之后再播：弹体命中 → 击破 → 漏伤。
 			var tr_side := str(data.get("side", ""))
-			var tr_y := GRID_Y + 22.0 if tr_side == GameEngine.SIDE_SELF \
-					else GRID_Y + GRID_H - 20.0
+			# R1013：`tr_side` 是**承受方**（`_destroy_dead` 里传的是被击破者那一侧）——
+			# 我方挨漏伤 → 横幅在下方。原来写反，溢出的爆点/飘字全画到敌方血条那边。
+			var tr_y := GRID_Y + GRID_H - 20.0 if tr_side == GameEngine.SIDE_SELF \
+					else GRID_Y + 22.0
 			var tr_key: String = "hp_self" if tr_side == GameEngine.SIDE_SELF \
 					else "hp_opp"
 			# R145：`amount` 现在是**实际掉的血**（溢出也可能被石肤 / 护心压掉、或被全挡）。
@@ -13432,8 +13434,8 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 						"hpkey": tr_key}})
 				# R1013：溢出到 HP 补一条冲进横幅的冲击线（原来只有爆点 + 播报，
 				# 「从场上漏过来的」这层因果读不出来）。屏幕空间，压在横幅之上。
-				_hp_surge_push(Vector2(GRID_X + GRID_W + 6.0, tr_y - 16.0),
-						Vector2(GRID_X + GRID_W + 46.0, tr_y), maxi(tr_at, n),
+				_hp_surge_push(Vector2(GRID_X + GRID_W + 352.0, tr_y),
+						Vector2(GRID_X + GRID_W + 160.0, tr_y), maxi(tr_at, n),
 						Color("ff7043"))
 				var tr_side_cn := "我方" if tr_side == GameEngine.SIDE_SELF else "敌方"
 				if data.has("atk_name"):
@@ -16889,14 +16891,17 @@ func _hp_auto_fx_tick(n: int) -> void:
 		if _hp_pending.has(key):
 			continue                     # 专属演出在管这一笔
 		_freeze_hp(key, lost)
-		var banner_y := GRID_Y + 22.0 if key == "hp_self" else GRID_Y + GRID_H - 20.0
+		# ⚠️ `key` 是**承受方**：我方 HP 横幅在**下方**（`_draw_hp_banner` 的 own 分支
+		# 是 `GRID_Y + GRID_H - 48`）。写反了就会把爆点画到上方敌方血条那儿 ——
+		# 那正是店长看到的「我方掉血却毫无表现」。
+		var banner_y := GRID_Y + GRID_H - 20.0 if key == "hp_self" else GRID_Y + 22.0
 		var who := "我方" if key == "hp_self" else "敌方"
 		_delayed.append({"at": n + 140, "kind": "hp_hit",
 				"data": {"pos": Vector2(GRID_X + GRID_W + 46, banner_y),
 						"dmg": lost, "label": "-%d" % lost, "hpkey": key,
 						"say": "💥 %s HP -%d" % [who, lost]}})
-		_hp_surge_push(Vector2(GRID_X + GRID_W + 6.0, banner_y - 16.0),
-				Vector2(GRID_X + GRID_W + 46.0, banner_y), n, Color("ff5252"))
+		_hp_surge_push(Vector2(GRID_X + GRID_W + 352.0, banner_y),
+				Vector2(GRID_X + GRID_W + 160.0, banner_y), n, Color("ff3040"))
 
 
 func _hp_surge_push(from: Vector2, to: Vector2, start: int, col: Color) -> void:
@@ -16918,9 +16923,9 @@ func _draw_hp_surge() -> void:
 		var to: Vector2 = sg.to
 		var head := f.lerp(to, clampf(t * 1.9, 0.0, 1.0))
 		var fade := 1.0 - t
-		draw_line(f, head, Color(col.r, col.g, col.b, 0.26 * fade), 7.0)
-		draw_line(f, head, Color(col.r, col.g, col.b, 0.86 * fade), 2.5)
-		draw_circle(head, 3.0 + 4.5 * fade, Color(col.r, col.g, col.b, 0.9 * fade))
+		draw_line(f, head, Color(col.r, col.g, col.b, 0.30 * fade), 13.0)
+		draw_line(f, head, Color(col.r, col.g, col.b, 0.92 * fade), 4.5)
+		draw_circle(head, 5.0 + 6.0 * fade, Color(col.r, col.g, col.b, 0.95 * fade))
 
 
 func _pierce_push(from: Vector2, to: Vector2, start: int, col: Color) -> void:
@@ -17661,9 +17666,12 @@ func _apply_delayed(kind: String, d: Dictionary) -> void:
 			sfx.play("attack")
 			_bursts.append({"pos": d.pos as Vector2, "start": n, "dur": 600,
 					"col": Color("ff7043"), "big": true})
-			_floaters.append({"pos": (d.pos as Vector2) + Vector2(0, -6),
+			# R1013：飘字原来贴在血条中线上（`-6`），而 `_draw_floaters()` 排在
+			# `_draw_hp_banner()` **之前** → 一直被血条盖住，看着就是「只掉数字没演出」。
+			# 抬到血条上沿之外（`-34`）并放大一号，任何分辨率下都读得出来。
+			_floaters.append({"pos": (d.pos as Vector2) + Vector2(0, -34),
 					"text": str(d.get("label", "-%d" % int(d.dmg))),
-					"col": UiTheme.SIDE_FOE, "start": n, "dur": 1250, "size": 20})
+					"col": UiTheme.SIDE_FOE, "start": n, "dur": 1400, "size": 23})
 			_shake(6.5, 320)
 
 
