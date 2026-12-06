@@ -58,12 +58,39 @@ class EnvClient:
         obs = r["obs"]
         obs["reward"] = r["reward"]
         obs["done"] = r["done"]
+        obs["exec"] = r.get("exec", True)
         return obs
+
+    # ------------------------------------------------------- 选卡（R1002）
+    @staticmethod
+    def pending(obs):
+        """当前待选名（无则空串）。见 env_server.gd 的 PK_NAMES。"""
+        return obs.get("pending", "") or ""
+
+    @staticmethod
+    def picks(obs):
+        """待选时的全部合法 pick 动作；无待选返回 []。"""
+        return [a for a in obs.get("actions", []) if a and a[0] == "pick"]
+
+    @staticmethod
+    def pick_labels(obs):
+        """[(候选下标, 可读标签)] —— 调试 / 可视化用。"""
+        return [(o["i"], o["label"]) for o in obs.get("pending_opts", [])]
 
     def obs(self):
         r = self._rpc({"cmd": "obs"})
         o = r["obs"]
         o["done"] = r["done"]
+        return o
+
+    def probe(self, kind):
+        """仅调试：把局面摆成某个待选需要的形状（见 env_server.gd 的 _do_probe）。
+        ⚠️ 不许在训练路径里用 —— 它直接改 state，不经过结算。"""
+        r = self._rpc({"cmd": "probe", "kind": kind})
+        if not r.get("ok"):
+            raise RuntimeError(r.get("err"))
+        o = r["obs"]
+        o["done"] = False
         return o
 
     def close(self):
