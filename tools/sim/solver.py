@@ -64,6 +64,67 @@ class IndexSolver(Solver):
         return acts[0] if acts else ["end", 0, 0]
 
 
+class HeuristicSolver(Solver):
+    """`run_env._pick_battle_action` 的 Python 原样移植（R1033）。
+
+    为什么要有它：整局训练一直用 `--battle auto`，而 `auto` 就是这条启发式
+    （斩杀优先 → 出牌 → 打最脆的 → 靠近 → 结束回合）。于是「模型值不值得上线」
+    这个判断一直**缺一个同场、同卡组、同血量的基准**：
+    实测（`run_stats` 12 局、同一 ckpt）启发式精英 6/8 胜，而 `ppo_v11` 只有 5/12
+    —— 模型还不如六行 if。没有这条线，就只能拿「0% 通关」瞎猜该练什么。
+
+    它不参与训练，只做**标尺**：任何新权重先用同一套 `--decks` / `--hp` 跟它比。
+    """
+
+    name = "heuristic"
+
+    def act(self, obs):
+        acts = obs.get("actions") or []
+        if not acts:
+            return ["end", 0, 0]
+        # 有待选（发现/抉择）时唯一合法动作就是那个 pick —— 与 GDScript 同口径
+        if str(acts[0][0]) == "pick":
+            return acts[0]
+        board = {}
+        for u in (obs.get("board") or []):
+            board[(int(u.get("r", 0)), int(u.get("c", 0)))] = u
+        attacks, plays, moves = [], [], []
+        for a in acts:
+            k = str(a[0])
+            if k == "attack":
+                attacks.append(a)
+            elif k in ("play", "spell", "effect"):
+                plays.append(a)
+            elif k == "move":
+                moves.append(a)
+        # ① 免费且立即见效：能斩杀就先斩杀
+        for a in attacks:
+            me = board.get((int(a[1]) // 3, int(a[1]) % 3))
+            tgt = board.get((int(a[2]) // 3, int(a[2]) % 3))
+            if me is None or tgt is None:
+                continue
+            if int(me.get("pow", 0)) >= int(tgt.get("hp", 0)):
+                return a
+        # ② 出牌（建场面 / 抽牌 / 上增益）
+        if plays:
+            return plays[0]
+        # ③ 攻击：打最容易被清掉的那只
+        if attacks:
+            best, best_hp = attacks[0], 1 << 30
+            for a in attacks:
+                tgt = board.get((int(a[2]) // 3, int(a[2]) % 3))
+                if tgt is None:
+                    continue
+                if int(tgt.get("hp", 0)) < best_hp:
+                    best_hp = int(tgt.get("hp", 0))
+                    best = a
+            return best
+        # ④ 没得打就靠近（近战才需要），否则结束回合
+        if moves:
+            return moves[0]
+        return ["end", 0, 0]
+
+
 class PolicySolver(Solver):
     """加载 train_ppo.py 的权重，走 encode + masked softmax。"""
 
@@ -225,6 +286,8 @@ def load_solver(spec=None, device="cpu", greedy=True):
         return IndexSolver()
     if spec == "greedy":
         return GreedySolver()
+    if spec == "heuristic":
+        return HeuristicSolver()
     if spec.startswith("policy:"):
         return PolicySolver(ckpt=spec.split(":", 1)[1], device=device, greedy=greedy)
     raise ValueError("看不懂的求解器：%s" % spec)
