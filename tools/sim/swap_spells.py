@@ -44,28 +44,33 @@ def main():
     ap.add_argument("--src", default="runs/decks_g21.json")
     ap.add_argument("--out", default="runs/decks_nospell.json")
     ap.add_argument("--only-tiers", default="普通·易,普通·难")
+    # 反向对照（盟友 → 技能）：用来断「是不是只要换牌就会崩」这个混淆。
+    # 如果两个方向都掉一大截，说明崩的不是卡种强弱，而是「卡组配套被拆了」；
+    # 只有「技能→盟友」掉、「盟友→技能」不掉，才能说技能真的更强。
+    ap.add_argument("--src-kind", default="技能")
+    ap.add_argument("--dst-kind", default="盟友")
     args = ap.parse_args()
 
     cards = load_cards()
     by_id = {int(c["id"]): c for c in cards}
-    # 同费盟友候选：按 (power + health/4) 排序取中间偏上的一档，避免挑极端
-    allies = {}
+    # 同费候选：按 (power + health/4) 排序取中间偏上的一档，避免挑极端
+    tgt = {}
     for c in cards:
-        if c.get("kind") != "盟友":
+        if c.get("kind") != args.dst_kind:
             continue
         cost = int(c.get("cost") or 0)
-        allies.setdefault(cost, []).append(c)
-    for cost, lst in allies.items():
+        tgt.setdefault(cost, []).append(c)
+    for cost, lst in tgt.items():
         lst.sort(key=lambda c: (int(c.get("power") or 0)
                                 + int(c.get("health") or 0) / 4.0,
                                 int(c["id"])))
     sub = {}
     misses = 0
     for c in cards:
-        if c.get("kind") != "技能":
+        if c.get("kind") != args.src_kind:
             continue
         cost = int(c.get("cost") or 0)
-        pool = allies.get(cost)
+        pool = tgt.get(cost)
         if not pool:
             misses += 1
             continue
