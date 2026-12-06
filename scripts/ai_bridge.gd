@@ -212,6 +212,18 @@ func _route(c: Dictionary, method: String, path: String, body: String) -> void:
 		_send(c, 200, "application/json; charset=utf-8",
 				JSON.stringify(snapshot(), "  "))
 		return
+	if clean == "/ping":
+		# R995：等待用的**轻量探针** —— 只回「场景 / 忙不忙 / 局面指纹」。
+		# 客户端原来靠反复拉 /state 或 /json 判断「局面落定了没」，一整份 describe
+		# 里带着地图连线表（三十多行），10Hz 轮询纯属浪费；而只看文本相等，
+		# 敌方回合两次攻击之间的空档会被误判成「已经结束」。
+		# 这里把判据一次给全：`busy` 非空就是**现在点了也不算**的时段。
+		_send(c, 200, "application/json; charset=utf-8", JSON.stringify({
+			"scene": _kind(),
+			"busy": _is_busy(_scene()),
+			"sig": _sig(describe()),
+		}))
+		return
 	if clean == "/act":
 		var d: Variant = JSON.parse_string(body)
 		if not (d is Dictionary):
