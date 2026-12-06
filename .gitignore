@@ -227,3 +227,6 @@ _archive/
 # 翻译审阅页：由 `i18n/_make_*_review.py` 从译文实时生成，不入库
 /i18n/_cards_review.html
 /i18n/_terms_review.html
+
+# 训练产物（权重 / 日志）—— 不进仓库，换机重跑即可
+tools/sim/runs/
