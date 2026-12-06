@@ -353,13 +353,13 @@ func _init() -> void:
 
 	check(echo_card.card_name == "幽深回响" and echo_card.is_effect() and echo_card.cost == 2
 
-			and echo_card.rarity == 1 and echo_card.traits.has("幽深回响") and echo_card.value == 8
+			and echo_card.rarity == 1 and echo_card.traits.has("幽深回响") and echo_card.value == 7
 
 			and echo_card.effect_text.contains("加入抽牌库")
 
 			and echo_card.effect_text.contains("重复 X 次"),
 
-			"幽深回响（R688 取代迅捷；R692 伤害 6→8）：稀有 2 费效果卡，trait 幽深回响 value=8，文案「加入抽牌库」+「重复 X 次」")
+			"幽深回响（R688 取代迅捷；R692 6→8；R1011 8→7）：稀有 2 费效果卡，trait 幽深回响 value=7，文案「加入抽牌库」+「重复 X 次」")
 
 	check(repo.get_card(9006).rarity == 1, "闪电链：稀有（R429 由史诗降为稀有）")
 
@@ -367,9 +367,9 @@ func _init() -> void:
 
 	var ser := echo_card.to_dict()
 
-	check(CardData.from_dict(ser).value == 8 and CardData.from_dict(ser).is_effect(),
+	check(CardData.from_dict(ser).value == 7 and CardData.from_dict(ser).is_effect(),
 
-			"效果卡 value/kind 序列化保留（R688 幽深回响 value=8）")
+			"效果卡 value/kind 序列化保留（R688 幽深回响；R1011 8→7）")
 
 	var starter := repo.starter_deck()
 
@@ -6141,9 +6141,9 @@ func _init() -> void:
 
 	var echo_hp1: int = echo_e.state.unit_at(Vector2i(1, 0)).health
 
-	check(echo_hp1 == 52,
+	check(echo_hp1 == 53,
 
-			"幽深回响（R692 改成 8 点）：回合开始按效果区 1 张 → 打 1 下 8 点（60 → 52，实际 %d）" % echo_hp1)
+			"幽深回响（R1011 改成 7 点）：回合开始按效果区 1 张 → 打 1 下 7 点（60 → 53，实际 %d）" % echo_hp1)
 
 	var echo_e2 := _new_engine([], 30, 30, -1, false)
 
@@ -6176,9 +6176,55 @@ func _init() -> void:
 
 	var echo_foe_hp: int = echo_e3.state.hp_opponent
 
-	check(echo_foe_hp == 22,
+	check(echo_foe_hp == 23,
 
-			"幽深回响：场上没有敌方单位 → 直击对方 HP（30 → 22，实际 %d）" % echo_foe_hp)
+			"幽深回响：场上没有敌方单位 → 直击对方 HP（30 → 23，实际 %d）" % echo_foe_hp)
+
+	# ---- R1010：幽深回响的**伤害表现**（店长报「缺少伤害动画」）----
+	# 原来 X 下全在同一帧、无 seg → 界面「同格 700ms 只演一次」把后几发吞掉；
+	# 且表现事件用了 9102「回响」的 `echo`，payload 对不上（波纹画到无效格 + 假「力量 -0」）。
+	var r1010_e := _new_engine([], 30, 30, -1, false)
+	r1010_e.start_game(1)
+	r1010_e.state.effects.append(repo.get_card(9002))
+	r1010_e.state.effects.append(repo.get_card(9002))
+	r1010_e.state.place(_card(9405, "沙包甲", "盟友", 0, 0, 60, 5), Vector2i(1, 0),
+			GameEngine.SIDE_OPPONENT)
+	var r1010_segs: Array = []
+	var r1010_deep: Array = []
+	var r1010_echo := [0]
+	r1010_e.action.connect(func(k: String, d: Dictionary) -> void:
+		if k == "fx_impact" and str(d.get("source", "")) == "幽深回响":
+			r1010_segs.append(int(d.get("seg", -1)))
+		elif k == "deep_echo":
+			r1010_deep.append(int(d.get("seg", -1)))
+		elif k == "echo":
+			r1010_echo[0] += 1)
+	r1010_e.end_turn()
+	r1010_e.end_turn()
+	check(r1010_segs.size() == 2 and int(r1010_segs[0]) == 0 and int(r1010_segs[1]) == 1,
+
+			"R1010：幽深回响 X=2 → 两条 fx_impact 各带 seg 0/1（同格按段错开，不再被 700ms 吞）")
+	check(r1010_deep.size() == 2 and int(r1010_deep[0]) == 0 and int(r1010_deep[1]) == 1,
+
+			"R1010：每下发一记 deep_echo（带 cell + seg），界面才有施法图 + 音效")
+	check(r1010_echo[0] == 0,
+
+			"R1010：不再发 9102 的 `echo`（payload 不同，会飘假「力量 -0」）")
+
+	# R1010：一个选项里两条提及 → 各自命中区（原来整块按钮 + 取第一条，第二条永远点不到）
+	var r1010_lay: Array = load("res://scripts/event_scene.gd").btn_mention_layout(
+			"订立契约（「咒缚」+ 一张「代偿」）", Rect2(100, 200, 600, 44),
+			ThemeDB.fallback_font, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	check(r1010_lay.size() == 2 and int(r1010_lay[0]["id"]) == 6058
+			and int(r1010_lay[1]["id"]) == 9252,
+
+			"R1010：契约选项 1 两条提及都被解析（咒缚 6058 / 代偿 9252）")
+	check(r1010_lay.size() == 2
+			and (r1010_lay[0]["rect"] as Rect2).size.x > 1.0
+			and (r1010_lay[1]["rect"] as Rect2).position.x
+					>= (r1010_lay[0]["rect"] as Rect2).end.x - 0.01,
+
+			"R1010：两条提及的命中区互不重叠（各是那一段文字自己的区间）")
 
 	# ---- R692 鸭妈妈（9250）/ 小鸭（9251）----
 
@@ -44334,9 +44380,11 @@ func _init() -> void:
 
 			and 'begins_with("「")' in r985_ev_src
 
-			and "Mention.split_text(b.text)" in r985_ev_src,
+			and "Mention.split_text(text)" in r985_ev_src
 
-			"R986 按钮命中：只登记引号里的名字（动作词撞卡名不再抢走奖励）")
+			and "btn_mention_layout(b.text, bgr, bfont, bfs, int(b.alignment))" in r985_ev_src,
+
+			"R986 按钮命中：只登记引号里的名字（动作词撞卡名不再抢走奖励）—— R1010 起切分搬进 `btn_mention_layout()`")
 
 	check_src('if str(_hover_ref["kind"]) == "card":' in r985_ev_src
 

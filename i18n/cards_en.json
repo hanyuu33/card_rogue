@@ -363,7 +363,7 @@
   },
   "9002": {
    "name": "Deep Echo",
-   "effect_text": "When used, add a copy of it to your Draw Pile. At the start of your turn, deal 8 damage to a random enemy X times. X is the number of copies of this card in the Effect Zone."
+   "effect_text": "When used, add a copy of it to your Draw Pile. At the start of your turn, deal 7 damage to a random enemy X times. X is the number of copies of this card in the Effect Zone."
   },
   "9003": {
    "name": "Fire Arrow",

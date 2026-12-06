@@ -6279,7 +6279,8 @@ func _barrage(side: String, card: CardData) -> String:
 			var q: Placement = state.board.get(c2, null)
 			if q == null or q.health <= 0:
 				continue
-			total += _hit_unit(q, per, "炮火就位")
+			# R1010：同一格在每一轮都会再挨一次 → 带 `seg = _k`（轮次）逐轮错开。
+			total += _hit_unit(q, per, "炮火就位", true, false, -1, _k)
 		_destroy_dead()
 		rounds += 1
 	var msg:= "炮火就位：%d 轮 × %d 点伤害，共 %d 点" % [rounds, per, total]
@@ -13469,7 +13470,7 @@ func _echo_tick(side: String) -> void :
 	var n:= _trait_copies(zone, ECHO_TRAIT)
 	if n <= 0:
 		return
-	var dmg:= 6
+	var dmg:= 7       # R1011：兜底值跟卡面走（8 → 7）
 	for c: CardData in zone:
 		if c.traits.has(ECHO_TRAIT):
 			dmg = maxi(1, c.value)
@@ -13491,12 +13492,17 @@ func _echo_tick(side: String) -> void :
 		var p: Placement = state.unit_at(t)
 		if p == null:
 			continue
-		_hit_unit(p, dmg, "幽深回响")
+		# R1010：带 `seg = i` —— X 下打在**同一格**时，界面那条「同格 700ms 只演一次」
+		# 会把后面几发全吞掉（用户报「缺少伤害动画」的直接原因）。带 seg 就逐段错开 150ms。
+		_hit_unit(p, dmg, "幽深回响", true, false, -1, i)
 		_log("幽深回响：第 %d/%d 下 → %s 受 %d 点伤害" % [i + 1, n, p.card.card_name, dmg])
+		# R1010：逐下发**自己的**表现事件。
+		# ⚠️ 不能再用 `echo` —— 那个事件名是 9102「回响」的专属 payload（cell/card/amount），
+		#    本卡原来发 `{times,dmg,side}`，界面按 9102 解读会在**无效格**上画波纹、
+		#    还飘一句假的「力量 -0」。事件名分开，两边各读各的。
+		action.emit("deep_echo", {"cell": t, "dmg": dmg, "side": side, "seg": i})
 		hits += 1
 		_destroy_dead()
-	if hits > 0:
-		action.emit("echo", {"times": hits, "dmg": dmg, "side": side})
 
 
 func _seed_tick(side: String) -> void :
@@ -20396,7 +20402,9 @@ func _note_si(side: String, card: CardData) -> String:
 		var q: Placement = state.board.get(c2, null)
 		if q == null or q.health <= 0:
 			continue
-		_hit_unit(q, dmg, "Si")
+		# R1010：每次独立抽取、**可能连着打同一只** → 不带 seg 会被界面「同格 700ms 只演
+		# 一次」吞成一下（与幽深回响同一个病灶）。带 `seg = _i` 逐次错开。
+		_hit_unit(q, dmg, "Si", true, false, -1, _i)
 		hits += 1
 	_destroy_dead()
 	_log("Si：随机打击 %d 次，每次 %d 伤" % [hits, dmg])

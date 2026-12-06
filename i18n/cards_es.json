@@ -363,7 +363,7 @@
   },
   "9002": {
    "name": "Eco Profundo",
-   "effect_text": "Al usarse, añade una copia de «Eco Profundo» a la pila de robo. Al comienzo de tu turno, inflige 8 de daño a un enemigo aleatorio X veces. X es el número de copias de esta carta en la zona de Efectos."
+   "effect_text": "Al usarse, añade una copia de «Eco Profundo» a la pila de robo. Al comienzo de tu turno, inflige 7 de daño a un enemigo aleatorio X veces. X es el número de copias de esta carta en la zona de Efectos."
   },
   "9003": {
    "name": "Flecha de Fuego",

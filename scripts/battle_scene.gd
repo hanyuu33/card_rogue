@@ -14408,6 +14408,16 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 					"col": Color("6a4aa0"), "start": n, "dur": 1500, "size": 15})
 			_say("回响：%s -%d，力量 -%d" % [ec_name, int(data.get("dmg", 0)),
 					int(data.get("amount", 0))])
+		"deep_echo":
+			# R1010 幽深回响（9002）：回合开始按效果区张数打 X 下，每下一记独立。
+			# 数字与波纹归 `fx_impact`（那边带 `seg` 逐段错开）；这里只补**施法图 + 音效**，
+			# 让每一下都看得出是这张效果卡打的 —— 不再飘字（会和 `-8` 叠成两行）。
+			var de_raw = data.get("cell", Vector2i(-1, -1))
+			if de_raw is Vector2i and (de_raw as Vector2i).x >= 0:
+				var de_cell: Vector2i = de_raw
+				sfx.play("spell")
+				_fx_push_cell(FxArt.SKILL_SHADOW, de_cell,
+						n + int(data.get("seg", 0)) * FX_SEG_HIT_GAP_MS, 480, 140.0)
 		"dodge":
 			# 闪躲（9103，R846）：敌方单位力量 -X —— 与敲晕 / 威慑同一条降力表现（紫字 + 暗影图）。
 			var dd_cell: Vector2i = data.get("cell", Vector2i(-1, -1))

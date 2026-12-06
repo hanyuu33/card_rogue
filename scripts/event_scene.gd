@@ -3890,7 +3890,9 @@ func _process(_delta: float) -> void:
 			for hb: Dictionary in _ref_btn_hits:
 				if str(hb["ref"].get("name", "")) == _tip_demo:
 					ref = hb["ref"]
-					_tip_anchor = (hb["rect"] as Rect2).position + Vector2(0, 24)
+					# R1010：锚点跟着**那一段文字**走（一个按钮里可能锁的是第二条提及）
+					var dbr: Rect2 = hb.get("hit", hb["rect"])
+					_tip_anchor = dbr.position + Vector2(0, 24)
 					break
 	elif not UiGate.blocked():
 		# UiGate：奖励悬浮窗 / 牌库面板盖着时一律让位（R121 的既有约定）
@@ -3900,9 +3902,10 @@ func _process(_delta: float) -> void:
 				ref = h["ref"]
 				break
 		if ref.is_empty():
-			# R168：选项按钮上的提及（按钮整块都算命中区，好点）
+			# R168：选项按钮上的提及。R1010：命中区 = **那一段文字**（不再是整块按钮）——
+			# 否则一个选项里有两条提及（「咒缚」+「代偿」）时永远只有第一条能点。
 			for hb: Dictionary in _ref_btn_hits:
-				if hb["rect"].has_point(mp):
+				if (hb.get("hit", hb["rect"]) as Rect2).has_point(mp):
 					ref = hb["ref"]
 					break
 		_tip_anchor = mp
@@ -4048,6 +4051,40 @@ func _btn_bg_lum(b: Button) -> float:
 	return 0.5
 
 
+static func btn_mention_layout(text: String, box: Rect2, font: Font, fs: int,
+		align: int) -> Array:
+	## R1010：把按钮文本按 `Mention.split_text()` 切成片段，交出**每一段自己的**横向区间。
+	## 为什么需要：原来每条提及都登记整块按钮矩形，命中又是「取第一条」—— 选项 1
+	## 「订立契约（「咒缚」+ 一张「代偿」）」里「咒缚」永远赢，「代偿」根本点不到。
+	## 返回 [{name, kind, id, rect, tagged}]；`tagged` = 原文里带「」/ « » / ** 的片段。
+	## 量不出来（文字被 `clip_text` 裁掉 / 字体缺）→ 返回空数组，调用方退回整块矩形。
+	var out: Array = []
+	if font == null or text == "":
+		return out
+	var full_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if full_w <= 0.0 or full_w > box.size.x - 2.0:
+		return out
+	var pen := box.position.x
+	if align == HORIZONTAL_ALIGNMENT_RIGHT:
+		pen = box.end.x - full_w
+	elif align == HORIZONTAL_ALIGNMENT_CENTER:
+		pen += (box.size.x - full_w) * 0.5
+	for piece: Dictionary in Mention.split_text(text):
+		var ptxt := str(piece.get("text", ""))
+		var pw := font.get_string_size(ptxt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var prec := Rect2(pen, box.position.y, pw, box.size.y)
+		pen += pw
+		var prf: Dictionary = piece.get("ref", {})
+		if prf.is_empty():
+			continue
+		out.append({"name": str(piece.get("name", "")),
+				"kind": str(prf.get("kind", "")), "id": int(prf.get("id", -1)),
+				"rect": prec,
+				"tagged": ptxt.begins_with("「") or ptxt.begins_with("«")
+						or ptxt.begins_with("**")})
+	return out
+
+
 func _ref_button_hits() -> void:
 	## R168（用户口径）：**悬浮「获得某个道具 / 某张卡」的选项**也要能直接看详情。
 	## 按钮文字由 Godot 自己画（不能只给名字上色），所以这里只登记命中矩形 +
@@ -4079,19 +4116,20 @@ func _ref_button_hits() -> void:
 		# 有带标记的命中就只用它们；整句一个标记都没有（「拿走硬币」那类）才退回全量。
 		# ⚠️ 必须用 `split_text()` 而不是 `scan()` —— `scan()` 按名字去重，裸名「枭熊」先
 		# 出现就把后面「「枭熊」」（传说卡 9213）整条吞掉，引号过滤等于没做（R986 扫描发现）。
+		# R1010：每条提及各自的命中区（见 `btn_mention_layout()`)。
+		# 量得出来就用它；量不出来（文字被裁 / 字体缺）退回整块按钮 —— 宁可粗，不能错位。
+		var bgr := b.get_global_rect()
+		var bfont: Font = b.get_theme_font("font")
+		var bfs: int = b.get_theme_font_size("font_size")
+		var layout := btn_mention_layout(b.text, bgr, bfont, bfs, int(b.alignment))
 		var btn_tagged: Array = []
 		var btn_plain: Array = []
-		for piece: Dictionary in Mention.split_text(b.text):
-			var prf: Dictionary = piece.get("ref", {})
-			if prf.is_empty():
-				continue
-			var tok := str(piece["text"])
-			var row := {"name": str(piece["name"]), "kind": str(prf["kind"]),
-					"id": int(prf["id"])}
+		for row: Dictionary in layout:
 			btn_plain.append(row)
-			if tok.begins_with("「") or tok.begins_with("«") or tok.begins_with("**"):
+			if bool(row.get("tagged", false)):
 				btn_tagged.append(row)
-		var btn_refs: Array = btn_tagged if not btn_tagged.is_empty() else btn_plain
+		var use_tagged := not btn_tagged.is_empty()
+		var btn_refs: Array = btn_tagged if use_tagged else btn_plain
 		var btn_seen := {}
 		for m: Dictionary in btn_refs:
 			var skey := "%s#%d" % [m["kind"], m["id"]]
