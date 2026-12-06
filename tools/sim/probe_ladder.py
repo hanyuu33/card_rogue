@@ -40,12 +40,21 @@ def main():
     ap.add_argument("--max-decisions", type=int, default=260)
     ap.add_argument("--seed0", type=int, default=55000)
     ap.add_argument("--sample", action="store_true", help="按概率采样（默认贪心）")
+    ap.add_argument("--battle", default="auto", choices=["auto", "ext"],
+                    help="auto = 环境内置策略；ext = 外部求解器（战斗 PPO）")
+    ap.add_argument("--solver", default="", help="battle=ext 时用，如 policy:runs/ppo_v10/best.pt")
     args = ap.parse_args()
 
     st = torch.load(args.ckpt, map_location="cpu", weights_only=False)
     model = MacroPolicy()
     warm_start(model, st["model"])
     model.eval()
+
+    solver = None
+    if args.battle == "ext":
+        from solver import load_solver
+        solver = load_solver(args.solver)
+        solver.reset()
 
     env = RunEnvClient(port=args.port)
     rnd = random.Random(args.seed0)
@@ -59,9 +68,22 @@ def main():
 
     for _ in range(args.games):
         o = env.reset(difficulty=args.diff, seed=rnd.randint(1, 10 ** 9),
-                      battle="auto")
+                      battle=args.battle)
         step = 0
+        bguard = 0
         while not o["done"] and step < args.max_decisions:
+            if o["scene"] == "battle":
+                if solver is None:
+                    break
+                b = o.get("battle")
+                if not b:
+                    break
+                bguard += 1
+                if bguard > 400:
+                    break
+                o = env.bstep(solver.act(b))
+                continue
+            bguard = 0
             g = encode_global(o)
             mat, n = encode_options(o)
             if n == 0:

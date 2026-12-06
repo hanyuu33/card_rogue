@@ -936,6 +936,18 @@ func _open_shop() -> void:
 	_shop = ps.instantiate()
 	root.add_child(_shop)
 	sc = "shop"
+	_shop_opts()
+
+
+## 构造商店选项（R1026）。两条「不上桌」规则：
+## ① 已卖掉的不上桌；
+## ② **买不起的不上桌** —— 真游戏里这些按钮是灰的、点不动，仿真器却当成正常动作，
+##    于是「买不起还连点」变成零变化的空操作，12 次后被判「原地空转」直接结算。
+## 实测（`probe_ladder --battle ext`）：金 7 时还在连点 13 金的卡，8/8 局全死在这里，
+## 于是端到端评估得到「0/8 通关、一局 20 步」的假结果。
+## 另：原来选项只在**进店那一刻**构造一次，买完不重建 —— 卖掉的、买不起的一直留在
+## 桌上，所以过滤必须放到这里、并在每次成交后重跑。
+func _shop_opts() -> void:
 	opts = []
 	# 第一行：本职业奖励卡（3~5 张）
 	var row1: Array = _shop.get("_row1")
@@ -977,6 +989,21 @@ func _open_shop() -> void:
 		opts.append({"i": opts.size(), "kind": "shop", "op": "service", "row": 3, "slot": k,
 				"price": p3, "key": key,
 				"label": "%s（%d 金）" % [str(e3.get("name", key)), p3]})
+	# R1026：**买不起的东西不摆上桌**。真游戏里这些按钮是灰的、点不动；仿真器原来把
+	# 它们列成正常可选项，于是「金币不够还连点购买」变成一次**零变化的空操作**。
+	# 实测（`probe_ladder --battle ext`，8/8 局）：策略在商店把金花到 7 之后继续点
+	# 13 金的卡，12 次没改变任何状态 → 被判「原地空转」直接结算。8 局全是这样死的，
+	# 于是端到端评估得到「0/8 通关、一局只有 20 步」的**假结果** —— 死因是灰按钮
+	# 占着一个动作位，不是策略不会玩。灰按钮本来就不该是一个动作。
+	var affordable: Array = []
+	for e: Dictionary in opts:
+		var pr := int(e.get("price", -1))
+		if pr > 0 and pr > RunState.gold:
+			continue
+		affordable.append(e)
+	opts = affordable
+	for i: int in opts.size():
+		opts[i]["i"] = i
 	opts.append({"i": opts.size(), "kind": "shop", "op": "leave", "label": "离开商店"})
 
 
@@ -1010,6 +1037,9 @@ func _do_shop(o: Dictionary) -> void:
 			sc = "map"
 			opts = []
 			return
+	# 成交后立刻重建（R1026）：卖掉的、买不起的不能再留在桌上当空动作
+	if sc == "shop":
+		_shop_opts()
 
 
 ## 附魔 / 删卡的第二步：选一张卡组里的卡。
