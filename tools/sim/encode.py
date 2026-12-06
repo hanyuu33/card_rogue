@@ -1,0 +1,239 @@
+# -*- coding: utf-8 -*-
+"""观测编码 + 动作索引化（R1003）—— 把 env_server 的 JSON 观测变成网络能吃的张量。
+
+设计原则（为什么是定长 + 掩码，而不是「不定长候选打分」）：
+  1. 定长输入好验证：维度写死，编码错会当场 shape 报错，不会悄悄学错；
+  2. 动作空间拍平后配合法掩码，策略头就是一个 masked softmax，
+     实现简单到不会出 bug —— 前期最该省的就是「策略层自造的偏差」；
+  3. 拍平空间的浪费是可控的：1119 维里真正的合法动作通常 5~60 个，
+     掩码把无效项全压成 -inf，梯度不会流向它们。
+
+⚠️ 所有归一化除数都是**实测常见量级**（敌方 60 血、单位 20 攻 / 30 血、能量 10），
+   不是「随便取的 100」。改动这里之前先看一眼 tools/sim/bench2.gd 的实测数值。
+
+    from encode import encode_state, ActionMap, STATE_DIM, ACTION_DIM
+    s = encode_state(obs)            # float32[STATE_DIM]
+    am = ActionMap(obs)              # am.mask / am.act2idx / am.idx2act
+"""
+
+import numpy as np
+
+# ---------------------------------------------------------------- 常量
+
+SIDE_SELF = "self"
+
+#: 卡牌种类（cards.json 里 kind 的全部取值，共 6 种）
+KIND_NAMES = ["盟友", "技能", "效果", "工事", "诅咒", "场地"]
+KIND_INDEX = {k: i for i, k in enumerate(KIND_NAMES)}
+
+N_CELLS = 18          # 6 行 × 3 列
+HAND_MAX = 10         # FieldState.HAND_LIMIT
+PICK_SLOTS = 100      # 待选槽：普通候选 0..59 / skip 60，组合 槽*30+下标 / 提交 90 / 取消 91
+
+# ---- 状态：全局 18 + 棋盘 18×10 + 手牌 10×11 = 308
+GLOBAL_DIM = 18
+CELL_DIM = 10
+HAND_DIM = 11
+STATE_DIM = GLOBAL_DIM + N_CELLS * CELL_DIM + HAND_MAX * HAND_DIM
+
+# ---- 动作：play 180 + spell 180 + effect 10 + attack 324 + move 324 + end 1 + pick 100
+_PLAY_N = HAND_MAX * N_CELLS          # 180
+_SPELL_N = HAND_MAX * N_CELLS         # 180
+_EFFECT_N = HAND_MAX                  # 10
+_ATTACK_N = N_CELLS * N_CELLS         # 324
+_MOVE_N = N_CELLS * N_CELLS           # 324
+_END_N = 1
+_PICK_N = PICK_SLOTS
+
+OFF_PLAY = 0
+OFF_SPELL = OFF_PLAY + _PLAY_N
+OFF_EFFECT = OFF_SPELL + _SPELL_N
+OFF_ATTACK = OFF_EFFECT + _EFFECT_N
+OFF_MOVE = OFF_ATTACK + _ATTACK_N
+OFF_END = OFF_MOVE + _MOVE_N
+OFF_PICK = OFF_END + _END_N
+ACTION_DIM = OFF_PICK + _PICK_N
+
+#: 动作种类顺序（与 off_* 对应，调试打印用）
+ACTION_KINDS = ["play", "spell", "effect", "attack", "move", "end", "pick"]
+
+KIND_ID_NONE = -1
+
+
+def _f(x, default=0.0):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return default
+
+
+def _clip01(v):
+    return 0.0 if v < 0.0 else (1.0 if v > 1.0 else v)
+
+
+# ---------------------------------------------------------------- 状态编码
+
+def encode_state(obs, out=None):
+    """JSON obs → float32[STATE_DIM]。所有量都归一化到 0~1 附近。"""
+    v = np.zeros(STATE_DIM, dtype=np.float32) if out is None else out
+    v.fill(0.0)
+    hp = _f(obs.get("hp"))
+    max_hp = max(1.0, _f(obs.get("max_hp"), 1.0))
+    hand = obs.get("hand") or []
+    board = obs.get("board") or []
+    own = [b for b in board if b.get("own") == 1]
+    foe = [b for b in board if b.get("own") != 1]
+
+    # ── 全局 18 维
+    g = (
+        _clip01(_f(obs.get("turn")) / 30.0),        # 0 回合（30 回合是上限量级）
+        _clip01(hp / max_hp),                       # 1 我方血量比
+        _clip01(_f(obs.get("hp_opp")) / 60.0),      # 2 敌方血量（关卡多为 60）
+        _clip01(_f(obs.get("energy")) / 10.0),      # 3 能量
+        _clip01(len(hand) / float(HAND_MAX)),       # 4 手牌数
+        _clip01(_f(obs.get("deck_size")) / 30.0),   # 5 卡组剩余
+        _clip01(_f(obs.get("discard_size")) / 30.0),  # 6 弃牌区张数
+        _clip01(len(own) / 6.0),                    # 7 我方场上单位数
+        _clip01(len(foe) / 6.0),
+        1.0 if obs.get("result") else 0.0,          # 9 对局结束
+        1.0 if obs.get("side") == SIDE_SELF else 0.0,  # 10 当前行动方是我方
+        1.0 if (obs.get("pending") or "") != "" else 0.0,
+        _clip01((_f(obs.get("pending_id"), KIND_ID_NONE) + 1) / 21.0),
+        _clip01(len(obs.get("pending_opts") or []) / 60.0),
+        _clip01(max_hp / 100.0),
+        _clip01(sum(_f(b.get("pow")) for b in own) / 40.0),      # 15 我方总攻
+        _clip01(sum(_f(b.get("pow")) for b in foe) / 40.0),      # 16 敌方总攻
+        _clip01(sum(_f(b.get("hp")) for b in own) / 120.0),      # 17 我方总血
+    )
+    v[:GLOBAL_DIM] = g
+
+    # ── 棋盘 18 格 × 10 维（固定按格号摆放，空格全 0）
+    base = GLOBAL_DIM
+    for b in board:
+        cell = int(_f(b.get("r"))) * 3 + int(_f(b.get("c")))
+        if cell < 0 or cell >= N_CELLS:
+            continue
+        o = base + cell * CELL_DIM
+        uhp = _f(b.get("hp"))
+        umax = max(1.0, _f(b.get("max_hp"), 30.0))
+        v[o + 0] = 1.0
+        v[o + 1] = 1.0 if b.get("own") == 1 else 0.0
+        v[o + 2] = _clip01(_f(b.get("pow")) / 20.0)
+        v[o + 3] = _clip01(uhp / 30.0)
+        v[o + 4] = _f(b.get("tap"))
+        v[o + 5] = _f(b.get("moved"))
+        v[o + 6] = _f(b.get("fort"))
+        v[o + 7] = _clip01(_f(b.get("rng")) / 5.0)
+        v[o + 8] = _clip01(_f(b.get("spd")) / 5.0)
+        v[o + 9] = _clip01(uhp / umax)
+
+    # ── 手牌 10 槽 × 11 维（present / cost / payable / kind×6 / pow / hp）
+    base = GLOBAL_DIM + N_CELLS * CELL_DIM
+    for i, c in enumerate(hand[:HAND_MAX]):
+        o = base + i * HAND_DIM
+        v[o + 0] = 1.0
+        v[o + 1] = _clip01(_f(c.get("cost")) / 6.0)
+        v[o + 2] = 1.0 if c.get("payable") else 0.0
+        ki = KIND_INDEX.get(str(c.get("kind")), -1)
+        if ki >= 0:
+            v[o + 3 + ki] = 1.0
+        v[o + 9] = _clip01(_f(c.get("pow")) / 20.0)
+        v[o + 10] = _clip01(_f(c.get("hp")) / 30.0)
+    return v
+
+
+# ---------------------------------------------------------------- 动作索引
+
+def action_to_index(action, pending_id=-1):
+    """["kind", x, y] → 拍平后的下标。未知/越界返回 -1。"""
+    if not action:
+        return -1
+    kind = action[0]
+    x = int(action[1]) if len(action) > 1 else 0
+    y = int(action[2]) if len(action) > 2 else 0
+    if kind == "play":
+        if not (0 <= x < HAND_MAX and 0 <= y < N_CELLS):
+            return -1
+        return OFF_PLAY + x * N_CELLS + y
+    if kind == "spell":
+        if not (0 <= x < HAND_MAX and 0 <= y < N_CELLS):
+            return -1
+        return OFF_SPELL + x * N_CELLS + y
+    if kind == "effect":
+        if not (0 <= x < HAND_MAX):
+            return -1
+        return OFF_EFFECT + x
+    if kind == "attack":
+        if not (0 <= x < N_CELLS and 0 <= y < N_CELLS):
+            return -1
+        return OFF_ATTACK + x * N_CELLS + y
+    if kind == "move":
+        if not (0 <= x < N_CELLS and 0 <= y < N_CELLS):
+            return -1
+        return OFF_MOVE + x * N_CELLS + y
+    if kind == "end":
+        return OFF_END
+    if kind == "pick":
+        # 待选种类由状态决定，不进动作下标；只有 code 占槽位。
+        slot = pick_code_slot(y)
+        return -1 if slot < 0 else OFF_PICK + slot
+    return -1
+
+
+def pick_code_slot(code):
+    """pick 的 code → 待选槽（0..99）。
+
+    * 普通待选：code = 候选下标（0..59）；-1（放弃）→ 60
+    * 组合页：code = 槽号*10000 + 卡下标 → 槽号*30 + 下标（下标 0..29）；
+      提交 90000 → 90；取消 90001 → 91
+    """
+    if code < 0:
+        return 60
+    if code >= 90000:
+        return 90 if code == 90000 else 91
+    if code >= 10000:
+        slot = code // 10000
+        idx = code % 10000
+        if slot > 2 or idx >= 30:
+            return -1
+        return slot * 30 + idx
+    return code if code < 60 else -1
+
+
+class ActionMap:
+    """一帧 obs 的动作映射：掩码 + index↔action 双向表。
+
+    `mask` 是 bool[ACTION_DIM]，只有 `obs["actions"]` 里的动作是 True。
+    同一 action 重复出现（引擎不该有，但容错）只记第一次。
+    """
+
+    __slots__ = ("mask", "act2idx", "idx2act")
+
+    def __init__(self, obs):
+        self.mask = np.zeros(ACTION_DIM, dtype=np.bool_)
+        self.act2idx = {}
+        self.idx2act = {}
+        pid = int(obs.get("pending_id", KIND_ID_NONE) or KIND_ID_NONE)
+        for a in obs.get("actions") or []:
+            i = action_to_index(a, pid)
+            if i < 0 or i in self.idx2act:
+                continue
+            key = (a[0], int(a[1]), int(a[2]))
+            self.act2idx[key] = i
+            self.idx2act[i] = list(a)
+            self.mask[i] = True
+
+    def __len__(self):
+        return len(self.idx2act)
+
+    def action_of(self, index):
+        return self.idx2act.get(int(index))
+
+    def index_of(self, action):
+        return self.act2idx.get((action[0], int(action[1]), int(action[2])), -1)
+
+
+def legal_action_indices(obs):
+    """便捷：只取合法动作下标列表（有序，便于对照 obs["actions"]）。"""
+    am = ActionMap(obs)
+    return [am.index_of(a) for a in obs.get("actions") or []]

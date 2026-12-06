@@ -124,7 +124,7 @@ func _reply(line: String) -> void:
 		"ping":
 			out = {"ok": true, "t": Time.get_ticks_usec()}
 		"levels":
-			out = {"ok": true, "levels": levels.keys()}
+			out = {"ok": true, "levels": _level_info()}
 		"probe":
 			out = _do_probe(r)
 		_:
@@ -136,6 +136,26 @@ func _send(d: Dictionary) -> void:
 	if peer == null:
 		return
 	peer.put_data((JSON.stringify(d) + "\n").to_utf8_buffer())
+
+
+## 关卡清单（带 tier / 敌方血量 / 单位数）—— 训练要按**类别**采样，
+## 光有名字没法分层（普通 / 精英 / Boss 的掉血基线差一个量级）。
+const TIER_NAMES := ["普通·易", "普通·难", "精英·易", "精英·难", "Boss"]
+
+
+func _level_info() -> Array:
+	var out := []
+	for l in GameLevels.builtin_levels():
+		var t := int(l.get("tier", -1))
+		out.append({
+			"name": str(l["name"]),
+			"tier": t,
+			"tier_name": TIER_NAMES[t] if t >= 0 and t < TIER_NAMES.size() else str(t),
+			"enemy_hp": GameLevels.enemy_hp_of(l),
+			"units": (l["enemy_units"] as Array).size(),
+			"turn_limit": int(l.get("turn_limit", 0)),
+		})
+	return out
 
 
 # ---------------------------------------------------------------- 开局
@@ -589,11 +609,17 @@ func _obs() -> Dictionary:
 			"pow": u.effective_power(), "hp": u.health,
 			"tap": 1 if u.tapped else 0, "moved": 1 if u.moved else 0,
 			"fort": 1 if u.card.is_fort() else 0,
+			# R1003：观测编码要用 —— 远程单位的射程与速度不能靠卡名去猜。
+			"rng": u.card.attack_range if u.card is CardData else 0,
+			"spd": u.effective_speed() if u.has_method("effective_speed") else u.card.move_speed,
+			"max_hp": u.card.health,
 		})
 	return {
 		"turn": e.turn_number, "side": e.current_side,
 		"hp": st.hp_self, "max_hp": st.max_hp_self, "hp_opp": st.hp_opponent,
 		"energy": st.energy, "hand": hand, "board": board,
+		# R1003：观测编码需要的规模量（不进 obs 的话编码侧只能恒填 0）
+		"deck_size": st.deck.size(), "discard_size": st.discard.size(),
 		"result": e.result, "reason": e.result_reason,
 		"pending": PK_NAMES[pid] if pid >= 0 else "",
 		"pending_id": pid,
