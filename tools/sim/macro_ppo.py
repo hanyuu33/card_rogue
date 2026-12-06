@@ -113,11 +113,15 @@ CUT_PENALTY = -8.0   # 与 run_env.R_CUT 一致
 
 def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
             max_decisions=300, battle="auto", solver=None, gamma=0.998,
-            phi_coef=1.0):
+            phi_coef=0.25):
     """跑整批整局。
 
     `phi_coef > 0` 时做**势能型塑形**：`r += β·(γΦ(s') − Φ(s))`，
-    Φ = `run["phi_prog"]` = -(本层已走格数)。
+    Φ = `run["phi_prog"]` = **(本层已走格数)**，单调递增 —— 前进为正、后退为负。
+    ⚠️ 这里必须递增：R1019 之前 Φ 取的是 `-已走格数`（递减），配 β=1.0
+    等于「每进一个新房间 −1」，一层走 30 格白扣 30 分，而通关一层才 +15，
+    于是策略学成「走两步就原地绕圈」（三次训练全部塌回层数 1.0）。
+    β 取 0.25：一层 30 格约 +7.5，低于「打通一层 +15」，不至于盖过输赢本身。
     注意**不是**用「到最近未探索格的距离」：本作地图里未探索格几乎总在隔壁，
     那个量恒为 -1，梯度为零（R1006 实测，白跑一轮）。
     「已走格数」才真正等价于「吃掉了多少巧克力」，也就是离 Boss 有多近。
@@ -345,7 +349,7 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--gamma", type=float, default=0.998)
     ap.add_argument("--lam", type=float, default=0.95)
-    ap.add_argument("--phi-coef", type=float, default=1.0,
+    ap.add_argument("--phi-coef", type=float, default=0.25,
                     help="势能塑形系数（0 = 关掉，做消融用）")
     ap.add_argument("--clip", type=float, default=0.2)
     ap.add_argument("--ent", type=float, default=0.02)
