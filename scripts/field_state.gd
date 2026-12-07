@@ -96,6 +96,16 @@ var entry_counter: int = 0
 ## 没有引擎的场景（纯数据测试 / 读档重建）保持空 Callable = 什么都不做。
 ## ⚠️ 回调里**不得**假设调用方已经拿到返回值：只读 `board` 上已经写好的状态。
 var on_unit_placed: Callable = Callable()
+## R1021：**单位位移回调**（唯一口）。`move_unit()` 是所有「换个格子站」的必经之处 ——
+## 移动 / 闪现 / 跳跃 / 潜入 / 击退 / 河豚回弹 / 漩涡拉人 / 蛋碎后的随机回后排 全从这里过。
+## 所以「鸭蛋投手走到哪，金鸭蛋就跟到哪」只能挂在这里：挂在各个位移函数上，
+## 漏一条就是「投手被推走了、蛋还在原地」。
+## 引擎在 `_init()` 里接到 `GameEngine._on_unit_moved()`；纯数据测试 / 读档重建
+## 保持空 Callable = 什么都不做。
+## ⚠️ **换位（`_swap_two_units`）不走 move_unit** —— 它直接交换 `board` 的两个键，
+##    那条由引擎自己补一次。别以为挂在这儿就全覆盖了。
+## ⚠️ 回调里只读 `board` 上**已经写好**的状态（写盘之后才回调，所以读到的是新位置）。
+var on_unit_moved: Callable = Callable()
 # 场地效果（R74）：Vector2i -> CardData。**与board 完全分开**——场地不是单位，
 # 不能被攻击、不挡路、也不参与碰撞；它只是「这个格子上挂着一个一次性效果」。
 # **每个格子最多 1 个**（这正是「每个格子只能存在一个效果」的数据保证：
@@ -797,6 +807,10 @@ func move_unit(src: Vector2i, dst: Vector2i) -> void:
 		return
 	board[dst] = board[src]
 	board.erase(src)
+	# R1021：写盘成功之后才回调 —— 回调里读 `board` 必须能读到新位置。
+	# 上面「越界 / src 空着」两条分支已经 return，走不到这里。
+	if board.has(dst) and on_unit_moved.is_valid():
+		on_unit_moved.call(board[dst], src, dst)
 
 
 func reset_units(side: String) -> void:

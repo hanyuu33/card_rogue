@@ -75821,6 +75821,7 @@ func _init() -> void:
 	_test_r851()
 	_test_r856()
 	_test_r1020()
+	_test_r1021()
 	_test_r872()
 	_test_r959()
 	_test_r887()
@@ -84450,12 +84451,125 @@ func _test_r1020() -> void:
 
 	# ── ⑥ 源码守卫（行为已经测过，这里钉住「唯一口」不被绕开）──
 	var r1020_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
-	check(r1020_src.contains("if p.card.id == EGG_PITCHER_ID:\n\t\t_egg_follow_pitcher(p, dst)"),
-			"R1020 守卫：move() 里投手换位后带蛋走唯一口 `_egg_follow_pitcher()`")
+	check(r1020_src.contains("func _egg_follow_pitcher(p: Placement, new_cell: Vector2i) -> Vector2i:"),
+			"R1020 守卫：跟蛋仍是唯一口 `_egg_follow_pitcher()`"
+			+ "（R1021 起改由 `move_unit()` 的位移回调驱动，`move()` 不再自己调）")
 	check(r1020_src.contains("if _cell_of(egg) != _egg_front_cell(cell, p.owner):"),
 			"R1020 守卫：行动前按**坐标**判蛋在不在正前方（不是按距离 ≤1）")
 	check(r1020_src.contains("var egg_now: Vector2i = _egg_follow_pitcher(p, spot) if egg != null else old_egg_cell"),
 			"R1020 守卫：蛋碎后的随机回后排也走同一个跟蛋口（口径不会两处漂）")
+
+
+func _test_r1021() -> void:
+	## R1021（店长口径，原话）：「应该是任何位移都带着面前的蛋（前方一格），
+	## 蛋被打出去还没重置的时候不做数。其他面前也是指前方一格」
+	## 钉六件事：①被击退 → 蛋跟到新正前方；②换位（唯一不走 `move_unit` 的位移）同样带蛋；
+	## ③蛋已扔出（`egg_held = false`）→ **不做数**、一动不动；④蛋已碎（不在板上）→ 不崩、不冒出蛋；
+	## ⑤被位移时新正前方被占 → 蛋留原地（与 R1020 主动移动同口径）；⑥源码守卫。
+	## ⚠️ 方向：`_knockback()` 默认把**敌方**朝 x-1 推（朝它的后排），而
+	##    `_egg_front_cell(.., SIDE_OPPONENT)` 的正前方是 x+1 —— 两者相反，所以默认击退
+	##    正好把投手推到蛋的反方向，蛋要**追上去**到新的正前方。这就是本条要测的形态。
+	var r1021_repo := CardRepo.load_json()
+	var r1021_pit: CardData = r1021_repo.get_card(9284)
+	var r1021_egg: CardData = r1021_repo.get_card(9285)
+	var r1021_duck: CardData = r1021_repo.get_card(9001)
+	check(r1021_pit != null and r1021_egg != null and r1021_duck != null,
+			"R1021 前置：9284 / 9285 / 9001 在卡库里")
+	if r1021_pit == null or r1021_egg == null or r1021_duck == null:
+		return
+
+	# ── ① 投手被击退 → 蛋跟到新正前方 ──
+	var r1021_e1 := _new_engine([], 30, 30)
+	var r1021_p1: Placement = r1021_e1.state.place(CardData.from_dict(r1021_pit.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	var r1021_g1: Placement = r1021_e1.state.place(CardData.from_dict(r1021_egg.to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_OPPONENT)
+	r1021_g1.egg_held = true
+	r1021_e1._knockback(GameEngine.SIDE_OPPONENT, Vector2i(2, 1), 1)
+	check(r1021_e1.state.unit_at(Vector2i(1, 1)) == r1021_p1,
+			"R1021 击退：投手被推到 (1,1)（实际 %s）" % str(r1021_e1._cell_of(r1021_p1)))
+	check(r1021_e1.state.unit_at(Vector2i(2, 1)) == r1021_g1,
+			"R1021 击退（走 move_unit）：金鸭蛋跟到新正前方 (2,1)（实际 %s）"
+			% str(r1021_e1._cell_of(r1021_g1)))
+	check(r1021_e1.state.unit_at(Vector2i(3, 1)) == null,
+			"R1021 蛋跟走后旧格 (3,1) 腾空（没有残留副本）")
+	check(r1021_e1._golden_egg_of(r1021_p1) == r1021_g1,
+			"R1021 跟到新位置之后仍算「持有」")
+
+	# ── ② 换位（唯一不走 move_unit 的位移）→ 同样带蛋 ──
+	var r1021_e2 := _new_engine([], 30, 30)
+	var r1021_p2: Placement = r1021_e2.state.place(CardData.from_dict(r1021_pit.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	var r1021_g2: Placement = r1021_e2.state.place(CardData.from_dict(r1021_egg.to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_OPPONENT)
+	r1021_g2.egg_held = true
+	r1021_e2.state.place(CardData.from_dict(r1021_duck.to_dict()),
+			Vector2i(2, 0), GameEngine.SIDE_SELF)
+	r1021_e2._swap_two_units(Vector2i(2, 1), Vector2i(2, 0), GameEngine.SIDE_SELF)
+	check(r1021_e2.state.unit_at(Vector2i(2, 0)) == r1021_p2,
+			"R1021 换位：投手换到了 (2,0)")
+	check(r1021_e2.state.unit_at(Vector2i(3, 0)) == r1021_g2,
+			"R1021 换位（直接交换 board、不走 move_unit）也带着蛋：(3,1) → (3,0)（实际 %s）"
+			% str(r1021_e2._cell_of(r1021_g2)))
+	check(r1021_e2.state.unit_at(Vector2i(3, 1)) == null,
+			"R1021 换位后蛋的旧格 (3,1) 腾空")
+
+	# ── ③ 蛋已扔出（`egg_held = false`）→ 不做数 ──
+	var r1021_e3 := _new_engine([], 30, 30)
+	var r1021_p3: Placement = r1021_e3.state.place(CardData.from_dict(r1021_pit.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	var r1021_g3: Placement = r1021_e3.state.place(CardData.from_dict(r1021_egg.to_dict()),
+			Vector2i(2, 3), GameEngine.SIDE_OPPONENT)
+	r1021_g3.egg_held = false          # 已经扔出去了、还没重置
+	r1021_e3._knockback(GameEngine.SIDE_OPPONENT, Vector2i(2, 1), 1)
+	check(r1021_e3.state.unit_at(Vector2i(1, 1)) == r1021_p3,
+			"R1021 蛋已扔出：投手照样被击退到 (1,1)")
+	check(r1021_e3.state.unit_at(Vector2i(2, 3)) == r1021_g3,
+			"R1021 蛋已扔出还没重置 → **不做数**：蛋一动不动留在 (2,3)（实际 %s）"
+			% str(r1021_e3._cell_of(r1021_g3)))
+	check(r1021_e3._golden_egg_of(r1021_p3) == null,
+			"R1021 蛋已扔出 → `_golden_egg_of()` 返回 null（只认 `egg_held`，不认距离）")
+
+	# ── ④ 蛋已碎（不在板上、待重置）→ 不崩、也不凭空冒出蛋 ──
+	var r1021_e4 := _new_engine([], 30, 30)
+	var r1021_p4: Placement = r1021_e4.state.place(CardData.from_dict(r1021_pit.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	r1021_p4.egg_pending_relocate = true
+	r1021_e4._knockback(GameEngine.SIDE_OPPONENT, Vector2i(2, 1), 1)
+	check(r1021_e4.state.unit_at(Vector2i(1, 1)) == r1021_p4,
+			"R1021 蛋已碎（待重置）：击退照常生效，不报错")
+	check(r1021_e4.state.board.size() == 1,
+			"R1021 蛋已碎：被击退不会凭空补一个蛋（板上仍只有投手 1 个单位，实际 %d）"
+			% r1021_e4.state.board.size())
+
+	# ── ⑤ 被位移时新正前方被占 → 蛋留原地（与主动移动同口径）──
+	var r1021_e5 := _new_engine([], 30, 30)
+	var r1021_p5: Placement = r1021_e5.state.place(CardData.from_dict(r1021_pit.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	var r1021_g5: Placement = r1021_e5.state.place(CardData.from_dict(r1021_egg.to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_OPPONENT)
+	r1021_g5.egg_held = true
+	r1021_e5.state.place(CardData.from_dict(r1021_duck.to_dict()),
+			Vector2i(3, 2), GameEngine.SIDE_SELF)
+	r1021_e5._knockback(GameEngine.SIDE_OPPONENT, Vector2i(2, 1), 1, Vector2i(0, 1))
+	check(r1021_e5.state.unit_at(Vector2i(2, 2)) == r1021_p5,
+			"R1021 横向击退：投手被推到 (2,2)（实际 %s）" % str(r1021_e5._cell_of(r1021_p5)))
+	check(r1021_e5.state.unit_at(Vector2i(3, 1)) == r1021_g5,
+			"R1021 新正前方 (3,2) 被占 → 蛋留原地 (3,1)，人照走")
+	check(r1021_g5.egg_held,
+			"R1021 蛋没跟上但仍算「持有」（只认 flag，不认距离）")
+
+	# ── ⑥ 源码守卫：口径只在一处 ──
+	var r1021_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+	var r1021_fs := FileAccess.get_file_as_string("res://scripts/field_state.gd")
+	check(r1021_fs.contains("on_unit_moved.call(board[dst], src, dst)"),
+			"R1021 守卫：位移回调挂在 `move_unit()` 唯一写盘口（不是逐条位移函数去加）")
+	check(r1021_src.contains("state.on_unit_moved = _on_unit_moved"),
+			"R1021 守卫：引擎 `_init()` 把位移回调接上")
+	check(r1021_src.contains("_egg_follow_after_swap(pa, cell_b)"),
+			"R1021 守卫：换位（不走 move_unit）单独补了跟蛋")
+	check(not r1021_src.contains("if p.card.id == EGG_PITCHER_ID:\n\t\t_egg_follow_pitcher(p, dst)"),
+			"R1021 守卫：`move()` 不再自己跟蛋（同一件事不许两处负责）")
 
 
 func _test_r856() -> void:

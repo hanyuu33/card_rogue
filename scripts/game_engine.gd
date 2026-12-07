@@ -367,6 +367,10 @@ var _fire_walls: Array = []
 ## 由同一轮 while 继续处理 —— 递归调用会一路爆栈，而且结算顺序会倒过来。
 var _pending_fire_enter: Array = []
 var _fire_enter_busy:= false
+var _egg_follow_busy:= false
+# R1021：跟蛋的重入闸 —— `_egg_follow_pitcher()` 自己也会 `state.move_unit()`（搬蛋），
+# 那一下同样会触发 `on_unit_moved`，只是回调里的 `p` 是蛋、不是投手（已被早退挡住）。
+# 这道闸是第二层保险：以后若有人让蛋也能「带东西」，不至于递归搬来搬去。
 # 蓄力（9085）：该方「下一张技能多结算几次」的待用层数（按阵营记账，用掉即清）。
 # 结算次数 = 1 + 层数（1 层 = 生效 2 次）；见 _charge_add / _charge_take。
 var _charge: Dictionary = {}
@@ -2759,6 +2763,7 @@ func _init(state_: FieldState) -> void :
 	# R840：把场地的「落位回调」接到火墙入场灼烧上（唯一口，见 `FieldState.on_unit_placed`）。
 	if state != null:
 		state.on_unit_placed = _on_unit_placed
+		state.on_unit_moved = _on_unit_moved
 
 
 static func manhattan(a: Vector2i, b: Vector2i) -> int:
@@ -12310,7 +12315,25 @@ func _swap_two_units(cell_a: Vector2i, cell_b: Vector2i, caster_side := SIDE_SEL
 	var detail := "%s ⇄ %s 交换了位置" % [pa.card.card_name, pb.card.card_name]
 	action.emit("swap_units", {"a": cell_a, "b": cell_b,
 			"card_a": pa.card, "card_b": pb.card})
+	# R1021（店长口径「任何位移都带着面前的蛋」）：换位**不走 `move_unit()`**（上面直接交换了
+	# `board` 的两个键），所以那个唯一口的回调覆盖不到这里 —— 单独补一次。
+	# 两格都扫：投手可能在 a、也可能在 b；两格都不是投手时这里什么都不做。
+	# 传**对面那格**：pa 换到了 cell_b、pb 换到了 cell_a，蛋跟的是「投手的新位置」。
+	_egg_follow_after_swap(pa, cell_b)
+	_egg_follow_after_swap(pb, cell_a)
 	return detail
+
+
+func _egg_follow_after_swap(p: Placement, new_cell: Vector2i) -> void:
+	## R1021：换位后的跟蛋垫片 —— 与 `_on_unit_moved()` 同一口径（只认投手 + 防重入），
+	## 只是入口不同：换位不经过 `move_unit()`，那个唯一口的回调接不到。
+	if p == null or p.card == null or p.card.id != EGG_PITCHER_ID:
+		return
+	if _egg_follow_busy:
+		return
+	_egg_follow_busy = true
+	_egg_follow_pitcher(p, new_cell)
+	_egg_follow_busy = false
 
 
 func swap_pair_allowed(cell_a: Vector2i, cell_b: Vector2i) -> bool:
@@ -19544,11 +19567,11 @@ func move(src: Vector2i, dst: Vector2i, side:= SIDE_SELF, blink:= false) -> void
 	_log("%s 移动 %s → %s" % [p.card.card_name, src, dst])
 	action.emit("move", {"src": src, "dst": dst, "card": p.card,
 		"side": side, "path": path})
-	# R1020（店长口径）：鸭蛋投手持蛋移动时**带着蛋一起走** —— 蛋挪到新炮位正前方一格；
-	# 那一格被占 / 越界放不下 → 蛋留在原地，人照走（`egg_held` 照旧为 true）。
-	# 落在 emit("move") 之后：界面先演投手走位，再演蛋跟过去（`blink`）。
-	if p.card.id == EGG_PITCHER_ID:
-		_egg_follow_pitcher(p, dst)
+	# R1020 / R1021：投手移动**带着蛋一起走** —— 现在由 `FieldState.move_unit()` 的位移回调
+	# 统一处理（`_on_unit_moved()` → `_egg_follow_pitcher()`）。店长口径是「**任何**位移都带着
+	# 面前的蛋」，逐条在调用点加必然漏（击退 / 换位 / 河豚 / 拉人 …），所以收敛到写盘唯一口。
+	# 这里不再单独调一次：一次位移只该有一次跟随；重复调用虽然幂等（`want == egg_cell` 直接
+	# return），但会把「谁负责跟蛋」变成两处，日后改口径必然只改一处、漏一处。
 	if p.health <= 0:
 		return
 	# 火墙术（9084）：移动路径上「进入过」燃烧的横行 → 被灼烧（不分敌我）
@@ -23332,6 +23355,29 @@ func _egg_front_spot(pit_cell: Vector2i, side: String) -> Vector2i:
 	if _can_hold(c, side):
 		return c
 	return Vector2i(-1, -1)
+
+
+func _on_unit_moved(p: Placement, src: Vector2i, dst: Vector2i) -> void:
+	## R1021（店长口径「任何位移都带着面前的蛋（前方一格）」）：
+	## `FieldState.move_unit()` 的**位移回调** —— 任何让单位换格子的路径都在这里过一遍
+	## （移动 / 闪现 / 跳跃 / 潜入 / 击退 / 漩涡拉人 / 河豚回弹 / 蛋碎后的随机回后排）。
+	## 所以「投手走到哪，蛋跟到哪」只写这一处；逐个调用点去加必然漏。
+	##
+	## 「不做数」的唯一情况：**蛋不在手里** —— 扔出去的蛋 `egg_held = false`、被打碎的蛋
+	## 已经不在 `board` 上（等 `_egg_pitcher_relocate_tick()` 重置）。判据统一交给
+	## `_golden_egg_of()`（只认「同一方 + 仍是金鸭蛋 + `egg_held` 为真」），
+	## 所以「被打出去还没重置的时候」天然不跟，不需要另立一个状态位。
+	##
+	## ⚠️ 只认 `EGG_PITCHER_ID`：蛋自己也被 `move_unit()` 搬（跟随 / 摆回炮位），那一刻
+	##    回调里的 `p` 是蛋、不是投手，必须早退 —— 否则互相搬来搬去，蛋会原地打转。
+	## ⚠️ 换位不走 `move_unit`，由 `_swap_two_units()` 自己补 —— 见那里的注释。
+	if p == null or p.card == null or p.card.id != EGG_PITCHER_ID:
+		return
+	if _egg_follow_busy:
+		return
+	_egg_follow_busy = true
+	_egg_follow_pitcher(p, dst)
+	_egg_follow_busy = false
 
 
 func _egg_follow_pitcher(p: Placement, new_cell: Vector2i) -> Vector2i:
