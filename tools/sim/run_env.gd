@@ -1484,6 +1484,10 @@ func _obs() -> Dictionary:
 		"cls": RunState.player_class,
 		"tools": RunState.active_relics(),
 		"boss": _layer_boss_id(RunState.current_layer),
+		# R1023（店长口径 22:29）：「凡是当前能看到的东西都要作为参考」——
+		#   本层地图上**还剩哪些种类的房间**（篝火几个 / 商店几个 / 精英几个）是玩家
+		#   做整层规划时最常用的一眼；原来网络只看到「当前这一步的候选类型」。
+		"map_left": _map_left(),
 		"battles": RunState.battle_wins, "elites": RunState.elite_wins,
 		"n_battles": _battles, "n_won": _battles_won, "last_battle": _last_battle,
 		# 按房间种类的战斗账（n / won / loss / max），供「没通关时」看趋势
@@ -1541,3 +1545,19 @@ static func _layer_boss_id(layer: int) -> int:
 		break
 	_boss_lut[layer] = fid
 	return fid
+
+
+## 本层未清理房间按类型的计数（`map_cells` 对玩家是全部可见的）。
+func _map_left() -> Dictionary:
+	var out := {}
+	var cells: Array = RunState.map_cells
+	for i in cells.size():
+		var c: Dictionary = cells[i]
+		var cid := int(c.get("id", i))
+		if RunState.cleared_ids.has(cid):
+			continue
+		var t := str(c.get("type", ""))
+		if t == "":
+			t = "unknown"
+		out[t] = int(out.get(t, 0)) + 1
+	return out

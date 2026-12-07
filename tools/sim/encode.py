@@ -77,8 +77,32 @@ CTX_CLS_BUCKETS = 8      # 职业一热桶
 CTX_BOSS_BUCKETS = 8     # 本层 Boss 身份桶
 CTX_NODE_KINDS = 8       # 下一格可选房间类型（多热）
 CTX_SCALARS = 6          # 巧克力 / 层数 / 金币 / 房间号 / 血量比 / 卡组规模
+# ---- R1023（店长口径 22:29）：把「界面上看得见的东西」补齐 ----
+# 缺的三块，都是「玩家一眼能看见、网络一个字没有」：
+#   ① **消耗区（次元）构成**：牌被吃掉之后去哪了，直接决定「这套 combo 还凑不凑得齐」；
+#   ② **效果区**（我方 / 敌方）：持续生效的牌，原来完全不可见；
+#   ③ **本回合计数栈**：`本回合第 N 张`、`下回合 +N 费`、`下一张盟友 -N 费` ——
+#      界面上只能从战斗 log 读出来，这里把 log 的**数值内核**结构化（log 字符串本身不喂网络）。
+# ⚠️ 一律**追加在 CTX 段末尾**（R1026 教训：插在中间会让所有后续列语义右移）。
+CTX_VOID_BUCKETS = 64    # 消耗区身份桶
+CTX_FULL_BUCKETS = 64    # 完整卡组身份桶（三区 + 场上合计，见 encode_ctx ⑬）
+CTX_EFF_BUCKETS = 32     # 效果区身份桶（我方 / 敌方各一份）
+CTX_NEW_BUCKETS = 32     # 本场新进场的牌（生成 / 洗入 / 回抽）身份桶
+CTX_TURN_SCALARS = 13    # 本回合计数（见 encode_ctx ⑨）
+CTX_EXTRA_SCALARS = 2    # 新牌计数 / 效果区张数
+# R1023：战场徽标（冰封 / 嘲讽 / 中毒 / 守护 / 行动轮数 …）原来**一个都没进观测**。
+#   CELL_DIM 是**基础段**，改它会连带 v17 的维度 —— 所以这里另起一段追加在 CTX 末尾：
+#   每格 9 维 × 18 格，加一份全场词缀直方图（25 个已知字段名，定长 one-hot，不撞桶）。
+CTX_CELL_STATUS = 9
+CTX_AFFIX_NAMES = ["疾行", "嘲讽", "死亡", "幻影", "护盾", "次元", "超负荷", "交换",
+                   "保存", "共享护盾", "组合", "接通", "持续场地", "场地生效·双",
+                   "场地生效·友", "离场消失", "留手", "破绽", "战吼", "自愈",
+                   "沉睡", "践踏", "改造", "仅玩家可放置", "跳跃"]
 CTX_DIM = (CTX_DECK_BUCKETS + CTX_DISC_BUCKETS + CTX_TOOL_BUCKETS
-           + CTX_CLS_BUCKETS + CTX_BOSS_BUCKETS + CTX_NODE_KINDS + CTX_SCALARS)
+           + CTX_CLS_BUCKETS + CTX_BOSS_BUCKETS + CTX_NODE_KINDS + CTX_SCALARS
+           + CTX_VOID_BUCKETS + CTX_TURN_SCALARS
+           + CTX_EFF_BUCKETS + CTX_EFF_BUCKETS + CTX_NEW_BUCKETS + CTX_EXTRA_SCALARS
+           + CTX_FULL_BUCKETS + N_CELLS * CTX_CELL_STATUS + len(CTX_AFFIX_NAMES))
 
 OBS_CTX = os.environ.get("SIM_OBS_CTX", "0") == "1"
 STATE_DIM = BASE_STATE_DIM + (CTX_DIM if OBS_CTX else 0)
@@ -287,6 +311,95 @@ def encode_ctx(obs, v, base):
     v[o + 3] = _clip01(_f(ctx.get("node")) / 35.0)
     v[o + 4] = _clip01(_f(obs.get("hp")) / max(1.0, _f(obs.get("max_hp"), 1.0)))
     v[o + 5] = _clip01(_f(obs.get("deck_size")) / 40.0)
+    o += CTX_SCALARS
+    # ⑧ 消耗区（次元）构成 —— 被吃掉的牌不再是「还能抽到的牌」，这是 combo 可行性的一半
+    seen = {}
+    for cid in (obs.get("void_ids") or []):
+        try:
+            cid = int(cid)
+        except (TypeError, ValueError):
+            continue
+        seen[cid] = seen.get(cid, 0) + 1
+    for cid, n in seen.items():
+        v[o + hash_bucket(cid, CTX_VOID_BUCKETS)] = _clip01(n / 4.0)
+    o += CTX_VOID_BUCKETS
+    # ⑨ 本回合计数栈 —— 战斗 log 的数值内核（`本回合第 N 张` / `下回合 +N 费` …）
+    ts = obs.get("turn_state") or {}
+    _ts = [
+        _f(ts.get("card_plays")) / 6.0,
+        _f(ts.get("skill_plays")) / 4.0,
+        _f(ts.get("effect_plays")) / 4.0,
+        _f(ts.get("energy_spent")) / 10.0,
+        _f(ts.get("next_energy")) / 10.0,
+        _f(ts.get("next_draw")) / 4.0,
+        _f(ts.get("cost_cut")) / 4.0,
+        _f(ts.get("ally_cut")) / 3.0,
+        _f(ts.get("next_ally_cut")) / 3.0,
+        _f(ts.get("next_effect_cut")) / 3.0,
+        _f(ts.get("opp_energy")) / 10.0,
+        _f(ts.get("opp_card_plays")) / 6.0,
+        _f(ts.get("void_count")) / 10.0,
+    ]
+    for i, val in enumerate(_ts):
+        v[o + i] = _clip01(val)
+    o += CTX_TURN_SCALARS
+    # ⑩ 效果区（我方 / 敌方）：持续生效的牌 —— 对面挂着 buff 和空场不是同一个局面
+    for key, nb in (("effects_ids", CTX_EFF_BUCKETS),
+                    ("enemy_effects_ids", CTX_EFF_BUCKETS)):
+        for eid in (obs.get(key) or []):
+            try:
+                v[o + hash_bucket(int(eid), nb)] = 1.0
+            except (TypeError, ValueError):
+                pass
+        o += nb
+    # ⑪ 本场新进场的牌（生成 / 洗入随机位 / 从弃牌区回抽）：只给「是哪些」，顺序不给
+    for nid in (obs.get("new_ids") or []):
+        try:
+            v[o + hash_bucket(int(nid), CTX_NEW_BUCKETS)] = 1.0
+        except (TypeError, ValueError):
+            pass
+    o += CTX_NEW_BUCKETS
+    # ⑫ 规模量：新牌张数、效果区张数
+    v[o + 0] = _clip01(len(obs.get("new_ids") or []) / 4.0)
+    v[o + 1] = _clip01(len(obs.get("effects_ids") or []) / 6.0)
+    o += CTX_EXTRA_SCALARS
+    # ⑬ 完整卡组（手牌 + 牌库 + 弃牌 + 消耗 + 效果区 + 场上）多重集
+    #   —— 「我到底有没有这张牌 / 这套还凑得齐吗」的现成入口，省得网络自己加三次。
+    seen = {}
+    for cid in (obs.get("full_ids") or []):
+        try:
+            cid = int(cid)
+        except (TypeError, ValueError):
+            continue
+        seen[cid] = seen.get(cid, 0) + 1
+    for cid, n in seen.items():
+        v[o + hash_bucket(cid, CTX_FULL_BUCKETS)] = _clip01(n / 6.0)
+    o += CTX_FULL_BUCKETS
+    # ⑭ 战场单位状态（冰封 / 禁足 / 中毒 / 增益减益 / 守护 / 行动轮数 / 嘲讽）
+    #   界面上这些是**光环与徽标**，玩家一眼就看见；原来网络只看得到攻/血/横置。
+    for b in (obs.get("board") or []):
+        cell = int(_f(b.get("r"))) * 3 + int(_f(b.get("c")))
+        if cell < 0 or cell >= N_CELLS:
+            continue
+        co = o + cell * CTX_CELL_STATUS
+        v[co + 0] = 1.0 if _f(b.get("frozen")) else 0.0
+        v[co + 1] = _clip01(_f(b.get("rooted")) / 2.0)
+        v[co + 2] = _clip01(_f(b.get("poison_l")) / 4.0)
+        v[co + 3] = _clip01(_f(b.get("poison_d")) / 8.0)
+        v[co + 4] = _clip01(_f(b.get("abuff")) / 6.0)
+        v[co + 5] = _clip01(_f(b.get("adebuff")) / 6.0)
+        v[co + 6] = 1.0 if _f(b.get("guard")) else 0.0
+        v[co + 7] = _clip01(_f(b.get("acts")) / 2.0)
+        v[co + 8] = 1.0 if "嘲讽" in (b.get("affixes") or []) else 0.0
+    o += N_CELLS * CTX_CELL_STATUS
+    # ⑮ 全场词缀直方图（定长 25 列，按名字精确，不用哈希桶 —— 撞了会毁语义）
+    for b in (obs.get("board") or []):
+        for a in (b.get("affixes") or []):
+            a = str(a)
+            if a in CTX_AFFIX_NAMES:
+                v[o + CTX_AFFIX_NAMES.index(a)] += 1.0
+    for i in range(len(CTX_AFFIX_NAMES)):
+        v[o + i] = _clip01(v[o + i] / 3.0)
     return v
 
 

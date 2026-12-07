@@ -56,12 +56,14 @@ BASE_GLOBAL_DIM = GLOBAL_DIM      # 38：老管线（v 系列之前的局外权�
 #   卡种张数/均价 + 遗物件数，等于把「带什么牌、带什么道具」抹成同一个状态。
 # ⚠️ 默认关闭（`SIM_OBS_CTX=1` 才启用）：打开后 GLOBAL_DIM 变化 → 旧权重不兼容。
 M_CTX_DECK_BUCKETS = 64    # 卡组身份桶（带计数）
-M_CTX_RELIC_BUCKETS = 16   # 道具身份桶
+M_CTX_RELIC_BUCKETS = 32   # 道具身份桶（R1023：16 → 32，道具表 100+ 件，16 桶撞得太狠）
 M_CTX_TOOL_BUCKETS = 16    # 工具身份桶
 M_CTX_CLS_BUCKETS = 8      # 职业一热
 M_CTX_BOSS_BUCKETS = 8     # 本层 Boss 身份
+# R1023：本层「还剩哪些种类的房间」—— 整层规划的一眼信息（篝火/商店/精英各几个）
+M_CTX_MAP_LEFT = ["battle", "elite", "boss", "event", "rest", "shop", "chest", "unknown"]
 M_CTX_DIM = (M_CTX_DECK_BUCKETS + M_CTX_RELIC_BUCKETS + M_CTX_TOOL_BUCKETS
-             + M_CTX_CLS_BUCKETS + M_CTX_BOSS_BUCKETS)
+             + M_CTX_CLS_BUCKETS + M_CTX_BOSS_BUCKETS + len(M_CTX_MAP_LEFT))
 OBS_CTX = os.environ.get("SIM_OBS_CTX", "0") == "1"
 IDX_M_CTX = BASE_GLOBAL_DIM
 GLOBAL_DIM = BASE_GLOBAL_DIM + (M_CTX_DIM if OBS_CTX else 0)
@@ -121,7 +123,16 @@ IDX_EFF_HAS = IDX_EFF_DMG + 6              # 有没有 effect_text
 IDX_SAME_KIND = IDX_EFF_DMG + EFF_DIMS     # 卡组里同卡种张数 /20
 IDX_KIND_SHARE = IDX_SAME_KIND + 1         # 同卡种占比
 IDX_COST_DIFF = IDX_SAME_KIND + 2          # 这张卡费用 − 卡组均价（+0.5 居中）
-OPT_DIM = IDX_COST_DIFF + 1
+## ---- R1023：候选**是哪一张牌**（身份），只追加在末尾 ----
+## 为什么必须补：R1035 补了「效果数值」，但两张同为 2 费 17 伤的技能仍然同分 ——
+##   而「这张正好补我这套 combo 的缺口」恰恰是唯一无法从数值里读出来的信息。
+##   与全局的卡组身份桶用同一乘子，所以「选项里这张牌」↔「我牌库里那张牌」
+##   落进同一个桶，策略能直接对上（桶冲突仍在，先粗分）。
+M_CTX_OPT_CARD_BUCKETS = 64
+M_CTX_OPT_RELIC_BUCKETS = 16
+IDX_OPT_CARD_ID = IDX_COST_DIFF + 1        # 候选卡身份桶
+IDX_OPT_RELIC_ID = IDX_OPT_CARD_ID + M_CTX_OPT_CARD_BUCKETS
+OPT_DIM = IDX_OPT_RELIC_ID + M_CTX_OPT_RELIC_BUCKETS
 
 ## 供「重训卡牌判断」用：选项里**只跟卡本身有关**的那几列。
 ## 为什么需要：s12/s13 的抓牌统计是「技能被提供 37~42%、只抓 0~0.5%」，
@@ -361,6 +372,18 @@ def _encode_ctx(run, v, base):
             v[o + _bucket(run.get("boss"), M_CTX_BOSS_BUCKETS)] = 1.0
     except (TypeError, ValueError):
         pass
+    o += M_CTX_BOSS_BUCKETS
+    # 本层剩余房间（按类型）—— 计划「还够不够一个篝火回血」「商店还剩几家」
+    left = run.get("map_left") or {}
+    for i, t in enumerate(M_CTX_MAP_LEFT):
+        key = t
+        if t == "chest":
+            n = _f(left.get("chest")) + _f(left.get("bigchest")) + _f(left.get("treasure"))
+        elif t == "unknown":
+            n = _f(left.get("unknown")) + _f(left.get("?"))
+        else:
+            n = _f(left.get(key))
+        v[o + i] = _clip01(n / 8.0)
     return v
 
 
@@ -441,6 +464,22 @@ def encode_option(x, gold, ds=None):
                 v[IDX_KIND_SHARE] = _clip01(same / float(max(1, ds["n"])))
                 v[IDX_COST_DIFF] = _clip01(
                     0.5 + (_f(x.get("cost")) - ds["avg_cost"]) / 12.0)
+    # ---- R1023：候选身份（卡 / 道具）----
+    cid = x.get("card")
+    if cid is not None:
+        try:
+            v[IDX_OPT_CARD_ID + _bucket(int(cid), M_CTX_OPT_CARD_BUCKETS)] = 1.0
+        except (TypeError, ValueError):
+            pass
+    rid = x.get("relic")
+    # 遗物三处写法不一致：奖励用 `relic`、开局选道具用 `id`、商店第二行另有 slot。
+    if rid is None and str(x.get("kind", "")) == "relic":
+        rid = x.get("id")
+    if rid is not None:
+        try:
+            v[IDX_OPT_RELIC_ID + _bucket(int(rid), M_CTX_OPT_RELIC_BUCKETS)] = 1.0
+        except (TypeError, ValueError):
+            pass
     return v
 
 

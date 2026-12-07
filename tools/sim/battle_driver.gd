@@ -99,6 +99,12 @@ const COMBO_CANCEL := 90001
 
 var repo: CardRepo
 var env = null                # SimEnv 实例
+# R1023（店长口径 22:29）：本场「有没有牌被塞进未知位置」——
+#   生成 / 洗入牌库随机位 / 从弃牌区回抽，都会让某个区里冒出**本场没见过的卡**。
+#   这里只记「见过 / 没见过」的 id 集合，**顺序永远不给**（给了就是作弊）。
+var _seen_ids := {}
+var _new_ids := []
+var _primed := false
 
 
 func _init(repo_: CardRepo, lvl: Dictionary, deck: Array[CardData], player_hp: int,
@@ -645,6 +651,7 @@ func _obs() -> Dictionary:
 				"deck_ids": [], "discard_ids": [], "void_ids": [], "ctx": {}}
 	var e = env.engine
 	var st = env.state
+	_scan_new(st)
 	var pid := _pending_id()
 	var popts := []
 	if pid >= 0:
@@ -671,6 +678,17 @@ func _obs() -> Dictionary:
 			"rng": u.card.attack_range if u.card is CardData else 0,
 			"spd": u.effective_speed() if u.has_method("effective_speed") else u.card.move_speed,
 			"max_hp": u.card.health,
+			# R1023（店长口径 22:29）：**战场徽标上的状态**原来一个都没进观测 ——
+			#   被冰封的单位打不出手、挂嘲讽的单位强制被优先打、中毒到下回合还要掉血，
+			#   这些在界面上是**光环 / 徽标**，在策略眼里却和普通单位一模一样。
+			"frozen": 1 if u.frozen else 0,
+			"rooted": u.rooted,
+			"poison_l": u.poison_left, "poison_d": u.poison_dmg,
+			"abuff": u.atk_buff, "adebuff": u.atk_debuff,
+			"guard": 1 if u.guarding else 0,
+			"acts": u.acts_left,
+			# 词缀（字段）名：嘲讽 / 次元 / 护盾 / 沉睡 ……
+			"affixes": u.card.affixes if u.card is CardData else [],
 		})
 	return {
 		"turn": e.turn_number, "side": e.current_side,
@@ -684,6 +702,32 @@ func _obs() -> Dictionary:
 		#   而**抽牌顺序**是未知的，绝不进观测（`st.deck` 原样给的是顺序，这里只给多重集计数）。
 		"deck_ids": _ids_of(st.deck), "discard_ids": _ids_of(st.discard),
 		"void_ids": _ids_of(st.void_cards),
+		# R1023：**效果区**（我方 / 敌方）在引擎里是「正面朝上、持续生效」的牌，
+		#   原来一个字节都没进观测 —— 对面挂着一张「每回合 +2 攻」和空场，
+		#   在策略眼里是同一个状态。这是和「看不见牌库构成」同一类的盲区。
+		"effects_ids": _ids_of(st.effects), "enemy_effects_ids": _ids_of(st.enemy_effects),
+		# R1023：**完整卡组**（手牌 + 牌库 + 弃牌 + 消耗 + 效果区 + 我方场上）
+		#   —— 三个区各自一份多重集时，网络要「加三次」才能回答「我到底有没有这张」；
+		#   给一份合计，组合判断才有现成的入口。
+		"full_ids": _full_ids(st),
+		# R1023：**本回合计数**栈 —— 一批卡的效果是「本回合第 N 张」「下回合 +N 费」
+		#   「下一张盟友 -N 费」，这些量都在 FieldState 里，但界面上只能用战斗 log 读出来。
+		#   log 是给人看的字符串，喂不进网络，所以这里把它的**数值内核**结构化送过去。
+		"turn_state": {
+			"card_plays": st.self_card_plays, "skill_plays": st.self_skill_plays,
+			"effect_plays": st.self_effect_plays, "energy_spent": st.self_energy_spent,
+			"next_energy": st.self_next_energy, "next_draw": st.self_next_draw,
+			"cost_cut": st.self_cost_reduction, "ally_cut": st.self_ally_cost_reduction,
+			"next_ally_cut": st.self_next_ally_reduction,
+			"next_effect_cut": st.self_next_effect_reduction,
+			"opp_energy": st.opp_energy, "opp_card_plays": st.opp_card_plays,
+			"void_count": st.void_count,
+		},
+		# R1023：新进场的牌（生成 / 洗入 / 回抽）。**顺序不给**，只给「是哪些」。
+		"new_ids": _new_ids.duplicate(),
+		# 战斗 log 原文只给尾巴 8 行：给人排查用，也给 BC 录制留下现场；
+		#   网络吃的是上面的 `turn_state` 数值，不吃字符串。
+		"log_tail": _log_tail(e, 8),
 		# 局外上下文（道具/职业/巧克力/层数/下一格选项/本层 Boss）——见 `_ctx_obs()`
 		"ctx": _ctx_obs(),
 		# R1021：遗物必须进观测 —— 否则「带回血/增伤遗物」的局与裸装局在策略眼里
@@ -863,3 +907,60 @@ func _move_cells(e: GameEngine, src: Vector2i, side: String) -> Array:
 			if not path.is_empty() and path.size() <= reach + 1:
 				o.append(v)
 	return o
+
+
+# ------------------------------------------------------------ R1023：信息完备性辅助
+## 扫描全部牌区，把「本场第一次出现」的卡 id 记下来。
+##
+## 为什么要它：生成 token / 「洗入牌库随机位置」/ 「从弃牌区回抽」都会让某个区
+## 冒出新牌 —— 玩家能从战斗 log 看到，但网络只拿到**当前快照**，分不清
+## 「这张本来就在」和「这张刚被塞进来」。快照本身已经够算抽牌概率，
+## 这里补的是**因果**：这一手之前，牌库里被动过。
+## ⚠️ 顺序依然不给：st.deck 是有序的，但只导出多重集（见 _obs 注释）。
+func _scan_new(st) -> void:
+	var all := []
+	all.append_array(st.hand)
+	all.append_array(st.deck)
+	all.append_array(st.discard)
+	all.append_array(st.void_cards)
+	all.append_array(st.effects)
+	all.append_array(st.enemy_effects)
+	for c in all:
+		var cid := -1
+		if c is CardData:
+			cid = int((c as CardData).id)
+		elif c is Dictionary:
+			cid = int((c as Dictionary).get("id", -1))
+		if cid < 0 or _seen_ids.has(cid):
+			continue
+		_seen_ids[cid] = true
+		# 第一次扫描是开局：开局就有的牌不算「新进场」。
+		if _primed and _new_ids.size() < 12 and not _new_ids.has(cid):
+			_new_ids.append(cid)
+	_primed = true
+
+
+## 战斗 log 的尾巴（ 是 Array[String]）。
+static func _log_tail(e, n: int) -> Array:
+	var out := []
+	var lg: Array = e.log
+	var i := maxi(0, lg.size() - n)
+	while i < lg.size():
+		out.append(str(lg[i]))
+		i += 1
+	return out
+
+
+## 完整卡组的多重集（我方视角）：手牌 + 牌库 + 弃牌 + 消耗 + 效果区 + 场上单位。
+func _full_ids(st) -> Array:
+	var out := []
+	out.append_array(_ids_of(st.hand))
+	out.append_array(_ids_of(st.deck))
+	out.append_array(_ids_of(st.discard))
+	out.append_array(_ids_of(st.void_cards))
+	out.append_array(_ids_of(st.effects))
+	for cell in st.board:
+		var u = st.board[cell]
+		if u != null and u.owner == GameEngine.SIDE_SELF and u.card != null:
+			out.append(int(u.card.id))
+	return out
