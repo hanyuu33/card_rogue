@@ -203,7 +203,11 @@ def main():
         print("  [%d] 日志报监听成功=%s 日志是本次写的=%s" % (p, state, bool(newer)))
 
     os.makedirs(DST, exist_ok=True)
-    best = os.path.join(SRC, "best.pt")
+    # 2026-12-07 修：原来固定复制 best.pt。best.pt 是「采样分最好」的那一轮，
+    # 可能远早于段尾（v14: best=1666 而段尾 1882），于是新段从 1666 续号，
+    # **白扔 216 轮学习 + 优化器状态**，且 950 轮的段实际跑 1166 轮。
+    # last.pt 有 opt 状态、是真正的「最新策略」，续训语义才对。
+    best = os.path.join(SRC, "last.pt") if os.path.exists(os.path.join(SRC, "last.pt")) else os.path.join(SRC, "best.pt")
     if not os.path.exists(best):
         print("找不到 %s，不接力" % best)
         return 1
