@@ -318,7 +318,7 @@
   },
   "9064": {
    "name": "Proteção da Brisa",
-   "effect_text": "Nas primeiras X vezes por turno que jogar uma carta de Efeito, faça recuar 2 casas um inimigo escolhido aleatoriamente entre os mais próximos da sua Vida. Jogar esta carta não ativa o efeito. X é o número de cópias desta carta na área de Efeito."
+   "effect_text": "Nas primeiras X vezes por turno que jogar uma carta de Efeito, faça recuar 1 casa um inimigo escolhido aleatoriamente entre os mais próximos da sua Vida. Jogar esta carta não ativa o efeito. X é o número de cópias desta carta na área de Efeito."
   },
   "9065": {
    "name": "Autocura",
@@ -850,7 +850,7 @@
   },
   "9124": {
    "name": "O lado sombrio do pato",
-   "effect_text": "Ao se mover, pode **ignorar o bloqueio de unidades**: pode atravessar qualquer unidade, mas não parar na casa dela. Para cada Pato assassino vivo, recebe **Força +3 e Velocidade de movimento +1**. **Ao morrer, o inimigo vence.**"
+   "effect_text": "Ao se mover, pode **ignorar o bloqueio de unidades**: pode atravessar qualquer unidade, mas não parar na casa dela. Para cada Pato assassino vivo, recebe **Força +3 e Velocidade de movimento +1**. **Ao ser destruído, o jogador vence.**"
   },
   "9125": {
    "name": "Invocação sombria",

@@ -608,7 +608,7 @@
   },
   "9064": {
    "name": "Guardia de la Brisa",
-   "effect_text": "Por cada una de las primeras X cartas de Efecto usadas cada turno, empuja 2 casillas hacia atrás a un enemigo aleatorio de entre los más cercanos a tus HP. Usar esta carta no lo activa. X es el número de copias de esta carta en la zona de Efectos."
+   "effect_text": "Por cada una de las primeras X cartas de Efecto usadas cada turno, empuja 1 casilla hacia atrás a un enemigo aleatorio de entre los más cercanos a tus HP. Usar esta carta no lo activa. X es el número de copias de esta carta en la zona de Efectos."
   },
   "9065": {
    "name": "Autocuración",
@@ -824,7 +824,7 @@
   },
   "9124": {
    "name": "Lado Oscuro del Pato",
-   "effect_text": "Al moverse, puede **ignorar el bloqueo de unidades** (puede atravesar cualquier unidad, pero no detenerse sobre ella); cada Pato Asesino vivo otorga a esta carta **+3 de Poder y +1 de velocidad de movimiento**. **Al morir, el enemigo gana.**"
+   "effect_text": "Al moverse, puede **ignorar el bloqueo de unidades** (puede atravesar cualquier unidad, pero no detenerse sobre ella); cada Pato Asesino vivo otorga a esta carta **+3 de Poder y +1 de velocidad de movimiento**. **Al ser destruida, el jugador gana.**"
   },
   "9125": {
    "name": "Invocación de Sombras",

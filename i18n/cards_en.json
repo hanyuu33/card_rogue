@@ -608,7 +608,7 @@
   },
   "9064": {
    "name": "Breeze Guard",
-   "effect_text": "For each of the first X Effect cards used each turn, push a random enemy nearest to your HP back 2 tiles. Using this card itself does not trigger it. X is the number of copies of this card in the Effect Zone."
+   "effect_text": "For each of the first X Effect cards used each turn, push a random enemy nearest to your HP back 1 tile. Using this card itself does not trigger it. X is the number of copies of this card in the Effect Zone."
   },
   "9065": {
    "name": "Self-Heal",
@@ -824,7 +824,7 @@
   },
   "9124": {
    "name": "Dark Side of the Duck",
-   "effect_text": "When moving, it can **ignore unit blocking** (it can pass through any unit, but cannot stop on it); each living Duck Assassin gives this card **+3 Power and +1 Move Speed**. **When this card dies, the enemy wins.**"
+   "effect_text": "When moving, it can **ignore unit blocking** (it can pass through any unit, but cannot stop on it); each living Duck Assassin gives this card **+3 Power and +1 Move Speed**. **When this card is destroyed, the player wins.**"
   },
   "9125": {
    "name": "Shadow Summoning",

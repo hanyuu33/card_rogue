@@ -61,6 +61,26 @@ const ROW3_ITEM_MAX_W := 250.0 # 服务商品收窄，说明改到底部整宽�
 # 再往左让出齿轮宽 + 12 间距 —— 即齿轮永远贴在「道具」按钮左边 12px。
 const MENU_BTN_SIZE := Vector2(40, 32)
 const MENU_BTN_RIGHT_GAP := 248.0
+
+# ------------------------------------------------------------ R1019 工具（trap）栏
+## 店长口径（原话）：「商店右上角应该显示现在拥有的工具（牌库下面那个区域，就像地图
+## 那样），以便玩家可以丢弃工具来购买新的。」
+## 为什么**必须**有丢弃：栏位满了 `_buy_trap` 直接拒售、货位也置灰
+## （`_draw_block_mask(rr, "栏位已满")`）—— 不给丢弃入口，玩家就是「看着能买买不了」。
+## ⚠️ 地图页那条栏是**只读**的（`map_scene._draw_trap_slots` 注释：杀戮尖塔药水口径），
+##    这里口径不同，别把两地合成一个函数：一个是「查看」，一个是「腾位」。
+## 几何：右上角已被三个按钮占满 —— 道具 [w-236, w-136]、牌库 [w-130, w-16]、
+## 齿轮 [w-288, w-248]，全在 y ∈ [6, 38]。往下到老板立绘（`_top_h() + 20` = 120 起）
+## 只剩 38~120 这 82px，所以横排三格、右缘与「牌库 N」对齐、宽度也取 114
+## （3 × 34 + 2 × 6 = 114，正好与牌库按钮同宽，上下一条边）。
+const TRAP_BAR_W := 114.0
+const TRAP_CELL := 34.0
+const TRAP_CELL_GAP := 6.0
+const TRAP_BAR_Y := 44.0
+const TRAP_HEAD_H := 14.0
+## R695 口径沿用战斗（`battle_scene._try_discard_tool`）：同一点击点两次才真丢，
+## 两次之间要在这个窗口内 —— 丢工具不可逆，纯单击太容易误触。
+const TRAP_DISCARD_MS := 1600
 # R663：第二行改成「左 3 附魔 + 右 2 陷阱」共 5 格，两组之间留一条固定沟。
 # 沟是**固定像素**，不随件数漂移 —— 卖掉一件时分隔线还在原处（照 ROW1_MAX 固定张数口径）。
 const TRAP_GROUP_GUTTER := 34.0
@@ -116,6 +136,11 @@ var _deck_cards: Array = []    # [{id, name, card}]
 
 var _hint := ""
 var _hint_t := 0.0
+## R1019 工具栏：`_trap_arm` = 已上膛待丢弃的槽（-1 = 没上膛），`_trap_arm_until`
+## 是上膛过期时刻（ms）。`_trap_hover` 只做鼠标悬停提亮，触摸端没有这个概念。
+var _trap_arm := -1
+var _trap_arm_until := 0
+var _trap_hover := -1
 
 # ---- R674：Esc 主菜单 + 右上齿轮（R148 铺菜单时**漏了商店**）----
 ## 用户口径：「商店界面按 esc 打不开菜单」「最好商店右上角也有菜单按钮」。
@@ -856,6 +881,7 @@ func _draw() -> void:
 	_draw_leave()
 	_draw_desc_plate()   # R203：悬停/选中卡的描述板（卡面只留卡名后的详情入口）
 	_draw_affix_index()  # R444：字段解释浮窗（贴在这张卡左右两侧）
+	_draw_trap_bar()     # R1019：右上角工具栏（常驻三格 + 丢弃入口）
 	_draw_hint()
 	_draw_fly()          # R390：飞进卡组的卡（画在最上层，盖住一切）
 
@@ -1350,6 +1376,119 @@ func _set_hint(text: String) -> void:
 	_ask_redraw()
 
 
+# ------------------------------------------------------------ R1019 工具栏（可丢弃）
+
+func _trap_bar_x() -> float:
+	## 左缘（**舞台本地坐标**）。右缘要落在「牌库 N」按钮那条线上 —— 那个按钮挂在
+	## `DeckViewer`（CanvasLayer，屏幕坐标）上、距窗口右缘 16（`DeckViewer.attach`
+	## 默认 btn_pos 1150 → STAGE_W - 1150 - 114 = 16），所以这里同样从窗口右缘倒推，
+	## 再扣 `stage_origin` 换回自己的坐标系（与 `_menu_btn_pos()` 同一个算法）。
+	var vp := get_viewport_rect().size
+	return vp.x - 16.0 - TRAP_BAR_W - UiTheme.stage_origin(vp).x
+
+
+func _trap_head_rect() -> Rect2:
+	return Rect2(_trap_bar_x(), TRAP_BAR_Y, TRAP_BAR_W, TRAP_HEAD_H)
+
+
+func _trap_cell_rect(i: int) -> Rect2:
+	## 第 i 格的矩形 —— **唯一几何口**（绘制与命中都走这里，免得两处各写一份 34/6）。
+	var x := _trap_bar_x() + float(i) * (TRAP_CELL + TRAP_CELL_GAP)
+	return Rect2(x, TRAP_BAR_Y + TRAP_HEAD_H + 2.0, TRAP_CELL, TRAP_CELL)
+
+
+func _trap_cell_at(pos: Vector2) -> int:
+	for i in RunState.TRAP_SLOTS:
+		if _trap_cell_rect(i).has_point(pos):
+			return i
+	return -1
+
+
+func _trap_armed() -> int:
+	## 当前真的处在「已上膛且没过期」的槽。过期就返回 -1（点一次不丢，放着不管也不丢）——
+	## 判定只读时间，不改 `_trap_arm`，免得画一帧就顺手改了状态。
+	if _trap_arm < 0:
+		return -1
+	if Time.get_ticks_msec() > _trap_arm_until:
+		return -1
+	return _trap_arm
+
+
+func _try_discard_tool(slot: int) -> void:
+	## R1019 / R695 同一口径：**两段式** —— 第一次点只上膛，`TRAP_DISCARD_MS` 内再点
+	## 同一格才真丢。整格都是点击目标（战斗里是槽角上 20×20 的 ×，商店的格更小、
+	## 触摸端那点面积不够），但「两次」的规矩不变：丢工具不可逆，纯单击必误触。
+	## 没有模态框、没有退款、没有「丢掉还能捡回来」—— `RunState.discard_trap` 已经这么定。
+	var id := RunState.trap_at(slot)
+	if id <= 0:
+		return
+	var td: TrapData = TrapRepo.load_json().get_trap(id)
+	var nm := td.trap_name if td != null else "工具"
+	if _trap_armed() == slot:
+		RunState.discard_trap(slot)
+		_trap_arm = -1
+		_trap_arm_until = 0
+		_set_hint("已丢弃「%s」，栏位空出来了" % nm)
+		return
+	_trap_arm = slot
+	_trap_arm_until = Time.get_ticks_msec() + TRAP_DISCARD_MS
+	_set_hint("再点一次就丢弃「%s」（不可撤销）" % nm)
+
+
+func _clear_trap_arm() -> void:
+	## 取消上膛（点了别处 / 按了 Esc）。与「点了同一格第二次」是相反的两条出口。
+	if _trap_arm < 0:
+		return
+	_trap_arm = -1
+	_trap_arm_until = 0
+	_ask_redraw()
+
+
+func _draw_trap_bar() -> void:
+	## 三格一览 + 丢弃入口。选卡覆盖层开着时不画 —— 那层是模态的，底下的东西点了也没用，
+	## 画着反而像「还能点」。
+	if not RunState.run_active or _enchanting >= 0 or _deleting:
+		return
+	var head := _trap_head_rect()
+	draw_string(_font, Vector2(head.position.x, head.position.y + 12),
+			"工具", HORIZONTAL_ALIGNMENT_CENTER, head.size.x, 13, Color("e4bd62"))
+	var repo := TrapRepo.shared()   # R746：循环外取一次，别每槽解析一遍
+	var armed := _trap_armed()
+	for i in RunState.TRAP_SLOTS:
+		var r := _trap_cell_rect(i)
+		var id := RunState.trap_at(i)
+		draw_rect(r, Color(0.06, 0.07, 0.10, 0.82), true)
+		TrapArt.draw_slot_frame(self, r)
+		if id <= 0:
+			# 与地图页同款空槽：灰框 + 一道短横
+			draw_rect(r, Color(0.45, 0.45, 0.48, 0.55), false, 2.0)
+			draw_line(r.position + Vector2(8.0, r.size.y * 0.5),
+					r.position + Vector2(r.size.x - 8.0, r.size.y * 0.5),
+					Color(0.55, 0.55, 0.58, 0.35), 1.5, true)
+			continue
+		var col := TrapArt.color_of(id)
+		TrapArt.draw(self, r.grow(-4.0), id, false)
+		if armed == i:
+			draw_rect(r.grow(-1.0), Color(0.88, 0.35, 0.29, 0.34), true)
+			draw_rect(r, Color("e05a4a"), false, 2.0)
+			draw_string(_font_bold, Vector2(r.position.x, r.get_center().y + 4.0),
+					"丢弃？", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 11, Color("fff1e6"))
+		else:
+			draw_rect(r, col, false, 2.0)
+			if _trap_hover == i:
+				draw_rect(r.grow(-1.0), Color(1.0, 1.0, 1.0, 0.14), true)
+	# 名字条：只在「正在看某一格」时才出（悬停 / 已上膛），不做常驻黑带压老板头顶。
+	var focus := armed if armed >= 0 else _trap_hover
+	if focus >= 0 and RunState.trap_at(focus) > 0:
+		var td: TrapData = repo.get_trap(RunState.trap_at(focus))
+		var nm := td.trap_name if td != null else ""
+		var nr := Rect2(_trap_bar_x(), _trap_cell_rect(0).end.y + 4.0, TRAP_BAR_W, 18.0)
+		draw_rect(nr, Color(0.03, 0.04, 0.06, 0.82), true)
+		draw_string(_font, Vector2(nr.position.x, nr.position.y + 13.0), nm,
+				HORIZONTAL_ALIGNMENT_CENTER, nr.size.x, 12,
+				Color("fff1e6") if armed >= 0 else Color("f2e6c8"))
+
+
 # ------------------------------------------------------------ 悬停/选中描述板（R203）
 
 func _hover_card() -> CardData:
@@ -1558,6 +1697,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var k := event as InputEventKey
 		if k.keycode == KEY_ESCAPE and k.pressed and not k.echo:
+			# R1019：工具栏「上膛」是最内层的一次性状态，Esc 先撤销它（不丢东西、不弹菜单）。
+			if _trap_arm >= 0:
+				_clear_trap_arm()
+				get_viewport().set_input_as_handled()
+				return
 			if _enchanting >= 0 or _deleting:
 				_cancel_pick()
 				get_viewport().set_input_as_handled()
@@ -1593,9 +1737,11 @@ func _gui_input(event: InputEvent) -> void:
 
 func _on_motion(pos: Vector2) -> void:
 	var old := _hover
+	var old_trap := _trap_hover
 	_hover = _hit_at(pos)
 	_hover_enchant_card = _enchant_card_at(pos)
-	if old != _hover or _hover_enchant_card != -1:
+	_trap_hover = _trap_cell_at(pos)
+	if old != _hover or _hover_enchant_card != -1 or old_trap != _trap_hover:
 		_ask_redraw()
 
 
@@ -1681,6 +1827,14 @@ func _on_click(pos: Vector2) -> void:
 	if _enchanting >= 0 or _deleting:
 		_on_pick_click(pos)
 		return
+	# R1019：右上角工具栏 —— 判在 `_leave_rect` / `_buy_btn_at` 之前。它俩都在下半屏，
+	# 本来撞不上；但先判栏位能保证「点栏位永远不会被当成点了别的东西」这一条不靠坐标运气。
+	var tslot := _trap_cell_at(pos)
+	if tslot >= 0:
+		_try_discard_tool(tslot)
+		return
+	# 点了工具栏以外的地方 → 撤掉「上膛」（不可逆动作只认同一格连点，点歪了就该清掉）
+	_clear_trap_arm()
 	if _leave_rect().has_point(pos):
 		_leave()
 		return
@@ -1814,15 +1968,19 @@ func _demo_enchant(cand: int, commit: bool, ench_id := "save") -> void:
 
 
 func _buy_trap(i: int) -> void:
-	## R663：买一个陷阱进栏位。杀戮尖塔药水口径 —— 满栏不卖、不吞钱、只给提示，
-	## 想腾位置就先去战斗里用掉一个（不做「丢弃」入口，避免误触白丢消耗品）。
+	## R663：买一个陷阱进栏位。满栏不卖、不吞钱、只给提示。
+	## R1019（店长口径）：**改了口径** —— 商店右上角工具栏现在提供丢弃入口
+	## （两段式点击，见 `_try_discard_tool`），所以「想腾位置只能去战斗里用掉一个」
+	## 不再成立；满栏提示改成指向那个入口。
 	var e: Dictionary = _row2[i]
 	if bool(e["sold"]):
 		return
 	var t: TrapData = e["trap"]
 	var price := _shelf_price(int(t.price))   # R794b：难度加价（陷阱不是信物）
 	if RunState.trap_free_slots() <= 0:
-		_set_hint("工具栏已满（%d/%d），先在对战里用掉一个" % [
+		# R1019：以前这里只写「先去对战里用掉一个」—— 商店自己就有丢弃入口了（右上角
+		# 工具栏），提示应当指最近的那条路，而不是把玩家赶去打一局。
+		_set_hint("工具栏已满（%d/%d），点右上角工具格丢弃一个" % [
 				RunState.TRAP_SLOTS, RunState.TRAP_SLOTS])
 		return
 	if not _pay(price):

@@ -1597,7 +1597,7 @@ static func cell_stat_cell_rect(cell: Rect2, index: int, count: int,
 
 
 static func cell_stats_values(card: CardData, hp: int, power := -1,
-		speed := -1, range := -1) -> Array:
+		speed := -1, range := -1, on_board := false) -> Array:
 	## 格底条要写的四格 `[{key, text, disc, col}]`（**纯函数**，绘制与回归共用）。
 	## 顺序固定 **力 / 程 / 速 / 生** —— 与旧卡内属性栏同一读序，玩家不用重学。
 	## 非单位（技能 / 效果 / 诅咒）→ 空数组：它们本来就没有这四项，
@@ -1609,7 +1609,11 @@ static func cell_stats_values(card: CardData, hp: int, power := -1,
 	if not is_unit and card.kind != "工事":
 		return out
 	var bv := base_stats(card)
-	var x_unit: bool = card.x_cost and card.kind == "盟友"
+	# R1017（店长口径「枭熊到场上之后力量生命数值不再显示 X 而是实际数值」）：
+	# 只有**还没上场**（图鉴 / 卡组 / 商店 / 组合槽）才写占位的 X / 9X；站到格子上之后
+	# 力 / 生一律读当前生效值 —— 枭熊落地那一刻 `_owlbear_enter()` 已把 X 快照成真实数值，
+	# 于是「显示值 == 实际生效值」这条老约束对上场单位同样成立（费用徽章仍写 X）。
+	var x_unit: bool = card.x_cost and card.kind == "盟友" and not on_board
 	var shown_power: int = power if power >= 0 else card.power
 	var shown_range: int = badge_shown(card.attack_range, range)
 	out.append({"key": "power", "text": "X" if x_unit else str(shown_power),
@@ -1629,12 +1633,13 @@ static func cell_stats_values(card: CardData, hp: int, power := -1,
 
 static func draw_cell_stats(canvas: CanvasItem, card: CardData, cell: Rect2,
 		font_bold: Font, hp: int, power := -1, speed := -1, range := -1,
-		armor := 0, accent := Color(0, 0, 0, 0), strip_h := 12.0) -> void:
+		armor := 0, accent := Color(0, 0, 0, 0), strip_h := 12.0,
+		on_board := false) -> void:
 	## 在**格子**底部画这条数值：半透明深墨底 + 语义色顶线 + 图标/数字。
 	## `accent` 给棋盘用敌我两色（扫场景时一眼分得出两半场）。
 	## 数值一律取**当前生效值**（`effective_power()` 等），染色对卡库原型 ——
 	## 与 R387「显示值 == 实际生效值」同一硬约束。
-	var vals := cell_stats_values(card, hp, power, speed, range)
+	var vals := cell_stats_values(card, hp, power, speed, range, on_board)
 	if vals.is_empty():
 		return
 	var bar := cell_stats_rect(cell, strip_h)

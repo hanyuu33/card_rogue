@@ -779,6 +779,22 @@ func place(card: CardData, cell: Vector2i, owner := "self",
 
 
 func move_unit(src: Vector2i, dst: Vector2i) -> void:
+	# ── R1018：**位移写盘的唯一闸门** ────────────────────────────────────────
+	# 这里以前只有两行，`dst` 越界也照写：越界坐标进 `board`、`src` 被 erase ——
+	# 单位既不在原来的格子上、也不在界内的任何格子上，前端表现就是「卡被推出去了」
+	# （用户实报：鹅 9187 把量产型俄倪厄推出左边界）。
+	# 能写这个字典的路径远不止击退（移动 / 闪现 / 跳跃 / 潜入 / 换位 / 河豚 / 召唤 /
+	# 拉人 …），逐条去堵总会漏一条，所以闸门放在这里：**越界坐标一律不写盘**，
+	# 并 push_error。「落点是否合法」仍由各调用方按 `unit_slot_allowed` 判，
+	# 这道闸只兜「界内界外」这一条物理底线 —— 它不该改变任何合法走子。
+	if dst.x < 0 or dst.x >= BOARD_ROWS or dst.y < 0 or dst.y >= BOARD_COLS:
+		push_error("FieldState.move_unit 拒绝越界落点：%s → %s" % [src, dst])
+		return
+	if not board.has(src):
+		# 旧代码在 src 空着时会写进一个 null 空壳（R485 记过的同一类缺陷）。
+		# 拒绝 + 留痕，不制造看不见的空壳。
+		push_error("FieldState.move_unit 拒绝：%s 上没有单位" % src)
+		return
 	board[dst] = board[src]
 	board.erase(src)
 

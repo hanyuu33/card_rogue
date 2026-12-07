@@ -401,6 +401,16 @@ func _initialize() -> void:
 						{"row1": [[8004, 0, 0], [8001, 0, 0], [8002, 0, 0]],
 						"row2": [], "row3": []}),
 			_check_r1008_shop_stats],
+		# R1019（店长口径）：「商店右上角应该显示现在拥有的工具（牌库下面那个区域，
+		# 就像地图那样），以便玩家可以丢弃工具来购买新的。」
+		# 满栏时 `_buy_trap` 直接拒售、货位还置灰 —— 没有丢弃入口就是「看着能买买不了」。
+		["res://scenes/shop.tscn", func():
+				_reset()
+				RunState.run_active = true
+				RunState.start_run(_map())
+				RunState.gold = 500
+				RunState.pending_node = {"type": "shop"},
+			_check_r1019_shop_trap_bar],
 		# R206：卡牌三选一「详情条」的排版唯一性 —— 提及块必须画在右栏、预算高度与
 		# 实画行距同源、强调色按真实底色挑。用户口径：「卡片详细效果描述」的排版乱。
 		["res://scenes/event.tscn", func():
@@ -1966,6 +1976,101 @@ func _check_deck_duck_blood(scene: Variant) -> void:
 		return
 	print("SMOKE OK 鸭血卡组编辑：多选上限 2 / 选 3 张保留最新 2 张 / 确定后卡组 %d → %d"
 			% [before, RunState.deck_ids.size()])
+
+
+func _check_r1019_shop_trap_bar(scene: Variant) -> void:
+	## R1019（店长口径，原话）：「商店右上角应该显示现在拥有的工具（牌库下面那个
+	## 区域，就像地图那样），以便玩家可以丢弃工具来购买新的。」
+	## 为什么必须有丢弃：满栏时 `_buy_trap` 直接拒售、货位也置灰 —— 不给入口就是
+	## 「看着能买、买不了」。下面几条缺一条就算没落地：
+	##   ① 三格真的在画（`_draw()` 里挂了 `_draw_trap_bar`）；
+	##   ② **几何不撞**：三格 + 标题不压道具 / 牌库 / 齿轮，也不压老板立绘 ——
+	##      纯坐标问题，只有真场景能量；
+	##   ③ 两段式：点一次只上膛（东西还在），再点同一格才真丢；
+	##   ④ 满栏提示改指向工具栏（老文案把人赶去打一局）。
+	var src := FileAccess.get_file_as_string("res://scripts/shop_scene.gd")
+	if _src_guard_skip("R1019"):
+		return
+	if not src.contains("_draw_trap_bar()"):
+		_smoke_fail("R1019 商店 `_draw()` 没挂 `_draw_trap_bar()`（栏根本不画）")
+		return
+	var sc := scene as Control
+	# 用例闭包只给了 run、没给工具 → 先塞满，「上膛 / 满栏」才有意义。
+	var pool: Array = TrapRepo.load_json().shop_traps()
+	if pool.size() < 3:
+		_smoke_fail("R1019 traps.json 的 shop_traps() 不足 3 种，满栏用例不成立")
+		return
+	for k in 3:
+		RunState.gain_trap(int((pool[k] as TrapData).id))
+	if RunState.trap_free_slots() != 0:
+		_smoke_fail("R1019 三件工具没塞满栏位（free=%d）" % RunState.trap_free_slots())
+		return
+
+	# ② 几何：标题 + 三格合成一个外框。工具栏是**舞台本地坐标**，而 DeckViewer /
+	#    RelicViewer 是 CanvasLayer（屏幕坐标）—— 比矩形之前必须补 `stage_origin`，
+	#    否则宽屏下定错了位置也看不出来（R674 已经因为这件事踩过一次）。
+	var vp := sc.get_viewport_rect().size
+	var o: Vector2 = UiTheme.stage_origin(vp)
+	var head: Rect2 = sc._trap_head_rect()
+	var bar := Rect2(head.position + o, head.size)
+	for i in RunState.TRAP_SLOTS:
+		var c: Rect2 = sc._trap_cell_rect(i)
+		bar = bar.merge(Rect2(c.position + o, c.size))
+	if bar.position.x < vp.x * 0.5:
+		_smoke_fail("R1019 工具栏不在右上角（屏幕 x=%.0f）" % bar.position.x)
+		return
+	if bar.end.x > vp.x + 0.5:
+		_smoke_fail("R1019 工具栏右侧出画（%.0f > %.0f）" % [bar.end.x, vp.x])
+		return
+	var dv: DeckViewer = scene._deck_view
+	if dv != null and dv._btn != null \
+			and Rect2(dv._btn.position, dv._btn.size).intersects(bar):
+		_smoke_fail("R1019 工具栏压住了「牌库 N」按钮")
+		return
+	var rv: RelicViewer = scene._relic_view
+	if rv != null and rv._btn_rect().intersects(bar):
+		_smoke_fail("R1019 工具栏压住了「道具 N」按钮")
+		return
+	if scene._menu_btn != null \
+			and Rect2(scene._menu_btn.position + o, scene._menu_btn.size).intersects(bar):
+		_smoke_fail("R1019 工具栏压住了菜单齿轮")
+		return
+	# 老板立绘从 `_top_h() + 20` 起（本地 y）—— 栏底必须还压在它上面。
+	var last: Rect2 = sc._trap_cell_rect(RunState.TRAP_SLOTS - 1)
+	if last.end.y > sc._top_h() + 20.0:
+		_smoke_fail("R1019 工具栏压到了老板立绘（栏底 %.0f > 立绘顶 %.0f）"
+				% [last.end.y, sc._top_h() + 20.0])
+		return
+
+	# ③ 两段式丢弃：第一下只上膛，同一时间窗内第二下才真丢
+	var keep: int = RunState.trap_at(0)
+	if keep <= 0:
+		_smoke_fail("R1019 第 1 格没塞进工具（trap_at(0)=%d）" % keep)
+		return
+	scene._try_discard_tool(0)
+	if RunState.trap_at(0) != keep:
+		_smoke_fail("R1019 第一次点工具格就把东西丢了（应该只是上膛）")
+		return
+	if int(scene._trap_armed()) != 0:
+		_smoke_fail("R1019 第一次点没有进入上膛态（_trap_armed=%d）"
+				% int(scene._trap_armed()))
+		return
+	scene._try_discard_tool(0)
+	if RunState.trap_at(0) != -1:
+		_smoke_fail("R1019 第二次点同一格没有真的丢弃（trap_at(0)=%d）"
+				% RunState.trap_at(0))
+		return
+	if RunState.trap_free_slots() != 1:
+		_smoke_fail("R1019 丢弃后栏位没空出来（free=%d）" % RunState.trap_free_slots())
+		return
+	# 丢掉之后是**空槽**（不是留一个残影）—— 空槽那条分支与地图页同款
+	if not src.contains("draw_line(r.position + Vector2(8.0, r.size.y * 0.5)"):
+		_smoke_fail("R1019 空槽没有画灰框 + 短横（和地图页不是同款）")
+		return
+
+	# ④ 满栏提示必须指向工具栏 —— 否则玩家不知道商店里就能腾位
+	if not src.contains("点右上角工具格丢弃一个"):
+		_smoke_fail("R1019 满栏提示没指向工具栏（还是把人赶去对战用掉一个）")
 
 
 func _check_r674_shop_menu(scene: Variant) -> void:

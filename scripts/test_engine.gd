@@ -6956,15 +6956,15 @@ func _init() -> void:
 
 
 
-	# ---- 和风守护（9064）：1 费普通效果；每回合前 X 次用**技能卡**（X=张数）→ 最近敌人退后 2 格 ----
+	# ---- 和风守护（9064）：1 费普通效果；每回合前 X 次用**技能卡**（X=张数）→ 最近敌人击退 1 格 ----
 
 	var nc_sg := repo.get_card(9064)
 
 	check(nc_sg.card_name == "和风守护" and nc_sg.is_effect() and nc_sg.cost == 1
 
-			and nc_sg.rarity == 0 and nc_sg.traits.has("和风守护") and nc_sg.value == 2,
+			and nc_sg.rarity == 0 and nc_sg.traits.has("和风守护") and nc_sg.value == 1,
 
-			"和风守护：普通 1 费效果卡，trait 和风守护 value=2")
+			"和风守护：普通 1 费效果卡，trait 和风守护 value=1")
 
 	check(nc_sg.effect_text.contains("使用效果卡") and not nc_sg.effect_text.contains("技能卡"),
 
@@ -7002,11 +7002,11 @@ func _init() -> void:
 
 	check(sg_e.state.unit_at(Vector2i(2, 1)) == null
 
-			and sg_e.state.unit_at(Vector2i(0, 1)) != null
+			and sg_e.state.unit_at(Vector2i(1, 1)) != null
 
 			and sg_e.state.unit_at(Vector2i(0, 0)) != null,
 
-			"和风守护：使用效果卡触发 → 离己方 HP 最近的敌人（第 2 行）被推回 2 格到第 0 行")
+			"和风守护：使用效果卡触发 → 离己方 HP 最近的敌人（第 2 行）被击退 1 格到第 1 格")
 
 
 
@@ -7058,11 +7058,11 @@ func _init() -> void:
 
 	x2_e.use_effect(0)
 
-	check(x2_e.state.unit_at(Vector2i(0, 1)) != null
+	check(x2_e.state.unit_at(Vector2i(1, 1)) != null
 
-			and x2_e.state.unit_at(Vector2i(0, 1)).health == 4,
+			and x2_e.state.unit_at(Vector2i(1, 1)).health == 4,
 
-			"R489：两张同族都在效果区时，一张效果卡会把两条都触发（咆哮 4 伤 + 退 2 格）")
+			"R489：两张同族都在效果区时，一张效果卡会把两条都触发（咆哮 4 伤 + 击退 1 格）")
 
 
 
@@ -7082,11 +7082,11 @@ func _init() -> void:
 
 	x3_e.use_effect(0)
 
-	check(x3_e.state.unit_at(Vector2i(0, 1)) != null
+	check(x3_e.state.unit_at(Vector2i(1, 1)) != null
 
-			and x3_e.state.unit_at(Vector2i(0, 1)).health == 8,
+			and x3_e.state.unit_at(Vector2i(1, 1)).health == 8,
 
-			"R489：打出飓风咆哮本身 → 不触发它自己，但仍会触发效果区里的和风守护（敌人满血但被退后）")
+			"R489：打出飓风咆哮本身 → 不触发它自己，但仍会触发效果区里的和风守护（敌人满血但被击退 1 格）")
 
 
 
@@ -8038,6 +8038,9 @@ func _init() -> void:
 
 			"坚固围栏：在自己半场选定格召唤出一个 12 血的铁栅栏")
 
+	check(fn_p.card.has_affix(GameEngine.AFFIX_DIMENSION),
+			"R1017：坚固围栏召唤的铁栅栏带「次元」（衍生物，离场即消失）")
+
 	if_e2._damage_player(GameEngine.SIDE_SELF, 5, "测试")
 
 	check(if_e2.state.hp_self == 20 and if_e2.state.unit_at(Vector2i(4, 1)) != null
@@ -8045,6 +8048,12 @@ func _init() -> void:
 			and if_e2.state.unit_at(Vector2i(4, 1)).health == 7,
 
 			"坚固围栏：铁栅栏替我方 HP 承受伤害（HP 20 不变，栅栏 12→7）")
+
+	var if_void0 := if_e2.state.void_count
+	if_e2._damage_player(GameEngine.SIDE_SELF, 20, "测试")
+	check(if_e2.state.unit_at(Vector2i(4, 1)) == null
+			and if_e2.state.void_count == if_void0 + 1,
+			"R1017：铁栅栏被击破 → 进消耗区（次元），不进弃牌区")
 
 	var if_e3 := _new_engine([], 20, 20, -1, false)
 
@@ -14827,7 +14836,7 @@ func _init() -> void:
 
 	var ev_kinds_layer := GameLayers.event_kinds(GameLayers.LAYER_DEFAULT)
 
-	check(ev_kinds_layer.size() == 13 and not ev_kinds_layer.has("monster") \
+	check(ev_kinds_layer.size() == 14 and ev_kinds_layer.has("cave") and not ev_kinds_layer.has("monster") \
 
 			and ev_kinds_layer.has("adventurer") \
 
@@ -14845,24 +14854,24 @@ func _init() -> void:
 
 			and not ev_kinds_layer.has("whisper"),
 
-			"第一层事件池：13 种子类型（挣扎/奥秘之泉/遗忘之泉/鸭鸭工匠/运送委托/湖中仙女/占卜室/R446 雪豹出现/R447 冒险家的遗物/R473 武术大师/R763d 奇异雕像/R793 林中的剑/R842 龙石板；R512 移除卡牌宝箱；R514 移除鸭鸭低语→改二层起点三选一；无凝视、无怪物）")
+			"第一层事件池：14 种子类型（挣扎/奥秘之泉/遗忘之泉/鸭鸭工匠/运送委托/湖中仙女/占卜室/R446 雪豹出现/R447 冒险家的遗物/R473 武术大师/R763d 奇异雕像/R793 林中的剑/R842 龙石板/R1017 洞穴；R512 移除卡牌宝箱；R514 移除鸭鸭低语→改二层起点三选一；无凝视、无怪物）")
 
 	var l2_ev_kinds := GameLayers.event_kinds(GameLayers.LAYER_TWO)
 
-	check(l2_ev_kinds.size() == 16 and l2_ev_kinds.has("smith") \
+	check(l2_ev_kinds.size() == 15 and l2_ev_kinds.has("smith") \
 
 			and l2_ev_kinds.has("martial") \
 
 			and l2_ev_kinds.has("moon") and l2_ev_kinds.has("furnace")
 
-			and l2_ev_kinds.has("core_contract") and l2_ev_kinds.has("cave")
+			and l2_ev_kinds.has("core_contract") and not l2_ev_kinds.has("cave")
 
 			and l2_ev_kinds.has("card_merchant") and l2_ev_kinds.has("divination")
 
 			and l2_ev_kinds.has("flyer") and l2_ev_kinds.has("haunted_house") \
 			and not l2_ev_kinds.has("statue"),
 
-			"第二层事件池：鸭梨山大 / 绝赞五换一 / 苹果与医生 + 凝视 + 遗忘之泉 + 鸭鸭工匠 + 卡片商人 + 占卜室 + R351 赏月 + R454 熔炉 + R458 契约的核心 + R467 洞穴 + R473 武术大师 + R555 飞行器 + R807 诡异洋房 = 16 种子类型（R573 删除蓝色大肥鱼；R754 加奇异雕像；R763d 雕像挪去第一层；R794 +巧克力工厂；R807 +诡异洋房）")
+			"第二层事件池：鸭梨山大 / 绝赞五换一 / 苹果与医生 + 凝视 + 遗忘之泉 + 鸭鸭工匠 + 卡片商人 + 占卜室 + R351 赏月 + R454 熔炉 + R458 契约的核心 + R473 武术大师 + R555 飞行器 + R807 诡异洋房 = 15 种子类型（R573 删除蓝色大肥鱼；R754 加奇异雕像；R763d 雕像挪去第一层；R794 +巧克力工厂；R807 +诡异洋房；R1017 洞穴挪去第一层）")
 
 	check(ev_kinds_layer.has("statue") and not l2_ev_kinds.has("statue"),
 
@@ -34024,7 +34033,7 @@ func _init() -> void:
 
 			and r111_boss.traits.has(GameEngine.PHASE_TRAIT) and r111_boss.rarity == 4,
 
-		"R111/R969 鸭之暗面 9124：8/136 程1 速1 敌人卡（R952 力 9→8；R969 生命 +20%），trait 暗影领主 + 穿行 + 死亡判负")
+		"R111/R969 鸭之暗面 9124：8/136 程1 速1 敌人卡（R952 力 9→8；R969 生命 +20%），trait 暗影领主 + 穿行 + 击破即胜")
 
 	var r111_sum := r111_repo.get_card(9125)
 
@@ -44445,9 +44454,9 @@ func _init() -> void:
 
 	var r447_l1 := GameLayers.event_kinds(GameLayers.LAYER_DEFAULT)
 
-	check(r447_l1.size() == 13 and r447_l1.has("adventurer") and r447_l1.has("dragon_slab"),
+	check(r447_l1.size() == 14 and r447_l1.has("adventurer") and r447_l1.has("dragon_slab") and r447_l1.has("cave"),
 
-			"R447 第一层事件池 13 种（+冒险家的遗物；R473 +武术大师；R512 移除卡牌宝箱；R514 移除鸭鸭低语；R763d +奇异雕像；R793 +林中的剑；R842 +龙石板，实际 %d）" % r447_l1.size())
+			"R447 第一层事件池 14 种（R1017 +洞穴；+冒险家的遗物；R473 +武术大师；R512 移除卡牌宝箱；R514 移除鸭鸭低语；R763d +奇异雕像；R793 +林中的剑；R842 +龙石板，实际 %d）" % r447_l1.size())
 
 	check(not GameLayers.event_kinds(GameLayers.LAYER_TWO).has("adventurer"),
 
@@ -69276,11 +69285,12 @@ func _init() -> void:
 
 			"R467 洞穴③：带关卡效果卡 9212、固定奖励 9213")
 
-	check((GameLayers.LAYERS[2]["events"] as Dictionary).has("cave")
+	check((GameLayers.LAYERS[1]["events"] as Dictionary).has("cave")
 
-			and str(GameLayers.EVENT_NAMES.get("cave", "")) == "洞穴",
+			and str(GameLayers.EVENT_NAMES.get("cave", "")) == "洞穴"
+			and not (GameLayers.LAYERS[2]["events"] as Dictionary).has("cave"),
 
-			"R467 洞穴④：事件已登记进第二层事件池（显示名「洞穴」）")
+			"R1017 洞穴④：事件已挪到第一层事件池（第二层不再登记，显示名「洞穴」）")
 
 	var r467_owl_data := r467_repo.get_card(9214)
 
@@ -69303,6 +69313,18 @@ func _init() -> void:
 			and r467_card_data.kind == "盟友",
 
 			"R467 枭熊⑦：传说卡是 X 费盟友（本作第一张 X 费单位）")
+
+	# R1017（店长口径）：枭熊上场后力 / 生显示实际数值，费用徽章仍是 X。
+	var r1017_owl := CardData.from_dict(r467_card_data.to_dict())
+	r1017_owl.power = 3
+	r1017_owl.health = 27
+	var r1017_hand_vals := CardFace.cell_stats_values(r1017_owl, 27)
+	var r1017_board_vals := CardFace.cell_stats_values(r1017_owl, 27, 3, 0, 0, true)
+	check(str(r1017_hand_vals[0]["text"]) == "X" and str(r1017_hand_vals[3]["text"]) == "9X",
+			"R1017：枭熊**还没上场**（图鉴 / 卡组）仍写 X / 9X")
+	check(str(r1017_board_vals[0]["text"]) == "3"
+			and str(r1017_board_vals[3]["text"]) == "27",
+			"R1017：枭熊上场后力 / 生显示实际数值（3 / 27），费用徽章仍 X")
 
 	check(r467_repo.get_card(9212) != null
 
@@ -75744,6 +75766,7 @@ func _init() -> void:
 	_test_r675()
 	_test_r676()
 	_test_r679()
+	_test_r1018()
 
 	_test_r761()
 	_test_r762()
@@ -78215,6 +78238,100 @@ func _test_r676() -> void:
 			"R676：击退方向 / 鹅的攻击方向都收敛到唯一口")
 	check_src(r676_eng.contains("if not unit_slot_allowed(nxt, attacker.owner):"),
 			"R676：鹅的前进落点真的过了 unit_slot_allowed")
+
+func _test_r1018() -> void:
+	# R1018（店长口径，原话）：
+	#   「已经到边界则视为不可击退」
+	#   「可以推到敌方 HP，但是不能在这个状态下继续推」
+	#   「所有击退统一」
+	# 背景：用户实报鹅 9187 把量产型俄倪厄**推出左边界**（「从 0 行/列（或者 2 列等等
+	# 情况）推到不存在」）。逐条路径都没能复现出界，于是这一轮不靠「我查过了」交差，
+	# 改做成两道结构保证：
+	#   ① `_knockback()` 逐格 loop 把「到边界」与「被挡住」分开，moved == 0 时不写盘；
+	#   ② `FieldState.move_unit()` 加越界硬闸 —— 界外坐标一律不写 board。
+	# 所以断言也要分两层：① 测语义，② 测「出界这件事本身」在写盘层不可能发生。
+	var r1018_repo := CardRepo.load_json()
+	var r1018_duck: CardData = r1018_repo.get_card(9001)
+
+	# ① 左边界列 (y=0)：横向再往左推 2 格 → 一格都推不动，且文案说「边界」不是「被挡」
+	var r1018_e1 := _new_engine([], 30, 30)
+	var r1018_m1 := r1018_e1.state.place(CardData.from_dict(r1018_duck.to_dict()),
+			Vector2i(2, 0), GameEngine.SIDE_OPPONENT)
+	r1018_e1.start_game()
+	var r1018_msg1: String = r1018_e1._knockback(
+			GameEngine.SIDE_OPPONENT, Vector2i(2, 0), 2, Vector2i(0, -1))
+	check(r1018_e1.state.unit_at(Vector2i(2, 0)) == r1018_m1
+			and r1018_msg1.contains("已在边界"),
+			"R1018 击退：贴在左边界列 (2,0) 再往左推 → 原地不动，文案是「已在边界」（实际：%s）"
+			% r1018_msg1)
+
+	# ② 右边界列 (y=2)：同理，另一个方向也要有
+	var r1018_e2 := _new_engine([], 30, 30)
+	var r1018_m2 := r1018_e2.state.place(CardData.from_dict(r1018_duck.to_dict()),
+			Vector2i(2, 2), GameEngine.SIDE_OPPONENT)
+	r1018_e2.start_game()
+	var r1018_msg2: String = r1018_e2._knockback(
+			GameEngine.SIDE_OPPONENT, Vector2i(2, 2), 2, Vector2i(0, 1))
+	check(r1018_e2.state.unit_at(Vector2i(2, 2)) == r1018_m2
+			and r1018_msg2.contains("已在边界"),
+			"R1018 击退：贴在右边界列 (2,2) 再往右推 → 原地不动（实际：%s）" % r1018_msg2)
+
+	# ③ 多格击退在边界前**停住**：既不许拒绝、也不许穿过去 —— 走满能走的那几格
+	var r1018_e3 := _new_engine([], 30, 30)
+	var r1018_m3 := r1018_e3.state.place(CardData.from_dict(r1018_duck.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	r1018_e3.start_game()
+	var r1018_msg3: String = r1018_e3._knockback(
+			GameEngine.SIDE_OPPONENT, Vector2i(2, 1), 2, Vector2i(0, -1))
+	check(r1018_e3.state.unit_at(Vector2i(2, 0)) == r1018_m3
+			and r1018_e3.state.unit_at(Vector2i(2, 1)) == null
+			and r1018_msg3.contains("后退 1 格"),
+			"R1018 击退：多格击退在边界前一格停住（(2,1) → (2,0)，不多走）（实际：%s）"
+			% r1018_msg3)
+
+	# ④ 「可以推到敌方 HP」= 纵向推到 HP 行**前一格**是允许的（硬禁区由 R938 守）
+	var r1018_e4 := _new_engine([], 30, 30)
+	var r1018_m4 := r1018_e4.state.place(CardData.from_dict(r1018_duck.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	r1018_e4.start_game()
+	var r1018_msg4: String = r1018_e4._knockback(
+			GameEngine.SIDE_OPPONENT, Vector2i(2, 1), 1, Vector2i(-1, 0))
+	check(r1018_e4.state.unit_at(Vector2i(1, 1)) == r1018_m4,
+			"R1018 击退：纵向 1 格推得到 HP 行前一格 (1,1)（实际：%s）" % r1018_msg4)
+
+	# ⑤ 结构闸：五种界外落点**写不进** board —— 别的路径漏判也拦在这里
+	var r1018_e5 := _new_engine([], 30, 30)
+	var r1018_m5: Placement = r1018_e5.state.place(CardData.from_dict(r1018_duck.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	r1018_e5.start_game()
+	var r1018_n0: int = r1018_e5.state.board.size()
+	r1018_e5.state.move_unit(Vector2i(2, 1), Vector2i(2, -1))   # 列出界（左）
+	r1018_e5.state.move_unit(Vector2i(2, 1), Vector2i(2, 3))    # 列出界（右）
+	r1018_e5.state.move_unit(Vector2i(2, 1), Vector2i(2, 5))    # 列大越界
+	r1018_e5.state.move_unit(Vector2i(2, 1), Vector2i(-1, 1))   # 行出界（上）
+	r1018_e5.state.move_unit(Vector2i(2, 1), Vector2i(6, 1))    # 行出界（下）
+	check(r1018_e5.state.unit_at(Vector2i(2, 1)) == r1018_m5
+			and r1018_e5.state.board.size() == r1018_n0,
+			"R1018 闸：五种越界落点全被 move_unit 拒掉（单位仍在 (2,1)，board 不多不少）")
+
+	# ⑥ 直接判据：board 的键必须全在界内 —— 「被推出战场」这件事的定义就是它
+	var r1018_bad := 0
+	for r1018_c: Vector2i in r1018_e5.state.board.keys():
+		if r1018_c.x < 0 or r1018_c.x >= FieldState.BOARD_ROWS \
+				or r1018_c.y < 0 or r1018_c.y >= FieldState.BOARD_COLS:
+			r1018_bad += 1
+	check(r1018_bad == 0,
+			"R1018：board 里没有任何越界坐标（整个战场的物理底线，%d 个非法键）" % r1018_bad)
+
+	# ⑦ 源码守卫：两道闸都在 —— 删掉任一 = 静默退回老 bug，功能测试看不出来
+	var r1018_eng := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+	var r1018_fs := FileAccess.get_file_as_string("res://scripts/field_state.gd")
+	check_src(r1018_eng.contains("var hit_edge:= false")
+			and r1018_eng.contains("已在边界，无法击退"),
+			"R1018：「到边界」与「被挡住」是两个分支（合并成一个 break = 退回老文案）")
+	check_src(r1018_fs.contains("FieldState.move_unit 拒绝越界落点")
+			and r1018_fs.contains("if dst.x < 0 or dst.x >= BOARD_ROWS"),
+			"R1018：FieldState.move_unit 的越界闸还在（拆了它就只剩口头保证）")
 
 func _test_r679() -> void:
 	# R679：特效收尾五项。前四项是「引擎有事件、界面没演到位」，第五项是纯素材化。
@@ -81690,9 +81807,9 @@ func _test_r807() -> void:
 	check(r807_still == 1 and r807_e5.state.hand.size() == FieldState.HAND_LIMIT,
 			"R807 诅咒娃娃：手牌满时留在弃牌区（不静默消失，也不突破 HAND_LIMIT）")
 
-	# ⑦ 事件注册：第二层 16 种、显示名
+	# ⑦ 事件注册：第二层 15 种（R1017 洞穴挪去一层）、显示名
 	var r807_l2 := GameLayers.event_kinds(GameLayers.LAYER_TWO)
-	check(r807_l2.has("haunted_house") and r807_l2.size() == 16,
+	check(r807_l2.has("haunted_house") and r807_l2.size() == 15,
 			"R807 事件：诡异洋房登记在第二层（事件池 %d 种）" % r807_l2.size())
 	check(GameLayers.event_name("haunted_house") == "诡异洋房",
 			"R807 事件：显示名「诡异洋房」")
@@ -86626,8 +86743,8 @@ func _test_r969() -> void:
 	# ---- ① 卡面数据 ----
 	var r969_boss: CardData = r969_repo.get_card(9124)
 	check(r969_boss != null and r969_boss.health == 136 and r969_boss.power == 8
-			and r969_boss.effect_text.contains("死亡时敌人获得胜利"),
-			"R969 鸭之暗面：136 血（113 × 1.2 取整）+ 卡面写「死亡时敌人获得胜利」（实际 %d 血）"
+			and r969_boss.effect_text.contains("被击破时玩家获得胜利"),
+			"R969/R992 鸭之暗面：136 血（113 × 1.2 取整）+ 卡面写「被击破时玩家获得胜利」（实际 %d 血）"
 			% (r969_boss.health if r969_boss != null else -1))
 
 	var r969_helios: CardData = r969_repo.get_card(9130)
@@ -86652,17 +86769,27 @@ func _test_r969() -> void:
 			and int(r969_sunu[0][4]) == 1 and int(r969_sunu[0][5]) == 1,
 			"R969 太阳熔炉元组：赫利俄斯 4 力 / 程1 / 速1")
 
-	# ---- ② 鸭之暗面被击破 → 立刻判负（清场胜利也不能翻案）----
+	# ---- ② 鸭之暗面被击破 → 立刻判胜（R992 翻正：R969 那版判负是写反了）----
 	var r969_e1 := _new_engine([], 20, 30)
 	var r969_bp := r969_e1.state.place(CardData.from_dict(r969_boss.to_dict()),
 			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
-	r969_e1.state.clear_win = true          # 旧逻辑会判「胜利」，新规则必须判「失败」
+	r969_e1.state.clear_win = false         # 不靠清场，只认「击破 9124」这一条
 	r969_bp.health = 0
 	r969_e1._destroy_dead()
-	check(r969_e1.over and r969_e1.result == "失败"
+	check(r969_e1.over and r969_e1.result == "胜利"
 			and r969_e1.result_reason.contains("鸭之暗面"),
-			"R969 鸭之暗面被击破 → 判负（实际 %s / %s）"
+			"R969/R992 鸭之暗面被击破 → 判胜（实际 %s / %s）"
 			% [r969_e1.result, r969_e1.result_reason])
+
+	# 反证：同名卡落在我方时死掉 → 不判胜（别白送一场胜利）
+	var r969_e4 := _new_engine([], 20, 30)
+	r969_e4.state.clear_win = false         # 敌方空场，别让「清场」替我们判胜
+	var r969_bq := r969_e4.state.place(CardData.from_dict(r969_boss.to_dict()),
+			Vector2i(4, 1), GameEngine.SIDE_SELF)
+	r969_bq.health = 0
+	r969_e4._destroy_dead()
+	check(not (r969_e4.over and r969_e4.result == "胜利"),
+			"R992 我方同名鸭之暗面被击破 → 不判胜（实际 %s）" % r969_e4.result)
 
 	# ---- ③ 量产型赫利俄斯：有盟友 → 活着；最后一个盟友倒下 → 当场自毁 ----
 	var r969_e2 := _new_engine([], 20, 30)
@@ -86682,6 +86809,23 @@ func _test_r969() -> void:
 	check(r969_e2.state.unit_at(Vector2i(0, 1)) == null
 			and r969_e2.state.unit_at(Vector2i(0, 2)) == null,
 			"R969 量产型赫利俄斯：最后一个盟友倒下 → 当场自毁（两座塔互不当盟友）")
+
+	# ---- R993：自毁只扫**自己那一方**的盟友，且我方侧同样成立 ----
+	var r993_e := _new_engine([], 20, 30)
+	var r993_t := r993_e.state.place(CardData.from_dict(r969_tower.to_dict()),
+			Vector2i(0, 1), GameEngine.SIDE_OPPONENT)
+	r993_e.state.place(CardData.from_dict(r969_helios.to_dict()),
+			Vector2i(2, 0), GameEngine.SIDE_OPPONENT)
+	r993_e._begin_turn(GameEngine.SIDE_SELF)   # 我方场上一无所有
+	check(r993_t.health > 0 and r993_e.state.unit_at(Vector2i(0, 1)) == r993_t,
+			"R993 我方回合开始不连坐敌方塔（只扫自己那方）")
+
+	var r993_e2 := _new_engine([], 20, 30)
+	r993_e2.state.place(CardData.from_dict(r969_tower.to_dict()),
+			Vector2i(4, 1), GameEngine.SIDE_SELF)
+	r993_e2._begin_turn(GameEngine.SIDE_SELF)
+	check(r993_e2.state.unit_at(Vector2i(4, 1)) == null,
+			"R993 我方侧塔无盟友 → 我方回合开始自毁（与敌方对称）")
 
 	# ---- ④ 惊喜运单 8079：卡组不够时不再留下「0 候选 + 无取消」的面板 ----
 	var r969_deck: Array[CardData] = []

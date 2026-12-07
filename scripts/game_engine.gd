@@ -2722,10 +2722,10 @@ const ENFORCER_RAGE_PER_HIT:= 1    # 小弟每次受伤，执法者本回合力�
 # 暗影召唤 9125（trait「暗杀召唤」，value = 间隔回合数）：开局 + 每 N 回合召唤一只鸭子暗杀者。
 const ASSASSIN_TRAIT:= "暗杀"
 const ASSASSIN_ID:= 9123
-## R969 鸭之暗面 9124：**死亡时敌人获得胜利** —— 它一被击破，玩家立刻判负。
-## 与 `win_on_boss`（击破指定 Boss 即胜）方向正好相反，所以判定写在 `_destroy()`
-## 这个「离开战场」的唯一口里：`_finish()` 先锁死 `over`，`_check_game_over()` 的
-## 清场胜利 / 击破 Boss 两条都会在入口直接 return，不会被翻回来。
+## R969 鸭之暗面 9124：**击破即胜** —— 它被打死 = 玩家立刻胜利。
+## ⚠️ R969 最初写成「死亡时敌人获得胜利」（= 打死 Boss 反而判负），R992 翻正：
+## 判定写在 `_destroy()` 这个「离开战场」的唯一口里 —— `_finish()` 先锁死 `over`，
+## `_check_game_over()` 的清场 / 击破两条都会在入口 return，不会被翻回来（只认敌方的 9124）。
 const DUCK_DARKSIDE_ID:= 9124
 const SHADOW_LORD_TRAIT:= "暗影领主"
 const DARK_LORD_ATK_PER_ASSASSIN:= 3    # 每个存活暗杀者 +3 力
@@ -3314,6 +3314,8 @@ func _begin_turn(side: String) -> void :
 		_refresh_dark_lord(SIDE_SELF)
 		_refresh_hecaton(SIDE_SELF)
 		_lonely_mass_helios(SIDE_SELF)   # R969 量产型赫利俄斯：场上没有其他盟友 → 死亡
+		if over:
+			return   # R993：自毁把对方清场 = 当场判胜，后半段回合流程不该再跑
 		_refresh_mnemosyne()           # R271 谟涅摩叙涅：按改造层数重算敌方力量减益
 		_refresh_night_owl()           # R270 夜鸭：按本回合奇偶刷新「惧光」
 		_run_battlecries(SIDE_SELF)
@@ -3409,6 +3411,8 @@ func _begin_turn(side: String) -> void :
 		_refresh_dark_lord(SIDE_OPPONENT)
 		_refresh_hecaton(SIDE_OPPONENT)
 		_lonely_mass_helios(SIDE_OPPONENT)   # R969 同上（对称）
+		if over:
+			return   # R993：同上（对称）
 		_refresh_mnemosyne()           # R271 谟涅摩叙涅：对称保留（敌方正常拿不到）
 		_refresh_night_owl()           # R270 夜鸭：奇数回合「惧光」（与上一行同回合内一致）
 		_run_battlecries(SIDE_OPPONENT)
@@ -14911,6 +14915,12 @@ func _iron_fence(side: String, target) -> String:
 	var fence: CardData = repo.get_card(IRON_FENCE_ID)
 	if fence == null:
 		fence = _fallback_iron_fence()
+	# R1017（店长口径「坚固围栏制造的铁栅栏需要有次元」）：召唤物 = **衍生物** → 挂「次元」：
+	# 被击破时进消耗区（`void_count`）、不进弃牌区，卡面右上角也会显示 portal 徽标。
+	# ⚠️ 必须换成独立副本：`repo.get_card()` 是卡库共享实例，就地 `add_affix()` 会跨局泄漏。
+	if not fence.is_ephemeral:
+		fence = CardData.from_dict(fence.to_dict())
+		fence.add_affix(AFFIX_DIMENSION)
 	state.place(fence, cell, side)
 	_log("坚固围栏：在 %s 召唤一个铁栅栏（0/%d）" % [cell, fence.health])
 	action.emit("place", {"cell": cell, "card": fence, "side": side})
@@ -17100,11 +17110,18 @@ func _knockback(side: String, target, steps: int, dir_override:= Vector2i.ZERO) 
 	# 「对方后排」。不传方向 = 老口径，冲击炮 / 暗影锁链等调用点一行不用改。
 	var step:= _knockback_step(p, dir_override)
 	var moved:= 0
+	# R1018：**已到边界 = 不可击退** —— 用户口径原话「已经到边界则视为不可击退」
+	# 「可以推到敌方 HP，但是不能在这个状态下继续推」。
+	# 所以「推到 HP 行 / 推到 0 列 / 推到末列」都是**允许**的落点，只有再往外推才停；
+	# 停在边界格上不等于出界，出界一格都**不允许**发生。
+	# `hit_edge` 只用来把「到墙了」和「被人挡住了」两种 stop 分开（文案与日志要说清
+	# 是墙不是人），**不改**撞击伤害口径：撞在棋盘边缘与被单位挡住，对被推者同样是撞。
+	var hit_edge:= false
 	for i in steps:
 		var nxt:= cell + step
-		if nxt.x < 0 or nxt.x >= FieldState.BOARD_ROWS:
-			break
-		if nxt.y < 0 or nxt.y >= FieldState.BOARD_COLS:
+		if nxt.x < 0 or nxt.x >= FieldState.BOARD_ROWS \
+				or nxt.y < 0 or nxt.y >= FieldState.BOARD_COLS:
+			hit_edge = true
 			break
 		# R676：落点也过 `unit_slot_allowed` —— 横向推碰不到行边界，但「把单位推进
 		# 对方后排行」这种非法落点必须在唯一口里拦掉，不能指望每个调用方自己记。
@@ -17116,6 +17133,11 @@ func _knockback(side: String, target, steps: int, dir_override:= Vector2i.ZERO) 
 		cell = nxt
 		moved += 1
 	if moved == 0:
+		if hit_edge:
+			# R1018：这一步本来就是踩在边界上 —— 不是「被谁挡住」，是墙。
+			# 单位**原地不动**（不写盘、不发 action），文案要让人一眼分清。
+			_log("%s 已在边界，不能被击退" % p.card.card_name)
+			return "%s 已在边界，无法击退" % p.card.card_name
 		return "%s 被挡住，没有移动" % p.card.card_name
 	var src:= _cell_of(p)
 	var kb_path: Array[Vector2i] = []
@@ -19145,11 +19167,11 @@ func _destroy(cell: Vector2i) -> void :
 		_log("%s 被击破，移出场外" % p.card.card_name)
 	action.emit("destroy", {"cell": cell, "card": p.card, "placement": p})
 
-	# R969 鸭之暗面（9124）：**死亡时敌人获得胜利** —— 它属于敌方，一被击破就是玩家判负。
-	# ⚠️ 这里同步判，**不能**挪进 `_settle_death()`（那段要等击破演出）：胜负不该被演出拖后，
-	#    而且 `over` 一旦锁死，后面所有 `_check_game_over()` 都在第一行 return。
-	if p.card.id == DUCK_DARKSIDE_ID and not over:
-		_finish("失败", "鸭之暗面被击破")
+	# R969 鸭之暗面（9124）：**击破即胜** —— R969 原写成「死亡时敌人获得胜利」（玩家判负），
+	# R992 翻正。只认**敌方**那张 —— 同名卡若落到我方，死掉不该白送一场胜利。
+	# ⚠️ 同步判，**不能**挪进 `_settle_death()`（那段要等击破演出）：胜负不该被演出拖后。
+	if p.card.id == DUCK_DARKSIDE_ID and p.owner == SIDE_OPPONENT and not over:
+		_finish("胜利", "击破鸭之暗面")
 
 	# R360：死亡这一批**不在这一帧结算** —— 界面此刻还停在击破演出上（卡要留
 	# `DESTROY_HOLD_MS` 才抹掉，幽灵淡出还要 800ms）。同步跑就会出现
@@ -23995,6 +24017,11 @@ func _lonely_mass_helios(side: String) -> void:
 	##   * 调用点：① 双方回合开始（`_begin_turn` 两个分支，紧跟 `_refresh_hecaton`）；
 	##            ② 任何单位离场之后（`_settle_death` 同位置）—— 于是「打光最后一支盟友」
 	##            当场见效，不必拖到下一回合。
+	##   * R993 已知口径（刻意保留，不是漏判）：**非死亡离场**（场上变形 / 回手 / 消失）
+	##            不会立刻触发，要等该方下一次回合开始。实战里 9137 只有两条来路 ——
+	##            关卡摆位（开局就有盟友）与 9147 流水线装配（`_assembly_tick` 之后紧跟本函数），
+	##            两条都已被覆盖；变形类效果够不到敌方工事，所以差这一拍不影响任何关卡。
+	##            ⚠️ 若以后新增「把盟友变形 / 移走」的敌方来源，记得在这里补一个触发口。
 	##   * 死亡走 `_reap()`：真死、溢出、送葬、暗影领主 / 孤军重算全都照常，
 	##     自毁也是一条正规的命，不能拿 `_destroy()` 硬删。
 	##   * `_lonely_helios_busy` 防递归：`_reap()` → `_destroy()` → `_settle_death()` 会再进来。

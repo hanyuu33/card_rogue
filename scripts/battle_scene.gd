@@ -11152,7 +11152,7 @@ func _draw_board_stats() -> void:
 				_show_hp(p, p.health), p.effective_power(), p.effective_speed(),
 				p.effective_range(), p.armor,
 				COL_OWN_FRAME if p.owner == GameEngine.SIDE_SELF else COL_ENEMY_FRAME,
-				CELL_STATS_H)
+				CELL_STATS_H, true)
 
 
 func _draw_board_ready_auras() -> void:
