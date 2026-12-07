@@ -53,29 +53,29 @@ def last_iter(path):
 
 
 def proc_has(tag):
-    """命令行里含 tag 的 python 进程是否存在。"""
-    try:
-        out = subprocess.run(
-            ["wmic", "process", "where", "name='python.exe'", "get", "CommandLine"],
-            capture_output=True, text=True, errors="ignore").stdout
-    except OSError:
+    """该段是否已经在跑 —— 看它自己的 log.csv 是否还在写（mtime < 180s）。
+
+    2026-12-07 修：原来靠 wmic 匹配命令行，Win11 移除 wmic 后恒 False，
+    这道「防重复起」的闸门等于没有。
+    """
+    fp = os.path.join(SIM, "runs", tag, "log.csv")
+    if not os.path.exists(fp):
         return False
-    return tag in out
+    return (time.time() - os.path.getmtime(fp)) < 180
 
 
 def v12_alive():
-    """用 wmic 查命令行里带 ppo_v12 / runs/ppo_v12 的 python 进程。"""
-    try:
-        out = subprocess.run(
-            ["wmic", "process", "where", "name='python.exe'", "get", "ProcessId,CommandLine"],
-            capture_output=True, text=True, errors="ignore").stdout
-    except OSError:
+    """上一段还在不在跑 —— 判据是 log.csv 还在写（mtime < 180s）。
+
+    2026-12-07 修：这里原来靠 wmic process ... CommandLine 匹配目录名。
+    Win11 已移除 wmic，调用直接返回空 -> 函数恒 False -> 等待循环第一圈就
+    判定「进程已死」-> 立刻切段，把还在跑的进度打断。
+    训练活着的事实是「它在写日志」，不必问进程表（§11.31 / §11.32）。
+    """
+    fp = os.path.join(SRC, "log.csv")
+    if not os.path.exists(fp):
         return False
-    tag = os.path.basename(SRC)
-    for line in out.splitlines():
-        if tag in line:
-            return True
-    return False
+    return (time.time() - os.path.getmtime(fp)) < 180
 
 
 def pids_on_port(port):
@@ -190,7 +190,10 @@ def main():
 
     cmd = [
         sys.executable, "train_ppo.py",
-        "--iters", str(args.iters), "--steps", "12288", "--eval-games", "40",
+        # 注意：train_ppo 的 --iters 是绝对迭代号（§11.31c）。
+        # 传相对轮数会让新一段的终点落在起点之下，--resume 一读就退出。
+        "--iters", str(TARGET_ITER + args.iters), "--steps", "12288",
+        "--eval-games", "40",
         "--curriculum", "0",
         "--tiers", "普通·易,普通·难,精英·易,精英·难,Boss",
         "--tier-weight", "普通·易:0.5,普通·难:0.8,精英·易:1.5,精英·难:3,Boss:3",
