@@ -64,25 +64,42 @@ def py_cmdlines():
 
 
 def start_times(pids):
-    """PID → 启动时间（epoch 秒）。ctypes 直接问内核，不依赖 wmic / PowerShell。"""
-    import ctypes
-    import ctypes.wintypes as wt
-    k32 = ctypes.windll.kernel32
+    """PID → 启动时间（epoch 秒）。
+
+    踩过的两个坑，都记在这里省得再试一遍：
+      - `wmic` 在 Win11 上已被删除 → 直接 `command not found`；
+      - `ctypes` 里 `GetProcessTimes` 不设 argtypes 时，byref 的 FILETIME
+        会被**静默截成 32 位**，函数返回 1 但结构体全是 0（→ 时间算出负数）。
+    所以这里直接用 CIM 的问法（`ConvertTo-Json` 给的是 epoch 毫秒，稳定好解析）。
+    """
+    import json
+    if not pids:
+        return {}
+    flt = " or ".join("ProcessId=%d" % int(p) for p in pids)
+    expr = ('Get-CimInstance Win32_Process -Filter "%s" | '
+            'Select-Object ProcessId,CreationDate | ConvertTo-Json -Compress' % flt)
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", expr],
+                             capture_output=True, text=True, errors="ignore").stdout
+    except OSError:
+        return {}
+    out = out.strip()
+    if not out:
+        return {}
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return {}
+    if isinstance(data, dict):
+        data = [data]
     res = {}
-    for pid in pids:
-        h = k32.OpenProcess(0x1000, False, int(pid))     # QUERY_LIMITED_INFORMATION
-        if not h:
-            h = k32.OpenProcess(0x0400, False, int(pid))  # QUERY_INFORMATION
-        if not h:
-            continue
-        ct, et, kt, ft = wt.FILETIME(), wt.FILETIME(), wt.FILETIME(), wt.FILETIME()
-        ok = k32.GetProcessTimes(h, ctypes.byref(ct), ctypes.byref(et),
-                                 ctypes.byref(kt), ctypes.byref(ft))
-        k32.CloseHandle(h)
-        if not ok:
-            continue
-        ticks = (ft.dwHighDateTime << 32) | ft.dwLowDateTime   # 100ns since 1601
-        res[int(pid)] = ticks / 1e7 - 11644473600.0
+    for row in data:
+        cdate = row.get("CreationDate")
+        if isinstance(cdate, str):
+            import re
+            m = re.search(r"Date\((\d+)\)", cdate)
+            if m:
+                res[int(row["ProcessId"])] = int(m.group(1)) / 1000.0
     return res
 
 
@@ -163,6 +180,9 @@ def launch_envs(ports, script, boot):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="", choices=["", "v13", "s18"])
+    ap.add_argument("--macro-run", default="macro_s18",
+                    help="局外这一段写哪个目录（接力后是 macro_s19）")
+    ap.add_argument("--macro-iters", type=int, default=300)
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--force", action="store_true",
                     help="训练还在写日志也强制重起（会杀端口上的环境）")
@@ -172,7 +192,7 @@ def main():
     print("巡检重启 开始 %s" % time.strftime("%H:%M:%S"))
 
     # ── 1. 唯一性：训练活着的事实是「log.csv 还在长」，不是进程名 ──
-    for tag in ("ppo_v13", "macro_s18"):
+    for tag in ("ppo_v13", args.macro_run):
         age = log_age(tag)
         print("%-9s log.csv 距今 %5.1f 秒 → %s"
               % (tag, age, "在跑" if age < 120 else "停了/需续跑"))
@@ -180,7 +200,7 @@ def main():
     if args.dry:
         for p in BATTLE_PORTS + MACRO_PORTS:
             print("  端口 %d → %s" % (p, pids_on_port(p)))
-        for tag in ("ppo_v13", "macro_s18"):
+        for tag in ("ppo_v13", args.macro_run):
             fp = os.path.join(SIM, "runs", tag, "log.csv")
             n = sum(1 for _ in open(fp, encoding="utf-8", errors="replace")) - 1 \
                 if os.path.exists(fp) else -1
@@ -200,7 +220,7 @@ def main():
     if want_v13 and log_age("ppo_v13") < 120 and not args.force:
         print("ppo_v13 还在写日志，跳过（要强起加 --force）")
         want_v13 = False
-    if want_s18 and log_age("macro_s18") < 120 and not args.force:
+    if want_s18 and log_age(args.macro_run) < 120 and not args.force:
         print("macro_s18 还在写日志，跳过（要强起加 --force）")
         want_s18 = False
     if not want_v13 and not want_s18:
@@ -222,15 +242,15 @@ def main():
         spawn(cmd, os.path.join(SIM, "runs", "ppo_v13", "train.log"), "ppo_v13")
 
     if want_s18:
-        print("\n[局外 macro_s18] 重起 run_env ×%d" % len(MACRO_PORTS))
+        print("\n[局外 %s] 重起 run_env ×%d" % (args.macro_run, len(MACRO_PORTS)))
         launch_envs(MACRO_PORTS, "run_env.gd", boot)
         cmd = [sys.executable, "-u", "macro_ppo.py",
-               "--iters", "300", "--episodes", "32", "--diff", "0",
+               "--iters", str(args.macro_iters), "--episodes", "32", "--diff", "0",
                "--max-decisions", "220", "--battle", "auto", "--stage-layer", "1",
-               "--out", "runs/macro_s18", "--resume",
+               "--out", "runs/" + args.macro_run, "--resume",
                "--port", "8796", "--ports", "8798,8799,8800",
                "--eval-games", "12"]
-        spawn(cmd, os.path.join(SIM, "runs", "macro_s18", "train.log"), "macro_s18")
+        spawn(cmd, os.path.join(SIM, "runs", args.macro_run, "train.log"), args.macro_run)
 
     # ── 3. 起来后先看 60 秒，确认日志真在长（而不是僵在那） ──
     def lines(fp):
@@ -239,13 +259,13 @@ def main():
 
     marks = {}
     for tag, d in (("ppo_v13", "runs/ppo_v13/log.csv"),
-                   ("macro_s18", "runs/macro_s18/log.csv")):
+                   (args.macro_run, "runs/" + args.macro_run + "/log.csv")):
         fp = os.path.join(SIM, d)
         marks[tag] = (lines(fp), os.path.getmtime(fp) if os.path.exists(fp) else 0)
     print("\n等 60 秒看日志是否在长…")
     time.sleep(60)
     for tag, d in (("ppo_v13", "runs/ppo_v13/log.csv"),
-                   ("macro_s18", "runs/macro_s18/log.csv")):
+                   (args.macro_run, "runs/" + args.macro_run + "/log.csv")):
         fp = os.path.join(SIM, d)
         n0, m0 = marks[tag]
         n1 = lines(fp)

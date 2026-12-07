@@ -55,9 +55,15 @@ def main():
     boot = time.time()
     for p in PORTS:
         for pid in pids_on_port(p):
-            subprocess.run(["taskkill", "//F", "//PID", str(pid)],
-                           capture_output=True, text=True, errors="ignore")
-            print("  [%d] 杀 PID %d" % (p, pid))
+            # ⚠️ 2026-12-07 修正：这里原来写的是 `"//F"`。双斜杠是 **Git Bash** 的写法，
+            #    从 Python 直接交给 taskkill 时它会把 `//F` 当成文件名 → **杀不掉任何进程**，
+            #    而脚本不看返回码，照印「杀 PID」。结果：旧 run_env 还占着端口，新起的
+            #    四个全部「监听 失败 22」，测试连的还是旧进程（§11.23 的老坑换了张脸）。
+            r = subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
+                               capture_output=True, text=True, errors="ignore")
+            print("  [%d] 杀 PID %d -> %s"
+                  % (p, pid, "OK" if r.returncode == 0
+                     else (r.stderr or r.stdout).strip()[:50]))
     time.sleep(3)
     for p in PORTS:
         left = pids_on_port(p)

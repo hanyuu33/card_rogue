@@ -561,6 +561,14 @@ def main():
         warm_start(model, state["model"])
         if args.reset_card_w:
             reset_card_weights(model)
+    # 2026-12-07 加的护栏：`--resume` 的起点是由 last.pt 的 iter 决定的，
+    # 如果那已经是第 300 轮，`range(301, 301)` 是空的 —— 进程会**一声不响地空跑完**
+    # 再打印「完成」，看上去像「跑了 0 秒就结束」，很容易被当成环境坏了。
+    if start_it > args.iters:
+        print("⚠️ 该目录已到第 %d 轮（目标 --iters %d），没有可跑的轮次。\n"
+              "   要接着练请换一个 --out（新一段），或把 --iters 调大。"
+              % (start_it - 1, args.iters))
+        return 1
     model.to(device)
     print("设备 %s │ 参数 %.2f 万 │ 状态 %d 维 / 选项 %d 维 / 最多 %d 个候选"
           % (device, sum(p.numel() for p in model.parameters()) / 1e4,
