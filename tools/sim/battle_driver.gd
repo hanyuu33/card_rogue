@@ -563,12 +563,86 @@ func _sig() -> int:
 	return hash(str(h))
 
 
+# ------------------------------------------------------------ R1022：决策上下文
+## 店长口径（2026-12-07 21:58）：局内「完整卡组 / 弃掉 / 消耗」都看得到 → 进观测不算偷看；
+## **抽牌顺序**未知 → 只给多重集计数，绝不给顺序。局外还要给道具、职业、巧克力、
+## 层数、下一格选项、本层 Boss —— 凡是玩家屏幕上能查到的，都该进参考。
+
+## 牌的 id 列表（只取身份）。兼容 CardData / Dictionary / 裸 id 三种存法。
+static func _ids_of(arr: Array) -> Array:
+	var out := []
+	for c in arr:
+		if c == null:
+			continue
+		if c is CardData:
+			out.append(int((c as CardData).id))
+		elif c is Dictionary:
+			out.append(int((c as Dictionary).get("id", 0)))
+		elif c is int or c is float:
+			out.append(int(c))
+	return out
+
+
+static var _boss_by_layer: Dictionary = {}
+
+
+## 本层 Boss 的单位 id（关卡表里 tier=Boss 且同层的第一只）。按层缓存，别每步重建关卡表。
+static func _layer_boss_unit_id(layer: int) -> int:
+	if _boss_by_layer.has(layer):
+		return int(_boss_by_layer[layer])
+	var fid := 0
+	for l in GameLevels.builtin_levels():
+		if int(l.get("tier", -1)) != GameLevels.TIER_BOSS:
+			continue
+		if int(l.get("layer", -1)) != layer:
+			continue
+		var eu: Array = l.get("enemy_units") or []
+		if not eu.is_empty() and eu[0] is Array and (eu[0] as Array).size() >= 1:
+			fid = int((eu[0] as Array)[0])
+		break
+	_boss_by_layer[layer] = fid
+	return fid
+
+
+## 下一格可选的房间类型（当前格所有门；类型未知记 "?"）。
+static func _next_kinds() -> Array:
+	var out := []
+	var cells: Array = RunState.map_cells
+	var i := RunState.current_node_id
+	if i < 0 or i >= cells.size():
+		return out
+	for nb in (cells[i] as Dictionary).get("doors", []):
+		var j := int(nb)
+		if j < 0 or j >= cells.size():
+			continue
+		var t := str((cells[j] as Dictionary).get("type", ""))
+		out.append(t if t != "" else "?")
+	return out
+
+
+func _ctx_obs() -> Dictionary:
+	var d := {"cls": "", "choco": 0, "layer": GameLayers.LAYER_DEFAULT,
+		"gold": 0, "node": -1, "boss": 0, "tools": [], "next": []}
+	if not RunState.run_active:
+		return d
+	d["cls"] = RunState.player_class
+	d["choco"] = RunState.chocolate
+	d["layer"] = RunState.current_layer
+	d["gold"] = RunState.gold
+	d["node"] = RunState.current_node_id
+	d["tools"] = RunState.active_relics()   # 工具 = 道具（洞窟绳 / 鹰哨这类），同一本账
+	d["boss"] = _layer_boss_unit_id(RunState.current_layer)
+	d["next"] = _next_kinds()
+	return d
+
+
 func _obs() -> Dictionary:
 	if env == null:
 		return {"turn": 0, "side": "", "hp": 0, "max_hp": 0, "hp_opp": 0, "max_hp_opp": 0,
 				"energy": 0, "hand": [], "board": [], "result": "", "reason": "",
 				"pending": "", "pending_id": -1, "pending_opts": [], "actions": [],
-				"deck_size": 0, "discard_size": 0, "relics": []}
+				"deck_size": 0, "discard_size": 0, "relics": [],
+				"deck_ids": [], "discard_ids": [], "void_ids": [], "ctx": {}}
 	var e = env.engine
 	var st = env.state
 	var pid := _pending_id()
@@ -605,6 +679,13 @@ func _obs() -> Dictionary:
 		"energy": st.energy, "hand": hand, "board": board,
 		# R1003：观测编码需要的规模量（不进 obs 的话编码侧只能恒填 0）
 		"deck_size": st.deck.size(), "discard_size": st.discard.size(),
+		# R1022（店长口径 21:58）：**牌库/弃牌/消耗区的「构成」是玩家本来就掌握的信息**
+		#   —— 完整卡组、打掉的牌、被消耗（次元）的牌，界面里都查得到，所以进观测不算偷看；
+		#   而**抽牌顺序**是未知的，绝不进观测（`st.deck` 原样给的是顺序，这里只给多重集计数）。
+		"deck_ids": _ids_of(st.deck), "discard_ids": _ids_of(st.discard),
+		"void_ids": _ids_of(st.void_cards),
+		# 局外上下文（道具/职业/巧克力/层数/下一格选项/本层 Boss）——见 `_ctx_obs()`
+		"ctx": _ctx_obs(),
 		# R1021：遗物必须进观测 —— 否则「带回血/增伤遗物」的局与裸装局在策略眼里
 		#   是同一个状态，等于拿随机噪声去污染策略。取 active（灰掉的已不生效）。
 		"relics": RunState.active_relics(),

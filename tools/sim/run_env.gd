@@ -1478,6 +1478,12 @@ func _obs() -> Dictionary:
 		"keys": RunState.key_relics.size(), "keys_all": 1 if RunState.has_all_keys() else 0,
 		"third_open": 1 if RunState.can_enter_third_layer() else 0,
 		"relics": RunState.active_relics(),
+		# R1022（店长口径 2026-12-07 21:58）：局外决策的上下文不能只有张数 ——
+		#   职业定卡池与难度上限、工具/道具定「这一格敢不敢打」、本层 Boss 定整层规划。
+		#   卡组构成已经由 `deck_ids` 给出（多重集；**顺序未知**，也不该给）。
+		"cls": RunState.player_class,
+		"tools": RunState.active_relics(),
+		"boss": _layer_boss_id(RunState.current_layer),
 		"battles": RunState.battle_wins, "elites": RunState.elite_wins,
 		"n_battles": _battles, "n_won": _battles_won, "last_battle": _last_battle,
 		# 按房间种类的战斗账（n / won / loss / max），供「没通关时」看趋势
@@ -1514,3 +1520,24 @@ func _obs() -> Dictionary:
 	else:
 		out["battle"] = null
 	return out
+
+
+# ------------------------------------------------------------ R1022：本层 Boss 查表
+## 关卡表里 tier=Boss 且同层的第一只单位 id；按层缓存（观测每步都要用）。
+static var _boss_lut: Dictionary = {}
+
+static func _layer_boss_id(layer: int) -> int:
+	if _boss_lut.has(layer):
+		return int(_boss_lut[layer])
+	var fid := 0
+	for l in GameLevels.builtin_levels():
+		if int(l.get("tier", -1)) != GameLevels.TIER_BOSS:
+			continue
+		if int(l.get("layer", -1)) != layer:
+			continue
+		var eu: Array = l.get("enemy_units") or []
+		if not eu.is_empty() and eu[0] is Array and (eu[0] as Array).size() >= 1:
+			fid = int((eu[0] as Array)[0])
+		break
+	_boss_lut[layer] = fid
+	return fid

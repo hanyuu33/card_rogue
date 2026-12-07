@@ -16,6 +16,8 @@
     am = ActionMap(obs)              # am.mask / am.act2idx / am.idx2act
 """
 
+import os
+
 import numpy as np
 
 # ---------------------------------------------------------------- 常量
@@ -57,7 +59,32 @@ CELL_ID_OFF = 12        # 单位身份桶
 #    不做 embedding 表（要改网络结构与存盘格式），先让策略能**粗分**出是哪张牌；
 #    桶冲突有，但同费同类的两张牌通常也真的可互换。
 HAND_DIM = 11 + ID_BUCKETS
-STATE_DIM = GLOBAL_DIM + N_CELLS * CELL_DIM + HAND_MAX * HAND_DIM
+BASE_STATE_DIM = GLOBAL_DIM + N_CELLS * CELL_DIM + HAND_MAX * HAND_DIM
+
+# ---- 决策上下文段（R1022 / v18，默认关闭：`SIM_OBS_CTX=1` 才启用）----------
+# 店长口径（2026-12-07 21:56）：**一个决策不能只看眼前这一手** ——
+#   道具 / 卡组 / 工具 / 血量 / 职业 / 巧克力 / 层数 / 下一格可能的选项 / 本层 Boss，
+#   凡当前可见的都要进参考，再由策略给出每个候选的概率。
+# 现状（§11.52 实测）：手牌、场上单位、遗物**有**身份；但
+#   `deck_size` / `discard_size` 只有**张数**，牌库与弃牌区的**构成完全不可见**，
+#   于是「关键组合牌还在不在牌库、要不要为它留牌」这种判断根本做不了。
+# ⚠️ 打开后 STATE_DIM 变化 → 与所有旧 `last.pt` **不兼容**，只能从 BC 预热重训，
+#   因此必须显式开关（默认关 = 老管线、老权重照跑）。
+CTX_DECK_BUCKETS = 64    # 牌库剩余身份桶（带计数，压到 1）
+CTX_DISC_BUCKETS = 64    # 弃牌区身份桶
+CTX_TOOL_BUCKETS = 16    # 工具/道具身份桶
+CTX_CLS_BUCKETS = 8      # 职业一热桶
+CTX_BOSS_BUCKETS = 8     # 本层 Boss 身份桶
+CTX_NODE_KINDS = 8       # 下一格可选房间类型（多热）
+CTX_SCALARS = 6          # 巧克力 / 层数 / 金币 / 房间号 / 血量比 / 卡组规模
+CTX_DIM = (CTX_DECK_BUCKETS + CTX_DISC_BUCKETS + CTX_TOOL_BUCKETS
+           + CTX_CLS_BUCKETS + CTX_BOSS_BUCKETS + CTX_NODE_KINDS + CTX_SCALARS)
+
+OBS_CTX = os.environ.get("SIM_OBS_CTX", "0") == "1"
+STATE_DIM = BASE_STATE_DIM + (CTX_DIM if OBS_CTX else 0)
+
+#: 房间类型顺序（`RunState.map_cells[i]["type"]`，下一格选项用）
+NODE_KINDS = ["battle", "elite", "boss", "event", "shop", "rest", "treasure", "?"]
 
 # ---- 动作：play 180 + spell 180 + effect 10 + attack 324 + move 324 + end 1 + pick 100
 _PLAY_N = HAND_MAX * N_CELLS          # 180
@@ -182,6 +209,84 @@ def encode_state(obs, out=None):
         cid = c.get("id")
         if cid is not None:
             v[o + 11 + hash_bucket(int(cid))] = 1.0
+    if OBS_CTX:
+        encode_ctx(obs, v, BASE_STATE_DIM)
+    return v
+
+
+def _name_bucket(name, buckets):
+    """字符串 → 固定桶（职业名这类）。与 `hash_bucket` 同纪律：不依赖 Python 的 `hash()`。"""
+    s = str(name or "")
+    if s == "":
+        return -1
+    h = 0
+    for ch in s.encode("utf-8"):
+        h = (h * 131 + ch) & 0xFFFFFFFF
+    return h % buckets
+
+
+def encode_ctx(obs, v, base):
+    """决策上下文段（`SIM_OBS_CTX=1` 时启用）。
+
+    店长口径：一个决策不能只看眼前这一手 —— 牌库还剩什么、弃掉了什么、带什么工具、
+    什么职业、几块巧克力、第几层、下一格有哪些选择、本层 Boss 是谁，都要进参考。
+    """
+    ctx = obs.get("ctx") or {}
+    o = base
+    # ① 牌库剩余构成（带计数；同名牌压到 4 张即饱和，够答「这张还在不在」）
+    seen = {}
+    for cid in (obs.get("deck_ids") or []):
+        try:
+            cid = int(cid)
+        except (TypeError, ValueError):
+            continue
+        seen[cid] = seen.get(cid, 0) + 1
+    for cid, n in seen.items():
+        v[o + hash_bucket(cid, CTX_DECK_BUCKETS)] = _clip01(n / 4.0)
+    o += CTX_DECK_BUCKETS
+    # ② 弃牌区构成
+    seen = {}
+    for cid in (obs.get("discard_ids") or []):
+        try:
+            cid = int(cid)
+        except (TypeError, ValueError):
+            continue
+        seen[cid] = seen.get(cid, 0) + 1
+    for cid, n in seen.items():
+        v[o + hash_bucket(cid, CTX_DISC_BUCKETS)] = _clip01(n / 4.0)
+    o += CTX_DISC_BUCKETS
+    # ③ 工具 / 道具身份
+    for tid in (ctx.get("tools") or []):
+        try:
+            v[o + hash_bucket(int(tid), CTX_TOOL_BUCKETS)] = 1.0
+        except (TypeError, ValueError):
+            pass
+    o += CTX_TOOL_BUCKETS
+    # ④ 职业
+    ci = _name_bucket(ctx.get("cls"), CTX_CLS_BUCKETS)
+    if ci >= 0:
+        v[o + ci] = 1.0
+    o += CTX_CLS_BUCKETS
+    # ⑤ 本层 Boss 身份
+    try:
+        if int(ctx.get("boss") or 0) > 0:
+            v[o + hash_bucket(int(ctx.get("boss")), CTX_BOSS_BUCKETS)] = 1.0
+    except (TypeError, ValueError):
+        pass
+    o += CTX_BOSS_BUCKETS
+    # ⑥ 下一格可选房间类型（多热）
+    for k in (ctx.get("next") or []):
+        k = str(k)
+        if k in NODE_KINDS:
+            v[o + NODE_KINDS.index(k)] = 1.0
+    o += CTX_NODE_KINDS
+    # ⑦ 规模量
+    v[o + 0] = _clip01(_f(ctx.get("choco")) / 12.0)
+    v[o + 1] = _clip01(_f(ctx.get("layer")) / 3.0)
+    v[o + 2] = _clip01(_f(ctx.get("gold")) / 200.0)
+    v[o + 3] = _clip01(_f(ctx.get("node")) / 35.0)
+    v[o + 4] = _clip01(_f(obs.get("hp")) / max(1.0, _f(obs.get("max_hp"), 1.0)))
+    v[o + 5] = _clip01(_f(obs.get("deck_size")) / 40.0)
     return v
 
 

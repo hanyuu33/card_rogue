@@ -49,6 +49,22 @@ MAX_OPTS = 40                     # 实测最大是卡组编辑（≤35 张）�
 # 全局：定长 28 维 → R1035 追加 10 维「卡组构成」→ 38
 _BASE_GLOBAL_DIM = 28
 GLOBAL_DIM = _BASE_GLOBAL_DIM + len(CARD_KINDS) + 3 + 1
+BASE_GLOBAL_DIM = GLOBAL_DIM      # 38：老管线（v 系列之前的局外权重）用的就是这个
+
+# ---- R1022：局外决策上下文（店长口径 2026-12-07 21:56/21:58）----
+# 「一个决策不能孤立」：道具身份、卡组每一张的身份、工具、职业、本层 Boss —— 现在只有
+#   卡种张数/均价 + 遗物件数，等于把「带什么牌、带什么道具」抹成同一个状态。
+# ⚠️ 默认关闭（`SIM_OBS_CTX=1` 才启用）：打开后 GLOBAL_DIM 变化 → 旧权重不兼容。
+M_CTX_DECK_BUCKETS = 64    # 卡组身份桶（带计数）
+M_CTX_RELIC_BUCKETS = 16   # 道具身份桶
+M_CTX_TOOL_BUCKETS = 16    # 工具身份桶
+M_CTX_CLS_BUCKETS = 8      # 职业一热
+M_CTX_BOSS_BUCKETS = 8     # 本层 Boss 身份
+M_CTX_DIM = (M_CTX_DECK_BUCKETS + M_CTX_RELIC_BUCKETS + M_CTX_TOOL_BUCKETS
+             + M_CTX_CLS_BUCKETS + M_CTX_BOSS_BUCKETS)
+OBS_CTX = os.environ.get("SIM_OBS_CTX", "0") == "1"
+IDX_M_CTX = BASE_GLOBAL_DIM
+GLOBAL_DIM = BASE_GLOBAL_DIM + (M_CTX_DIM if OBS_CTX else 0)
 # ⚠️ R1035：卡组构成本来是**零维** —— 全局只有 `deck`（张数/40），选项里只有
 #   这张卡自己的 cost/pow/hp。于是「这张卡对我这套牌有没有用」在策略眼里
 #   根本不存在：选第 25 张牌时的打分和第 3 张时**一模一样**。
@@ -291,6 +307,60 @@ def encode_global(obs, out=None):
     v[IDX_DECK_AVG_POW] = _clip01(ds["avg_pow"] / 20.0)
     v[IDX_DECK_AVG_HP] = _clip01(ds["avg_hp"] / 30.0)
     v[IDX_DECK_FOCUS] = _clip01(ds["focus"])
+    if OBS_CTX:
+        _encode_ctx(run, v, IDX_M_CTX)
+    return v
+
+
+def _bucket(cid, buckets):
+    """卡牌/道具 id → 固定桶（与 encode.py 同乘子，跨进程稳定）。"""
+    return (int(cid) * 2654435761) % buckets
+
+
+def _name_bucket(name, buckets):
+    s = str(name or "")
+    if s == "":
+        return -1
+    h = 0
+    for ch in s.encode("utf-8"):
+        h = (h * 131 + ch) & 0xFFFFFFFF
+    return h % buckets
+
+
+def _encode_ctx(run, v, base):
+    """R1022：道具/卡组/工具/职业/本层 Boss 的身份 —— 局外决策的实际依据。"""
+    o = base
+    seen = {}
+    for cid in (run.get("deck_ids") or []):
+        try:
+            cid = int(cid)
+        except (TypeError, ValueError):
+            continue
+        seen[cid] = seen.get(cid, 0) + 1
+    for cid, n in seen.items():
+        v[o + _bucket(cid, M_CTX_DECK_BUCKETS)] = _clip01(n / 4.0)
+    o += M_CTX_DECK_BUCKETS
+    for rid in (run.get("relics") or []):
+        try:
+            v[o + _bucket(rid, M_CTX_RELIC_BUCKETS)] = 1.0
+        except (TypeError, ValueError):
+            pass
+    o += M_CTX_RELIC_BUCKETS
+    for tid in (run.get("tools") or []):
+        try:
+            v[o + _bucket(tid, M_CTX_TOOL_BUCKETS)] = 1.0
+        except (TypeError, ValueError):
+            pass
+    o += M_CTX_TOOL_BUCKETS
+    ci = _name_bucket(run.get("cls"), M_CTX_CLS_BUCKETS)
+    if ci >= 0:
+        v[o + ci] = 1.0
+    o += M_CTX_CLS_BUCKETS
+    try:
+        if int(run.get("boss") or 0) > 0:
+            v[o + _bucket(run.get("boss"), M_CTX_BOSS_BUCKETS)] = 1.0
+    except (TypeError, ValueError):
+        pass
     return v
 
 
