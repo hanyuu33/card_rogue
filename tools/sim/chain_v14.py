@@ -101,6 +101,10 @@ def main():
     ap.add_argument("--dst", default=os.path.basename(DST), help="新一段 run 目录名")
     ap.add_argument("--iter", type=int, default=TARGET_ITER, help="上一段的收尾迭代号")
     ap.add_argument("--iters", type=int, default=950, help="新一段要跑多少轮")
+    # R1044：关卡级加权（绝对值，覆盖 tier-weight）。默认把预算压到两个真墙 Boss 上
+    # （§11.35：满血 200 下鸭之暗面 38%、机械巨鸭 12%）。换关卡只改这一串名字。
+    ap.add_argument("--level-weight", default="鸭之暗面:8,机械巨鸭:8",
+                    help="关卡名:权重，逗号分隔；不写就用 tier-weight")
     args = ap.parse_args()
     SRC = os.path.join(SIM, "runs", args.src)
     DST = os.path.join(SIM, "runs", args.dst)
@@ -197,6 +201,7 @@ def main():
         "--curriculum", "0",
         "--tiers", "普通·易,普通·难,精英·易,精英·难,Boss",
         "--tier-weight", "普通·易:0.5,普通·难:0.8,精英·易:1.5,精英·难:3,Boss:3",
+        "--level-weight", args.level_weight,
         "--decks", "runs/decks_g21.json",
         "--out", "runs/" + os.path.basename(DST),
         "--port", "8791", "--ports", "8797,8801,8802",

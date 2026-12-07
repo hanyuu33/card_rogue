@@ -25,6 +25,7 @@
 
 import argparse
 import csv
+import json
 import os
 import random
 import time
@@ -407,6 +408,13 @@ def main():
     ap.add_argument("--ports", default="", help="额外环境端口，如 8797,8801")
     # R1022：类别加权采样，如 "精英·难:3,Boss:3,普通·易:0.5"
     ap.add_argument("--tier-weight", default="")
+    # R1044：**关卡级**加权，如 "鸭之暗面:6,机械巨鸭:6"。理由见 §11.35：
+    #   Boss 档是「3 好 2 坏」的平均，按类别加权仍会把 3 个好 Boss 的预算摊薄；
+    #   逐关给权重才能把预算压到真正丢分的那两关上。列出的关用绝对值，
+    #   没列出的沿用 --tier-weight（或 1.0）。单关改动也只需换这一串名字。
+    ap.add_argument("--level-weight", default="")
+    # 只打印采样权重、连线环境都不碰，用来核对关卡名与权重口径
+    ap.add_argument("--dry", action="store_true")
     ap.add_argument("--decks", default="",
                     help="卡组池 JSON（collect_decks.py 产出）；给了就用整局真实卡组训练")
     ap.add_argument("--resume", action="store_true",
@@ -423,15 +431,25 @@ def main():
     np.random.seed(args.seed)
     rnd = random.Random(args.seed)
 
-    env = EnvClient(port=args.port)
-    all_levels = env.levels()
+    # --dry：只看采样权重，不碰环境。关卡表优先读缓存（训练端口单连接，
+    # 连上去发 levels 会跟训练抢那一份状态而超时 —— 12:10 实测踩到）。
+    LEVELS_CACHE = os.path.join("runs", "_levels.json")
+
+    _dry_cache = args.dry and os.path.exists(LEVELS_CACHE)
+    if _dry_cache:
+        all_levels = json.load(open(LEVELS_CACHE, encoding="utf-8"))
+        print("dry：关卡表用缓存 %s（%d 关），不连环境" % (LEVELS_CACHE, len(all_levels)))
+        env = None
+    else:
+        env = EnvClient(port=args.port)
+        all_levels = env.levels()
     # R1021：多环境并发采样。--ports 给了就再开几个连接（同一个 env_server 进程
     #   服务不了两个并发局 —— 状态是单份的，所以必须**每个端口一个独立进程**）。
-    envs = [env]
+    envs = [env] if env is not None else []
     extra_ports = [int(p) for p in str(args.ports).split(",") if p.strip()] \
         if args.ports else []
     for p in extra_ports:
-        if p and p != args.port:
+        if env is not None and p and p != args.port:
             envs.append(EnvClient(port=p))
     if len(envs) > 1:
         print("并发采样：%d 个环境（端口 %s）"
@@ -494,6 +512,35 @@ def main():
         level_w = [max(1e-3, float(tier_w.get(level_tier.get(n, ""), 1.0)))
                    for n in train_levels]
         print("类别加权：" + " / ".join("%s×%g" % (k, v) for k, v in tier_w.items()))
+    # R1044：关卡级权重覆盖（绝对值）。必须在类别权重之后，否则会被整段覆盖掉。
+    lv_w = {}
+    for kv in str(args.level_weight or "").split(","):
+        if ":" in kv:
+            n, w = kv.split(":", 1)
+            try:
+                lv_w[n.strip()] = float(w)
+            except ValueError:
+                pass
+    if lv_w:
+        unknown = [n for n in lv_w if n not in train_levels]
+        if unknown:
+            print("⚠️ --level-weight 里这些关不在本段训练集，已忽略：%s" % "、".join(unknown))
+        if level_w is None:
+            level_w = [1.0] * len(train_levels)
+        for i, n in enumerate(train_levels):
+            if n in lv_w:
+                level_w[i] = max(1e-3, lv_w[n])
+        tot = sum(level_w)
+        top = sorted(zip(train_levels, level_w), key=lambda x: -x[1])[:6]
+        print("关卡加权：" + " / ".join("%s×%g" % (n, w) for n, w in top)
+              + "（%d 关，前 6 占 %.0f%%）"
+              % (len(train_levels), 100.0 * sum(w for _, w in top) / max(1e-9, tot)))
+    if args.dry:
+        for n, w in sorted(zip(train_levels, level_w or [1.0] * len(train_levels)),
+                           key=lambda x: -x[1]):
+            print("  %-16s w=%.3f  tier=%s" % (n, w, level_tier.get(n, "?")))
+        print("dry：不连环境、不开训练")
+        return
     pool = None
     if args.decks:
         from deck_pool import DeckPool
