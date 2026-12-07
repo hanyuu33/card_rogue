@@ -105,7 +105,25 @@ def main():
     # （§11.35：满血 200 下鸭之暗面 38%、机械巨鸭 12%）。换关卡只改这一串名字。
     ap.add_argument("--level-weight", default="鸭之暗面:8,机械巨鸭:8",
                     help="关卡名:权重，逗号分隔；不写就用 tier-weight")
+    # 2026-12-07：等待上限原来硬编码 7200s（2h）。v15 起点被 best.pt 拉到 1667 →
+    # 要跑到 2832 得 5h+，守夜会在中途「等了两小时，放弃」→ 训练一停就没人接。
+    ap.add_argument("--wait-hours", type=float, default=8.0,
+                    help="最多等上一段多久（小时）")
+    ap.add_argument("--detach", action="store_true",
+                    help="把自己再 detach 一份再返回（会话清理不连坐）")
     args = ap.parse_args()
+    if args.detach:
+        fh = open(os.path.join(SIM, "runs", "_chain.log"), "ab")
+        child = [sys.executable, "-u", os.path.basename(__file__),
+                 "--src", args.src, "--dst", args.dst,
+                 "--iter", str(args.iter), "--iters", str(args.iters),
+                 "--level-weight", args.level_weight,
+                 "--wait-hours", str(args.wait_hours)]
+        pr = subprocess.Popen(child, cwd=SIM, stdout=fh, stderr=subprocess.STDOUT,
+                              creationflags=0x00000008)
+        print("接力已 detached：PID %d（等 %s->%d 后接 %s）"
+              % (pr.pid, args.src, args.iter, args.dst))
+        return 0
     SRC = os.path.join(SIM, "runs", args.src)
     DST = os.path.join(SIM, "runs", args.dst)
     TARGET_ITER = args.iter
@@ -127,8 +145,8 @@ def main():
         if it >= TARGET_ITER or not alive:
             print("v12 收尾（迭代 %d，进程存活=%s，等了 %.0fs）" % (it, alive, time.time() - t0))
             break
-        if time.time() - t0 > 7200:
-            print("等了两小时，放弃")
+        if time.time() - t0 > args.wait_hours * 3600:
+            print("等了 %.1f 小时，放弃" % args.wait_hours)
             return 1
         time.sleep(20)
 
