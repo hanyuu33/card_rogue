@@ -37584,13 +37584,15 @@ func _init() -> void:
 
 	var r936_units: Array = r936_lvl["enemy_units"]
 
-	check(r936_units.size() == 2
+	check(r936_units.size() == 3
 
 			and int(r936_units[0][0]) == 9295 and r936_units[0][6] == Vector2i(1, 0)
 
-			and int(r936_units[1][0]) == 9295 and r936_units[1][6] == Vector2i(1, 2),
+			and int(r936_units[1][0]) == 9295 and r936_units[1][6] == Vector2i(1, 2)
 
-			"R936 编成：两只重锤守卫扎中排左右 (1,0)/(1,2)")
+			and int(r936_units[2][0]) == 9188 and r936_units[2][6] == Vector2i(1, 1),
+
+			"R936 编成：两只重锤守卫扎中排左右 (1,0)/(1,2)；R995 中排中央 (1,1) 补一只量产型赫尔墨斯")
 
 	var r936_same := true
 
