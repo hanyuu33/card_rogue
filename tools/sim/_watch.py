@@ -33,7 +33,10 @@ def say(msg):
 def last_iter_age(rel):
     fp = os.path.join(SIM, "runs", rel, "log.csv")
     if not os.path.exists(fp):
-        return 0, 1e9
+        # ⚠️ 2026-12-07 修：原来返回 (0, 1e9)，age 直接大于 180 →
+        #    新起的段还没写第一行就被判「已结束」，立刻接力到下一段，
+        #    等于一跳两段。文件不存在应该算「还没开始写」，继续等。
+        return 0, 0.0
     it = 0
     with open(fp, encoding="utf-8", errors="replace") as f:
         for ln in f:
