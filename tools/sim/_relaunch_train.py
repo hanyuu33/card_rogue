@@ -180,6 +180,8 @@ def launch_envs(ports, script, boot):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="", choices=["", "v13", "s18"])
+    ap.add_argument("--ppo-run", default="ppo_v13")
+    ap.add_argument("--ppo-target", type=int, default=950)
     ap.add_argument("--macro-run", default="macro_s18",
                     help="局外这一段写哪个目录（接力后是 macro_s19）")
     ap.add_argument("--macro-iters", type=int, default=300)
@@ -192,7 +194,7 @@ def main():
     print("巡检重启 开始 %s" % time.strftime("%H:%M:%S"))
 
     # ── 1. 唯一性：训练活着的事实是「log.csv 还在长」，不是进程名 ──
-    for tag in ("ppo_v13", args.macro_run):
+    for tag in (args.ppo_run, args.macro_run):
         age = log_age(tag)
         print("%-9s log.csv 距今 %5.1f 秒 → %s"
               % (tag, age, "在跑" if age < 120 else "停了/需续跑"))
@@ -200,7 +202,7 @@ def main():
     if args.dry:
         for p in BATTLE_PORTS + MACRO_PORTS:
             print("  端口 %d → %s" % (p, pids_on_port(p)))
-        for tag in ("ppo_v13", args.macro_run):
+        for tag in (args.ppo_run, args.macro_run):
             fp = os.path.join(SIM, "runs", tag, "log.csv")
             n = sum(1 for _ in open(fp, encoding="utf-8", errors="replace")) - 1 \
                 if os.path.exists(fp) else -1
@@ -217,29 +219,31 @@ def main():
     want_s18 = args.only in ("", "s18")
     # 防重复：训练还活着（日志 120 秒内在写）就别再起第二个 —— 两个训练抢同一批
     # 端口会同时把这批环境写乱，日志也互相覆盖（上一轮的教训）。
-    if want_v13 and log_age("ppo_v13") < 120 and not args.force:
-        print("ppo_v13 还在写日志，跳过（要强起加 --force）")
+    if want_v13 and log_age(args.ppo_run) < 120 and not args.force:
+        print("%s 还在写日志，跳过（要强起加 --force）" % args.ppo_run)
         want_v13 = False
     if want_s18 and log_age(args.macro_run) < 120 and not args.force:
-        print("macro_s18 还在写日志，跳过（要强起加 --force）")
+        print("%s 还在写日志，跳过（要强起加 --force）" % args.macro_run)
         want_s18 = False
     if not want_v13 and not want_s18:
         print("两条都在跑，本轮不动进程。")
         return 0
 
     if want_v13:
-        print("\n[战斗 ppo_v13] 重起 env_server ×%d" % len(BATTLE_PORTS))
+        print("\n[战斗 %s] 重起 env_server ×%d" % (args.ppo_run, len(BATTLE_PORTS)))
         launch_envs(BATTLE_PORTS, "env_server.gd", boot)
         cmd = [sys.executable, "-u", "train_ppo.py",
-               "--iters", "950", "--steps", "12288", "--eval-games", "40",
+               "--iters", str(args.ppo_target), "--steps", "12288",
+               "--eval-games", "40",
                "--curriculum", "0",
                "--tiers", "普通·易,普通·难,精英·易,精英·难,Boss",
                "--tier-weight", "普通·易:0.5,普通·难:0.8,精英·易:1.5,精英·难:3,Boss:3",
-               "--decks", "runs/decks_g21.json", "--out", "runs/ppo_v13",
+               "--decks", "runs/decks_g21.json", "--out", "runs/" + args.ppo_run,
                "--port", "8791", "--ports", "8797,8801,8802",
                "--device", "cpu", "--arch", "v2", "--hidden", "384",
                "--resume", "--hp-ratio", "0.5,1.0"]
-        spawn(cmd, os.path.join(SIM, "runs", "ppo_v13", "train.log"), "ppo_v13")
+        spawn(cmd, os.path.join(SIM, "runs", args.ppo_run, "train.log"),
+              args.ppo_run)
 
     if want_s18:
         print("\n[局外 %s] 重起 run_env ×%d" % (args.macro_run, len(MACRO_PORTS)))
@@ -258,13 +262,13 @@ def main():
             if os.path.exists(fp) else 0
 
     marks = {}
-    for tag, d in (("ppo_v13", "runs/ppo_v13/log.csv"),
+    for tag, d in ((args.ppo_run, "runs/" + args.ppo_run + "/log.csv"),
                    (args.macro_run, "runs/" + args.macro_run + "/log.csv")):
         fp = os.path.join(SIM, d)
         marks[tag] = (lines(fp), os.path.getmtime(fp) if os.path.exists(fp) else 0)
     print("\n等 60 秒看日志是否在长…")
     time.sleep(60)
-    for tag, d in (("ppo_v13", "runs/ppo_v13/log.csv"),
+    for tag, d in ((args.ppo_run, "runs/" + args.ppo_run + "/log.csv"),
                    (args.macro_run, "runs/" + args.macro_run + "/log.csv")):
         fp = os.path.join(SIM, d)
         n0, m0 = marks[tag]

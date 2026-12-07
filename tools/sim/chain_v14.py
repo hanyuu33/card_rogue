@@ -112,8 +112,10 @@ def main():
         print("⚠️ %s 已经在跑（命令行含 %s），不重复启动。" % (dst_tag, dst_tag))
         return 0
     log = os.path.join(SRC, "log.csv")
+    # 2026-12-07 修：这行原来只有 3 个参数而模板有 4 个 %，`chain_v14` 一启动就
+    # TypeError 退出 —— v13 跑到 950 后**战斗训练空转了 1 分多钟**才被发现。
     print("等 %s 收尾：目标迭代 %d，当前迭代 %d，进程存活=%s"
-          % (TARGET_ITER, last_iter(log), v12_alive()))
+          % (os.path.basename(SRC), TARGET_ITER, last_iter(log), v12_alive()))
     t0 = time.time()
     while True:
         it = last_iter(log)
