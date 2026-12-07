@@ -521,6 +521,9 @@ def main():
     ap.add_argument("--seed", type=int, default=3)
     ap.add_argument("--out", default="runs/macro_a")
     ap.add_argument("--ckpt", default="")
+    ap.add_argument("--resume", action="store_true",
+                    help="接着 <out>/last.pt 的轮数继续（日志追加、不重写）——"
+                         "按端口重启环境后原位续跑，避免丢掉本段已跑掉的轮次")
     ap.add_argument("--reset-card-w", action="store_true",
                     help="热启动后把「卡牌数值 + 稀有度」那 11 列清零（见 macro_encode 同名注释）")
     ap.add_argument("--eval-only", action="store_true")
@@ -539,7 +542,20 @@ def main():
     rnd = random.Random(args.seed)
 
     model = MacroPolicy()
-    if args.ckpt:
+    resume_from = ""
+    start_it = 1
+    if args.resume:
+        cand = os.path.join(args.out, "last.pt")
+        if os.path.exists(cand):
+            state = torch.load(cand, map_location="cpu", weights_only=False)
+            model.load_state_dict(state["model"])
+            start_it = int(state.get("iter", 0)) + 1
+            resume_from = "%s（第 %d 轮已存）" % (cand, start_it - 1)
+            print("↩ 续跑：%s → 从第 %d 轮继续（目标 %d 轮）"
+                  % (resume_from, start_it, args.iters))
+        else:
+            print("⚠️ --resume 但 %s 不存在，改用 --ckpt / 从头开始" % cand)
+    if args.ckpt and not resume_from:
         state = torch.load(os.path.expanduser(args.ckpt), map_location="cpu",
                            weights_only=False)
         warm_start(model, state["model"])
@@ -580,18 +596,20 @@ def main():
 
     os.makedirs(args.out, exist_ok=True)
     csv_path = os.path.join(args.out, "log.csv")
-    with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerow(["iter", "runs", "clear", "near", "stage_ok", "avg_layer",
-                                "battle_won", "battle_n", "hp_loss_battle",
-                                "hp_loss_elite", "hp_loss_boss", "pred_p", "cut",
-                                "loss", "sec"])
+    log_exists = os.path.exists(csv_path) and start_it > 1
+    with open(csv_path, "a" if log_exists else "w", newline="", encoding="utf-8") as f:
+        if not log_exists:
+            csv.writer(f).writerow(["iter", "runs", "clear", "near", "stage_ok", "avg_layer",
+                                    "battle_won", "battle_n", "hp_loss_battle",
+                                    "hp_loss_elite", "hp_loss_boss", "pred_p", "cut",
+                                    "loss", "sec"])
     opt = torch.optim.Adam(model.parameters(), lr=args.lr, eps=1e-5)
     cap = max(1024, args.episodes * 80)
     print("\n%-4s %5s %4s %5s %5s %7s %6s %6s %6s %6s %7s %6s" % (
         "轮", "局", "通关", "胜利?", "均层", "战斗", "普损", "精损", "Boss损",
         "预测胜率", "loss", "秒"))
     best = -1e9
-    for it in range(1, args.iters + 1):
+    for it in range(start_it, args.iters + 1):
         t0 = time.perf_counter()
         buf, st = collect_parallel(envs, model, device, args.diff, rnd, args.episodes,
                                    temp=args.temp, battle=args.battle, solver=solver,
