@@ -24,6 +24,8 @@ extends RefCounted
 ##               本场受伤 / 卡组张数。用于算「各敌人胜率」与「掉血」两种敏感度不同的指标。
 ##   `run_end`   一局收尾：胜负 / 用时 / 最深到哪层 / 本局**实际打出过**的卡（差集算出）
 ##               与拿到过的道具。
+##   `run_resume` 续档进局：只补登记本局上下文（R1046），**不是**新的一局 —— 不重复计开局。
+##               没有它，续档那半局的 `offer/pick/battle/run_end` 全会被守卫挡掉。
 ##
 ## 写盘纪律：`_write()` 只进缓冲，`flush()` 才落盘。调用点 = 战斗结算 / 选卡 / 局收尾 /
 ##           回标题 —— 与 `ProfileData.flush()` 同一套节奏，别在热路径（每帧 / 每张牌）里写。
@@ -55,6 +57,7 @@ static var _seq := 0                 ## 事件序号（同局内单调递增）
 static var _oid := 0                 ## 候选组序号
 static var _offers: Dictionary = {}  ## oid -> {k, cand, t, open}（pick/skip 配对用）
 
+static var _resumed := false         ## 本局的上下文是**续档补登**的（R1046），`secs`/`played` 只覆盖后半段
 static var _stat0: Dictionary = {}   ## 开局时的 ProfileData.stats 快照（算「本局打过哪些卡」）
 static var _t0 := 0                  ## 开局毫秒（算用时）
 static var _battles := 0
@@ -95,6 +98,7 @@ static func _on() -> bool:
 static func reset_context() -> void:
 	## 回标题 / 测试用例之间：把「局」相关的内存状态清干净，别让下一局继承上一局的序号。
 	_run = ""
+	_resumed = false
 	_offers.clear()
 	_stat0.clear()
 	_t0 = 0
@@ -142,11 +146,39 @@ static func end_run(win: bool, extra: Dictionary = {}) -> void:
 			"layer": _deepest, "battles": _battles, "bwins": _wins, "deaths": _deaths,
 			"played": _diff_ids(ProfileData.K_CARD_PLAY),
 			"relics": _diff_ids(ProfileData.K_RELIC_GOT)}
+	if _resumed:
+		# R1046：续档拼出来的局 —— `secs` 只覆盖「续档之后」那一段，`played` / `relics`
+		# 只是后半局的差集。分析端必须能分辨，否则「一局打了几分钟 / 一张卡都没打」
+		# 这种假象会直接污染用时与卡牌使用率的均值。
+		ev["resumed"] = true
+		ev["secs_partial"] = true
 	for k: Variant in extra.keys():
 		ev[str(k)] = extra[k]
 	_write(ev)
 	flush()
 	reset_context()
+
+
+static func resume_run(seed: int, cls: String, diff: int, layer := 0) -> void:
+	## 续档进局：**补登记本局上下文**（R1046）。
+	## 没有这一步，`_run` 恒为空字符串，后面所有 `offer / pick / battle / run_end`
+	## 都被各自的 `_run == ""` 守卫挡掉 —— 事件流里那半局是**隐形**的。
+	## 实测（2026-12-07 本机）：`telemetry.jsonl` 有 1748 条 `run_start`、只有 30 条
+	## `run_end`（98% 缺失），而 `profile.json` 明明记着 `run_win: 3`、`clear:森林精魄:13`
+	## —— 玩家真正通关的那几局，在事件流里一条战斗记录都没有。根因就是续档没有开账。
+	## ⚠️ 幂等：本进程里已经 `begin_run` 过的局（`_run` 非空）直接跳过，不重复开账。
+	## ⚠️ 不写 `run_start`：那一局的开局已经记过、`run_start` 计数也已 +1，再写会把
+	##    「开局次数」重复计一遍。这里写独立事件 `run_resume`，分析端把它当「本局续档」。
+	if not _on() or _run != "":
+		return
+	_run = "%d.%d" % [seed, Time.get_ticks_msec()]
+	_resumed = true
+	_t0 = Time.get_ticks_msec()
+	_stat0 = ProfileData.stats.duplicate()
+	_deepest = maxi(_deepest, int(layer))
+	_write({"ev": "run_resume", "schema": SCHEMA, "seed": seed, "cls": cls,
+			"diff": diff, "layer": int(layer), "sim": _is_sim()})
+	flush()
 
 
 static func note_run_interrupted() -> void:

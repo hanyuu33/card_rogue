@@ -824,6 +824,14 @@ static func apply(d: Dictionary) -> bool:
 	RunState.reward_type = str(d.get("reward_type", "normal"))
 	RunState.reward_context = str(d.get("reward_context", ""))
 	RunState.difficulty = clampi(int(d.get("difficulty", 0)), 0, RunState.DIFFICULTY_COUNT - 1)
+	# R1046 遥测：续档进局 → **补登记本局上下文**。不补的话 `Telemetry._run` 一直是空串，
+	# 之后所有 offer / pick / battle / run_end 都被 `_run == ""` 的守卫挡掉 ——
+	# 2026-12-07 实测：本机 1748 条 run_start 只配 30 条 run_end，而 profile 里记着 3 次通关，
+	# 也就是说**玩家真正通关的那几局在事件流里一条战斗记录都没有**。
+	# 幂等：同一进程内已 begin_run 过的局（_run 非空）会直接返回；测试里 snapshot/apply
+	# 来回摇时 `_on()` 为假，也不会写盘。
+	Telemetry.resume_run(RunState.run_seed, RunState.player_class, RunState.difficulty,
+			RunState.current_layer)
 	# R223 难度 5：读档后按存档里的巧克力纠正「疲惫」在不在卡组
 	# （老存档没有它、难度也是旧的，直接按当前口径推导最稳）
 	RunState.sync_fatigue()
