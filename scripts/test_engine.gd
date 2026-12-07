@@ -45979,7 +45979,12 @@ func _init() -> void:
 
 	r961_duck.armor = 0
 
-	r961_v3.health = GameEngine.DEMON_DUCK_RETALIATE
+	# 血量设 1、而不是 DEMON_DUCK_RETALIATE：这条验的是「打死人立刻走死亡收尾 + 击杀归因」，
+	# 与伤害量无关；而 2 点反击会被「护心」6006 这类**己方道具减伤**吃掉 1 点
+	# （`RunState` 是跨测试共享的），断言就会随前面测试留下的道具偶发变红 ——
+	# 实测同一份代码同一个进程两次跑，一次「剩 1 血」、一次「剩 0 血」。
+	# 反击伤害量本身（= 2）由 R953 的常量锁负责，这里不重复钉。
+	r961_v3.health = 1
 
 	var r961_units0 := r961_e3.state.board.size()
 
@@ -75815,6 +75820,7 @@ func _init() -> void:
 	_test_r847()
 	_test_r851()
 	_test_r856()
+	_test_r1020()
 	_test_r872()
 	_test_r959()
 	_test_r887()
@@ -84329,6 +84335,127 @@ func _test_r857() -> void :
 				and r857_boss.armor == GameEngine.SLEEP_ARMOR,
 				"R859 真关卡：恶魔鸭开局就带 %d 护甲（实际 %d）" % [
 					GameEngine.SLEEP_ARMOR, r857_boss.armor if r857_boss else -1])
+
+
+func _test_r1020() -> void:
+	## R1020（店长口径，原话）：「移动位置时，尝试带着鸭蛋一起移动（鸭蛋移动到自己面前一格），
+	## 除非格子已经被占无法移动鸭蛋。」「鸭蛋必须在鸭蛋投手面前才能扔出鸭蛋，不然得先等
+	## 重置鸭蛋位置动作，到面前再扔，这时行动只能做常规攻击。」
+	## 钉六件事：①侧移带蛋到新正前方、旧格腾空、仍算持有；②新正前方被占 → 蛋留原地、人照走；
+	## ③蛋在侧面 → 本轮**不扔蛋**且先摆回正前方；④正前方被占 → 摆不回去，蛋留原地、
+	## 本轮只做常规攻击；⑤蛋已在正前方 → 照旧扔蛋（不回归）；⑥源码守卫。
+	## ⚠️ 方向别搞反：敌方朝 **x+1** 推进（从 x=0 后排走向玩家 x=5 HP 行），
+	##    `_egg_front_cell()` 对 SIDE_OPPONENT 取 dir = +1。
+	var r1020_repo := CardRepo.load_json()
+	var r1020_pit: CardData = r1020_repo.get_card(9284)
+	var r1020_egg: CardData = r1020_repo.get_card(9285)
+	check(r1020_pit != null and r1020_egg != null, "R1020 前置：9284 / 9285 在卡库里")
+	if r1020_pit == null or r1020_egg == null:
+		return
+
+	# ── ① 投手持蛋侧移一格 → 蛋跟到新正前方，旧格腾空 ──
+	var r1020_e1 := _new_engine([], 30, 30)
+	var r1020_p1: Placement = r1020_e1.state.place(CardData.from_dict(r1020_pit.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	var r1020_g1: Placement = r1020_e1.state.place(CardData.from_dict(r1020_egg.to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_OPPONENT)
+	r1020_g1.egg_held = true
+	r1020_e1.move(Vector2i(2, 1), Vector2i(2, 0), GameEngine.SIDE_OPPONENT)
+	check(r1020_e1.state.unit_at(Vector2i(3, 0)) == r1020_g1,
+			"R1020 投手侧移 (2,1)→(2,0)：金鸭蛋跟到新正前方 (3,0)（实际 %s）"
+			% str(r1020_e1._cell_of(r1020_g1)))
+	check(r1020_e1.state.unit_at(Vector2i(3, 1)) == null,
+			"R1020 蛋跟走后旧格 (3,1) 腾空（没有残留副本）")
+	check(r1020_g1.egg_held and r1020_e1._golden_egg_of(r1020_p1) == r1020_g1,
+			"R1020 蛋跟着走之后仍算「持有」（`egg_held` 不动）")
+
+	# ── ② 新正前方被占 → 蛋留在原地，人照走 ──
+	var r1020_e2 := _new_engine([], 30, 30)
+	var r1020_p2: Placement = r1020_e2.state.place(CardData.from_dict(r1020_pit.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	var r1020_g2: Placement = r1020_e2.state.place(CardData.from_dict(r1020_egg.to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_OPPONENT)
+	r1020_g2.egg_held = true
+	r1020_e2.state.place(CardData.from_dict(r1020_repo.get_card(9001).to_dict()),
+			Vector2i(3, 2), GameEngine.SIDE_SELF)
+	r1020_e2.move(Vector2i(2, 1), Vector2i(2, 2), GameEngine.SIDE_OPPONENT)
+	check(r1020_e2.state.unit_at(Vector2i(2, 2)) == r1020_p2,
+			"R1020 新正前方被占时投手**人照走**（实际停在 %s）"
+			% str(r1020_e2._cell_of(r1020_p2)))
+	check(r1020_e2.state.unit_at(Vector2i(3, 1)) == r1020_g2,
+			"R1020 新正前方 (3,2) 被占 → 金鸭蛋留在原格 (3,1)")
+	check(r1020_g2.egg_held and r1020_e2._golden_egg_of(r1020_p2) == r1020_g2,
+			"R1020 蛋没跟上但仍然算「持有」（只认 flag，不认距离）")
+
+	# ── ③ 蛋在侧面 → 本轮不扔蛋，先摆回正前方 ──
+	var r1020_e3 := _new_engine([], 30, 30)
+	var r1020_p3: Placement = r1020_e3.state.place(CardData.from_dict(r1020_pit.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	var r1020_g3: Placement = r1020_e3.state.place(CardData.from_dict(r1020_egg.to_dict()),
+			Vector2i(2, 2), GameEngine.SIDE_OPPONENT)
+	r1020_g3.egg_held = true
+	var r1020_hp3: int = r1020_e3.state.hp_self
+	r1020_e3._egg_pitcher_act(Vector2i(2, 1), r1020_p3)
+	check(r1020_e3.state.unit_at(Vector2i(3, 1)) == r1020_g3,
+			"R1020 蛋在侧面 (2,2)：本轮先把它摆回正前方 (3,1)（实际 %s）"
+			% str(r1020_e3._cell_of(r1020_g3)))
+	check(r1020_e3.state.unit_at(Vector2i(2, 2)) == null,
+			"R1020 摆回之后侧面旧格 (2,2) 腾空")
+	check(r1020_g3.egg_held and not r1020_p3.egg_less,
+			"R1020 蛋不在面前时**不扔蛋**（`egg_held` 仍 true、不进入无蛋形态）")
+	check(r1020_e3.state.hp_self == r1020_hp3,
+			"R1020 没扔蛋 → 我方 HP 一点没掉（%d → %d）"
+			% [r1020_hp3, r1020_e3.state.hp_self])
+
+	# ── ④ 正前方被占 → 摆不回去；这一轮只做常规攻击 ──
+	var r1020_e4 := _new_engine([], 30, 30)
+	var r1020_p4: Placement = r1020_e4.state.place(CardData.from_dict(r1020_pit.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	var r1020_g4: Placement = r1020_e4.state.place(CardData.from_dict(r1020_egg.to_dict()),
+			Vector2i(2, 2), GameEngine.SIDE_OPPONENT)
+	r1020_g4.egg_held = true
+	var r1020_foe4: Placement = r1020_e4.state.place(
+			CardData.from_dict(r1020_repo.get_card(9001).to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_SELF)
+	var r1020_foe_hp4: int = r1020_foe4.health
+	var r1020_hp4: int = r1020_e4.state.hp_self
+	r1020_e4._egg_pitcher_act(Vector2i(2, 1), r1020_p4)
+	check(r1020_e4.state.unit_at(Vector2i(2, 2)) == r1020_g4,
+			"R1020 正前方 (3,1) 被占 → 金鸭蛋摆不回去、留在原地 (2,2)")
+	check(r1020_g4.egg_held and not r1020_p4.egg_less,
+			"R1020 摆不回去也**不扔蛋**（仍然持蛋、不进入无蛋形态）")
+	check(r1020_foe4.health == r1020_foe_hp4 - r1020_p4.effective_power(),
+			"R1020 这一轮做的是**常规攻击**：(3,1) 的单位掉 %d 点（%d → %d）" % [
+				r1020_p4.effective_power(), r1020_foe_hp4, r1020_foe4.health])
+	check(r1020_e4.state.hp_self == r1020_hp4,
+			"R1020 常规攻击不是扔蛋：我方 HP 一点没掉（%d → %d）"
+			% [r1020_hp4, r1020_e4.state.hp_self])
+	check(r1020_p4.tapped, "R1020 这一轮的行动被用掉")
+
+	# ── ⑤ 蛋已在正前方 → 照旧扔蛋（原有行为不回归）──
+	var r1020_e5 := _new_engine([], 30, 30)
+	var r1020_p5: Placement = r1020_e5.state.place(CardData.from_dict(r1020_pit.to_dict()),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	var r1020_g5: Placement = r1020_e5.state.place(CardData.from_dict(r1020_egg.to_dict()),
+			Vector2i(3, 1), GameEngine.SIDE_OPPONENT)
+	r1020_g5.egg_held = true
+	var r1020_hp5: int = r1020_e5.state.hp_self
+	var r1020_pow5: int = r1020_p5.effective_power()
+	r1020_e5._egg_pitcher_act(Vector2i(2, 1), r1020_p5)
+	check(r1020_g5.egg_held == false and r1020_p5.egg_less,
+			"R1020 蛋已在正前方 → 照旧扔蛋（进入无蛋形态、蛋交出「持有」）")
+	check(r1020_e5.state.hp_self == r1020_hp5 - r1020_pow5,
+			"R1020 扔蛋落地：整列无人 → 直击我方 HP %d 点（%d → %d）" % [
+				r1020_pow5, r1020_hp5, r1020_e5.state.hp_self])
+
+	# ── ⑥ 源码守卫（行为已经测过，这里钉住「唯一口」不被绕开）──
+	var r1020_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+	check(r1020_src.contains("if p.card.id == EGG_PITCHER_ID:\n\t\t_egg_follow_pitcher(p, dst)"),
+			"R1020 守卫：move() 里投手换位后带蛋走唯一口 `_egg_follow_pitcher()`")
+	check(r1020_src.contains("if _cell_of(egg) != _egg_front_cell(cell, p.owner):"),
+			"R1020 守卫：行动前按**坐标**判蛋在不在正前方（不是按距离 ≤1）")
+	check(r1020_src.contains("var egg_now: Vector2i = _egg_follow_pitcher(p, spot) if egg != null else old_egg_cell"),
+			"R1020 守卫：蛋碎后的随机回后排也走同一个跟蛋口（口径不会两处漂）")
 
 
 func _test_r856() -> void:

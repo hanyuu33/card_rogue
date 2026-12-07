@@ -19544,6 +19544,11 @@ func move(src: Vector2i, dst: Vector2i, side:= SIDE_SELF, blink:= false) -> void
 	_log("%s 移动 %s → %s" % [p.card.card_name, src, dst])
 	action.emit("move", {"src": src, "dst": dst, "card": p.card,
 		"side": side, "path": path})
+	# R1020（店长口径）：鸭蛋投手持蛋移动时**带着蛋一起走** —— 蛋挪到新炮位正前方一格；
+	# 那一格被占 / 越界放不下 → 蛋留在原地，人照走（`egg_held` 照旧为 true）。
+	# 落在 emit("move") 之后：界面先演投手走位，再演蛋跟过去（`blink`）。
+	if p.card.id == EGG_PITCHER_ID:
+		_egg_follow_pitcher(p, dst)
 	if p.health <= 0:
 		return
 	# 火墙术（9084）：移动路径上「进入过」燃烧的横行 → 被灼烧（不分敌我）
@@ -23175,10 +23180,36 @@ func _egg_pitcher_act(cell: Vector2i, p: Placement) -> bool:
 	## 投手持蛋 → 整个行动换成「扔蛋」（卡面「作为行动的代替」）。
 	## 返回 true = 这一轮行动已经用掉，调用方直接 return，不要再走通用 AI。
 	## 返回 false = 没有蛋 → 交回通用 AI（那一刻它已经是速 3 的冲锋形态）。
+	##
+	## R1020（店长口径「鸭蛋必须在鸭蛋投手面前才能扔出鸭蛋」）分两条：
+	##   * 蛋**就在正前方一格** → 照旧扔蛋（`_throw_golden_egg`，蛋从前一格起沿列飞）；
+	##   * 蛋在别处（侧面 / 后方：移动时正前方被占没能跟上，或被效果挪走）→
+	##     **这一轮不扔蛋**：先把蛋摆回正前方（`_egg_reset_to_front`，顺带的重置动作，
+	##     不另占一次行动），然后这一轮**只能常规攻击**；射程内没目标就横置放弃。
+	## ⚠️ 重置后**不许再走通用 AI 的移动分支**：一移动蛋又掉队，等于白重置。
+	##    所以这一条自己收掉整轮（return true），不把控制权交回去。
+	## ⚠️ 「在不在面前」必须按**坐标**判（`_egg_front_cell`），不能按距离 ≤1：侧面的蛋
+	##    也是距离 1，但不在面前，扔出去会从侧面飞出一条斜线。
 	var egg: Placement = _golden_egg_of(p)
 	if egg == null:
 		p.egg_less = true
 		return false
+	if _cell_of(egg) != _egg_front_cell(cell, p.owner):
+		_egg_reset_to_front(p, cell, egg)
+		# 只能做「常规攻击」：**不走 `_ai_target_choice()`** —— 那个还带「开路射击 / 被挡住
+		# 就原地待命」的过滤（`_wall_depth() <= 0 → null`），投手在这种局面下会被判成
+		# 「不值得打」直接放弃，等于白白等掉一轮。这里射程内有目标就打；
+		# 优先级与通用 AI 同序：先能直击 HP 的格，再场上单位。
+		var hp_cells := hp_targets(cell, SIDE_OPPONENT)
+		if not hp_cells.is_empty():
+			attack_hp(cell, _pick_nearest(cell, hp_cells), SIDE_OPPONENT)
+			return true
+		var atk_targets := attack_targets(cell, SIDE_OPPONENT, p.card)
+		if not atk_targets.is_empty():
+			attack(cell, _ai_pick_card_target(atk_targets, p), SIDE_OPPONENT)
+			return true
+		_tap(p, "%s：金鸭蛋不在正前方，本轮只能常规攻击" % p.card.card_name)
+		return true
 	_throw_golden_egg(cell, p, egg)
 	return true
 
@@ -23286,13 +23317,75 @@ func _egg_pitcher_tick(side: String) -> void:
 			"power": p.effective_power(), "side": side})
 
 
+func _egg_front_cell(pit_cell: Vector2i, side: String) -> Vector2i:
+	## 投手「正前方一格」的**坐标**（不管那格有没有人站着）—— 那格能不能放蛋交给 `_can_hold()`。
+	## 与 `_egg_front_spot()` 的分工：那个回答「能不能放蛋」，这个回答「正前方在哪」。
+	## ⚠️ R1020：判「蛋在不在面前」**不能用 `_egg_front_spot()`** —— 蛋自己就站在那一格，
+	##    `_can_hold()` 会因 `board.has()` 返回 false，永远判成「不在面前」。
+	var dir: int = 1 if side == SIDE_OPPONENT else -1
+	return Vector2i(pit_cell.x + dir, pit_cell.y)
+
+
 func _egg_front_spot(pit_cell: Vector2i, side: String) -> Vector2i:
 	## 投手「正前方一格」（朝对方半场）—— 新蛋就摆在那一格。被占 / 越界都返回 (-1,-1)。
-	var dir: int = 1 if side == SIDE_OPPONENT else -1
-	var c := Vector2i(pit_cell.x + dir, pit_cell.y)
+	var c: Vector2i = _egg_front_cell(pit_cell, side)
 	if _can_hold(c, side):
 		return c
 	return Vector2i(-1, -1)
+
+
+func _egg_follow_pitcher(p: Placement, new_cell: Vector2i) -> Vector2i:
+	## R1020（店长口径「移动位置时，尝试带着鸭蛋一起移动（鸭蛋移动到自己面前一格）,
+	## 除非格子已经被占无法移动鸭蛋」）：投手**换了位置** → 蛋挪到新炮位的正前方一格。
+	## 那一格放不下（越界 / 有单位 / 封锁）→ **蛋留在原地、人照走**，`egg_held` 不动。
+	## 返回蛋**现在**在哪一格（没有蛋 → (-1,-1)）。
+	## ⚠️ 只跟「仍持有」的蛋：扔出去的蛋 `egg_held = false`，`_golden_egg_of()` 本来就返回 null。
+	## ⚠️ 蛋是工事、`is_fort()` 为真 → 走 `state.move_unit()`，不要走 `move()`（那条会拦工事）。
+	## ⚠️ 这是「投手换位后蛋去哪」的**唯一口** —— 自己移动 / 蛋碎后的随机回后排都从这里过，
+	##    以后改跟蛋口径只改这一个函数。
+	var egg: Placement = _golden_egg_of(p)
+	if egg == null:
+		return Vector2i(-1, -1)
+	var egg_cell: Vector2i = _cell_of(egg)
+	if egg_cell == Vector2i(-1, -1):
+		return egg_cell
+	var want: Vector2i = _egg_front_cell(new_cell, p.owner)
+	if want == egg_cell:
+		return egg_cell                  # 换位后刚好又落在正前方（随机到原列 / 侧移一格）
+	if not _can_hold(want, p.owner):
+		_log("%s：新位置正前方 %s 放不下，金鸭蛋留在 %s" % [
+			p.card.card_name, str(want), str(egg_cell)])
+		return egg_cell
+	state.move_unit(egg_cell, want)
+	action.emit("move", {"src": egg_cell, "dst": want, "card": egg.card,
+		"side": egg.owner, "path": [egg_cell, want], "blink": true})
+	_log("%s：金鸭蛋跟着挪到正前方 %s" % [p.card.card_name, str(want)])
+	return want
+
+
+func _egg_reset_to_front(p: Placement, pit_cell: Vector2i, egg: Placement) -> Vector2i:
+	## R1020（店长口径「鸭蛋必须在鸭蛋投手面前才能扔出鸭蛋，不然得先等重置鸭蛋位置动作」）：
+	## 蛋不在正前方时，这一轮**先把蛋摆回正前方**（重置动作，不另占一次行动）。
+	## 正前方被占 / 越界 → 摆不回去，蛋留原地（投手这一轮同样不能扔蛋，只能常规攻击）。
+	## 返回蛋**现在**在哪一格。`egg_held` 不动 —— 「持有」只认 flag，不认距离。
+	var egg_cell: Vector2i = _cell_of(egg)
+	if egg_cell == Vector2i(-1, -1):
+		return egg_cell
+	var want: Vector2i = _egg_front_cell(pit_cell, p.owner)
+	if want == egg_cell:
+		return egg_cell
+	if not _can_hold(want, p.owner):
+		_log("%s：正前方 %s 放不下金鸭蛋，本轮只能常规攻击" % [
+			p.card.card_name, str(want)])
+		return egg_cell
+	state.move_unit(egg_cell, want)
+	action.emit("move", {"src": egg_cell, "dst": want, "card": egg.card,
+		"side": egg.owner, "path": [egg_cell, want], "blink": true})
+	action.emit("egg_reset", {"pitcher": pit_cell, "from": egg_cell, "to": want,
+		"side": p.owner})
+	_log("%s：金鸭蛋摆回正前方 %s（本轮只能常规攻击）" % [
+		p.card.card_name, str(want)])
+	return want
 
 
 func _egg_pitcher_back_spot(pitcher: Placement, cur: Vector2i) -> Vector2i:
@@ -23345,21 +23438,9 @@ func _egg_pitcher_relocate_tick() -> void:
 			action.emit("move", {"src": c0, "dst": spot, "card": p.card,
 				"side": p.owner, "path": [c0, spot], "blink": true})
 			_log("%s：蛋碎后的随机换位 → %s" % [p.card.card_name, str(spot)])
-		var egg_now := old_egg_cell
-		if egg != null and old_egg_cell != Vector2i(-1, -1):
-			var dir: int = 1 if p.owner == SIDE_OPPONENT else -1
-			var want := Vector2i(spot.x + dir, spot.y)
-			if want == old_egg_cell:
-				pass                       # 已经在正前方了（随机到了原列）
-			elif _can_hold(want, p.owner):
-				state.move_unit(old_egg_cell, want)
-				action.emit("move", {"src": old_egg_cell, "dst": want, "card": egg.card,
-					"side": egg.owner, "path": [old_egg_cell, want], "blink": true})
-				_log("%s：金鸭蛋跟着挪到正前方 %s" % [p.card.card_name, str(want)])
-				egg_now = want
-			else:
-				_log("%s：新炮位正前方放不下蛋，蛋留在 %s" % [
-					p.card.card_name, str(old_egg_cell)])
+		# R1020：跟蛋逻辑收敛到唯一口 `_egg_follow_pitcher()` —— 与投手自己移动同一个口径
+		# （`want == old_egg_cell` 的「刚好还在正前方」、放不下就留原地，都在那个函数里）。
+		var egg_now: Vector2i = _egg_follow_pitcher(p, spot) if egg != null else old_egg_cell
 		action.emit("egg_relocate", {"pitcher": spot, "egg": egg_now,
 			"side": p.owner, "moved": moved})
 

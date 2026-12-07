@@ -14656,6 +14656,19 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 			_say(eb_msg)
 			queue_redraw()
 
+		"egg_reset":
+			# R1020：金鸭蛋不在投手正前方 → 这一轮先把蛋摆回炮位，且**不能扔蛋**，
+			# 只能常规攻击。不播「扔出」的抛物线：这里蛋只是被搬回面前，没有任何伤害。
+			var es_to: Vector2i = data.get("to", Vector2i(-1, -1))
+			var es_from: Vector2i = data.get("from", Vector2i(-1, -1))
+			if es_to.x >= 0:
+				_fx_push_cell(FxArt.EGG_GAIN, es_to, n, 520, 122.0)
+			if es_from.x >= 0:
+				_fx_push_cell(FxArt.EGG_GAIN, es_from, n, 300, 74.0)
+			sfx.play("place")
+			_say("🥚 鸭蛋投手：金鸭蛋不在正前方 → 先摆回炮位（本轮只能常规攻击）")
+			queue_redraw()
+
 		"egg_relocate":
 			# R944：蛋碎后的随机换位挪到了**玩家回合开始**，这里单独播一句 ——
 			# 否则玩家只看到敌方投手在原地莫名挪了一列。
