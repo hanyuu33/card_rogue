@@ -115,7 +115,7 @@ CUT_PENALTY = -8.0   # 与 run_env.R_CUT 一致
 
 def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
             max_decisions=300, battle="auto", solver=None, gamma=0.998,
-            phi_coef=0.25, stage_layer=0):
+            phi_coef=0.25, stage_layer=0, rand_prob=0.0):
     """跑整批整局。
 
     `phi_coef > 0` 时做**势能型塑形**：`r += β·(γΦ(s') − Φ(s))`，
@@ -127,9 +127,23 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
     注意**不是**用「到最近未探索格的距离」：本作地图里未探索格几乎总在隔壁，
     那个量恒为 -1，梯度为零（R1006 实测，白跑一轮）。
     「已走格数」才真正等价于「吃掉了多少巧克力」，也就是离 Boss 有多近。
+
+    `rand_prob`（店长 12-08 口径）：每个局外决策点以该概率**纯随机**选一个合法
+    选项，用来冲破 AI 自身偏好造成的探索塌缩（老走同一类房间/同一类牌，永远
+    撞不到罕见局面）。随机步的约束：
+      1. 照常 `env.step(a)` —— 局面必须真实往前走，否则到不了那些罕见状态；
+      2. **完全不进 buf** —— 不写 g/o/m/a/logp/v，既不贡献 PPO 的策略梯度，
+         也不进 win 头的标签；这一步「不记损失」。
+      3. 但它的即时 reward（含势能塑形）**折现后累加到上一个 AI 决策步的 r 上**
+         （`carry *= gamma`）。否则价值估计会断链：s 经随机步走到 s'，这段
+         奖励若丢掉，上一个 AI 步的回报就被系统性低估，价值头会学歪。
+        归到「上一个 AI 步」而不是「下一个」——因为是那次决策把局面带进
+        这段随机的，因果上属于它。
+    这样 AI 只对**自己 70% 的选择**负责，30% 的随机只负责拓宽见闻。
     """
     stats = {"runs": 0, "clear": 0, "near": 0, "layer": 0.0, "steps": 0,
-             "pred": 0.0, "battles": 0, "won": 0, "cut": 0, "by_type": {}}
+             "pred": 0.0, "battles": 0, "won": 0, "cut": 0, "by_type": {},
+             "rand": 0, "rand_runs": 0}
     battle_cap = 400
     while stats["runs"] < episodes and not buf.full():
         o = env.reset(difficulty=difficulty, seed=rnd.randint(1, 10 ** 9), battle=battle)
@@ -140,6 +154,12 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
         run0 = o.get("run") or {}
         phi_prev = float(run0.get("phi_prog", 0))
         layer_prev = int(run0.get("layer", 0))
+        # 随机步奖励的结转：`carry` 是「上一个 AI 步」尚欠的折现系数。
+        # 随机步的 reward 按 carry 累加到 `last_i`，随后 carry *= gamma；
+        # 每遇到一个新的 AI 步就把 carry 重置为 1、last_i 指向它。
+        carry = 1.0
+        last_i = -1
+        run_had_rand = False
         while not o["done"] and g_steps < max_decisions:
             if o["scene"] == "battle":
                 if solver is None:
@@ -162,19 +182,29 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
             if n == 0:
                 break
             opts, mask = pad_opts(mat, n)
-            a, logp, val, pwin = pick_action(model, g, opts, mask, device,
-                                             greedy=False, temp=temp)
-            if a >= n:
-                a = n - 1
-            i = buf.n
-            buf.g[i] = g
-            buf.o[i] = opts
-            buf.m[i] = mask
-            buf.a[i] = a
-            buf.lp[i] = logp
-            buf.v[i] = val
-            idxs.append(i)
-            buf.n += 1
+            # —— 店长 12-08：30% 决策点纯随机探索，且不进 buffer（不记损失）——
+            is_rand = rand_prob > 0.0 and rnd.random() < rand_prob
+            if not is_rand:
+                a, logp, val, pwin = pick_action(model, g, opts, mask, device,
+                                                 greedy=False, temp=temp)
+                if a >= n:
+                    a = n - 1
+                i = buf.n
+                buf.g[i] = g
+                buf.o[i] = opts
+                buf.m[i] = mask
+                buf.a[i] = a
+                buf.lp[i] = logp
+                buf.v[i] = val
+                idxs.append(i)
+                buf.n += 1
+                last_i = i
+                carry = 1.0
+            else:
+                # 均匀抽一个合法选项；这一行不写 buf，不产生任何梯度/标签。
+                a = rnd.randrange(n)
+                stats["rand"] += 1
+                run_had_rand = True
             o = env.step(a)
             bguard = 0
             r = float(o.get("reward", 0.0))
@@ -189,7 +219,13 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
                     r += phi_coef * (gamma * phi_now - phi_prev)
                 phi_prev = phi_now
             layer_prev = layer_now
-            buf.r[i] = r
+            if is_rand:
+                # 随机步不记损失，但奖励折现后归到上一个 AI 步，价值链不断。
+                if last_i >= 0:
+                    buf.r[last_i] += carry * r
+                    carry *= gamma
+            else:
+                buf.r[i] = r
             g_steps += 1
             # 分层课程（R1020）：`stage_layer>0` 时把「越过第 N 层」当这一段的成功终点。
             # 为什么需要它 —— 整局 3 层一起练时，价值头看到的是「到二层就必死」，
@@ -221,6 +257,8 @@ def collect(env, model, device, buf, difficulty, rnd, episodes, temp=1.0,
             for i in idxs:
                 buf.out[i] = outcome
         stats["runs"] += 1
+        if run_had_rand:
+            stats["rand_runs"] += 1
         stats["clear"] += 1 if res.startswith("通关") else 0
         stats["near"] += 1 if res.startswith("胜利？") else 0
         stats["cut"] += 1 if res.startswith("超步数") or res.startswith("连续") else 0
@@ -507,6 +545,10 @@ def main():
     ap.add_argument("--clip", type=float, default=0.2)
     ap.add_argument("--ent", type=float, default=0.02)
     ap.add_argument("--temp", type=float, default=1.0)
+    ap.add_argument("--rand-prob", type=float, default=0.0,
+                    help="每个局外决策点纯随机探索的概率（0~1）；随机步照常推进、"
+                         "但不进 buffer / 不记损失，其奖励折现归到上一个 AI 步。"
+                         "店长 12-08 要求：先用 0.3 冲破 AI 偏好造成的探索塌缩")
     ap.add_argument("--battle", default="auto", choices=["auto", "ext"])
     ap.add_argument("--solver", default="policy:runs/ppo_a/best.pt")
     ap.add_argument("--port", type=int, default=8792, help="局外环境端口（主）")
@@ -610,12 +652,14 @@ def main():
             csv.writer(f).writerow(["iter", "runs", "clear", "near", "stage_ok", "avg_layer",
                                     "battle_won", "battle_n", "hp_loss_battle",
                                     "hp_loss_elite", "hp_loss_boss", "pred_p", "cut",
-                                    "loss", "sec"])
+                                    "loss", "rand_steps", "sec"])
     opt = torch.optim.Adam(model.parameters(), lr=args.lr, eps=1e-5)
     cap = max(1024, args.episodes * 80)
-    print("\n%-4s %5s %4s %5s %5s %7s %6s %6s %6s %6s %7s %6s" % (
+    print("随机探索概率 rand_prob=%.2f（随机步不进 buffer / 不记损失）"
+          % args.rand_prob)
+    print("\n%-4s %5s %4s %5s %5s %7s %6s %6s %6s %6s %7s %6s %6s" % (
         "轮", "局", "通关", "胜利?", "均层", "战斗", "普损", "精损", "Boss损",
-        "预测胜率", "loss", "秒"))
+        "预测胜率", "loss", "随机步", "秒"))
     best = -1e9
     for it in range(start_it, args.iters + 1):
         t0 = time.perf_counter()
@@ -623,7 +667,8 @@ def main():
                                    temp=args.temp, battle=args.battle, solver=solver,
                                    gamma=args.gamma, phi_coef=args.phi_coef,
                                    stage_layer=args.stage_layer,
-                                   max_decisions=args.max_decisions)
+                                   max_decisions=args.max_decisions,
+                                   rand_prob=args.rand_prob)
         adv, ret = compute_gae(buf, args.gamma, args.lam)
         loss = update(model, opt, buf, adv, ret, device, args.epochs, args.mb,
                       args.clip, args.ent)
@@ -631,11 +676,11 @@ def main():
         n = max(1, st["runs"])
         bw = st["won"] / max(1, st["battles"])
         pl = [_type_loss(st, k) for k in ("battle", "elite", "boss")]
-        print("%-4d %5d %4d %5d %5.2f %7s %6s %6s %6s %6.0f%% %7.3f %6.1f" % (
+        print("%-4d %5d %4d %5d %5.2f %7s %6s %6s %6s %6.0f%% %7.3f %6d %6.1f" % (
             it, st["runs"], st["clear"], st["near"], st["layer"] / n,
             "%d/%d" % (st["won"], st["battles"]),
             _fmt_pct(pl[0]), _fmt_pct(pl[1]), _fmt_pct(pl[2]),
-            100.0 * st["pred"] / n, loss, dw))
+            100.0 * st["pred"] / n, loss, st["rand"], dw))
         with open(csv_path, "a", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow([it, st["runs"], st["clear"], st["near"],
                                     st.get("stage_ok", 0),
@@ -645,7 +690,7 @@ def main():
                                     None if pl[1] is None else round(pl[1], 1),
                                     None if pl[2] is None else round(pl[2], 1),
                                     round(st["pred"] / n, 3), st["cut"],
-                                    round(loss, 4), round(dw, 1)])
+                                    round(loss, 4), st["rand"], round(dw, 1)])
         score = (st["clear"] * 10.0 + st.get("stage_ok", 0) * 1.0
                  + st["near"] * 2.0 + st["layer"] / n)
         if score > best:

@@ -43,6 +43,12 @@ def main():
     ap.add_argument("--episodes", type=int, default=32)
     ap.add_argument("--stage-layer", type=int, default=1)
     ap.add_argument("--eval-games", type=int, default=12)
+    ap.add_argument("--rand-prob", type=float, default=0.0,
+                    help="局外随机探索概率（店长 12-08 起用 0.3）：随机步照常推进、"
+                         "不进 buffer / 不记损失；透传给 macro_ppo.py")
+    ap.add_argument("--no-restart-env", action="store_true",
+                    help="不杀/不重启 4 个 run_env，直接复用当前在听的端口"
+                         "（env 代码未变、且已有训练依赖时用它）")
     args = ap.parse_args()
 
     src = os.path.join(SIM, "runs", args.src)
@@ -53,55 +59,63 @@ def main():
         return 1
 
     boot = time.time()
-    for p in PORTS:
-        for pid in pids_on_port(p):
-            # ⚠️ 2026-12-07 修正：这里原来写的是 `"//F"`。双斜杠是 **Git Bash** 的写法，
-            #    从 Python 直接交给 taskkill 时它会把 `//F` 当成文件名 → **杀不掉任何进程**，
-            #    而脚本不看返回码，照印「杀 PID」。结果：旧 run_env 还占着端口，新起的
-            #    四个全部「监听 失败 22」，测试连的还是旧进程（§11.23 的老坑换了张脸）。
-            r = subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
-                               capture_output=True, text=True, errors="ignore")
-            print("  [%d] 杀 PID %d -> %s"
-                  % (p, pid, "OK" if r.returncode == 0
-                     else (r.stderr or r.stdout).strip()[:50]))
-    time.sleep(3)
-    for p in PORTS:
-        left = pids_on_port(p)
-        if left:
-            print("  [%d] ⚠️ 仍被占用 %s" % (p, left))
-
-    for p in PORTS:
-        f = open(os.path.join(SIM, "runs", "_env%d.log" % p), "wb")
-        subprocess.Popen([GODOT, "--headless", "--path", ROOT,
-                          "--script", "res://tools/sim/run_env.gd",
-                          "--port=%d" % p, "--battle=auto"],
-                         cwd=ROOT, stdout=f, stderr=f,
-                         creationflags=0x00000008)
-    t0 = time.time()
-    ok = 0
-    while time.time() - t0 < 120:
-        ok = sum(1 for p in PORTS if pids_on_port(p))
-        if ok == len(PORTS):
-            break
+    if args.no_restart_env:
+        listening = [p for p in PORTS if pids_on_port(p)]
+        print("复用现有整局环境：%d/%d 在听（%s）"
+              % (len(listening), len(PORTS), ",".join(map(str, listening))))
+        if len(listening) != len(PORTS):
+            print("⚠️ 端口没齐，macro_ppo 的 wait_port 会等；缺的端口需人工补")
+    else:
+        for p in PORTS:
+            for pid in pids_on_port(p):
+                # ⚠️ 2026-12-07 修正：这里原来写的是 `"//F"`。双斜杠是 **Git Bash** 的写法，
+                #    从 Python 直接交给 taskkill 时它会把 `//F` 当成文件名 → **杀不掉任何进程**，
+                #    而脚本不看返回码，照印「杀 PID」。结果：旧 run_env 还占着端口，新起的
+                #    四个全部「监听 失败 22」，测试连的还是旧进程（§11.23 的老坑换了张脸）。
+                r = subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
+                                   capture_output=True, text=True, errors="ignore")
+                print("  [%d] 杀 PID %d -> %s"
+                      % (p, pid, "OK" if r.returncode == 0
+                         else (r.stderr or r.stdout).strip()[:50]))
         time.sleep(3)
-    print("整局环境 %d/%d 在听（%.0fs）" % (ok, len(PORTS), time.time() - t0))
-    # 校验「是本次拉起的」：日志头里有监听成功，且文件是新写的
-    for p in PORTS:
-        lp = os.path.join(SIM, "runs", "_env%d.log" % p)
-        try:
-            head = open(lp, "rb").read(400).decode("utf-8", "ignore")
-        except OSError:
-            head = ""
-        print("  [%d] 监听成功=%s 本次写入=%s"
-              % (p, "监听 成功" in head, bool(head) and os.path.getmtime(lp) >= boot - 2))
-    if ok != len(PORTS):
-        print("⚠️ 端口没齐，仍继续起训练（macro_ppo 自己会 wait_port）")
+        for p in PORTS:
+            left = pids_on_port(p)
+            if left:
+                print("  [%d] ⚠️ 仍被占用 %s" % (p, left))
+
+        for p in PORTS:
+            f = open(os.path.join(SIM, "runs", "_env%d.log" % p), "wb")
+            subprocess.Popen([GODOT, "--headless", "--path", ROOT,
+                              "--script", "res://tools/sim/run_env.gd",
+                              "--port=%d" % p, "--battle=auto"],
+                             cwd=ROOT, stdout=f, stderr=f,
+                             creationflags=0x00000008)
+        t0 = time.time()
+        ok = 0
+        while time.time() - t0 < 120:
+            ok = sum(1 for p in PORTS if pids_on_port(p))
+            if ok == len(PORTS):
+                break
+            time.sleep(3)
+        print("整局环境 %d/%d 在听（%.0fs）" % (ok, len(PORTS), time.time() - t0))
+        # 校验「是本次拉起的」：日志头里有监听成功，且文件是新写的
+        for p in PORTS:
+            lp = os.path.join(SIM, "runs", "_env%d.log" % p)
+            try:
+                head = open(lp, "rb").read(400).decode("utf-8", "ignore")
+            except OSError:
+                head = ""
+            print("  [%d] 监听成功=%s 本次写入=%s"
+                  % (p, "监听 成功" in head, bool(head) and os.path.getmtime(lp) >= boot - 2))
+        if ok != len(PORTS):
+            print("⚠️ 端口没齐，仍继续起训练（macro_ppo 自己会 wait_port）")
 
     os.makedirs(dst, exist_ok=True)
     cmd = [sys.executable, "-u", "macro_ppo.py",   # -u：train.log 需要实时可读
            "--iters", str(args.iters), "--episodes", str(args.episodes),
            "--diff", "0", "--max-decisions", "220", "--battle", "auto",
            "--stage-layer", str(args.stage_layer),
+           "--rand-prob", str(args.rand_prob),
            "--ckpt", ckpt, "--out", dst,
            "--port", "8796", "--ports", "8798,8799,8800",
            "--eval-games", str(args.eval_games)]
