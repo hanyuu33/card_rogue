@@ -98,7 +98,7 @@ def main():
         print("⚠️ 端口没齐，仍继续起训练（macro_ppo 自己会 wait_port）")
 
     os.makedirs(dst, exist_ok=True)
-    cmd = [sys.executable, "macro_ppo.py",
+    cmd = [sys.executable, "-u", "macro_ppo.py",   # -u：train.log 需要实时可读
            "--iters", str(args.iters), "--episodes", str(args.episodes),
            "--diff", "0", "--max-decisions", "220", "--battle", "auto",
            "--stage-layer", str(args.stage_layer),

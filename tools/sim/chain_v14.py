@@ -193,7 +193,7 @@ def main():
     print("已把 v12/best.pt 复制为 v13/last.pt")
 
     cmd = [
-        sys.executable, "train_ppo.py",
+        sys.executable, "-u", "train_ppo.py",   # -u：否则 train.log 块缓冲，巡检读不到实时行
         # 注意：train_ppo 的 --iters 是绝对迭代号（§11.31c）。
         # 传相对轮数会让新一段的终点落在起点之下，--resume 一读就退出。
         "--iters", str(TARGET_ITER + args.iters), "--steps", "12288",
