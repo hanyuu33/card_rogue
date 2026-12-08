@@ -41,6 +41,12 @@ func _initialize() -> void:
 	repo = CardRepo.load_json()
 	for l in GameLevels.builtin_levels():
 		levels[str(l["name"])] = l
+	# 店长 12-08：彩蛋 Boss「恶魔鸭（复仇）」也要能训练。
+	# 它刻意不进 builtin_levels()（否则会出现在调试菜单 / 第二层 boss_pool，
+	# 「50% 触发」形同虚设）—— 但**单场战斗环境**是隔离的验证用环境，
+	# 在这里显式加载它，不影响真游戏的随机池。取用口只有 revenge_boss()。
+	var egg := GameLevels.revenge_boss()
+	levels[str(egg["name"])] = egg
 	# ⚠️ 关键：SceneTree 的 _process 是按帧驱动的，默认帧率会把每个请求拖到
 	# 「等下一帧」——实测 6.9 ms/次（≈ 144Hz 的等待），比计算本身高一个数量级。
 	# 关掉限帧后主循环不再空等，往返降到亚毫秒级。
