@@ -7585,6 +7585,14 @@ func _init() -> void:
 
 			"鸭窝：稀有 2 费效果卡，trait 鸭窝")
 
+	var r1047_egg := repo.get_card(9022)
+
+	check(r1047_egg.card_name == "鸭蛋" and r1047_egg.is_fort() and r1047_egg.cost == 1
+
+			and r1047_egg.traits.has("离场消失"),
+
+			"R1047 鸭蛋：0 费 → 1 费（鸭窝仍是 2 费，两张不再同费）")
+
 	var dn_e := _new_engine([], 20, 20, -1, false)
 
 	dn_e.start_game(0)
@@ -72360,6 +72368,16 @@ func _init() -> void:
 
 	check(r525_same, "R525 叛逃机械：三只单位的力量/生命/程/速与 cards.json 同源")
 
+	var r1047_fast := true
+
+	for r1047_e: Array in r525_lv["enemy_units"]:
+
+		if int(r1047_e[5]) != 2:
+
+			r1047_fast = false
+
+	check(r1047_fast, "R1047 叛逃机械：三只基础移速都是 2（R525 原为 1，成长再在此基础上叠加）")
+
 	check(GameLevels.boss_pool(GameLayers.LAYER_TWO).has(r525_lv),
 
 			"R525 叛逃机械：进第二层 Boss 池（开局摇得到，不再是彩蛋专属）")
@@ -72434,9 +72452,9 @@ func _init() -> void:
 
 	check(r525_ap.defector_range == 1 and r525_ap.defector_speed == 1
 
-			and r525_ap.effective_range() == 2 and r525_ap.effective_speed() == 2,
+			and r525_ap.effective_range() == 2 and r525_ap.effective_speed() == 3,
 
-			"R525 安西-β：同伴阵亡 → 攻程 %d、移速 %d"
+			"R525 安西-β：同伴阵亡 → 攻程 %d、移速 %d（R1047 基础速 2 + 成长 1）"
 
 			% [r525_ap.effective_range(), r525_ap.effective_speed()])
 

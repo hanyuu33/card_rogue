@@ -81,7 +81,7 @@
       "enemy_hp_base": 50,
       "event_only": true,
       "key": "cave_owlbear",
-      "layer": 2,
+      "layer": 1,
       "name": "洞穴",
       "player_hp": 20,
       "rewards": [
@@ -255,7 +255,7 @@
       ]
     }
   ],
-  "generated_at": "2026-12-01T04:46:22",
+  "generated_at": "2026-12-08T08:34:50",
   "level_count": 43,
   "levels": [
     {
@@ -2093,7 +2093,7 @@
             "cost": 2,
             "diff_health": 0,
             "diff_power": 0,
-            "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。",
+            "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。**场上没有其他盟友时死亡。**",
             "enchant": "",
             "enchant_label": "",
             "event_only": false,
@@ -2822,7 +2822,7 @@
             "cost": 2,
             "diff_health": 0,
             "diff_power": 0,
-            "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。",
+            "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。**场上没有其他盟友时死亡。**",
             "enchant": "",
             "enchant_label": "",
             "event_only": false,
@@ -3071,6 +3071,91 @@
           "pos": [
             1,
             2
+          ],
+          "range": 1,
+          "speed": 1
+        },
+        {
+          "atk": 5,
+          "card": {
+            "actions": 1,
+            "affixes": [],
+            "afterimage": false,
+            "afterimage_armed": false,
+            "art_id": 0,
+            "assemble": {
+
+            },
+            "attack_range": 1,
+            "battle_end_gold": 0,
+            "body_number_swap": {
+
+            },
+            "class": "敌人",
+            "color": "水风",
+            "combine_mark": false,
+            "combo_scope": "",
+            "combo_trigger": "",
+            "cost": 4,
+            "diff_health": 0,
+            "diff_power": 0,
+            "effect_text": "每回合最多受到 20 点伤害。",
+            "enchant": "",
+            "enchant_label": "",
+            "event_only": false,
+            "field_heal": 0,
+            "field_poison_dmg": 0,
+            "field_poison_turns": 0,
+            "field_vortex_dmg": 0,
+            "first_kill_health": 0,
+            "first_kill_power": 0,
+            "group": "enemy",
+            "growth_damage": 0,
+            "growth_health": 0,
+            "growth_period": 1,
+            "growth_power": 0,
+            "health": 55,
+            "id": 9188,
+            "kind": "盟友",
+            "locked": false,
+            "lone_dmg_bonus": 0,
+            "lone_str_bonus": 0,
+            "lower_effect": {
+
+            },
+            "missing": false,
+            "move_speed": 1,
+            "name": "量产型赫尔墨斯",
+            "no_demo": false,
+            "no_remove": false,
+            "own_copy": false,
+            "per_kill_damage": 0,
+            "power": 5,
+            "random_born": false,
+            "rarity": 4,
+            "rarity_name": "怪物",
+            "regen_per_turn": 0,
+            "target_mode": "none",
+            "traits": [
+              "机械"
+            ],
+            "trigger": "",
+            "unplayable": false,
+            "upgrade_atk_bonus": 0,
+            "upgrade_hp_bonus": 0,
+            "upgrade_stacks": 0,
+            "upper_effect": {
+
+            },
+            "value": 0,
+            "x_cost": false
+          },
+          "hp": 55,
+          "id": 9188,
+          "name": "量产型赫尔墨斯",
+          "pos": [
+            1,
+            1
           ],
           "range": 1,
           "speed": 1
@@ -3395,7 +3480,7 @@
             "cost": 6,
             "diff_health": 0,
             "diff_power": 0,
-            "effect_text": "若持有金鸭蛋：作为行动的代替，向正前方（同纵列方向）扔出一枚金鸭蛋。金鸭蛋在碰撞到第一个单位时会停止并对这个单位造成等同于自己力量的伤害，践踏（没有单位则直接对 HP 造成伤害）；若自己不持有金鸭蛋，移动速度变为 3，回合开始时力量 +3。",
+            "effect_text": "带着金鸭蛋一起移动（蛋到正前方一格，被占则留原地；被击退、换位也跟）。只有蛋在正前方时，才能作为行动的代替向正前方（同纵列）扔出：撞到第一个单位即停并造成自身力量伤害，践踏（无单位则直击 HP）；蛋不在正前方时，本轮先摆回前方，只能常规攻击。不持有金鸭蛋时，移动速度变为 3，回合开始时力量 +3。",
             "enchant": "",
             "enchant_label": "",
             "event_only": false,
@@ -3661,7 +3746,7 @@
             "cost": 6,
             "diff_health": 0,
             "diff_power": 0,
-            "effect_text": "自己的回合开始时，若场上没有使魔鸭子，则召唤一只，并横置自己（本回合无法再行动）。",
+            "effect_text": "作为行动的代替：若场上没有使魔鸭子，召唤一只使魔鸭子。",
             "enchant": "",
             "enchant_label": "",
             "event_only": false,
@@ -4384,7 +4469,7 @@
       "turn_limit": -1,
       "units": [
         {
-          "atk": 0,
+          "atk": 4,
           "card": {
             "actions": 1,
             "affixes": [],
@@ -4394,7 +4479,7 @@
             "assemble": {
 
             },
-            "attack_range": 0,
+            "attack_range": 1,
             "battle_end_gold": 0,
             "body_number_swap": {
 
@@ -4424,7 +4509,7 @@
             "growth_power": 0,
             "health": 70,
             "id": 9130,
-            "kind": "工事",
+            "kind": "盟友",
             "locked": false,
             "lone_dmg_bonus": 0,
             "lone_str_bonus": 0,
@@ -4432,20 +4517,19 @@
 
             },
             "missing": false,
-            "move_speed": 0,
+            "move_speed": 1,
             "name": "赫利俄斯",
             "no_demo": false,
             "no_remove": false,
             "own_copy": false,
             "per_kill_damage": 0,
-            "power": 0,
+            "power": 4,
             "random_born": false,
             "rarity": 4,
             "rarity_name": "怪物",
             "regen_per_turn": 0,
             "target_mode": "none",
             "traits": [
-              "工事",
               "机械"
             ],
             "trigger": "",
@@ -4466,8 +4550,8 @@
             0,
             1
           ],
-          "range": 0,
-          "speed": 0
+          "range": 1,
+          "speed": 1
         },
         {
           "atk": 5,
@@ -4769,7 +4853,7 @@
             "cost": 2,
             "diff_health": 0,
             "diff_power": 0,
-            "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。",
+            "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。**场上没有其他盟友时死亡。**",
             "enchant": "",
             "enchant_label": "",
             "event_only": false,
@@ -4855,7 +4939,7 @@
             "cost": 2,
             "diff_health": 0,
             "diff_power": 0,
-            "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。",
+            "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。**场上没有其他盟友时死亡。**",
             "enchant": "",
             "enchant_label": "",
             "event_only": false,
@@ -8370,7 +8454,7 @@
             "cost": 6,
             "diff_health": 0,
             "diff_power": 0,
-            "effect_text": "自己的回合开始时，若场上没有使魔鸭子，则召唤一只，并横置自己（本回合无法再行动）。",
+            "effect_text": "作为行动的代替：若场上没有使魔鸭子，召唤一只使魔鸭子。",
             "enchant": "",
             "enchant_label": "",
             "event_only": false,
@@ -9542,7 +9626,7 @@
             "cost": 2,
             "diff_health": 0,
             "diff_power": 0,
-            "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。",
+            "effect_text": "在场时，量产型赫利俄斯以外的己方单位获得：受到的技能伤害减半（向上取整）。**场上没有其他盟友时死亡。**",
             "enchant": "",
             "enchant_label": "",
             "event_only": false,
@@ -10692,7 +10776,7 @@
             "cost": 9,
             "diff_health": 0,
             "diff_power": 0,
-            "effect_text": "移动时可以**无视单位阻挡**（可以穿过任何单位，不能停在上面）；每个存活的鸭子暗杀者使这张卡**力量 +3、移动速度 +1**。",
+            "effect_text": "移动时可以**无视单位阻挡**（可以穿过任何单位，不能停在上面）；每个存活的鸭子暗杀者使这张卡**力量 +3、移动速度 +1**。**被击破时玩家获得胜利。**",
             "enchant": "",
             "enchant_label": "",
             "event_only": false,
@@ -10707,7 +10791,7 @@
             "growth_health": 0,
             "growth_period": 1,
             "growth_power": 0,
-            "health": 113,
+            "health": 136,
             "id": 9124,
             "kind": "盟友",
             "locked": false,
@@ -10745,7 +10829,7 @@
             "value": 0,
             "x_cost": false
           },
-          "hp": 113,
+          "hp": 136,
           "id": 9124,
           "name": "鸭之暗面",
           "pos": [
@@ -11358,7 +11442,7 @@
 
             },
             "missing": false,
-            "move_speed": 1,
+            "move_speed": 2,
             "name": "巴兰-α",
             "no_demo": false,
             "no_remove": false,
@@ -11393,7 +11477,7 @@
             1
           ],
           "range": 1,
-          "speed": 1
+          "speed": 2
         },
         {
           "atk": 8,
@@ -11444,7 +11528,7 @@
 
             },
             "missing": false,
-            "move_speed": 1,
+            "move_speed": 2,
             "name": "安西-β",
             "no_demo": false,
             "no_remove": false,
@@ -11479,7 +11563,7 @@
             0
           ],
           "range": 1,
-          "speed": 1
+          "speed": 2
         },
         {
           "atk": 10,
@@ -11530,7 +11614,7 @@
 
             },
             "missing": false,
-            "move_speed": 1,
+            "move_speed": 2,
             "name": "塔基尼-γ",
             "no_demo": false,
             "no_remove": false,
@@ -11565,7 +11649,7 @@
             1
           ],
           "range": 1,
-          "speed": 1
+          "speed": 2
         }
       ]
     },
