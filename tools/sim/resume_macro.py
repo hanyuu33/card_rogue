@@ -49,14 +49,27 @@ def main():
     ap.add_argument("--no-restart-env", action="store_true",
                     help="不杀/不重启 4 个 run_env，直接复用当前在听的端口"
                          "（env 代码未变、且已有训练依赖时用它）")
+    ap.add_argument("--ckpt-name", default="last.pt",
+                    help="从 src 里选哪份权重热启：last.pt（默认）/ best.pt（按 clear*10+stage_ok 挑的最好一次）")
+    ap.add_argument("--ctx", action="store_true",
+                    help="开全观测 SIM_OBS_CTX=1（全局 38→174）。必须配合**重启 env**"
+                         "（旧 env 进程吐不出 tools/cls/boss/map_left），否则新增维度恒 0")
     args = ap.parse_args()
 
     src = os.path.join(SIM, "runs", args.src)
     dst = os.path.join(SIM, "runs", args.dst)
-    ckpt = os.path.join(src, "last.pt")
+    ckpt = os.path.join(src, args.ckpt_name)
     if not os.path.exists(ckpt):
         print("找不到 %s" % ckpt)
         return 1
+
+    env = os.environ.copy()
+    if args.ctx:
+        env["SIM_OBS_CTX"] = "1"
+        print("全观测 SIM_OBS_CTX=1（GLOBAL 38→174）已设；务必重启 env 才能吐全字段")
+    else:
+        env.pop("SIM_OBS_CTX", None)
+    print("热启权重：%s" % ckpt)
 
     boot = time.time()
     if args.no_restart_env:
@@ -121,7 +134,8 @@ def main():
            "--eval-games", str(args.eval_games)]
     print("启动：" + " ".join(cmd[1:]))
     with open(os.path.join(dst, "train.log"), "wb") as f:
-        return subprocess.call(cmd, cwd=SIM, stdout=f, stderr=subprocess.STDOUT)
+        return subprocess.call(cmd, cwd=SIM, env=env,
+                               stdout=f, stderr=subprocess.STDOUT)
 
 
 if __name__ == "__main__":

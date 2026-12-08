@@ -100,6 +100,9 @@ def combo_key(e):
 
 def make_kw(e, hp_ratio=1.0):
     """把一条快照转成 env.reset 的固定参数。"""
+    # ⚠️ 「恶魔鸭（复仇）」是**彩蛋关**：1 层遇到恶魔鸭后 50% 解锁（店长 12-08）。
+    #    单场战斗环境 env_server.gd 没有这一关（只有普通「恶魔鸭」），不能映射过去
+    #    —— 两者是不同的关。含它的题面必须从验证池里**剔除**，不是改名。
     kw = dict(level=e["level"], hp=int(e.get("hp") or 70),
               max_hp=int(e.get("max_hp") or e.get("hp") or 70),
               relics=[int(x) for x in (e.get("relics") or [])],
@@ -188,6 +191,8 @@ def main():
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default="runs/_combo_probe.json")
+    ap.add_argument("--resume", action="store_true",
+                    help="断点续跑：跳过 --out 里已完成的组合（按 combo_key），结果累积保留")
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -207,7 +212,28 @@ def main():
         combos.append(e)
     if args.limit:
         combos = combos[:args.limit]
-    print("组合数 %d（池 %d 份去重后）" % (len(combos), len(entries)), flush=True)
+    # 断点续跑：按关卡名跳过已完成（单代表池每关唯一，level 就是可靠的跳过键；
+    # 多卡组池若同关多套，用 key 精确匹配，key 存在则优先用 key）。
+    done_levels, done_keys, results = set(), set(), []
+    if args.resume and os.path.exists(args.out):
+        try:
+            old = json.load(open(args.out, encoding="utf-8"))
+            for r in old.get("results", []):
+                if r.get("key"):
+                    done_keys.add(r["key"])
+                if r.get("level"):
+                    done_levels.add(str(r["level"]))
+            results = list(old.get("results", []))
+            print("续跑：已完成 %d 道，跳过" % len(results), flush=True)
+        except Exception as ex:
+            print("续跑读取失败（从头跑）：%s" % ex, flush=True)
+            done_levels, done_keys, results = set(), set(), []
+
+    if done_keys:
+        combos = [e for e in combos if combo_key(e) not in done_keys]
+    else:
+        combos = [e for e in combos if str(e["level"]) not in done_levels]
+    print("待跑组合 %d（跳过已完成 %d）" % (len(combos), len(results)), flush=True)
 
     ensure_env(args.port)
     env = EnvClient(port=args.port)
@@ -218,7 +244,7 @@ def main():
         print("载入权重 %s（iter %s）" % (args.ckpt, stt.get("iter")), flush=True)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr, eps=1e-5)
 
-    results = []
+    # results 已在续跑段初始化（含读回的旧结果）；这段不再重置
     t_all = time.perf_counter()
     for ci, e in enumerate(combos):
         kw = make_kw(e, args.hp_ratio)
@@ -251,6 +277,14 @@ def main():
                         "relics": kw["relics"], "curve": curve,
                         "secs": round(time.perf_counter() - t0, 1)})
 
+        # 每完成一道就增量落盘（店长口径：拿到一张就给一张，别等整批）。
+        # 中途被停也能据已完成的题看趋势；验收脚本只需读已存在的 results。
+        _dump_results(args, results, t_all)
+
+    _dump_results(args, results, t_all)
+
+
+def _dump_results(args, results, t_all):
     os.makedirs(os.path.dirname(os.path.abspath(args.out)) or ".", exist_ok=True)
     json.dump({"meta": {"decks": args.decks, "per_combo": args.per_combo,
                         "steps": args.steps, "games": args.games,
