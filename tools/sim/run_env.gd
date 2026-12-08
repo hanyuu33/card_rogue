@@ -1539,7 +1539,8 @@ static func _layer_boss_id(layer: int) -> int:
 			continue
 		if int(l.get("layer", -1)) != layer:
 			continue
-		var eu: Array = l.get("enemy_units") or []
+		var eu_v = l.get("enemy_units")
+		var eu: Array = eu_v if eu_v is Array else []
 		if not eu.is_empty() and eu[0] is Array and (eu[0] as Array).size() >= 1:
 			fid = int((eu[0] as Array)[0])
 		break
