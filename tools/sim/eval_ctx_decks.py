@@ -61,10 +61,22 @@ def make_solver(spec):
     return load_solver(spec, device="cpu", greedy=True)
 
 
+## Boss 关血量损失的低权重：赢局 loss = 掉血% × 该系数；输/超时仍记满 100。
+## 局外 AI 由此既能分清「赢没赢」，又能读到「赢这套 Boss 要耗多少血」。
+BOSS_HP_WEIGHT = 0.25
+
+
 def play_fixed(env, solver, snap, games, seed0):
-    """固定一套快照的题面，强求解器打 games 局。"""
+    """固定一套快照的题面，强求解器打 games 局。
+    Boss 关（店长 12-08）：损失主导是 lose 与超时，血量以低权重保留——
+        win   -> loss = 掉血% × BOSS_HP_WEIGHT
+        lose  -> loss = 100
+        超时(跑满上限未 win) -> loss = 100
+    普通/精英关沿用旧口径（全额掉血%）。启示者阶段1/2看损血是训练侧
+    (combo_train.py --stage) 的特例，这里整局打启示者按 Boss 口径。"""
     wins, losses, steps = 0, [], []
     level = str(snap.get("level") or "")
+    is_boss = snap.get("tier") == "Boss"
     hp = int(snap.get("hp") or 70)
     max_hp = int(snap.get("max_hp") or hp)
     relics = [int(x) for x in (snap.get("relics") or [])]
@@ -92,7 +104,15 @@ def play_fixed(env, solver, snap, games, seed0):
             obs = env.step(a)
         win = obs.get("result") == "胜利"
         wins += 1 if win else 0
-        losses.append((hp - int(obs.get("hp", hp))) / max(1, max_hp) * 100.0)
+        if is_boss:
+            # Boss：赢局血量低权重保留，输/超时记满（血量多少都不算数）
+            if win:
+                losses.append((hp - int(obs.get("hp", hp))) / max(1, max_hp)
+                              * 100.0 * BOSS_HP_WEIGHT)
+            else:
+                losses.append(100.0)
+        else:
+            losses.append((hp - int(obs.get("hp", hp))) / max(1, max_hp) * 100.0)
         steps.append(g)
     n = max(1, games)
     return dict(win=wins / n, loss=statistics.mean(losses) if losses else 0.0,
