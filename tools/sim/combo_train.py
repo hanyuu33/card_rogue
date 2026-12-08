@@ -272,6 +272,7 @@ def main():
                          st["wins"] / max(1, st["games"]), w, l, loss,
                          time.perf_counter() - t0), flush=True)
         results.append({"level": e["level"], "tier": e.get("tier"),
+                        "key": combo_key(e),
                         "deck_n": len(e.get("deck") or []),
                         "hp": kw["hp"], "max_hp": kw["max_hp"],
                         "relics": kw["relics"], "curve": curve,
@@ -279,12 +280,12 @@ def main():
 
         # 每完成一道就增量落盘（店长口径：拿到一张就给一张，别等整批）。
         # 中途被停也能据已完成的题看趋势；验收脚本只需读已存在的 results。
-        _dump_results(args, results, t_all)
+        _dump_results(args, results, t_all, final=False)
 
-    _dump_results(args, results, t_all)
+    _dump_results(args, results, t_all, final=True)
 
 
-def _dump_results(args, results, t_all):
+def _dump_results(args, results, t_all, final=True):
     os.makedirs(os.path.dirname(os.path.abspath(args.out)) or ".", exist_ok=True)
     json.dump({"meta": {"decks": args.decks, "per_combo": args.per_combo,
                         "steps": args.steps, "games": args.games,
@@ -292,7 +293,8 @@ def _dump_results(args, results, t_all):
                         "hidden": args.hidden, "total_secs": round(time.perf_counter() - t_all, 1)},
                "results": results}, open(args.out, "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
-    print("DONE → %s（%.1fs）" % (args.out, time.perf_counter() - t_all), flush=True)
+    if final:
+        print("DONE → %s（%.1fs）" % (args.out, time.perf_counter() - t_all), flush=True)
 
 
 if __name__ == "__main__":
