@@ -95,9 +95,11 @@ def goal_of(kw, virtual):
         return None
     g = dict(VIRTUAL_GOALS.get(kw.get("level", ""), {}))
     g["timeout_full_loss"] = True   # 全关默认：超时=满损血
-    if kw.get("level") == REVELATOR_LEVEL:
-        # 启示者：本体掉血给正梯度，阶段1/2 损血全额、阶段3 低权重（评估侧见 rscore）
-        g.setdefault("target_id", 9200)
+    _kt = rscore.key_target(kw.get("level"))
+    if _kt:
+        # 关键敌人本体掉血给正梯度（启示者/母舰/鸭子窑/恶魔鸭等），评估侧见 rscore。
+        # 启示者阶段1/2 损血全额、阶段3 低权重；其余关无阶段、全额。
+        g.setdefault("target_id", _kt[0])
         g.setdefault("goal_bonus", 7.0)
     return g
 
@@ -256,13 +258,14 @@ def eval_from_prefix(env, model, device, kw, games, prefix, max_steps, virtual):
     """阶段题面的贪心评估：每局重放同一前缀，从继承场面起算损血。"""
     goal = goal_of(kw, virtual)
     wins, loss, extras = 0, [], []
+    _kt = rscore.key_target(kw.get("level"))
     boss0 = 0
     for k in range(games):
         obs = replay_prefix(env, prefix, kw)
         if not obs.get("ok", True):
             continue
         hp0 = obs["hp"]
-        boss0 = rscore.boss_hp(obs)[0] if kw.get("level") == REVELATOR_LEVEL else 0
+        boss0 = rscore.boss_hp(obs, _kt[0])[0] if _kt else 0
         lb = _loss_base(kw)
         g = 0
         while not obs["done"] and g < max_steps:
@@ -279,7 +282,7 @@ def eval_from_prefix(env, model, device, kw, games, prefix, max_steps, virtual):
         if goal and goal.get("timeout_full_loss") and g >= max_steps and obs.get("result") != "胜利":
             cum = 100.0
         if boss0:
-            cum, dmg, ph = rscore.episode_loss(cum, obs, boss0)
+            cum, dmg, ph = rscore.episode_loss(cum, obs, boss0, target_id=(_kt[0] if _kt else rscore.BOSS_ID))
             extras.append((cum, dmg, ph))
         else:
             extras.append((cum, 0.0, 0))
@@ -380,13 +383,14 @@ def fixed_eval(env, model, device, kw, games, seed0=92000, max_steps=400, virtua
     """同一题面贪心评估。"""
     goal = goal_of(kw, virtual)
     wins, loss, extras = 0, [], []
+    _kt = rscore.key_target(kw.get("level"))
     boss0 = 0
     for k in range(games):
         obs = env.reset(seed=seed0 + k * 104729, **env_kw(kw))
         if not obs.get("ok", True):
             continue
         hp0 = obs["hp"]
-        boss0 = rscore.boss_hp(obs)[0] if kw.get("level") == REVELATOR_LEVEL else 0
+        boss0 = rscore.boss_hp(obs, _kt[0])[0] if _kt else 0
         lb = _loss_base(kw)
         g = 0
         while not obs["done"] and g < max_steps:
@@ -403,7 +407,7 @@ def fixed_eval(env, model, device, kw, games, seed0=92000, max_steps=400, virtua
         if goal and goal.get("timeout_full_loss") and g >= max_steps and obs.get("result") != "胜利":
             cum = 100.0
         if boss0:
-            cum, dmg, ph = rscore.episode_loss(cum, obs, boss0)
+            cum, dmg, ph = rscore.episode_loss(cum, obs, boss0, target_id=(_kt[0] if _kt else rscore.BOSS_ID))
             extras.append((cum, dmg, ph))
         else:
             extras.append((cum, 0.0, 0))

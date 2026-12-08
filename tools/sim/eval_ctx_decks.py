@@ -79,7 +79,8 @@ def play_fixed(env, solver, snap, games, seed0):
     wins, losses, steps = 0, [], []
     dmg_rec, phase_rec = [], []
     level = str(snap.get("level") or "")
-    is_revelator = level == rscore.REVELATOR_LEVEL
+    _kt = rscore.key_target(level)
+    is_key_target = bool(_kt)
     is_boss = snap.get("tier") == "Boss"
     hp = int(snap.get("hp") or 70)
     max_hp = int(snap.get("max_hp") or hp)
@@ -99,7 +100,7 @@ def play_fixed(env, solver, snap, games, seed0):
         if not obs.get("ok", True):
             losses.append(100.0)
             continue
-        boss0 = rscore.boss_hp(obs)[0] if is_revelator else 0
+        boss0 = rscore.boss_hp(obs, _kt[0])[0] if is_key_target else 0
         g = 0
         while not obs.get("done") and g < 400:
             g += 1
@@ -109,12 +110,13 @@ def play_fixed(env, solver, snap, games, seed0):
             obs = env.step(a)
         win = obs.get("result") == "胜利"
         wins += 1 if win else 0
-        if is_revelator:
-            # 启示者特例：阶段1/2 损血全额、阶段3 低权重；本体伤害正梯度抵扣。
+        if is_key_target:
+            # 关键敌人关（启示者/母舰/鸭子窑/恶魔鸭）：启示者阶段1/2 全额、阶段3 低权重，
+            # 其余无阶段全额损血；本体伤害正梯度抵扣（加法，不会被 clamp 抹平）。
             cum = (hp - int(obs.get("hp", hp))) / max(1, max_hp) * 100.0
             if not win:
                 cum = 100.0  # 输/超时基数记满，再扣本体伤害分
-            loss, dmg, ph = rscore.episode_loss(cum, obs, boss0, win)
+            loss, dmg, ph = rscore.episode_loss(cum, obs, boss0, win, target_id=_kt[0])
             losses.append(loss)
             dmg_rec.append(dmg)
             phase_rec.append(ph)
@@ -131,7 +133,7 @@ def play_fixed(env, solver, snap, games, seed0):
     n = max(1, games)
     verdict = dict(win=wins / n, loss=statistics.mean(losses) if losses else 0.0,
                    steps=statistics.mean(steps) if steps else 0.0)
-    if is_revelator and dmg_rec:
+    if is_key_target and dmg_rec:
         verdict["boss_damage"] = statistics.mean(dmg_rec)
         verdict["phase"] = max(phase_rec)
     return verdict
