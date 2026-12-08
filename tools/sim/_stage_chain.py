@@ -75,7 +75,7 @@ else:
 base = [PY, '-u', 'combo_train.py', '--decks', DECKS,
         '--virtual-hp', '--max-steps', '120', '--per-combo', '30',
         '--steps', '2048', '--eval-every', '5', '--games', '12',
-        '--ckpt', 'runs/ppo_v19/best.pt', '--port', str(PORT)]
+        '--ckpt', 'runs/ppo_v19/best.pt', '--port', str(PORT), '--resume']
 for stage in (1, 2, 3):
     out = B + '_revelator_stage%d.json' % stage
     logp = B + '_revelator_stage%d.log' % stage
@@ -83,7 +83,9 @@ for stage in (1, 2, 3):
     env = os.environ.copy()
     env['SIM_OBS_CTX'] = '1'
     print('=== 阶段%d 启动 %s ===' % (stage, ' '.join(cmd[2:])), flush=True)
-    with io.open(logp, 'wb') as lf:
+    with io.open(logp, 'ab') as lf:
+        lf.write(('=== 续跑 %s ===\n' % time.strftime('%H:%M:%S')).encode('utf-8'))
+        lf.flush()
         rc = subprocess.call(cmd, cwd=SIM, stdout=lf, stderr=subprocess.STDOUT, env=env)
     print('阶段%d 结束 rc=%d → %s' % (stage, rc, out), flush=True)
     if rc != 0:
