@@ -132,6 +132,115 @@ def make_kw(e, hp_ratio=1.0, virtual=False):
     return kw
 
 
+# ── 分阶段继承场面（店长 12-08 口径：2 阶段继承 1 阶段全部场面，3 阶段继承 2 阶段效果卡）──
+# 做法：用冻结 v19/best 从开局 greedy 打到目标阶段，记下动作前缀；之后每局
+# reset(同 seed) → 重放前缀 → 场面/效果卡/手牌原样继承，再在这上面训练与评估。
+# 阶段信号 = obs.enemy_effects_ids（9201/9202/9203），引擎转阶段唯一口换卡，可靠。
+REVELATOR_EFFECT = {1: 9201, 2: 9202, 3: 9203}
+
+
+def phase_of(obs):
+    eff = obs.get("enemy_effects_ids", []) or []
+    for ph in (3, 2, 1):
+        if REVELATOR_EFFECT[ph] in eff:
+            return ph
+    return 0
+
+
+def make_prefix(env, model, device, kw, target, seed, max_steps, virtual):
+    """用给定权重从开局贪心走到 target 阶段，返回动作前缀；走不到返回 None。"""
+    obs = env.reset(seed=seed, **env_kw(kw))
+    if not obs.get("ok", True):
+        return None
+    acts = []
+    g = 0
+    while phase_of(obs) < target and not obs.get("done") and g < max_steps:
+        s = encode_state(obs)
+        am = ActionMap(obs)
+        idx, _, _ = act(model, s, am.mask, device, greedy=True)
+        a = am.action_of(idx)
+        if a is None:
+            break
+        acts.append(list(a))
+        obs = env.step(a)
+        g += 1
+    if phase_of(obs) < target:
+        return None
+    return {"seed": seed, "acts": acts,
+            "phase": phase_of(obs), "steps": g,
+            "boss_hp": next((u["hp"] for u in obs.get("board", [])
+                             if u["id"] == 9200 and u["own"] == 0), None),
+            "board_n": len(obs.get("board", []))}
+
+
+def replay_prefix(env, prefix, kw):
+    """重放前缀，回到上阶段末尾的真实场面。返回 obs。"""
+    obs = env.reset(seed=prefix["seed"], **env_kw(kw))
+    for a in prefix["acts"]:
+        if obs.get("done"):
+            break
+        obs = env.step(a)
+    return obs
+
+
+def eval_from_prefix(env, model, device, kw, games, prefix, max_steps, virtual):
+    """阶段题面的贪心评估：每局重放同一前缀，从继承场面起算损血。"""
+    wins, loss = 0, []
+    for k in range(games):
+        obs = replay_prefix(env, prefix, kw)
+        if not obs.get("ok", True):
+            continue
+        hp0 = obs["hp"]
+        lb = _loss_base(kw)
+        g = 0
+        while not obs["done"] and g < max_steps:
+            g += 1
+            s = encode_state(obs)
+            am = ActionMap(obs)
+            idx, _, _ = act(model, s, am.mask, device, greedy=True)
+            a = am.action_of(idx)
+            if a is None:
+                break
+            obs = env.step(a)
+        wins += 1 if obs.get("result") == "胜利" else 0
+        loss.append((hp0 - obs["hp"]) / lb * 100.0)
+    n = max(1, games)
+    return wins / n, (statistics.mean(loss) if loss else 0.0)
+
+
+def collect_from_prefix(env, model, device, buf, kw, steps, rnd, prefix, max_steps, virtual):
+    """阶段题面的采样：每局重放同一前缀，从继承场面起算损血梯度。"""
+    stats = {"games": 0, "wins": 0, "hp_loss": 0.0}
+    while not buf.full():
+        obs = replay_prefix(env, prefix, kw)
+        if not obs.get("ok", True):
+            break
+        hp0 = obs["hp"]
+        lb = _loss_base(kw)
+        guard = 0
+        while not obs["done"] and guard < max_steps and not buf.full():
+            guard += 1
+            s = encode_state(obs)
+            am = ActionMap(obs)
+            idx, logp, val = act(model, s, am.mask, device)
+            a = am.action_of(idx)
+            if a is None:
+                break
+            prev_hp = obs["hp"]
+            nobs = env.step(a)
+            if virtual:
+                dmg = max(0, prev_hp - nobs["hp"])
+                rew = -dmg / lb * 100.0 * VIRTUAL_HP_LOSS_PER_PCT + VIRTUAL_STEP_COST
+            else:
+                rew = nobs["reward"]
+            buf.add(s, am.mask, idx, logp, val, rew, nobs["done"])
+            obs = nobs
+        stats["games"] += 1
+        stats["wins"] += 1 if obs.get("result") == "胜利" else 0
+        stats["hp_loss"] += (hp0 - obs["hp"]) / lb * 100.0
+    return stats
+
+
 def _loss_base(kw):
     """损血分母：虚拟模式用真实进场血量，标准模式沿用 max_hp。"""
     return int(kw.get("_loss_base", kw.get("max_hp", 70)))
@@ -229,6 +338,8 @@ def main():
                     help="断点续跑：跳过 --out 里已完成的组合（按 combo_key），结果累积保留")
     ap.add_argument("--virtual-hp", action="store_true",
                     help="虚拟血量不判负、只训练损血：玩家 hp 设 1e6，胜负改由击破 Boss/清场或 --max-steps 决定")
+    ap.add_argument("--stage", type=int, default=1, choices=[1, 2, 3],
+                    help="3 阶段课程：2=继承1阶段场面, 3=继承2阶段场面（默认1=整局）")
     ap.add_argument("--max-steps", type=int, default=400,
                     help="每局步数上限（虚拟模式的死循环停止条件；默认 400）")
     args = ap.parse_args()
@@ -293,23 +404,44 @@ def main():
         else:
             model = Policy(args.hidden, args.arch).to(device)
             opt = torch.optim.Adam(model.parameters(), lr=args.lr, eps=1e-5)
-        w0, l0 = fixed_eval(env, model, device, kw, args.games, max_steps=args.max_steps, virtual=args.virtual_hp)
+        prefix = None
+        if args.stage > 1:
+            prefix = make_prefix(env, model, device, kw, args.stage,
+                                 87000 + ci * 104729, args.max_steps * 4, args.virtual_hp)
+            if prefix is None:
+                print("  组合%02d %-10s 阶段%d前缀未走到（跳过）" % (ci, e["level"][:10], args.stage), flush=True)
+                continue
+            print("  组合%02d %-10s 阶段%d前缀 %d步 本体hp=%s 场面%d单位" % (
+                ci, e["level"][:10], args.stage, prefix["steps"],
+                prefix["boss_hp"], prefix["board_n"]), flush=True)
+        if prefix is not None:
+            w0, l0 = eval_from_prefix(env, model, device, kw, args.games, prefix, args.max_steps, args.virtual_hp)
+        else:
+            w0, l0 = fixed_eval(env, model, device, kw, args.games, max_steps=args.max_steps, virtual=args.virtual_hp)
         curve = [{"iter": 0, "win": round(w0, 4), "loss": round(l0, 2)}]
         t0 = time.perf_counter()
         for it in range(1, args.per_combo + 1):
             buf = Rollout(args.steps)
-            st = fixed_collect(env, model, device, buf, kw, args.steps, rnd, max_steps=args.max_steps, virtual=args.virtual_hp)
+            if prefix is not None:
+                st = collect_from_prefix(env, model, device, buf, kw, args.steps, rnd, prefix, args.max_steps, args.virtual_hp)
+            else:
+                st = fixed_collect(env, model, device, buf, kw, args.steps, rnd, max_steps=args.max_steps, virtual=args.virtual_hp)
             adv, ret = compute_gae(buf, args.gamma, args.lam)
             loss = update(model, opt, buf, adv, ret, device,
                           args.epochs, args.mb, args.clip, args.ent)
             if it % args.eval_every == 0 or it == args.per_combo:
-                w, l = fixed_eval(env, model, device, kw, args.games, max_steps=args.max_steps, virtual=args.virtual_hp)
+                if prefix is not None:
+                    w, l = eval_from_prefix(env, model, device, kw, args.games, prefix, args.max_steps, args.virtual_hp)
+                else:
+                    w, l = fixed_eval(env, model, device, kw, args.games, max_steps=args.max_steps, virtual=args.virtual_hp)
                 curve.append({"iter": it, "win": round(w, 4), "loss": round(l, 2)})
                 print("  组合%02d %-10s iter %2d/%d  train %.2f  eval %.2f/%.1f  loss %.4f  %.1fs"
                       % (ci, e["level"][:10], it, args.per_combo,
                          st["wins"] / max(1, st["games"]), w, l, loss,
                          time.perf_counter() - t0), flush=True)
-        results.append({"level": e["level"], "tier": e.get("tier"),
+        results.append({"stage": args.stage,
+                        "prefix": {k: prefix[k] for k in ("phase", "steps", "boss_hp", "board_n")} if prefix else None,
+                        "level": e["level"], "tier": e.get("tier"),
                         "key": combo_key(e),
                         "deck_n": len(e.get("deck") or []),
                         "hp": kw["hp"], "max_hp": kw["max_hp"],
@@ -329,7 +461,7 @@ def _dump_results(args, results, t_all, final=True):
                         "steps": args.steps, "games": args.games,
                         "ckpt": args.ckpt, "arch": args.arch,
                         "hidden": args.hidden, "virtual_hp": args.virtual_hp,
-                        "max_steps": args.max_steps,
+                        "max_steps": args.max_steps, "stage": args.stage,
                         "total_secs": round(time.perf_counter() - t_all, 1)},
                "results": results}, open(args.out, "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
