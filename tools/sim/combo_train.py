@@ -63,6 +63,24 @@ VIRTUAL_STEP_COST = -0.010
 ## 要加别的关卡，往这张表加一行即可，其余关卡 reward 逐字不变。
 VIRTUAL_GOALS = {
     "鸭子窑": {"target_id": 9025, "goal_bonus": 7.0, "timeout_full_loss": True},
+    "普罗诺亚之影": {"timeout_full_loss": True},
+    "机械巨鸭": {"timeout_full_loss": True},
+    "队长与巫师": {"timeout_full_loss": True},
+    "计量工坊": {"timeout_full_loss": True},
+    "鸭之暗面": {"timeout_full_loss": True},
+    "鸭蛋投手": {"timeout_full_loss": True},
+    "弓手与骑士": {"timeout_full_loss": True},
+    "巫师的召唤": {"timeout_full_loss": True},
+    "重锤阵线": {"timeout_full_loss": True},
+    "恶魔鸭": {"timeout_full_loss": True},
+    "哈气骑士团": {"timeout_full_loss": True},
+    "远古虚骨龙": {"timeout_full_loss": True},
+    "巨炮防线": {"timeout_full_loss": True},
+    "使魔鸭群": {"timeout_full_loss": True},
+    "骑士冲锋": {"timeout_full_loss": True},
+    "白魔法鸭护阵": {"timeout_full_loss": True},
+    "鸭子队长登场": {"timeout_full_loss": True},
+    "百臂工场": {"timeout_full_loss": True},
 }
 
 
@@ -82,11 +100,12 @@ def virtual_goal_reward(rew, prev_obs, nobs, hp0, lb, goal, guard, max_steps):
     """纯损血 reward 上叠加：目标掉血正梯度 + 超时满损血补足。"""
     if not goal:
         return rew
-    tid = goal["target_id"]
-    tb, tm = _target_hp(prev_obs, tid)
-    ta, _ = _target_hp(nobs, tid)
-    if tb > ta:
-        rew += (tb - ta) / tm * float(goal["goal_bonus"])
+    tid = goal.get("target_id")
+    if tid is not None:
+        tb, tm = _target_hp(prev_obs, tid)
+        ta, _ = _target_hp(nobs, tid)
+        if tb > ta:
+            rew += (tb - ta) / tm * float(goal.get("goal_bonus", 7.0))
     if goal.get("timeout_full_loss") and guard >= max_steps and not nobs.get("done"):
         cum = (hp0 - nobs["hp"]) / lb * 100.0
         rew -= max(0.0, 100.0 - cum) * VIRTUAL_HP_LOSS_PER_PCT
@@ -396,6 +415,8 @@ def main():
                     help="3 阶段课程：2=继承1阶段场面, 3=继承2阶段场面（默认1=整局）")
     ap.add_argument("--max-steps", type=int, default=400,
                     help="每局步数上限（虚拟模式的死循环停止条件；默认 400）")
+    ap.add_argument("--save-ckpt", default="",
+                    help="训练产出战斗器权重目录：每组合存 .pt，最后平均成 new_solver.pt（供 policy: 加载）")
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -504,7 +525,35 @@ def main():
 
         # 每完成一道就增量落盘（店长口径：拿到一张就给一张，别等整批）。
         # 中途被停也能据已完成的题看趋势；验收脚本只需读已存在的 results。
+        if args.save_ckpt:
+            os.makedirs(args.save_ckpt, exist_ok=True)
+            _pt = os.path.join(args.save_ckpt, "%02d_%s.pt" % (ci, e["level"]))
+            torch.save({"model": model.state_dict(), "iter": 0,
+                        "arch": args.arch, "hidden": args.hidden,
+                        "level": e["level"], "combo": ci}, _pt)
+
         _dump_results(args, results, t_all, final=False)
+
+    if args.save_ckpt and results:
+        import glob
+        _files = sorted(glob.glob(os.path.join(args.save_ckpt, "[0-9][0-9]_*.pt")))
+        if _files:
+            _acc = None
+            for _f in _files:
+                _sd = torch.load(_f, map_location="cpu", weights_only=False)["model"]
+                if _acc is None:
+                    _acc = {k: v.clone().float() for k, v in _sd.items()}
+                else:
+                    for _k in _acc:
+                        _acc[_k] += _sd[_k].float()
+            for _k in _acc:
+                _acc[_k] /= len(_files)
+            torch.save({"model": _acc, "iter": 0, "arch": args.arch,
+                        "hidden": args.hidden, "level": "AVG",
+                        "source": [os.path.basename(f) for f in _files]},
+                       os.path.join(args.save_ckpt, "new_solver.pt"))
+            print("新战斗器 → %s/new_solver.pt（%d 份权重平均）" % (
+                args.save_ckpt, len(_files)), flush=True)
 
     _dump_results(args, results, t_all, final=True)
 
