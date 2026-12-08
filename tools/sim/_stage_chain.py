@@ -3,9 +3,11 @@
   阶段1 = 整局虚拟血量训练（v19/best 起点）；
   阶段2 = 继承阶段1通过例的残局场面（前缀重放）；
   阶段3 = 继承阶段2通过例的残局场面（前缀重放）。
-前缀用冻结 v19/best greedy 从开局走到目标阶段（探针已证 3/3 可达、效果卡精确跟随）——
-即「阶段N 的通过例」= 成功推进到 N+1 阶段的那条路径，场面原样继承。
-等 wave2（8814）DONE 后启动，用 8816 独立端口，不抢核。
+策略继承（12-08 14:46 补齐）：阶段N 的 --ckpt = 阶段N-1 训出的 new_solver.pt，
+即前缀用「上一阶段训出来的战斗器」greedy 从开局打到目标阶段，不只是场面继承，
+连「用谁打出的通过例」也逐阶段继承。每阶段 --save-ckpt 存本阶段战斗器。
+即「阶段N 的通过例」= 阶段N-1 战斗器成功推进到 N+1 阶段的那条路径，场面原样继承。
+wave2 已 DONE（历史等待逻辑保留），用 8816 独立端口，不抢核，不碰 v19 巡检线。
 """
 import io, json, os, subprocess, sys, time
 
@@ -71,24 +73,39 @@ else:
     print('wave2 等超时（90min），放弃接力', flush=True)
     raise SystemExit(1)
 
-# ── 3) 依次跑阶段 1 / 2 / 3 ────────────────────────────────────────────
+# ── 3) 依次跑阶段 1 / 2 / 3（策略逐阶段继承）────────────────────────────
+# 不用 --resume：每阶段从头跑，保证 save-ckpt 的每套 pt 齐全、平均出的
+# new_solver.pt 完整（旧 stage1 没存权重，断点续跑只会得到残缺战斗器）。
 base = [PY, '-u', 'combo_train.py', '--decks', DECKS,
         '--virtual-hp', '--max-steps', '120', '--per-combo', '30',
         '--steps', '2048', '--eval-every', '5', '--games', '12',
-        '--ckpt', 'runs/ppo_v19/best.pt', '--port', str(PORT), '--resume']
+        '--port', str(PORT)]
+CKPT_STAGE1 = 'runs/ppo_v19/best.pt'  # 阶段1 起点冻结 v19/best
 for stage in (1, 2, 3):
     out = B + '_revelator_stage%d.json' % stage
     logp = B + '_revelator_stage%d.log' % stage
-    cmd = base + ['--stage', str(stage), '--out', out]
+    ckpt_dir = B + '_ckpt_stage%d' % stage
+    solver = ckpt_dir + '/new_solver.pt'
+    # 阶段N 的起点 = 阶段N-1 训出的战斗器（阶段1 用 v19/best）
+    ckpt_in = CKPT_STAGE1 if stage == 1 else (B + '_ckpt_stage%d/new_solver.pt' % (stage - 1))
+    if stage > 1 and not os.path.exists(ckpt_in):
+        print('阶段%d 缺上一阶段战斗器 %s，停止接力' % (stage, ckpt_in), flush=True)
+        raise SystemExit(2)
+    cmd = base + ['--stage', str(stage), '--ckpt', ckpt_in,
+                  '--save-ckpt', ckpt_dir, '--out', out]
     env = os.environ.copy()
     env['SIM_OBS_CTX'] = '1'
     print('=== 阶段%d 启动 %s ===' % (stage, ' '.join(cmd[2:])), flush=True)
     with io.open(logp, 'ab') as lf:
-        lf.write(('=== 续跑 %s ===\n' % time.strftime('%H:%M:%S')).encode('utf-8'))
+        lf.write(('=== 续跑(策略继承: %s) %s ===\n' % (ckpt_in, time.strftime('%H:%M:%S'))).encode('utf-8'))
         lf.flush()
         rc = subprocess.call(cmd, cwd=SIM, stdout=lf, stderr=subprocess.STDOUT, env=env)
     print('阶段%d 结束 rc=%d → %s' % (stage, rc, out), flush=True)
     if rc != 0:
         print('阶段%d 异常，停止后续接力' % stage, flush=True)
         raise SystemExit(rc)
+    if not os.path.exists(solver):
+        print('阶段%d 未产出 %s，停止后续接力' % (stage, solver), flush=True)
+        raise SystemExit(3)
+    print('阶段%d 战斗器 %s 就绪，作为阶段%d 起点' % (stage, solver, stage + 1), flush=True)
 print('=== 三阶段课程全收 ===', flush=True)
