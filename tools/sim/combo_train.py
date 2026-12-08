@@ -85,7 +85,14 @@ VIRTUAL_GOALS = {
 
 
 def goal_of(kw, virtual):
-    return VIRTUAL_GOALS.get(kw.get("level", "")) if virtual else None
+    """虚拟模式全关通用：拖满 max_steps 未胜即记满损血（高扣血惩罚）。
+    命中 VIRTUAL_GOALS 的关额外叠加 target_id 掉血正梯度；未命中关用通用默认。
+    非虚拟模式返回 None，逐字不变。"""
+    if not virtual:
+        return None
+    g = dict(VIRTUAL_GOALS.get(kw.get("level", ""), {}))
+    g["timeout_full_loss"] = True   # 全关默认：超时=满损血
+    return g
 
 
 def _target_hp(obs, tid):
