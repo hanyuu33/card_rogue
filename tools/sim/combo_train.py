@@ -48,6 +48,15 @@ from train_ppo import (Policy, Rollout, act, collect, compute_gae, evaluate,
                        update, HP_DEFAULT, ActionMap)
 from encode import encode_state
 
+## 店长 12-08：纯战斗训练改「虚拟血量 + 不判负 + 只看损血」范式。
+## 玩家 hp 设成远大于一局总输出的虚拟值 → hp 打不到 0 → 引擎不会判负；
+## 战斗只由「敌方胜利条件（击破 Boss / 清场）」或 --max-steps 停止。
+## reward 在 Python 侧改成纯损血（不动 battle_driver.gd，v19 全局口径不受影响）。
+VIRTUAL_HP = 1000000
+## 与 battle_driver.gd 的 HP_LOSS_PER_PCT / STEP_COST 同口径（仅虚拟模式自算 reward 用）。
+VIRTUAL_HP_LOSS_PER_PCT = 0.07
+VIRTUAL_STEP_COST = -0.010
+
 SIM = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(SIM))
 GODOT = os.path.join(os.path.expanduser("~"), ".workbuddy", "binaries", "godot",
@@ -98,7 +107,7 @@ def combo_key(e):
     return "%s|%s" % (e["level"], ",".join(str(x) for x in sorted(deck)))
 
 
-def make_kw(e, hp_ratio=1.0):
+def make_kw(e, hp_ratio=1.0, virtual=False):
     """把一条快照转成 env.reset 的固定参数。"""
     # ⚠️ 「恶魔鸭（复仇）」是**彩蛋关**：1 层遇到恶魔鸭后 50% 解锁（店长 12-08）。
     #    单场战斗环境 env_server.gd 没有这一关（只有普通「恶魔鸭」），不能映射过去
@@ -112,19 +121,36 @@ def make_kw(e, hp_ratio=1.0):
         kw["deck_cards"] = dc
     else:
         kw["deck_ids"] = [int(x) for x in (e.get("deck") or [])]
-    if hp_ratio < 1.0:
+    if virtual:
+        # 虚拟血量：真实血量只作损血分母（_loss_base）；env 里 hp/max_hp 都换成虚拟大值。
+        # max_hp 必须一起换，否则回血被 mini(max_hp_self, ...) 夹回真实上限。
+        kw["_loss_base"] = max(1, int(kw["hp"]))
+        kw["hp"] = VIRTUAL_HP
+        kw["max_hp"] = VIRTUAL_HP
+    elif hp_ratio < 1.0:
         kw["hp"] = max(1, int(round(kw["hp"] * hp_ratio)))
     return kw
 
 
-def fixed_collect(env, model, device, buf, kw, steps, rnd, max_steps=400):
+def _loss_base(kw):
+    """损血分母：虚拟模式用真实进场血量，标准模式沿用 max_hp。"""
+    return int(kw.get("_loss_base", kw.get("max_hp", 70)))
+
+
+def env_kw(kw):
+    """喂 env.reset 的参数：滤掉 `_loss_base` 这类内部字段。"""
+    return {k: v for k, v in kw.items() if not k.startswith("_")}
+
+
+def fixed_collect(env, model, device, buf, kw, steps, rnd, max_steps=400, virtual=False):
     """和 train_ppo.collect 同样逻辑，但**每局都用同一份 kw**（换 seed）。"""
     stats = {"games": 0, "wins": 0, "hp_loss": 0.0}
     while not buf.full():
-        obs = env.reset(seed=rnd.randint(1, 10 ** 9), **kw)
+        obs = env.reset(seed=rnd.randint(1, 10 ** 9), **env_kw(kw))
         if not obs.get("ok", True):
             break
         hp0 = obs["hp"]
+        lb = _loss_base(kw)
         guard = 0
         while not obs["done"] and guard < max_steps and not buf.full():
             guard += 1
@@ -134,25 +160,33 @@ def fixed_collect(env, model, device, buf, kw, steps, rnd, max_steps=400):
             a = am.action_of(idx)
             if a is None:
                 break
+            prev_hp = obs["hp"]
             nobs = env.step(a)
-            buf.add(s, am.mask, idx, logp, val, nobs["reward"], nobs["done"])
+            if virtual:
+                # 只训练最终损血：每步掉血 / 真实血量基准 + 时间成本；胜负/击杀奖励全去掉。
+                dmg = max(0, prev_hp - nobs["hp"])
+                rew = -dmg / lb * 100.0 * VIRTUAL_HP_LOSS_PER_PCT + VIRTUAL_STEP_COST
+            else:
+                rew = nobs["reward"]
+            buf.add(s, am.mask, idx, logp, val, rew, nobs["done"])
             obs = nobs
         stats["games"] += 1
         stats["wins"] += 1 if obs.get("result") == "胜利" else 0
-        stats["hp_loss"] += (hp0 - obs["hp"]) / max(1, obs["max_hp"]) * 100.0
+        stats["hp_loss"] += (hp0 - obs["hp"]) / lb * 100.0
     return stats
 
 
-def fixed_eval(env, model, device, kw, games, seed0=92000):
+def fixed_eval(env, model, device, kw, games, seed0=92000, max_steps=400, virtual=False):
     """同一题面贪心评估。"""
     wins, loss = 0, []
     for k in range(games):
-        obs = env.reset(seed=seed0 + k * 104729, **kw)
+        obs = env.reset(seed=seed0 + k * 104729, **env_kw(kw))
         if not obs.get("ok", True):
             continue
         hp0 = obs["hp"]
+        lb = _loss_base(kw)
         g = 0
-        while not obs["done"] and g < 400:
+        while not obs["done"] and g < max_steps:
             g += 1
             s = encode_state(obs)
             am = ActionMap(obs)
@@ -162,7 +196,7 @@ def fixed_eval(env, model, device, kw, games, seed0=92000):
                 break
             obs = env.step(a)
         wins += 1 if obs.get("result") == "胜利" else 0
-        loss.append((hp0 - obs["hp"]) / max(1, obs["max_hp"]) * 100.0)
+        loss.append((hp0 - obs["hp"]) / lb * 100.0)
     n = max(1, games)
     return wins / n, (statistics.mean(loss) if loss else 0.0)
 
@@ -193,6 +227,10 @@ def main():
     ap.add_argument("--out", default="runs/_combo_probe.json")
     ap.add_argument("--resume", action="store_true",
                     help="断点续跑：跳过 --out 里已完成的组合（按 combo_key），结果累积保留")
+    ap.add_argument("--virtual-hp", action="store_true",
+                    help="虚拟血量不判负、只训练损血：玩家 hp 设 1e6，胜负改由击破 Boss/清场或 --max-steps 决定")
+    ap.add_argument("--max-steps", type=int, default=400,
+                    help="每局步数上限（虚拟模式的死循环停止条件；默认 400）")
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -247,7 +285,7 @@ def main():
     # results 已在续跑段初始化（含读回的旧结果）；这段不再重置
     t_all = time.perf_counter()
     for ci, e in enumerate(combos):
-        kw = make_kw(e, args.hp_ratio)
+        kw = make_kw(e, args.hp_ratio, virtual=args.virtual_hp)
         # 每个组合从**同一初始权重**出发，才能公平比较「这道题能不能学会」
         if args.ckpt and os.path.exists(args.ckpt):
             stt = torch.load(args.ckpt, map_location="cpu", weights_only=False)
@@ -255,17 +293,17 @@ def main():
         else:
             model = Policy(args.hidden, args.arch).to(device)
             opt = torch.optim.Adam(model.parameters(), lr=args.lr, eps=1e-5)
-        w0, l0 = fixed_eval(env, model, device, kw, args.games)
+        w0, l0 = fixed_eval(env, model, device, kw, args.games, max_steps=args.max_steps, virtual=args.virtual_hp)
         curve = [{"iter": 0, "win": round(w0, 4), "loss": round(l0, 2)}]
         t0 = time.perf_counter()
         for it in range(1, args.per_combo + 1):
             buf = Rollout(args.steps)
-            st = fixed_collect(env, model, device, buf, kw, args.steps, rnd)
+            st = fixed_collect(env, model, device, buf, kw, args.steps, rnd, max_steps=args.max_steps, virtual=args.virtual_hp)
             adv, ret = compute_gae(buf, args.gamma, args.lam)
             loss = update(model, opt, buf, adv, ret, device,
                           args.epochs, args.mb, args.clip, args.ent)
             if it % args.eval_every == 0 or it == args.per_combo:
-                w, l = fixed_eval(env, model, device, kw, args.games)
+                w, l = fixed_eval(env, model, device, kw, args.games, max_steps=args.max_steps, virtual=args.virtual_hp)
                 curve.append({"iter": it, "win": round(w, 4), "loss": round(l, 2)})
                 print("  组合%02d %-10s iter %2d/%d  train %.2f  eval %.2f/%.1f  loss %.4f  %.1fs"
                       % (ci, e["level"][:10], it, args.per_combo,
@@ -290,7 +328,9 @@ def _dump_results(args, results, t_all, final=True):
     json.dump({"meta": {"decks": args.decks, "per_combo": args.per_combo,
                         "steps": args.steps, "games": args.games,
                         "ckpt": args.ckpt, "arch": args.arch,
-                        "hidden": args.hidden, "total_secs": round(time.perf_counter() - t_all, 1)},
+                        "hidden": args.hidden, "virtual_hp": args.virtual_hp,
+                        "max_steps": args.max_steps,
+                        "total_secs": round(time.perf_counter() - t_all, 1)},
                "results": results}, open(args.out, "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
     if final:
