@@ -47,6 +47,9 @@ from env_client import EnvClient
 from train_ppo import (Policy, Rollout, act, collect, compute_gae, evaluate,
                        update, HP_DEFAULT, ActionMap)
 from encode import encode_state
+import revelator_score as rscore
+
+REVELATOR_LEVEL = '启示者'
 
 ## 店长 12-08：纯战斗训练改「虚拟血量 + 不判负 + 只看损血」范式。
 ## 玩家 hp 设成远大于一局总输出的虚拟值 → hp 打不到 0 → 引擎不会判负；
@@ -92,6 +95,10 @@ def goal_of(kw, virtual):
         return None
     g = dict(VIRTUAL_GOALS.get(kw.get("level", ""), {}))
     g["timeout_full_loss"] = True   # 全关默认：超时=满损血
+    if kw.get("level") == REVELATOR_LEVEL:
+        # 启示者：本体掉血给正梯度，阶段1/2 损血全额、阶段3 低权重（评估侧见 rscore）
+        g.setdefault("target_id", 9200)
+        g.setdefault("goal_bonus", 7.0)
     return g
 
 
@@ -248,12 +255,14 @@ def replay_prefix(env, prefix, kw):
 def eval_from_prefix(env, model, device, kw, games, prefix, max_steps, virtual):
     """阶段题面的贪心评估：每局重放同一前缀，从继承场面起算损血。"""
     goal = goal_of(kw, virtual)
-    wins, loss = 0, []
+    wins, loss, extras = 0, [], []
+    boss0 = 0
     for k in range(games):
         obs = replay_prefix(env, prefix, kw)
         if not obs.get("ok", True):
             continue
         hp0 = obs["hp"]
+        boss0 = rscore.boss_hp(obs)[0] if kw.get("level") == REVELATOR_LEVEL else 0
         lb = _loss_base(kw)
         g = 0
         while not obs["done"] and g < max_steps:
@@ -269,9 +278,15 @@ def eval_from_prefix(env, model, device, kw, games, prefix, max_steps, virtual):
         cum = (hp0 - obs["hp"]) / lb * 100.0
         if goal and goal.get("timeout_full_loss") and g >= max_steps and obs.get("result") != "胜利":
             cum = 100.0
+        if boss0:
+            cum, dmg, ph = rscore.episode_loss(cum, obs, boss0)
+            extras.append((cum, dmg, ph))
+        else:
+            extras.append((cum, 0.0, 0))
         loss.append(cum)
     n = max(1, games)
-    return wins / n, (statistics.mean(loss) if loss else 0.0)
+    return (wins / n, (statistics.mean(loss) if loss else 0.0),
+            rscore.aggregate(extras) if boss0 else None)
 
 
 def collect_from_prefix(env, model, device, buf, kw, steps, rnd, prefix, max_steps, virtual):
@@ -364,12 +379,14 @@ def fixed_collect(env, model, device, buf, kw, steps, rnd, max_steps=400, virtua
 def fixed_eval(env, model, device, kw, games, seed0=92000, max_steps=400, virtual=False):
     """同一题面贪心评估。"""
     goal = goal_of(kw, virtual)
-    wins, loss = 0, []
+    wins, loss, extras = 0, [], []
+    boss0 = 0
     for k in range(games):
         obs = env.reset(seed=seed0 + k * 104729, **env_kw(kw))
         if not obs.get("ok", True):
             continue
         hp0 = obs["hp"]
+        boss0 = rscore.boss_hp(obs)[0] if kw.get("level") == REVELATOR_LEVEL else 0
         lb = _loss_base(kw)
         g = 0
         while not obs["done"] and g < max_steps:
@@ -385,9 +402,15 @@ def fixed_eval(env, model, device, kw, games, seed0=92000, max_steps=400, virtua
         cum = (hp0 - obs["hp"]) / lb * 100.0
         if goal and goal.get("timeout_full_loss") and g >= max_steps and obs.get("result") != "胜利":
             cum = 100.0
+        if boss0:
+            cum, dmg, ph = rscore.episode_loss(cum, obs, boss0)
+            extras.append((cum, dmg, ph))
+        else:
+            extras.append((cum, 0.0, 0))
         loss.append(cum)
     n = max(1, games)
-    return wins / n, (statistics.mean(loss) if loss else 0.0)
+    return (wins / n, (statistics.mean(loss) if loss else 0.0),
+            rscore.aggregate(extras) if boss0 else None)
 
 
 def main():
@@ -497,10 +520,11 @@ def main():
                 ci, e["level"][:10], args.stage, prefix["steps"],
                 prefix["boss_hp"], prefix["board_n"]), flush=True)
         if prefix is not None:
-            w0, l0 = eval_from_prefix(env, model, device, kw, args.games, prefix, args.max_steps, args.virtual_hp)
+            w0, l0, x0 = eval_from_prefix(env, model, device, kw, args.games, prefix, args.max_steps, args.virtual_hp)
         else:
-            w0, l0 = fixed_eval(env, model, device, kw, args.games, max_steps=args.max_steps, virtual=args.virtual_hp)
-        curve = [{"iter": 0, "win": round(w0, 4), "loss": round(l0, 2)}]
+            w0, l0, x0 = fixed_eval(env, model, device, kw, args.games, max_steps=args.max_steps, virtual=args.virtual_hp)
+        _x = {"boss_damage": round(x0["boss_damage"], 1), "phase": x0["phase"]} if x0 else {}
+        curve = [dict({"iter": 0, "win": round(w0, 4), "loss": round(l0, 2)}, **_x)]
         t0 = time.perf_counter()
         for it in range(1, args.per_combo + 1):
             buf = Rollout(args.steps)
@@ -513,14 +537,16 @@ def main():
                           args.epochs, args.mb, args.clip, args.ent)
             if it % args.eval_every == 0 or it == args.per_combo:
                 if prefix is not None:
-                    w, l = eval_from_prefix(env, model, device, kw, args.games, prefix, args.max_steps, args.virtual_hp)
+                    w, l, x = eval_from_prefix(env, model, device, kw, args.games, prefix, args.max_steps, args.virtual_hp)
                 else:
-                    w, l = fixed_eval(env, model, device, kw, args.games, max_steps=args.max_steps, virtual=args.virtual_hp)
-                curve.append({"iter": it, "win": round(w, 4), "loss": round(l, 2)})
-                print("  组合%02d %-10s iter %2d/%d  train %.2f  eval %.2f/%.1f  loss %.4f  %.1fs"
+                    w, l, x = fixed_eval(env, model, device, kw, args.games, max_steps=args.max_steps, virtual=args.virtual_hp)
+                _x = {"boss_damage": round(x["boss_damage"], 1), "phase": x["phase"]} if x else {}
+                curve.append(dict({"iter": it, "win": round(w, 4), "loss": round(l, 2)}, **_x))
+                _tail = ("  本体伤害 %.1f%% 阶段%d" % (x["boss_damage"], x["phase"])) if x else ""
+                print("  组合%02d %-10s iter %2d/%d  train %.2f  eval %.2f/%.1f  loss %.4f  %.1fs%s"
                       % (ci, e["level"][:10], it, args.per_combo,
                          st["wins"] / max(1, st["games"]), w, l, loss,
-                         time.perf_counter() - t0), flush=True)
+                         time.perf_counter() - t0, _tail), flush=True)
         results.append({"stage": args.stage,
                         "prefix": {k: prefix[k] for k in ("phase", "steps", "boss_hp", "board_n")} if prefix else None,
                         "level": e["level"], "tier": e.get("tier"),

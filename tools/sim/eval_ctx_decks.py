@@ -18,6 +18,8 @@ import json
 import os
 import random
 import statistics
+
+import revelator_score as rscore
 import subprocess
 import time
 
@@ -75,7 +77,9 @@ def play_fixed(env, solver, snap, games, seed0):
     普通/精英关沿用旧口径（全额掉血%）。启示者阶段1/2看损血是训练侧
     (combo_train.py --stage) 的特例，这里整局打启示者按 Boss 口径。"""
     wins, losses, steps = 0, [], []
+    dmg_rec, phase_rec = [], []
     level = str(snap.get("level") or "")
+    is_revelator = level == rscore.REVELATOR_LEVEL
     is_boss = snap.get("tier") == "Boss"
     hp = int(snap.get("hp") or 70)
     max_hp = int(snap.get("max_hp") or hp)
@@ -95,6 +99,7 @@ def play_fixed(env, solver, snap, games, seed0):
         if not obs.get("ok", True):
             losses.append(100.0)
             continue
+        boss0 = rscore.boss_hp(obs)[0] if is_revelator else 0
         g = 0
         while not obs.get("done") and g < 400:
             g += 1
@@ -104,8 +109,17 @@ def play_fixed(env, solver, snap, games, seed0):
             obs = env.step(a)
         win = obs.get("result") == "胜利"
         wins += 1 if win else 0
-        if is_boss:
-            # Boss：赢局血量低权重保留，输/超时记满（血量多少都不算数）
+        if is_revelator:
+            # 启示者特例：阶段1/2 损血全额、阶段3 低权重；本体伤害正梯度抵扣。
+            cum = (hp - int(obs.get("hp", hp))) / max(1, max_hp) * 100.0
+            if not win:
+                cum = 100.0  # 输/超时基数记满，再扣本体伤害分
+            loss, dmg, ph = rscore.episode_loss(cum, obs, boss0, win)
+            losses.append(loss)
+            dmg_rec.append(dmg)
+            phase_rec.append(ph)
+        elif is_boss:
+            # 其他 Boss：赢局血量低权重保留，输/超时记满（血量多少都不算数）
             if win:
                 losses.append((hp - int(obs.get("hp", hp))) / max(1, max_hp)
                               * 100.0 * BOSS_HP_WEIGHT)
@@ -115,8 +129,12 @@ def play_fixed(env, solver, snap, games, seed0):
             losses.append((hp - int(obs.get("hp", hp))) / max(1, max_hp) * 100.0)
         steps.append(g)
     n = max(1, games)
-    return dict(win=wins / n, loss=statistics.mean(losses) if losses else 0.0,
-                steps=statistics.mean(steps) if steps else 0.0)
+    verdict = dict(win=wins / n, loss=statistics.mean(losses) if losses else 0.0,
+                   steps=statistics.mean(steps) if steps else 0.0)
+    if is_revelator and dmg_rec:
+        verdict["boss_damage"] = statistics.mean(dmg_rec)
+        verdict["phase"] = max(phase_rec)
+    return verdict
 
 
 def main():
