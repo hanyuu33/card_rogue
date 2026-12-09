@@ -1300,7 +1300,13 @@ const ENCHANT_DRAW:= "draw"
 
 const MIRROR_TRAIT:= "镜像"
 # 幽深回响（9002，R688 取代迅捷）：使用时复制进抽牌库，回合开始按效果区张数打 X 下。
+# R1048 店长口径：单次伤害由卡面固定 7 改为「1 + 2×floor(完整卡组张数/10)」。
+#   X 仍是效果区张数；「卡组」按项目定案 = 完整卡组 RunState.deck_ids（跨战斗增删保留），
+#   不是本场待抽区 state.deck —— 本卡自己塞进抽牌库的副本不计入。
 const ECHO_TRAIT:= "幽深回响"
+const ECHO_BASE_DMG:= 1
+const ECHO_DECK_STEP:= 10
+const ECHO_STEP_DMG:= 2
 const DETERRENCE_TRAIT:= "威慑"
 const ARCANE_TRAIT:= "奥秘"
 
@@ -13487,8 +13493,12 @@ func _echo_cast(side: String, played: CardData) -> void :
 
 
 func _echo_tick(side: String) -> void :
-	## 幽深回响（9002）：**回合开始时**，对随机敌人造成 `value`（现为 7）点伤害，重复 X 次。
+	## 幽深回响（9002）：**回合开始时**，对随机敌人造成 1 点伤害，重复 X 次；
+	##   卡组每有 10 张卡，本伤害 +2（R1048 店长口径）。
 	## * X = 效果区里本卡的张数（`_trait_copies()`，与威慑 / 恐惧化身同一口径）；
+	## * 单次伤害 = ECHO_BASE_DMG + ECHO_STEP_DMG × floor(卡组张数 / ECHO_DECK_STEP)，与卡面 value 解耦；
+	## * 「卡组」= 完整卡组 `RunState.deck_ids`（跨战斗增删保留），不是本场待抽区 `state.deck`；
+	##   敌方没有真实卡组 → 用抽象计数 `state.opp_deck_count` 对称处理。
 	## * 每一下**重新挑目标**：这一下把敌人打死了，下一不会继续砸尸体；
 	## * 没有敌方单位 → 这一下直击对方 HP（与飓风咆哮同口径，不吞伤害）；
 	## * 伤害走 `_hit_unit()`：护盾 / 减伤 / 标记加伤 / 光环照常生效，致死交 `_destroy_dead()`；
@@ -13497,11 +13507,8 @@ func _echo_tick(side: String) -> void :
 	var n:= _trait_copies(zone, ECHO_TRAIT)
 	if n <= 0:
 		return
-	var dmg:= 7       # R1011：兜底值跟卡面走（8 → 7）
-	for c: CardData in zone:
-		if c.traits.has(ECHO_TRAIT):
-			dmg = maxi(1, c.value)
-			break
+	var deck_n: int = RunState.deck_ids.size() if side == SIDE_SELF else state.opp_deck_count
+	var dmg: int = ECHO_BASE_DMG + ECHO_STEP_DMG * (deck_n / ECHO_DECK_STEP)
 	var foe:= SIDE_OPPONENT if side == SIDE_SELF else SIDE_SELF
 	var hits:= 0
 	for i in n:

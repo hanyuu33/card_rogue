@@ -353,13 +353,15 @@ func _init() -> void:
 
 	check(echo_card.card_name == "幽深回响" and echo_card.is_effect() and echo_card.cost == 2
 
-			and echo_card.rarity == 1 and echo_card.traits.has("幽深回响") and echo_card.value == 7
+			and echo_card.rarity == 1 and echo_card.traits.has("幽深回响") and echo_card.value == 1
 
 			and echo_card.effect_text.contains("加入抽牌库")
 
-			and echo_card.effect_text.contains("重复 X 次"),
+			and echo_card.effect_text.contains("重复 X 次")
 
-			"幽深回响（R688 取代迅捷；R692 6→8；R1011 8→7）：稀有 2 费效果卡，trait 幽深回响 value=7，文案「加入抽牌库」+「重复 X 次」")
+			and echo_card.effect_text.contains("卡组每有 10 张卡"),
+
+			"幽深回响（R1048 7→1+2×卡组/10）：稀有 2 费效果卡，trait 幽深回响 value=1，文案「加入抽牌库」+「重复 X 次」+「卡组每有 10 张卡」")
 
 	check(repo.get_card(9006).rarity == 1, "闪电链：稀有（R429 由史诗降为稀有）")
 
@@ -367,9 +369,9 @@ func _init() -> void:
 
 	var ser := echo_card.to_dict()
 
-	check(CardData.from_dict(ser).value == 7 and CardData.from_dict(ser).is_effect(),
+	check(CardData.from_dict(ser).value == 1 and CardData.from_dict(ser).is_effect(),
 
-			"效果卡 value/kind 序列化保留（R688 幽深回响；R1011 8→7）")
+			"效果卡 value/kind 序列化保留（R688 幽深回响；R1022 8→7→1）")
 
 	var starter := repo.starter_deck()
 
@@ -6107,7 +6109,10 @@ func _init() -> void:
 
 			"镜像（R688 可叠加）：2 张 → 前 2 次使用效果牌各触发一次，第 3 次不再触发（实际 %d）" % mir_cnt)
 
-	# ---- R688 幽深回响（9002）：使用时复制进抽牌库；回合开始按效果区张数打 X 下 6 点 ----
+	# ---- R688 幽深回响（9002）：使用时复制进抽牌库；回合开始按效果区张数打 X 下 ----
+	# R1048：单次伤害 = 1 + 2×floor(完整卡组/10)，X 仍为效果区张数；卡组口径 = RunState.deck_ids。
+	var echo_saved_deck_ids: Array[int] = RunState.deck_ids.duplicate()
+	RunState.deck_ids = []            # 0 张 → 单次 1 伤
 
 	var echo_e := _new_engine([], 30, 30, -1, false)
 
@@ -6141,10 +6146,14 @@ func _init() -> void:
 
 	var echo_hp1: int = echo_e.state.unit_at(Vector2i(1, 0)).health
 
-	check(echo_hp1 == 53,
+	check(echo_hp1 == 59,
 
-			"幽深回响（R1011 改成 7 点）：回合开始按效果区 1 张 → 打 1 下 7 点（60 → 53，实际 %d）" % echo_hp1)
+			"幽深回响（R1048 卡组 0 张）：1 张效果区 → 打 1 下 1 伤（60 → 59，实际 %d）" % echo_hp1)
 
+	# R1048：卡组 20 张 → 每下 1 + 2×2 = 5 伤；效果区 2 张 → 2 下共 10 伤
+	RunState.deck_ids = []
+	for _echo_i in 20:
+		RunState.deck_ids.append(8001)
 	var echo_e2 := _new_engine([], 30, 30, -1, false)
 
 	echo_e2.start_game(1)
@@ -6160,9 +6169,9 @@ func _init() -> void:
 
 	echo_e2.end_turn()
 
-	check(echo_e2.state.unit_at(Vector2i(1, 0)).health == 46,
+	check(echo_e2.state.unit_at(Vector2i(1, 0)).health == 50,
 
-			"幽深回响：效果区 2 张 → 本回合打 2 下 × 7 点（60 → 46）")
+			"幽深回响（R1048 卡组 20 张）：效果区 2 张 → 每下 5 伤，共 10（60 → 50）")
 
 	var echo_e3 := _new_engine([], 30, 30, -1, false)
 
@@ -6176,9 +6185,31 @@ func _init() -> void:
 
 	var echo_foe_hp: int = echo_e3.state.hp_opponent
 
-	check(echo_foe_hp == 23,
+	check(echo_foe_hp == 25,
 
-			"幽深回响：场上没有敌方单位 → 直击对方 HP（30 → 23，实际 %d）" % echo_foe_hp)
+			"幽深回响（R1048 卡组 20 张）：场上没有敌方单位 → 直击对方 HP（30 → 25，实际 %d）" % echo_foe_hp)
+
+	# R1048 阶梯：9 / 10 / 20 张 → 单次 1 / 3 / 5 伤（卡面 value 不再参与）
+	var echo_step_decks := [9, 10, 20]
+	var echo_step_dmg := [1, 3, 5]
+	for echo_si in 3:
+		RunState.deck_ids = []
+		for _echo_j in echo_step_decks[echo_si]:
+			RunState.deck_ids.append(8001)
+		var echo_se := _new_engine([], 30, 30, -1, false)
+		echo_se.start_game(1)
+		echo_se.state.effects.append(repo.get_card(9002))
+		echo_se.state.place(_card(9405, "沙包甲", "盟友", 0, 0, 60, 5), Vector2i(1, 0),
+				GameEngine.SIDE_OPPONENT)
+		echo_se.end_turn()
+		echo_se.end_turn()
+		var echo_se_hp: int = echo_se.state.unit_at(Vector2i(1, 0)).health
+		check(echo_se_hp == 60 - echo_step_dmg[echo_si],
+				"幽深回响（R1048 阶梯）：卡组 %d 张 → 1 下 %d 伤（60 → %d，实际 %d）" % [
+					echo_step_decks[echo_si], echo_step_dmg[echo_si],
+					60 - echo_step_dmg[echo_si], echo_se_hp])
+
+	RunState.deck_ids = echo_saved_deck_ids
 
 	# ---- R1010：幽深回响的**伤害表现**（店长报「缺少伤害动画」）----
 	# 原来 X 下全在同一帧、无 seg → 界面「同格 700ms 只演一次」把后几发吞掉；
