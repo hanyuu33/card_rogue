@@ -6177,3 +6177,9 @@ S2 frame 2 — generated frames_src/S2/0002.png. Verified 2048x1152 with System.
 对应提交 `Document Forest Spirit card art v5 handoff`。按店长暂选的 v4b 做两处定向修改，使用内置 image_gen。两张 448 × 404 PNG `8002_forest_v5.png`、`9003_v5.png` 与更新后的交付说明存放在本机 `art_src/2026-12-10_森林精魄卡图交付/`。《攻击》保留踏步重心，用屈指挥爪和三道叶绿色爪风标出斜向挥击。《火焰箭》保留双脚着地，以两只空掌在胸前聚火，向左平射全火焰火矢。
 
 逐张目视检查最终裁切。Pillow 核验新版 PNG 尺寸和文件完整性，HTMLParser 核对 15 张预览，13 张历史图继续保留。SHA-256 核对本地 20 张原有 PNG 与 `assets/pics` 全部 1,148 个文件，哈希逐项一致。v5 待选版，接入时检查实际卡面裁切。
+
+## 2026-12-10 森林精魄火球术 9007 v2
+
+对应提交 `Document Forest Spirit Fireball v2 handoff`。使用内置 image_gen，逐字传入任务提示词，两张林景作画风参考，`ref_87ce80bd.png` 三视图作为第三张附件，用于对齐头身比例、眼睛和卷尾。首张在角色验收时弃用，使用同一组参考和提示词整张重出。
+
+`art_src/2026-12-10_森林精魄卡图交付/` 本地交付 `9007_fireball_v2.png`，并在 `交付说明.html` 的「同风格扩卡试稿」登记 v2、保留 v1。依次目视检查角色、水彩画风、徒手火球，再用 Pillow 核验 448 × 404 PNG 并复核裁切。HTMLParser 核对两版预览与链接，SHA-256 核对 v1、游戏内 8002_forest（afa449c8）和 9003（dbefb9dd）一致。v2 待审，本轮未接入游戏。
