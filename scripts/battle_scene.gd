@@ -2387,7 +2387,7 @@ func _ready() -> void:
 		# 演示（R348 立 · R349 改）：左栏**伤害内联**的两张代表卡。
 		#   R349 起不再单独画「现在打出：N 点伤害」，改成要塞进效果正文里：
 		#   0 = 集中突破 9162（场上改造 2 层 → `造成 18（10＋8）点伤害`，正是用户举的例子）
-		#   1 = 火焰箭 9003（附魔 +10   → `造成 27（17＋10）点伤害`）
+		#   1 = 火焰箭 9003（附魔 +10   → `造成 25（15＋10）点伤害`）
 		engine.state.hand.clear()
 		engine.state.energy = 9
 		var bt1: Placement = engine.state.place(
@@ -2500,7 +2500,7 @@ func _ready() -> void:
 		queue_redraw()
 	if "--charge" in args and engine != null:
 		# 演示（2026-10-01）：蓄力（9085）—— 1 费史诗（R429 由 2 费下调），本方使用的下一张技能生效 2 次。
-		# 亡灵领主 8/55 摆在 (1,1)，先蓄力再火焰箭（17 伤）→ 17×2 = 34 → 55→21。
+		# 亡灵领主 8/55 摆在 (1,1)，先蓄力再火焰箭（15 伤）→ 15×2 = 30 → 55→25。
 		engine.state.hand.clear()
 		engine.state.hand.append(CardData.from_dict(repo.get_card(GameEngine.CHARGE_SPELL_ID).to_dict()))
 		engine.state.hand.append(CardData.from_dict(repo.get_card(9003).to_dict()))
@@ -2512,7 +2512,7 @@ func _ready() -> void:
 		engine.state.hand.append(CardData.from_dict(repo.get_card(GameEngine.CHARGE_SPELL_ID).to_dict()))
 		_demo_hover_idx = 0
 		_hover_hand = 0   # 让左栏信息面板走 cost_of
-		status_text = "蓄力：下一张技能生效 2 次 —— 火焰箭 17 伤 ×2 = 34（亡灵领主 55→21）"
+		status_text = "蓄力：下一张技能生效 2 次 —— 火焰箭 15 伤 ×2 = 30（亡灵领主 55→25）"
 		_shot_t0 = _now()
 		queue_redraw()
 	if "--druid" in args and engine != null:

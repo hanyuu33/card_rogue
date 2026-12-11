@@ -1066,7 +1066,7 @@ func _init() -> void:
 
 	r840_cap2.self_relics = [6064]
 
-	r840_cap2.state.hand = [repo.get_card(9003)]     # 火焰箭：17 点单目标技能
+	r840_cap2.state.hand = [repo.get_card(9003)]     # 火焰箭：15 点单目标技能
 
 	r840_cap2.state.energy = 5
 
@@ -1076,7 +1076,7 @@ func _init() -> void:
 
 	check(r840_giant2.health == r840_g2_hp - GameEngine.SPELL_RESIST_CAP,
 
-			"R840 技能抗性：火焰箭 17 × 正义背刺 → 最终仍只 -%d（%d→%d）" % [
+			"R840 技能抗性：火焰箭 15 × 正义背刺 → 最终仍只 -%d（%d→%d）" % [
 			GameEngine.SPELL_RESIST_CAP, r840_g2_hp, r840_giant2.health])
 
 	# 反向守卫：技能抗性**不碰普通攻击**，新封顶不许误伤这一条
@@ -1212,7 +1212,7 @@ func _init() -> void:
 
 			"蓄力在奖励池内，卡面文案 =「你使用的下一张技能会生效 2 次。」")
 
-	# 基本用法：蓄力 → 火焰箭（17 伤）打两次 = 34
+	# 基本用法：蓄力 → 火焰箭（15 伤）打两次 = 30
 
 	var chg_e := _new_engine([], 30, 30)
 
@@ -1236,9 +1236,9 @@ func _init() -> void:
 
 	var chg_res := chg_e.use_spell(0, Vector2i(1, 1))
 
-	check(chg_p.health == 55 - 17 * 2,
+	check(chg_p.health == 55 - 15 * 2,
 
-			"蓄力：下一张技能生效 2 次 —— 火焰箭 17 → 共 -34（实际 -%d）" % (55 - chg_p.health))
+			"蓄力：下一张技能生效 2 次 —— 火焰箭 15 → 共 -30（实际 -%d）" % (55 - chg_p.health))
 
 	check(chg_e.charge_count(GameEngine.SIDE_SELF) == 0,
 
@@ -1254,9 +1254,9 @@ func _init() -> void:
 
 	chg_e.use_spell(0, Vector2i(1, 1))
 
-	check(chg_p.health == 55 - 17 * 3,
+	check(chg_p.health == 55 - 15 * 3,
 
-			"蓄力：只作用于下一张技能，之后恢复单次（-17 → 共 -%d）" % (55 - chg_p.health))
+			"蓄力：只作用于下一张技能，之后恢复单次（-15 → 共 -%d）" % (55 - chg_p.health))
 
 	# 叠两层 → 生效 3 次
 
@@ -1284,9 +1284,9 @@ func _init() -> void:
 
 	chg_e2.use_spell(0, Vector2i(1, 1))
 
-	check(chg_p2.health == 55 - 17 * 3,
+	check(chg_p2.health == 55 - 15 * 3,
 
-			"蓄力 ×2：火焰箭生效 3 次 → 共 -51（实际 -%d）" % (55 - chg_p2.health))
+			"蓄力 ×2：火焰箭生效 3 次 → 共 -45（实际 -%d）" % (55 - chg_p2.health))
 
 	# 只对「技能」生效：出盟友不消耗蓄力
 
@@ -12305,9 +12305,9 @@ func _init() -> void:
 
 	eng_ff.use_spell(0, Vector2i(0, 2))
 
-	check(eng_ff.state.unit_at(Vector2i(0, 2)) == null and eng_ff.state.hp_opponent == 28,
+	check(eng_ff.state.unit_at(Vector2i(0, 2)) == null and eng_ff.state.hp_opponent == 30,
 
-			"火焰箭（17 伤）打死后排挡刀单位：溢出 12 点漏到对方 HP（40 → 28）")
+			"火焰箭（15 伤）打死后排挡刀单位：溢出 10 点漏到对方 HP（40 → 30）")
 
 	# 9) AOE 对同一方的 HP 最多结算一次：火球盖住 3 个空后排格只打 1 次
 
@@ -31930,7 +31930,7 @@ func _init() -> void:
 
 	# ══════════════════════════════════════════════════════════════
 
-	# R104 测试：起手式 9119（1 费 · 对目标 4 伤 → 抽 1 张）
+	# R104 测试：起手式 9119（1 费 · 对目标 4 伤 → 抽 2 张）
 
 	# ══════════════════════════════════════════════════════════════
 
@@ -31964,7 +31964,7 @@ func _init() -> void:
 
 			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
 
-	# 牌库塞 3 张，保证「抽 1 张」抽得到（也用来核对牌库真的少了一张）
+	# 牌库塞 3 张，保证「抽 2 张」抽得到（也用来核对牌库真的少了两张）
 
 	r104_e1.state.deck.append(_card(9095, "怒涛", "技能", 2, 0, 0, 0, 0))
 
@@ -31984,18 +31984,18 @@ func _init() -> void:
 
 	check(r104_foe.health == 55 - GameEngine.OPENING_MOVE_DMG,
 
-		"R104 起手式：对目标 %d 伤（R845：4 → 5；55 → %d）"
+		"R104 起手式：对目标 %d 伤（2026-12-11：5 → 4；55 → %d）"
 			% [GameEngine.OPENING_MOVE_DMG, r104_foe.health])
 
-	# 打出这张牌（-1）→ 抽 1 张（+1），净 +1
+	# 打出这张牌（-1）→ 抽 2 张（+2），净 +2
 
-	check(r104_e1.state.hand.size() == r104_hand0 + 1,
+	check(r104_e1.state.hand.size() == r104_hand0 + 2,
 
-		"R104 起手式：结算后抽 1 张（手牌 %d → %d）"
+		"R104 起手式：结算后抽 2 张（手牌 %d → %d）"
 
 			% [r104_hand0, r104_e1.state.hand.size()])
 
-	check(r104_e1.state.deck.size() == r104_deck0 - 1,
+	check(r104_e1.state.deck.size() == r104_deck0 - 2,
 
 		"R104 起手式：抽的牌来自牌库（%d → %d）" % [r104_deck0, r104_e1.state.deck.size()])
 
@@ -35475,7 +35475,7 @@ func _init() -> void:
 
 	r125_e3.state.hand.clear()
 
-	r125_e3.state.hand.append(CardData.from_dict(repo.get_card(9003).to_dict()))  # 火焰箭 17
+	r125_e3.state.hand.append(CardData.from_dict(repo.get_card(9003).to_dict()))  # 火焰箭 15
 
 	r125_e3.state.energy = 9
 
@@ -35483,9 +35483,9 @@ func _init() -> void:
 
 	r125_e3.use_spell(0, Vector2i(2, 1))
 
-	check(r125_e3_before - r125_foe_rh.health == 17 - 1,
+	check(r125_e3_before - r125_foe_rh.health == 15 - 1,
 
-			"R125 犀牛：17 点技能伤害 → 只掉 16（实际掉 %d）"
+			"R125 犀牛：15 点技能伤害 → 只掉 14（实际掉 %d）"
 
 			% (r125_e3_before - r125_foe_rh.health))
 
@@ -39579,7 +39579,7 @@ func _init() -> void:
 
 	var r210_repo := CardRepo.load_json()
 
-	var r210_spell: CardData = r210_repo.get_card(9003)   # 火焰箭：技能，17 伤，power 恒 0
+	var r210_spell: CardData = r210_repo.get_card(9003)   # 火焰箭：技能，15 伤，power 恒 0
 
 	var r210_ally: CardData = r210_repo.get_card(8003)    # 树人：盟友，自带攻击力
 
@@ -39595,17 +39595,17 @@ func _init() -> void:
 
 		"R210 附魔：技能卡的 power 恒为 0（火焰箭 %d）" % r210_spell.power)
 
-	check(r210_e0._spell_dmg(GameEngine.SIDE_SELF, 17, r210_spell_up) == 25,
+	check(r210_e0._spell_dmg(GameEngine.SIDE_SELF, 15, r210_spell_up) == 23,
 
-		"R210 附魔：被「伤害 +8」附魔的技能卡 → 同一张卡 17 伤变 %d"
+		"R210 附魔：被「伤害 +8」附魔的技能卡 → 同一张卡 15 伤变 %d"
 
-			% r210_e0._spell_dmg(GameEngine.SIDE_SELF, 17, r210_spell_up))
+			% r210_e0._spell_dmg(GameEngine.SIDE_SELF, 15, r210_spell_up))
 
-	check(r210_e0._spell_dmg(GameEngine.SIDE_SELF, 17, r210_spell) == 17,
+	check(r210_e0._spell_dmg(GameEngine.SIDE_SELF, 15, r210_spell) == 15,
 
-		"R210 附魔：没附魔的技能卡伤害不变（17 → %d）"
+		"R210 附魔：没附魔的技能卡伤害不变（15 → %d）"
 
-			% r210_e0._spell_dmg(GameEngine.SIDE_SELF, 17, r210_spell))
+			% r210_e0._spell_dmg(GameEngine.SIDE_SELF, 15, r210_spell))
 
 	check(r210_e0._spell_dmg(GameEngine.SIDE_SELF, 5, r210_ally) == 5,
 
@@ -47527,9 +47527,9 @@ func _init() -> void:
 
 			r341_disc4 += 1
 
-	check(r341_disc4 == 2,
+	check(r341_disc4 == 1,
 
-		"R341 「各触发一次」：两发 +7 各带一张 -1 费、第三发不带（实际 %d 张打折）"
+		"R341 「各触发一次」：新口径下只有首抽那发带 -1 费，连发两发不抽牌（实际 %d 张打折）"
 
 			% r341_disc4)
 
@@ -55390,9 +55390,9 @@ func _init() -> void:
 
 			and r317_reflex.kind == "技能" and r317_reflex.cost == 1
 
-			and r317_reflex.card_class == PlayerClass.ROGUE and r317_reflex.rarity == 0,
+			and r317_reflex.card_class == PlayerClass.ROGUE and r317_reflex.rarity == 1,
 
-			"R317 身法：暗影刺客 1 费普通技能")
+			"R317 身法：暗影刺客 1 费稀有技能")
 
 	check(r317_elim != null and r317_elim.card_name == "淘汰"
 
@@ -58271,13 +58271,13 @@ func _init() -> void:
 
 	check(r348_fx.spell_now(r348_fx_card).is_empty(),
 
-			"R348 固定卡：火焰箭没加成 → 不画（卡面已写 17）")
+			"R348 固定卡：火焰箭没加成 → 不画（卡面已写 15）")
 
 	r348_fx_card.power = 8       # 附魔「伤害 +8」烤进 power
 
-	check(int(r348_fx.spell_now(r348_fx_card).get("dmg", -1)) == 25,
+	check(int(r348_fx.spell_now(r348_fx_card).get("dmg", -1)) == 23,
 
-			"R348 固定卡：附魔 +8 → 预览 25 伤")
+			"R348 固定卡：附魔 +8 → 预览 23 伤")
 
 	# ---- ⑧ 只要报数就必须有 note（界面第二行小字）----
 
@@ -58445,9 +58445,9 @@ func _init() -> void:
 
 	var r349_fn := r349_fx.spell_now(r349_fx_card)
 
-	check(int(r349_fn.get("base", -1)) == 17 and str(r349_fn.get("expr", "")) == "17＋8",
+	check(int(r349_fn.get("base", -1)) == 15 and str(r349_fn.get("expr", "")) == "15＋8",
 
-			"R349 引擎：火焰箭附魔 → base=17 / expr=17＋8")
+			"R349 引擎：火焰箭附魔 → base=15 / expr=15＋8")
 
 	# ---- ⑥ 源码守卫：左栏不再画「现在打出」那一行；每处文字都不描边 ----
 
@@ -63020,7 +63020,7 @@ func _init() -> void:
 
 
 
-	# ④ 技能卡：没有加成时也要报卡面值（这里用火焰箭 17），且 == 实际扣血
+	# ④ 技能卡：没有加成时也要报卡面值（这里用火焰箭 15），且 == 实际扣血
 
 	var r384_e3 := _new_engine([], 40, 40, -1, false)
 
@@ -68487,7 +68487,7 @@ func _init() -> void:
 
 			"R458 契约核心不进随机附魔池（牛奶 / 附魔大师不能摇出 +0 的空附魔）")
 
-	# ⑤ 结算：献祭 9003 火焰箭（第一段 17）→ 烤到 9006 闪电链上
+	# ⑤ 结算：献祭 9003 火焰箭（第一段 15）→ 烤到 9006 闪电链上
 
 	var r458_sv_ids: Array = RunState.deck_ids.duplicate()
 
@@ -68515,13 +68515,13 @@ func _init() -> void:
 
 	var r458_ap := RunState.core_contract_apply(r458_repo, 0, 1)
 
-	check(bool(r458_ap.get("ok", false)) and int(r458_ap.get("dmg", 0)) == 17
+	check(bool(r458_ap.get("ok", false)) and int(r458_ap.get("dmg", 0)) == 15
 
 			and str(r458_ap.get("src_name", "")) == "火焰箭"
 
 			and str(r458_ap.get("dst_name", "")) == "闪电链",
 
-			"R458 结算：献祭火焰箭 → 第一段 17 点（%s）" % str(r458_ap))
+			"R458 结算：献祭火焰箭 → 第一段 15 点（%s）" % str(r458_ap))
 
 	check(RunState.deck_ids.size() == 2 and not RunState.deck_ids.has(9003)
 
@@ -68531,13 +68531,13 @@ func _init() -> void:
 
 	var r458_dst := RunState.card_with_mod(r458_repo, 0)
 
-	check(r458_dst != null and r458_dst.id == 9006 and r458_dst.power == 17
+	check(r458_dst != null and r458_dst.id == 9006 and r458_dst.power == 15
 
-			and r458_dst.enchant == "core" and r458_dst.enchant_label == "伤害 +17"
+			and r458_dst.enchant == "core" and r458_dst.enchant_label == "伤害 +15"
 
-			and r458_dst.effect_text.contains("伤害 +17"),
+			and r458_dst.effect_text.contains("伤害 +15"),
 
-			"R458 结算：接收卡 +17 伤害（power %d / 标记 %s / 名 %s）"
+			"R458 结算：接收卡 +15 伤害（power %d / 标记 %s / 名 %s）"
 
 			% [r458_dst.power if r458_dst != null else -1,
 
@@ -68545,7 +68545,7 @@ func _init() -> void:
 
 			r458_dst.enchant_label if r458_dst != null else "?"])
 
-	check(CardData.enchant_title(r458_dst) == "伤害 +17"
+	check(CardData.enchant_title(r458_dst) == "伤害 +15"
 
 			and CardData.enchant_title(r458_repo.get_card(9006)) == "",
 
@@ -68559,9 +68559,9 @@ func _init() -> void:
 
 	var r458_dmg_e := _new_engine([], 20, 20)
 
-	check(r458_dmg_e._spell_dmg(GameEngine.SIDE_SELF, 11, r458_dst) == 28,
+	check(r458_dmg_e._spell_dmg(GameEngine.SIDE_SELF, 11, r458_dst) == 26,
 
-			"R458 结算：闪电链 11 + 附魔 17 = %d（附魔进了技能伤害）"
+			"R458 结算：闪电链 11 + 附魔 15 = %d（附魔进了技能伤害）"
 
 			% r458_dmg_e._spell_dmg(GameEngine.SIDE_SELF, 11, r458_dst))
 
@@ -69071,15 +69071,15 @@ func _init() -> void:
 
 	var r458b_res := RunState.claim_core_reward(r458b_first, 0, 1)
 
-	check(bool(r458b_res.get("ok", false)) and int(r458b_res.get("dmg", 0)) == 17
+	check(bool(r458b_res.get("ok", false)) and int(r458b_res.get("dmg", 0)) == 15
 
 			and str(r458b_res.get("dst_name", "")) == "闪电链",
 
-			"R458 核心兑换：献祭火焰箭 → 闪电链 +17（%s）" % str(r458b_res))
+			"R458 核心兑换：献祭火焰箭 → 闪电链 +15（%s）" % str(r458b_res))
 
 	check(str(RunState.pending_rewards[r458b_first].get("state", "")) == RunState.REWARD_CLAIMED
 
-			and int(RunState.pending_rewards[r458b_first].get("dmg", 0)) == 17
+			and int(RunState.pending_rewards[r458b_first].get("dmg", 0)) == 15
 
 			and str(RunState.pending_rewards[r458b_first].get("src_name", "")) == "火焰箭"
 
@@ -75930,6 +75930,8 @@ func _init() -> void:
 	_test_r990e()
 
 	_test_r990f()
+
+	_test_r1051()
 
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
@@ -87875,3 +87877,70 @@ func _test_r990f() -> void:
 			and r990f_back.speed_cap == 1 and r990f_back.honey_spd == 2
 			and r990f_back.pawn_ally_twice and r990f_back.attacked_prev_turn,
 			"R990-F 续档往返：图腾 / 板甲 / 墙砖 / 蜂蜜 / 兵 / 龟壳六个字段原值保留")
+
+
+# ================= R1051：火焰箭降伤 / 聚能炮击抽牌条件（2026-12-11） =================
+func _test_r1051() -> void:
+	var repo := CardRepo.load_json()
+	var fa := repo.get_card(9003)
+	var cannon := repo.get_card(9145)
+	check(fa != null and fa.effect_text == "对一个目标造成 15 点伤害。",
+			"R1051 火焰箭：卡面 15 伤（实际「%s」）" % (fa.effect_text if fa else "无卡"))
+	check(cannon != null and cannon.effect_text == "造成**9**点伤害，若使用的上一张技能卡不为「聚能炮击」则抽一张卡。",
+			"R1051 聚能炮击：卡面 = 9 伤 + 条件抽牌（实际「%s」）" % (cannon.effect_text if cannon else "无卡"))
+	check(int(GameEngine.SPELL_BASE_DMG[9003]) == 15 and GameEngine.ENERGY_CANNON_DMG == 9,
+			"R1051 伤害常量：火焰箭表 15 / 炮击 9")
+
+	# ① 本场第一张技能卡就是炮击 → 上一张为空（不是炮击）→ 抽 1 张
+	var e1 := _new_engine([], 30, 30)
+	e1.state.deck = [CardData.from_dict(repo.get_card(8003).to_dict())]
+	e1.state.hand = [CardData.from_dict(cannon.to_dict())]
+	e1.state.energy = 3
+	var t1: Placement = e1.state.place(_card(9001, "靶子", "盟友", 1, 0, 30),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	e1.use_spell(0, Vector2i(2, 1))
+	check(t1.health == 21 and e1.state.hand.size() == 1 and e1.state.hand[0].id == 8003,
+			"R1051 炮击首张：9 伤 + 抽 1 张（靶 %d / 手牌 %d）" % [t1.health, e1.state.hand.size()])
+
+	# ② 上一张技能卡就是炮击 → 伤害照打，但**不抽牌**
+	var e2 := _new_engine([], 30, 30)
+	e2.state.deck = [CardData.from_dict(repo.get_card(8003).to_dict())]
+	e2.state.hand = [CardData.from_dict(cannon.to_dict())]
+	e2.state.energy = 5
+	var t2: Placement = e2.state.place(_card(9001, "靶子", "盟友", 1, 0, 30),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	e2.use_spell(0, Vector2i(2, 1))   # 首张：抽到 8003，last=9145
+	check(e2.state.last_skill_card != null and e2.state.last_skill_card.id == 9145,
+			"R1051 记账：上一张技能卡记为 9145")
+	# 手里放回一张炮击（牌库已空一张不补），再打 → 不抽
+	e2.state.hand = [CardData.from_dict(cannon.to_dict())]
+	e2.state.energy = 5
+	var hand_before2 := e2.state.hand.size()
+	e2.use_spell(0, Vector2i(2, 1))
+	check(t2.health == 12 and e2.state.hand.is_empty(),
+			"R1051 炮击连发：上一张是炮击 → 不抽牌（靶 %d / 手牌 %d→%d）" % [
+					t2.health, hand_before2, e2.state.hand.size()])
+
+	# ③ 中间隔一张别的技能（火焰箭）→ 上一张不再是炮击 → 恢复抽牌
+	var e3 := _new_engine([], 30, 30)
+	e3.state.deck = [CardData.from_dict(repo.get_card(8003).to_dict())]
+	e3.state.hand = [CardData.from_dict(cannon.to_dict())]
+	e3.state.energy = 9
+	var t3: Placement = e3.state.place(_card(9001, "靶子", "盟友", 1, 0, 40),
+			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
+	e3.use_spell(0, Vector2i(2, 1))   # 炮击 → last=9145
+	e3.state.hand = [CardData.from_dict(fa.to_dict())]
+	e3.use_spell(0, Vector2i(2, 1))   # 火焰箭 → last=9003
+	check(e3.state.last_skill_card != null and e3.state.last_skill_card.id == 9003,
+			"R1051 隔开：上一张技能卡改记为 9003")
+	# 补两张牌到牌库，再打炮击 → 应恢复抽 1 张
+	e3.state.deck.append(CardData.from_dict(repo.get_card(8003).to_dict()))
+	e3.state.hand = [CardData.from_dict(cannon.to_dict())]
+	e3.state.energy = 5
+	var deck3 := e3.state.deck.size()
+	e3.use_spell(0, Vector2i(2, 1))
+	check(e3.state.hand.size() == 1 and e3.state.deck.size() == deck3 - 1,
+			"R1051 炮击隔开后：恢复抽 1 张（手牌 %d / 牌库 %d→%d）" % [
+					e3.state.hand.size(), deck3, e3.state.deck.size()])
+	check(t3.health == 40 - 9 - 15 - 9,
+			"R1051 三段伤害合计：9 + 15 + 9（靶剩 %d）" % t3.health)

@@ -367,7 +367,7 @@
   },
   "9003": {
    "name": "Flecha de Fuego",
-   "effect_text": "Inflige 17 de daño a un objetivo."
+   "effect_text": "Inflige 15 de daño a un objetivo."
   },
   "9004": {
    "name": "Retroceso",
@@ -804,7 +804,7 @@
   },
   "9119": {
    "name": "Movimiento de Apertura",
-   "effect_text": "Inflige 5 de daño a un objetivo y luego roba 1 carta."
+   "effect_text": "Inflige 4 de daño a un objetivo y luego roba 2 cartas."
   },
   "9120": {
    "name": "Golpe Sombrío",
@@ -896,7 +896,7 @@
   },
   "9145": {
    "name": "Bombardeo Cargado",
-   "effect_text": "Inflige **9** de daño y luego roba una carta."
+   "effect_text": "Inflige **9** de daño. Si la última carta de habilidad que usaste no fue «Bombardeo Cargado», roba una carta."
   },
   "9146": {
    "name": "Rellenar",

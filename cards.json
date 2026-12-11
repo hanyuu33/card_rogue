@@ -423,7 +423,7 @@
       "traits": [
         "火焰"
       ],
-      "effect_text": "对一个目标造成 17 点伤害。",
+      "effect_text": "对一个目标造成 15 点伤害。",
       "target_mode": "unit",
       "color": "火",
       "image": ""
@@ -4035,7 +4035,7 @@
       "class": "机械之心",
       "traits": [],
       "affixes": [],
-      "effect_text": "造成**9**点伤害，抽一张卡。",
+      "effect_text": "造成**9**点伤害，若使用的上一张技能卡不为「聚能炮击」则抽一张卡。",
       "target_mode": "unit",
       "color": "火",
       "image": ""
@@ -4258,7 +4258,7 @@
       "class": "暗影刺客",
       "traits": [],
       "affixes": [],
-      "effect_text": "对目标造成 5 点伤害，然后抽 1 张卡。",
+      "effect_text": "对目标造成 4 点伤害，然后抽 2 张卡。",
       "target_mode": "unit",
       "color": "物理",
       "image": ""
@@ -5101,7 +5101,7 @@
       "health": 0,
       "attack_range": 0,
       "move_speed": 0,
-      "rarity": 0,
+      "rarity": 1,
       "group": "player",
       "class": "暗影刺客",
       "traits": [],

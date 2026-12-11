@@ -78,7 +78,7 @@
   },
   "9003": {
    "name": "Flecha de Fogo",
-   "effect_text": "Cause 17 de dano a um alvo."
+   "effect_text": "Cause 15 de dano a um alvo."
   },
   "9004": {
    "name": "Repelir",
@@ -782,7 +782,7 @@
   },
   "9145": {
    "name": "Bombardeio Carregado",
-   "effect_text": "Cause **9** de dano e compre uma carta."
+   "effect_text": "Cause **9** de dano. Se o último card de habilidade usado não foi «Bombardeio Carregado», compre um card."
   },
   "9147": {
    "name": "Montagem em série",
@@ -830,7 +830,7 @@
   },
   "9119": {
    "name": "Postura inicial",
-   "effect_text": "Cause 5 de dano ao alvo e compre 1 carta."
+   "effect_text": "Cause 4 de dano ao alvo e compre 2 cartas."
   },
   "9120": {
    "name": "Ataque das sombras",

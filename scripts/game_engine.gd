@@ -936,7 +936,7 @@ const SPARE_BATTERY_ENERGY:= 2
 const SOW_ID:= 9289
 const SOW_NEXT_ENERGY:= 2
 const SOW_NEXT_DRAW:= 1
-# R317 身法（9173，暗影刺客 1 费普通技能）：抽 REFLEX_DRAW 张；**这回合结束为止不能使用盟友和工事卡**。
+# R317 身法（9173，暗影刺客 1 费稀有技能）：抽 REFLEX_DRAW 张；**这回合结束为止不能使用盟友和工事卡**。
 #   R845（用户口径）：抽 5 → 抽 4。
 #   锁的判据放在 `can_use_card()`（显示 / UI / 引擎同一口）+ `play_from_hand()` 兜底；
 #   只锁**盟友 / 工事**，场地卡与技能 / 效果卡照旧能打。
@@ -1895,7 +1895,7 @@ const INVENTION_EXPERT_ID:= 9143
 const INVENTION_REFUND:= 2
 # 「随心组装」（9144，1 费史诗技能）：将手牌里所有卡变成随机奖励卡（按稀有度三等分）。
 const ASSEMBLE_ID:= 9144
-# 「聚能炮击」（9145，1 费普通技能）：造成 9 点伤害并抽 1 张。
+# 「聚能炮击」（9145，1 费稀有技能）：造成 9 点伤害；2026-12-11 起**上一张技能卡不是本卡时**才抽 1 张。
 const ENERGY_CANNON_ID:= 9145
 const ENERGY_CANNON_DMG:= 9
 # 「折射炮」9211（R465，机械之心 3 费**史诗效果卡**）：
@@ -2514,16 +2514,16 @@ const NIGHT_EROSION_TRAIT:= "夜蚀"
 const NIGHT_EROSION_PER_ENERGY:= 1    # 每 1 点剩余费用 → 对每个敌人造成 1 点伤害
 
 # ---- R104（2026-10-08）起手式 9119 ----
-# 起手式（9119 技能，暗影刺客·普通）：1 费；**对目标造成 OPENING_MOVE_DMG 点伤害，然后抽 1 张卡**。
-#   R845（用户口径）：4 → 5 伤（抽牌不变）。
+# 起手式（9119 技能，暗影刺客·普通）：1 费；**对目标造成 OPENING_MOVE_DMG 点伤害，然后抽 2 张卡**。
+#   2026-12-11（用户口径）：5 → 4 伤、抽 1 → 2 张（R845 曾 4 → 5）。
 # 定位是「连刺 9087」的平行变体：同为 1 费单体伤害，连刺补的是「卡组随机 0 费技能卡入手」，
-# 起手式补的是**确定性的抽 1 张**（不挑费用、不依赖卡组里有没有 0 费技能）。
+# 起手式补的是**确定性的抽 2 张**（不挑费用、不依赖卡组里有没有 0 费技能）。
 # 伤害走 _spell_dmg()（吃荧光草 / 魔法塔 / 魔力核心 / 鸭之眼等既有加成，与连刺同口径）；
 # 抽牌走 _draw_many()（手牌满则停，与批量传输 8040 同口径）。
 # ⚠️ 抽牌是**玩家侧收益**，敌方 AI 用这张卡只结算伤害、不抽牌（与准备 9094 同口径）。
 const OPENING_MOVE_ID:= 9119
-const OPENING_MOVE_DMG:= 5       # 基础伤害（R845：4 → 5）
-const OPENING_MOVE_DRAW:= 1      # 结算后抽几张
+const OPENING_MOVE_DMG:= 4       # 基础伤害（2026-12-11：5 → 4）
+const OPENING_MOVE_DRAW:= 2      # 结算后抽几张
 
 
 # ---- R108（2026-10-08）影袭 9120 / 暗影步 9121 ----
@@ -11321,7 +11321,7 @@ const SPELL_BASE_DMG := {
 	# R862：攻击**原型值** = 5（初始卡在 0~10 档的真实数值）。难度 11 起卡组实例
 	# 被削到 4（`card_with_mod()`），取值一律走 `spell_base_of()`，别直接查这张表。
 	8002: 5,     # 攻击
-	9003: 17,    # 火焰箭
+	9003: 15,    # 火焰箭
 	9004: 8,     # 击退（仅在因阻挡未走满 2 格时结算）
 	9006: 11,    # 闪电链（每个被连到的单位）
 	9007: 20,    # 火球术
@@ -11343,7 +11343,7 @@ const SPELL_BASE_DMG := {
 	9096: 17,    # 回旋斩
 	9102: 2,     # 回响
 	9104: 6,     # 收尾（手牌仅剩它 → 22）
-	9119: OPENING_MOVE_DMG,   # 起手式（R845：4 → 5）
+	9119: OPENING_MOVE_DMG,   # 起手式（2026-12-11：5 → 4）
 	9120: 8,     # 影袭
 	9121: SHADOW_STEP_DMG,    # 暗影步（R845：8 → 13）
 	9145: 9,     # 聚能炮击（8075 在场 → +7）
@@ -14218,7 +14218,7 @@ func _run_spell_effect_body(card: CardData, target, side:= SIDE_SELF) -> String:
 			_log("激光扫射：对所有敌人造成 %d 点伤害（%d 个目标）" % [ls_dmg, ls_hits])
 			return "对所有敌人造成 %d 点伤害（%d 个目标）" % [ls_dmg, ls_hits]
 		REFLEX_ID:
-			# 身法（9173，R317，暗影刺客 1 费普通技能）：
+			# 身法（9173，R317，暗影刺客 1 费稀有技能）：
 			#   抽 5 张 → **这回合结束为止不能使用盟友和工事卡**。
 			# ⚠️ 锁只到本回合：`end_turn` 清（与本回合其它一次性 buff 同组）。
 			# ⚠️ 已经打出的单位不受影响，也不能再被打出 —— 只拦「继续铺场」。
@@ -14298,9 +14298,10 @@ func _run_spell_effect_body(card: CardData, target, side:= SIDE_SELF) -> String:
 			# 重启 8054（R100，机械之心）：将己方一个盟友/工事返回手卡（0 费，离手重置）。
 			return _reboot(target, side)
 		ENERGY_CANNON_ID:
-			# 聚能炮击 9145（R202，机械之心）：造成 ENERGY_CANNON_DMG 点伤害并抽 1 张。
+			# 聚能炮击 9145（R202，机械之心）：造成 ENERGY_CANNON_DMG 点伤害；
+			# 2026-12-11 口径：**上一张技能卡不是本卡**时才抽 1 张（连发不再白嫖过牌）。
 			# R341 量产型谟涅摩叙涅 8075：**每回合一次** → 这一发伤害 +MASS_MNEMOSYNE_DMG。
-			# 顺序：**先判额度（顺带把额度用掉）→ 再算伤害 → 再抽牌**。额度只在这里扣一次。
+			# 顺序：**先判额度（顺带把额度用掉）→ 再算伤害 → 再判抽牌**。额度只在这里扣一次。
 			var ec_bonus:= _mass_mnemosyne_cannon_bonus(side)
 			var ec_total:= _spell_dmg(side, ENERGY_CANNON_DMG + ec_bonus, card)
 			# R465 折射炮 9211：主目标那一格必须在**扣血之前**记下来 ——
@@ -14309,13 +14310,22 @@ func _run_spell_effect_body(card: CardData, target, side:= SIDE_SELF) -> String:
 			var ec_dmg:= _op_deal_damage(side, ec_total, target)
 			# 折射：除主目标外，额外对一个随机其他敌方单位造成**等量**伤害（没折射炮 → 空串）。
 			var ec_refr:= _refract_extra_shot(side, ec_main_cell, ec_total)
+			# 2026-12-11：判据读 `state.last_skill_card`（残像在 `_note_card_played` 开头写），
+			#   此刻它正是「上一张技能卡」；只认技能卡，中间穿插盟友/工事不重置。
+			#   side 不是玩家侧时保持旧行为（那一侧本来就没有 last_skill_card 链）。
+			var ec_prev_skill: CardData = state.last_skill_card if side == SIDE_SELF else null
+			var ec_skip_draw: bool = ec_prev_skill != null and ec_prev_skill.id == ENERGY_CANNON_ID
 			# R271 量产型谟涅摩叙涅 8075：**因这张卡自身效果抽到的那张卡**费用 -1。
 			# 抽牌后手牌末尾就是刚抽到的那张（手牌满时 _draw_many 不抽，长度不变 → 不结算）。
-			# R341：减费与伤害加成共用额度 → 只认 `ec_bonus > 0` 的那一发。
+			# R341：减费与伤害加成共用额度 → 只认 `ec_bonus > 0` 且真抽到了牌的那一发。
 			var ec_before:= state.hand.size()
-			var ec_draw:= _draw_many(1)
-			if ec_bonus > 0 and state.hand.size() > ec_before:
-				_cannon_draw_discount(side, state.hand[state.hand.size() - 1])
+			var ec_draw: int = 0
+			if not ec_skip_draw:
+				ec_draw = _draw_many(1)
+				if ec_bonus > 0 and state.hand.size() > ec_before:
+					_cannon_draw_discount(side, state.hand[state.hand.size() - 1])
+			if ec_skip_draw:
+				return "%s%s；上一张技能卡是聚能炮击 → 不抽牌" % [ec_dmg, ec_refr]
 			return "%s%s；抽 %d 张" % [ec_dmg, ec_refr, ec_draw]
 		BREAKTHROUGH_ID:
 			# 集中突破 9162（R290，机械之心）：造成 BREAKTHROUGH_DMG 点伤害，
@@ -14391,7 +14401,7 @@ func _run_spell_effect_body(card: CardData, target, side:= SIDE_SELF) -> String:
 			# 自我修复 8035（R87）：改造场上一个己方盟友 → +2 最大生命 + 每回合回 4。
 			return _self_repair(target, side)
 		9003:
-			return str(_op_deal_damage(side, _spell_dmg(side, 17, card), target))
+			return str(_op_deal_damage(side, _spell_dmg(side, 15, card), target))
 		9004:
 			# R721：完整后退 2 格不追加伤害；被单位 / 边界 / 非法落点挡在 0 或 1 格时
 			# 再补 8 点撞击伤害。位移免疫不进入伤害分支（那不是「被阻挡」）。
@@ -14635,7 +14645,7 @@ func _run_spell_effect_body(card: CardData, target, side:= SIDE_SELF) -> String:
 					ct_s += "；抽 1 张"
 			return ct_s
 		OPENING_MOVE_ID:
-			# 起手式 9119（R104）：1 费，对目标 4 伤 → **抽 1 张**（玩家侧才抽）。
+			# 起手式 9119（R104）：1 费，对目标 OPENING_MOVE_DMG 伤 → **抽 2 张**（玩家侧才抽）。
 			var om_s := str(_op_deal_damage(side, _spell_dmg(side, OPENING_MOVE_DMG, card),
 					target))
 			if side != SIDE_SELF:
@@ -16525,7 +16535,7 @@ func preview_spell_damage(card: CardData, dst: Vector2i, side:= SIDE_SELF) -> Di
 	if p == null:
 		return {"dmg": PREVIEW_NO_DMG, "tag": ""}
 	# ⚠️ `spell_now()` 对「卡面值就是实际值」的固定卡**返回空**（R262 定的口径：不啰嗦）。
-	#    但目标格上的数字本来就是要给玩家看的 —— 没加成的火焰箭也该显示 17。
+	#    但目标格上的数字本来就是要给玩家看的 —— 没加成的火焰箭也该显示 15。
 	#    所以空结果回退到 `SPELL_BASE_DMG`（这张卡的基础值），而不是当成「不报」。
 	var base:= 0
 	var now:= spell_now(card, side)

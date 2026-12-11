@@ -3166,7 +3166,7 @@ func _check_r458_core_reward(scene) -> void:
 	var relics_sv: Array = RunState.relics.duplicate()
 	var spent_sv: Array = RunState.spent_relics.duplicate()
 	RunState.pending_rewards.clear()
-	var core_deck: Array[int] = [9003, 9006]     # 火焰箭（第一段 17）/ 闪电链
+	var core_deck: Array[int] = [9003, 9006]     # 火焰箭（第一段 15）/ 闪电链
 	RunState.deck_ids = core_deck
 	RunState.deck_mods = []
 	RunState.ensure_deck_mods()
@@ -3215,7 +3215,7 @@ func _check_r458_core_reward(scene) -> void:
 	if str(RunState.pending_rewards[idx].get("state", "")) != RunState.REWARD_CLAIMED:
 		_smoke_fail("R458：兑换完这条奖励没置为已领")
 		return
-	if int(RunState.pending_rewards[idx].get("dmg", 0)) != 17:
+	if int(RunState.pending_rewards[idx].get("dmg", 0)) != 15:
 		_smoke_fail("R458：条目上没记下附魔数值（dmg=%d）"
 				% int(RunState.pending_rewards[idx].get("dmg", -1)))
 		return

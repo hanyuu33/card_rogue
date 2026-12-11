@@ -367,7 +367,7 @@
   },
   "9003": {
    "name": "Fire Arrow",
-   "effect_text": "Deal 17 damage to a target."
+   "effect_text": "Deal 15 damage to a target."
   },
   "9004": {
    "name": "Knockback",
@@ -804,7 +804,7 @@
   },
   "9119": {
    "name": "Opening Move",
-   "effect_text": "Deal 5 damage to a target, then draw 1 card."
+   "effect_text": "Deal 4 damage to a target, then draw 2 cards."
   },
   "9120": {
    "name": "Shadow Strike",
@@ -896,7 +896,7 @@
   },
   "9145": {
    "name": "Charged Bombardment",
-   "effect_text": "Deal **9** damage, then draw a card."
+   "effect_text": "Deal **9** damage. If the last Skill card you played was not 「Charged Bombardment」, draw a card."
   },
   "9146": {
    "name": "Fill",
