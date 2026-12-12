@@ -6189,3 +6189,9 @@ S2 frame 2 — generated frames_src/S2/0002.png. Verified 2048x1152 with System.
 对应提交 `Document Forest Spirit eye repaint batch 1 handoff`。使用内置 image_gen，按熊、犀牛、野兔、山猫、老虎分别写场景，唯一附件为 `_ref/ref_fde08630.png`，用途为纸张和水彩质感参考。每张先放大 4 倍检查动物侧脸小竖眼、细棕眼线、单块深棕瞳和一颗白点，再检查简笔水彩、场景和留白。熊图有生成时附带的花叶点缀。
 
 `art_src/2026-12-10_森林精魄卡图交付/` 本地交付 `8004_ally_s4.png`、`9016_ally_s4.png`、`9032_ally_s4.png`、`9033_ally_s4.png`、`9038_ally_s4.png`。Pillow 核验五张均为完整的 448 × 404 PNG，SHA-256 与 `_pipeline_rework3_progress.json` 五条落盘记录一致。素材路径按仓库惯例保留在本地。本批下一步为莓华验收。
+
+## 2026-12-12 森林精魄补批与瞳色重配第 2/2 批
+
+对应提交 `Document Forest Spirit repaint batch 2 handoff`。内置 image_gen 逐张生成鸭妈妈、小鸭、游隼和鸭窝，各次唯一附件为 `_ref/ref_fde08630.png`，用于纸面及水彩质感。四张的动物侧脸均要求细暖棕眼线、深棕平涂小竖眼、每只可见眼恰好一个白点。场景分别为浅水岸领队、干林地叼橡叶、峡谷俯冲、略俯视守护三枚蛋。
+
+四张 `_s4` PNG 按素材目录惯例在本地交付。Pillow 居中 fit 至 448×404 并验证 PNG 完整性，逐张追加 `_pipeline_rework4_progress.json`。两份交付 HTML 与 `assets/pics` 的两项基准 SHA-256 前后吻合。遵照本轮禁读图要求，眼部 4 倍放大、画风和构图待莓华目视验收。
