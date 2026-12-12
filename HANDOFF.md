@@ -6183,3 +6183,9 @@ S2 frame 2 — generated frames_src/S2/0002.png. Verified 2048x1152 with System.
 对应提交 `Document Forest Spirit Fireball v2 handoff`。使用内置 image_gen，逐字传入任务提示词，两张林景作画风参考，`ref_87ce80bd.png` 三视图作为第三张附件，用于对齐头身比例、眼睛和卷尾。首张在角色验收时弃用，使用同一组参考和提示词整张重出。
 
 `art_src/2026-12-10_森林精魄卡图交付/` 本地交付 `9007_fireball_v2.png`，并在 `交付说明.html` 的「同风格扩卡试稿」登记 v2、保留 v1。依次目视检查角色、水彩画风、徒手火球，再用 Pillow 核验 448 × 404 PNG 并复核裁切。HTMLParser 核对两版预览与链接，SHA-256 核对 v1、游戏内 8002_forest（afa449c8）和 9003（dbefb9dd）一致。v2 待审，本轮未接入游戏。
+
+## 2026-12-12 森林精魄眼睛重出第 1/4 批
+
+对应提交 `Document Forest Spirit eye repaint batch 1 handoff`。使用内置 image_gen，按熊、犀牛、野兔、山猫、老虎分别写场景，唯一附件为 `_ref/ref_fde08630.png`，用途为纸张和水彩质感参考。每张先放大 4 倍检查动物侧脸小竖眼、细棕眼线、单块深棕瞳和一颗白点，再检查简笔水彩、场景和留白。熊图有生成时附带的花叶点缀。
+
+`art_src/2026-12-10_森林精魄卡图交付/` 本地交付 `8004_ally_s4.png`、`9016_ally_s4.png`、`9032_ally_s4.png`、`9033_ally_s4.png`、`9038_ally_s4.png`。Pillow 核验五张均为完整的 448 × 404 PNG，SHA-256 与 `_pipeline_rework3_progress.json` 五条落盘记录一致。素材路径按仓库惯例保留在本地。本批下一步为莓华验收。
