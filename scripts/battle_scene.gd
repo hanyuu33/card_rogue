@@ -484,6 +484,8 @@ var _mouse_ui := Vector2(-9999.0, -9999.0)
 var _foe_speed := 1.0
 var _foe_phase := false
 var _clock_ms := 0.0
+var _strip_values: Array = []
+var _strip_was_rolling := false
 ## R118：左键点「空位」**不再一步取消**。为 true = 本轮的第一次空位点击已经发生 ——
 ## 选区、绿色移动格、红色攻击格、深红 HP 格**全部原样保留**（于是这时点目标照样能打），
 ## **再点一次空位**才真取消（含「已移动未攻击 → 放弃攻击并就地横置」）。
@@ -861,6 +863,7 @@ var _ai_flash := {}          # 手牌序号 -> 变形开始时刻（ms）
 var _ai_seen := {}           # 手牌序号 -> 上一帧那张卡的 id
 var _ai_morph_seq := 0       # 已消费的「引擎变形序号」（见 GameEngine.afterimage_morph_seq）
 var _reject_flash := {}      # {"energy"?/"cell"?: {cell?, start, dur}} P2-15：目标红闪
+var _pending_armor := {}
 var _hp_pending: Dictionary = {}
 ## R1013：上一帧看到的「实际 HP」（缺键 = 还没对齐过）。HP 兜底演出的唯一判据。
 ## `_hp_pending` 非空 = 这一方已有专属演出（trample / hp / meteor / naval_gun / 攻击）
@@ -983,6 +986,7 @@ var _deck_visible := false      # 卡组（抽牌堆）浏览面板开关（点�
 var _run_deck_visible := false
 ## 完整卡组面板的卡实例缓存（见 `_run_deck_cards()`；开 / 关面板时清空）
 var _run_deck_cache: Array = []
+var _standalone_deck: Array[CardData] = []
 var _void_visible := false      # 消耗区浏览面板开关（R155：点消耗区图标回看本局消失的卡）
 var _zone_page := 0             # 区域浏览面板页码（R155 分页：滚轮 / ‹ › 翻页）
 var _relics_visible := false    # 道具浏览面板开关（道具栏装不下时点它查看全部）
@@ -3773,7 +3777,7 @@ func _r361_probe_tick() -> void:
 	var desc := "无"
 	var off := 0.0
 	if att != null and _attacks.has(att):
-		var a: Dictionary = _attacks[att]
+		var a := _visible_attack(att, _now())
 		desc = "kind=%s start=%d dur=%d" % [str(a.get("kind", "")),
 				int(a.start) - _r361_t0, int(a.dur)]
 		var dv: Vector2 = _display_center(att, _r361_cell) - _cell_center(_r361_cell)
@@ -4680,6 +4684,7 @@ func _setup_net() -> void:
 	_bursts.clear()
 	_trap_fx.clear()
 	_battle_fx.clear()
+	_pending_armor.clear()
 	_hp_pending.clear()
 	_hp_seen.clear()
 	_pierce_lines.clear()
@@ -4891,6 +4896,10 @@ func load_level(lvl: Dictionary) -> void:
 	# 旧写法两个方向都在互相污染：开几场战斗会改之后地图 / 掉落的随机；地图上多抽一次
 	# （买件东西、水晶骰子重摇）会改这场战斗的技能序列。现在两条链各自从 `run_seed` 派生 ——
 	# 同一条种子仍逐场可复现，但谁抽多少颗都不影响对方。
+	_run_deck_cache.clear()
+	_standalone_deck.clear()
+	if not RunState.run_active:
+		_standalone_deck.assign(deck)
 	var battle_seed: int = RunState.next_battle_seed() if RunState.run_active else 0
 	var brng := RandomNumberGenerator.new()
 	brng.seed = battle_seed
@@ -4899,6 +4908,8 @@ func load_level(lvl: Dictionary) -> void:
 			int(lvl["turn_limit"]), str(lvl["name"]), bool(lvl["shuffle"]), brng)
 	state.max_hp_self = RunState.max_hp   # 上限独立于当前值（休息事件可回复）
 	engine = GameEngine.new(state)
+	if not RunState.run_active:
+		engine.standalone_deck_size = _standalone_deck.size()
 	# R360：单机战斗开启「死亡效果延迟结算」—— 死亡要等那张卡的击破演出到点才跑
 	# （否则辅助刃先回手、场上那张卡还站着）。联机镜像模式**不开**：见引擎侧注释。
 	engine.defer_death_effects = true
@@ -4995,6 +5006,7 @@ func load_level(lvl: Dictionary) -> void:
 	_bursts.clear()
 	_trap_fx.clear()
 	_battle_fx.clear()
+	_pending_armor.clear()
 	_hp_pending.clear()
 	_hp_seen.clear()
 	_pierce_lines.clear()
@@ -8922,6 +8934,7 @@ func _show_over(win: bool) -> void:
 			"out": "win" if win else "lose",
 		})
 	_over_shown = true
+	queue_redraw()
 	flee_btn.visible = false   # R341：打完了就不该再挂着一个「逃跑」
 	_clear_battle_checkpoint()   # R323：这场结束了 → 续档不再指向它
 	_run_next_layer = 0
@@ -9382,7 +9395,7 @@ func _run_deck_cards() -> Array:
 	## 「完整卡组」的卡列表（R207）：
 	##   * run 中 → `RunState.deck_ids` 经 `build_deck()` 展开（附魔卡是独立副本，
 	##     卡面直接带附魔后的数值）；
-	##   * 单关 / 演示（没有 run）→ 退回本场抽牌堆，至少不是空面板。
+	##   * 单关 / 演示 → 使用开局洗牌前的完整快照。
 	## 与右下「剩余牌堆」的区别：那份是 `engine.state.deck`，会随出牌越抽越少；
 	## 这份是本局**拥有的全部牌**，整场不变（除非胜利后加了新卡）。
 	## ⚠️ 结果**缓存到面板关闭**：`build_deck()` 会为每张附魔卡复制一份 CardData，
@@ -9393,6 +9406,8 @@ func _run_deck_cards() -> Array:
 	var out: Array = []
 	if RunState.run_active and not RunState.deck_ids.is_empty() and repo != null:
 		out.assign(RunState.build_deck(repo))
+	elif not _standalone_deck.is_empty():
+		out.assign(_standalone_deck)
 	elif engine != null:
 		out.assign(engine.state.deck)
 	_run_deck_cache = out
@@ -9410,7 +9425,7 @@ func _draw_hp_strip() -> void:
 	if _hp_icon != null:
 		hp_strip.draw_texture_rect(_hp_icon, Rect2(x, cy - icon / 2.0, icon, icon), false)
 	x += icon + 4.0
-	var self_txt := "%d/%d" % [_roll("hp_self_bar", engine.state.hp_self), engine.state.max_hp_self]
+	var self_txt := "%d/%d" % [_roll("hp_self_bar", _show_hp("hp_self", engine.state.hp_self)), engine.state.max_hp_self]
 	hp_strip.draw_string(_font_bold, Vector2(x, cy + 6), self_txt,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, HP_STRIP_FS, Color("a9e6a0"))
 	x += _font_bold.get_string_size(self_txt, HORIZONTAL_ALIGNMENT_LEFT, -1,
@@ -9420,7 +9435,7 @@ func _draw_hp_strip() -> void:
 	x += icon + 4.0
 	hp_strip.draw_string(_font_bold, Vector2(x, cy + 6),
 			"∞/∞" if engine.enemy_hp_infinite \
-					else "%d/%d" % [_roll("hp_opp_bar", engine.state.hp_opponent),
+					else "%d/%d" % [_roll("hp_opp_bar", _show_hp("hp_opp", engine.state.hp_opponent)),
 							engine.state.max_hp_opponent],
 			HORIZONTAL_ALIGNMENT_LEFT, -1, HP_STRIP_FS, Color("f0a89e"))
 
@@ -10154,9 +10169,9 @@ func _draw() -> void:
 	# 状态 → 棋盘区画完必须复位，下面的遮罩 / 面板 / 手牌全在屏幕空间。
 	_begin_board_transform(shake)
 	_draw_grid()
-	_draw_attack_fx()
 	_draw_board_cards()
 	_draw_dying()
+	_draw_attack_fx()  # 弹道必须在卡面上方，近距离也能看到接触帧。
 	_draw_flashes()
 	_draw_ghosts()
 	_draw_air_raid_marks()   # R451：空袭标记格（红色准星）—— 在可点高亮之下
@@ -10278,7 +10293,7 @@ func _draw() -> void:
 		_draw_foresight_mode()
 	if _ee_popup:
 		_draw_enemy_effect_popup()   # R197：开场敌方效果弹窗（画在最上层）
-	if engine.over:
+	if engine.over and _over_shown:
 		_draw_game_over()
 
 
@@ -11148,9 +11163,17 @@ func _draw_board_stats() -> void:
 		var p: Placement = pair[1]
 		if p == null:
 			continue   # 空格子（`iter_board` 不过滤空值，与 `_draw_board_cards` 同一层）
-		CardFace.draw_cell_stats(self, p.card, _cell_rect(cell), _font_bold,
+		_draw_unit_stats(cell, p)
+	for d: Dictionary in _dying:
+		var p: Placement = d.get("p")
+		if p != null and _hp_pending.has(p) and _show_hp(p, p.health) > 0 and not engine.state.board.has(d.cell):
+			_draw_unit_stats(d.cell, p)
+
+
+func _draw_unit_stats(cell: Vector2i, p: Placement) -> void:
+	CardFace.draw_cell_stats(self, p.card, _cell_rect(cell), _font_bold,
 				_show_hp(p, p.health), p.effective_power(), p.effective_speed(),
-				p.effective_range(), p.armor,
+				p.effective_range(), _shown_armor(p),
 				COL_OWN_FRAME if p.owner == GameEngine.SIDE_SELF else COL_ENEMY_FRAME,
 				CELL_STATS_H, true)
 
@@ -11269,7 +11292,7 @@ func _draw_board_unit(cell: Vector2i, p: Placement) -> void:
 			_show_hp(p, p.health), selected, false, engine.cost_of(p.card, p.owner),
 			p.effective_power(), true,
 			p.sleep_left > 0, _rev_art_phase(p), p.effective_speed(), p.effective_range(),
-			_slots, p.armor)
+			_slots, _shown_armor(p))
 	# R165：青色**就绪光环**（「还能动」）—— 敌我同标，取代被移除的「横置」表现。
 	# ⚠️ R884（店长口径：「蓝色光圈会被战场边缘和黑色数值条压住」）：**不在这一层画**。
 	#    环原来跟着卡一起画，随后绘制的格底数值条与战场边框会把它切成一段一段；
@@ -11753,6 +11776,10 @@ func _draw_dying() -> void:
 	## 在命中演出结束前仍在原位把它画出来（叠一层淡红表示已归零）。
 	for d: Dictionary in _dying:
 		var cell: Vector2i = d.cell
+		var p: Placement = d.get("p")
+		if p != null and _hp_pending.has(p) and _show_hp(p, p.health) > 0:
+			_draw_board_unit(cell, p)
+			continue
 		var center := _cell_center(cell)
 		var rect := Rect2(center - Vector2(BOARD_CARD_W, BOARD_CARD_H) / 2.0,
 				Vector2(BOARD_CARD_W, BOARD_CARD_H))
@@ -11860,35 +11887,32 @@ func _pulse_redraw() -> void:
 
 
 func _set_attack_anim(p: Placement, a: Dictionary) -> void:
-	## R361：攻击动画的**唯一入口**。原来 `attack` / `hp` 两处直接 `_attacks[p] =`，
-	## 而 `_attacks` 是「一单位一槽」—— 同一单位在上一段动画还没播完时又来一次攻击，
-	## 新动画会**原地顶掉**旧的，旧动画的伤害特效却仍按旧时刻炸 → 特效早于动画。
-	## 这里只做一件事：把覆盖这件事**记下来**（探针 / 断言都靠它）。
-	if _r361_probe and _attacks.has(p):
+	# 保留未播完的动作。结算查询队尾，绘制查询当前时刻对应的动作。
+	if _attacks.has(p):
 		var old: Dictionary = _attacks[p]
-		if int(a.start) < int(old.start) + int(old.dur):
-			print("[R361] ⚠ 覆盖未播完的动画：旧 kind=%s [%d,+%d] → 新 kind=%s start=%d" % [
-					str(old.get("kind", "")), int(old.start) - _r361_t0, int(old.dur),
-					str(a.get("kind", "")), int(a.start) - _r361_t0])
+		if _now() < int(old.start) + int(old.dur):
+			a["previous"] = old
 	_attacks[p] = a
 
 
+func _visible_attack(p: Placement, n: int) -> Dictionary:
+	var a: Dictionary = _attacks[p]
+	while n < int(a.start) and a.has("previous"):
+		a = a.previous
+	return a
+
+
 func _anim_end_for(p: Placement, cap_ms := ATK_DUR_MS) -> int:
-	## 该单位身上「已排队动画」的结束时刻 —— 新动作排到它后面，避免后一个动作
-	## 把前一段演出整段吞掉（AI 一步内连做移动+攻击时最明显）。
-	## 上限 cap_ms：多动单位连续行动时不让队列越积越长，最多推迟这么久。
-	## ⚠️ R361：cap **不得短于 `ATK_DUR_MS`**（原来 900 < 1500）。短了就出现
-	## 「新攻击动画插进旧动画的区间里」→ `_attacks` 是单槽，旧的被顶掉，
-	## 而旧那一下的伤害特效仍按旧时刻炸 = 特效先于（新）动画。
+	# 只限制等候滑行的时间，已排队的攻击必须完整播放。
 	var n0 := _now()
 	var until := n0
 	if _slides.has(p):
 		var s: Dictionary = _slides[p]
-		until = maxi(until, int(s.start) + int(s.dur))
+		until = clampi(int(s.start) + int(s.dur), n0, n0 + cap_ms)
 	if _attacks.has(p):
 		var a0: Dictionary = _attacks[p]
 		until = maxi(until, int(a0.start) + int(a0.dur))
-	return mini(until, n0 + cap_ms)
+	return until
 
 
 func _pending_impact_ms() -> int:
@@ -11902,7 +11926,8 @@ func _pending_impact_ms() -> int:
 	var best := -1
 	# ⚠️ `_attacks` 是 **Dictionary**（Placement -> {start, dur, ...}），不是数组 ——
 	# 直接 `for a in _attacks` 拿到的是 Placement，`.get("start")` 会当场报错。
-	for a: Dictionary in _attacks.values():
+	for p: Placement in _attacks:
+		var a := _visible_attack(p, now_ms)
 		var imp := int(a.get("start", 0)) + int(ATK_IMPACT_T * int(a.get("dur", ATK_DUR_MS)))
 		if imp < now_ms:
 			continue
@@ -12012,6 +12037,18 @@ func _freeze_hp(key: Variant, dmg: int) -> void:
 	(_hp_pending[key] as Array).append(dmg)
 
 
+func _release_armor(p: Placement, amount: int) -> void:
+	var left := int(_pending_armor.get(p, 0)) - amount
+	if left > 0:
+		_pending_armor[p] = left
+	else:
+		_pending_armor.erase(p)
+
+
+func _shown_armor(p: Placement) -> int:
+	return p.armor + int(_pending_armor.get(p, 0))
+
+
 func _show_hp(key: Variant, actual: int) -> int:
 	## 取某把「卡面 / HP 横幅」的显示数字：实际值 + 尚未演出的伤害之和（即扣血前的值）。
 	if not _hp_pending.has(key):
@@ -12022,12 +12059,15 @@ func _show_hp(key: Variant, actual: int) -> int:
 	return actual + s
 
 
-func _drop_hp(key: Variant) -> void:
+func _drop_hp(key: Variant, amount := -1) -> void:
 	## 命中演出到点：移除最早一笔待扣伤害（数字自此开始往下掉）。
 	if not _hp_pending.has(key):
 		return
 	var arr: Array = _hp_pending[key] as Array
-	if not arr.is_empty():
+	# 多个来源的命中先后可以和引擎结算顺序不同。
+	if amount > 0:
+		arr.erase(amount)
+	elif not arr.is_empty():
 		arr.pop_front()
 	if arr.is_empty():
 		_hp_pending.erase(key)
@@ -12062,7 +12102,7 @@ func _display_center(p: Placement, cell: Vector2i) -> Vector2:
 			var e2 := 1.0 - pow(1.0 - clampf(f - si, 0.0, 1.0), 3.0)
 			return pts[si].lerp(pts[si + 1], e2) + dy
 	if _attacks.has(p):
-		var l: Dictionary = _attacks[p]
+		var l := _visible_attack(p, n)
 		if n >= int(l.start):
 			var t2 := clampf(float(n - int(l.start)) / int(l.dur), 0.0, 1.0)
 			var adir := l.dir as Vector2
@@ -12075,6 +12115,11 @@ func _display_center(p: Placement, cell: Vector2i) -> Vector2:
 			# 幅度加到 76px（撞到目标格上），撞击那一刻才到位，撞后顿 12% 再回正。
 			var back := -32.0 if is_hp else -22.0
 			var push := 76.0 if is_hp else 14.0
+			var distance := asrc.distance_to(l.dst)
+			if is_hp:
+				push = minf(distance, CELL)
+			elif absf(adir.x) > 0.99 and distance <= CELL_W + 0.1:
+				push = distance - BOARD_CARD_W + 6.0
 			var off := 0.0
 			if t2 < ATK_LAUNCH_T:
 				var k := clampf((t2 - ATK_WINDUP_T) / (ATK_LAUNCH_T - ATK_WINDUP_T), 0.0, 1.0)
@@ -12163,9 +12208,17 @@ func _hand_sync() -> void:
 	## R157：diff 改走 `_hand_diff`（LCS）—— 重复 id 卡不再错配（旧双指针 [A,B,A] 打 A → B 误播抽卡）。
 	if engine == null:
 		return
-	var cur: Array = []
-	for c in engine.state.hand:
-		cur.append(c.id)
+	var cur := _hand_known
+	var same := _hand_known_init and engine.state.hand.size() == _hand_known.size()
+	if same:
+		for i in _hand_known.size():
+			if engine.state.hand[i].id != _hand_known[i]:
+				same = false
+				break
+	if not same:
+		cur = []
+		for c in engine.state.hand:
+			cur.append(c.id)
 	if not _hand_known_init:
 		_hand_known = cur
 		_hand_known_init = true
@@ -12181,7 +12234,7 @@ func _hand_sync() -> void:
 		UiRoll.snap("opp_energy", engine.state.opp_energy)
 		_energy_known = engine.state.energy
 		return
-	if cur == _hand_known:
+	if same:
 		_flyout_skip.clear()
 		_flyin_skip.clear()
 		_flyout_skip_all = false
@@ -12481,7 +12534,7 @@ func _fx_unqueue_hit(cell: Vector2i) -> void:
 			# （`_fx_retime_hit` 补冻的也会把 hold 置 true）。
 			var rp: Variant = d.get("pl")
 			if bool(d.get("hold", false)) and rp != null and is_instance_valid(rp):
-				_drop_hp(rp)
+				_drop_hp(rp, int(d.get("dmg", 0)))
 			_delayed.remove_at(i)
 
 
@@ -12518,7 +12571,7 @@ func _impact_floor(n: int) -> int:
 	## 而不是按入队时刻抢跑（攻击 HP 时最容易看出来）。
 	var best := 0
 	for pp: Placement in _attacks.keys():
-		var a: Dictionary = _attacks[pp]
+		var a := _visible_attack(pp, n)
 		var hit_at := int(a.start) + int(ATK_IMPACT_T * int(a.dur))
 		if hit_at > n and (best == 0 or hit_at < best):
 			best = hit_at
@@ -12799,10 +12852,12 @@ func _tick_anims() -> bool:
 	# 延时特效：到点触发（命中 / 击破）
 	while true:
 		var due := -1
+		var earliest := n + 1
 		for i in _delayed.size():
-			if int(_delayed[i].at) <= n:
+			var at := int(_delayed[i].at)
+			if at < earliest:
+				earliest = at
 				due = i
-				break
 		if due < 0:
 			break
 		var ev: Dictionary = _delayed.pop_at(due)
@@ -13307,12 +13362,14 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 			var adir: Vector2 = (dst_c - src_c).normalized()
 			var atk_pl := engine.state.unit_at(data["src"])
 			var def_pl := engine.state.unit_at(data["dst"])
+			var armor_lost := int(data.get("armor_lost", 0))
+			if def_pl != null and armor_lost > 0:
+				_pending_armor[def_pl] = int(_pending_armor.get(def_pl, 0)) + armor_lost
 			# 卡面生命冻结：伤害已在引擎里扣掉，但数字等到「命中」演出才往下掉
-			if def_pl != null:
-				_freeze_hp(def_pl, int(data["damage"]))
-			# R288：这一格已经有「弹体命中」专属演出 → 通用受击让路
 			if data.get("dst") is Vector2i:
 				_fx_claim(data["dst"])
+			if def_pl != null:
+				_freeze_hp(def_pl, int(data["damage"]))
 			# 攻击演出排在「该单位已排队的动作」之后：AI 一步内常连做「移动 + 攻击」，
 			# 若两段同时起播，滑行会盖住蓄力/后坐，看起来就是「怪物一闪就打完了」。
 			var a_start := n
@@ -13338,7 +13395,7 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 					a_hit_at = ab
 			_delayed.append({"at": a_hit_at, "kind": "hit",
 					"data": {"pos": dst_c, "sc": _grid_scroll,
-							"dmg": int(data["damage"]), "def": def_pl,
+							"dmg": int(data["damage"]), "def": def_pl, "armor_lost": armor_lost,
 							# R361：播报跟撞击同一刻（原来 t=0 就写「攻击了」，比动画早 930ms）
 							"say": "⚔ %s 攻击 %s！" % [data.get("atk_name", "?"),
 									data.get("def_name", "?")]}})
@@ -13368,7 +13425,7 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 			# 被完全挡下（0）时不冻结横幅、不飘字、不震屏 —— 引擎日志已经写了原因。
 			var hp_dmg := int(data.get("damage", 0))
 			if hp_dmg > 0:
-				_freeze_hp(hp_key, hp_dmg)   # 横幅数字冻结到撞击演出才掉
+				_freeze_hp(hp_key, int(data.get("hp_lost", hp_dmg)))   # 横幅数字冻结到撞击演出才掉
 			var hp_atk := engine.state.unit_at(data["src"])
 			# R722：炮台不冲锋 —— 激光巨炮「该列无目标 → 直击 HP」也是拉光柱打横幅，
 			# 排冲锋动作会变成「一门不会动的工事冲上去撞 HP 横幅」。
@@ -13672,9 +13729,7 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 							fi_at = fi_land
 					# R645：多段也逐段冻 / 逐段掉 —— 血条跟着 5 个数字一节一节往下走，
 					# 比「憋到最后一次性跳完」清楚得多（`_hp_pending` 是队列，一冻一掉正好配对）。
-					var fi_hold := (fi_lone or fi_seq >= 0 or fi_seg >= 0 \
-							or fi_beam > 0 or fi_mv > 0 or fi_land > 0) \
-							and fi_pl != null and fi_pl.health > 0
+					var fi_hold := fi_pl != null and fi_dmg > 0
 					if fi_hold:
 						_freeze_hp(fi_pl, fi_dmg)
 					# R625：独行那一下的颜色 / 文案 / 字号都在这里分叉（普通受击不变）
@@ -13696,7 +13751,8 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 							"col": fi_col,
 							"label": "独行 -%d" % fi_dmg if fi_lone else "",
 							"size": 26 if fi_lone else 0}})
-					_push_cue([fc], "", fi_col)
+					if fi_src != "战斗":
+						_push_cue([fc], "", fi_col)
 					# R670：技能卡（source 写「技能」的那条口）按**卡的元素族**选一张
 					# 通用施法图。29 张伤害技能在此之前只有一坨紫色爆点，玩家看不出
 					# 用的是哪张牌、什么属性。⚠️ 只演首段：多段技能逐段各贴一张会糊成
@@ -14863,6 +14919,12 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 				if int(dd_s.get("dur", 0)) <= 5000:
 					delay_ms = maxi(delay_ms,
 							int(dd_s.start) + int(dd_s.dur) - n)
+			# 多段伤害与连续攻击按目标实例等待，避免击破先于最后一击。
+			if dd_pl != null:
+				for pending: Dictionary in _delayed:
+					var hit_data: Dictionary = pending.data
+					if hit_data.get("def") == dd_pl or hit_data.get("pl") == dd_pl:
+						delay_ms = maxi(delay_ms, int(pending.at) - n)
 			var hide_at := n + delay_ms + DESTROY_HOLD_MS
 			_dying.append({"cell": cell, "card": data["card"],
 					"p": data.get("placement"), "hide_at": hide_at})
@@ -17646,7 +17708,9 @@ func _apply_delayed(kind: String, d: Dictionary) -> void:
 			var def = d.get("def")
 			if def != null:
 				_flashes[def] = {"col": Color(0.9, 0.15, 0.1), "start": n, "dur": 420}
-				_drop_hp(def)   # 命中演出到点：卡面生命数字才开始往下掉
+				if int(d.dmg) > 0:
+					_drop_hp(def, int(d.dmg))
+				_release_armor(def, int(d.get("armor_lost", 0)))
 			# R171：pos 烘焙于攻击创建时 → 先补正到当前滚动，爆点 / 飘字再重新打标
 			var hit_pos := (d.pos as Vector2) + _scroll_dy(float(d.get("sc", _grid_scroll)))
 			_bursts.append({"pos": hit_pos, "sc": _grid_scroll, "start": n, "dur": 520,
@@ -17777,7 +17841,7 @@ func _apply_delayed(kind: String, d: Dictionary) -> void:
 				var fpl = d.get("pl")
 				if fpl != null and bool(d.get("hold", false)):
 					_flashes[fpl] = {"col": Color(0.9, 0.15, 0.1), "start": n, "dur": 420}
-					_drop_hp(fpl)
+					_drop_hp(fpl, int(d.dmg))
 		"hp_hit":
 			if d.has("say"):
 				_say(str(d["say"]))      # R361：播报与撞击同一刻
@@ -17821,7 +17885,7 @@ func _draw_attack_fx() -> void:
 		var p: Placement = pair[1]
 		if not _attacks.has(p):
 			continue
-		var a: Dictionary = _attacks[p]
+		var a := _visible_attack(p, n)
 		if n < int(a.start):
 			continue   # 排队中：等前一段（如滑行）演完再开始，避免两段互相吞
 		var t := clampf(float(n - int(a.start)) / int(a.dur), 0.0, 1.0)
@@ -17849,13 +17913,12 @@ func _draw_attack_fx() -> void:
 			var charge := t / ATK_LAUNCH_T
 			draw_arc(src, 34.0 + 4.0 * sin(n / 70.0), 0.0, TAU, 24,
 					Color(1.0, 0.6, 0.1, 0.25 + 0.45 * charge), 2.0 + charge * 2.0)
-		if is_hp:
-			# ④' 直击 HP：没有弹体，撞上去那一刻在身前炸开一道冲击弧
+		if is_hp and src.distance_to(dst) <= CELL:
 			if t >= ATK_IMPACT_T and t <= ATK_IMPACT_T + 0.28:
 				var kh := (t - ATK_IMPACT_T) / 0.28
 				draw_line(src + adir * 12.0, src + adir * (36.0 + 30.0 * kh),
 						Color(1.0, 0.68, 0.28, 0.75 * (1.0 - kh)), 4.0)
-				draw_arc(src + adir * 34.0, 34.0 + 66.0 * kh, 0.0, TAU, 26,
+				draw_arc(dst, 34.0 + 66.0 * kh, 0.0, TAU, 26,
 						Color(1.0, 0.45, 0.15, 0.85 * (1.0 - kh)), 3.5)
 		elif t >= ATK_LAUNCH_T and t <= ATK_IMPACT_T + 0.06:
 			# ④ 弹体：从攻击者飞向目标（加速），带拖尾与光晕
@@ -21213,12 +21276,12 @@ func _process(delta: float) -> void:
 	# R180：脉冲动画统一**节流重绘**（_pulse_redraw 每 PULSE_FRAME_MS 才真正 queue_redraw）。
 	# 原来这 9 个 _board_has_* 每个都逐帧 queue_redraw，且 _board_has_actable()（己方回合恒真）
 	# 单独就能让整个场景每帧全量 _draw —— 安卓 GL Compatibility 上这是「越打越卡」的主因。
-	if _board_has_taunt() or _board_has_frozen() or _board_has_sleep() \
+	if _now() >= _pulse_redraw_at and (_board_has_taunt() or _board_has_frozen() or _board_has_sleep() \
 			or _board_has_fuse() or _board_has_shield() or _board_has_activatable() \
 			or _board_has_actable() or _cancel_armed \
 			or (engine != null and _board_has_pulsing_field()) \
 			or _relic_bar_lit() \
-			or _end_turn_ready():         # R391：大按钮的金晕要呼吸（同一口节流）
+			or _end_turn_ready()):         # R391：大按钮的金晕要呼吸（同一口节流）
 		_pulse_redraw()
 	if not _confetti.is_empty():
 		if _tick_confetti(delta):
@@ -21263,18 +21326,25 @@ func _process(delta: float) -> void:
 	else:
 		turn_label.text = GameI18n.ui("battle", "BATTLE_TURN_OPPONENT", "对手回合")
 	# R155/R156：顶栏血量条改自绘（图标 + 滚动数字），这里只触发重绘 + 维护按钮禁用态
-	hp_strip.queue_redraw()
+	var strip := [_show_hp("hp_self", engine.state.hp_self), engine.state.max_hp_self,
+			_show_hp("hp_opp", engine.state.hp_opponent), engine.state.max_hp_opponent, engine.enemy_hp_infinite]
+	var rolling := UiRoll.rolling("hp_self_bar") or UiRoll.rolling("hp_opp_bar")
+	if strip != _strip_values or rolling or _strip_was_rolling:
+		_strip_values = strip
+		hp_strip.queue_redraw()
+	_strip_was_rolling = rolling
 	# R207：顶栏「卡组」看的是**完整卡组** → 本场牌堆抽空也不该变灰（整副牌还在）
 	var has_any_deck := RunState.run_active and not RunState.deck_ids.is_empty()
-	if not has_any_deck and engine != null and not engine.state.deck.is_empty():
+	if not has_any_deck and engine != null and (not _standalone_deck.is_empty() or not engine.state.deck.is_empty()):
 		has_any_deck = true
 	deck_btn.disabled = not has_any_deck and not _run_deck_visible
 	map_btn.disabled = not _mapview_available()
 	# R602：顶栏状态是「一行 + 固定 180px 宽」，长消息原来直接省略尾部。
 	# 先缩字号（17→11）把整句塞进去，缩到底仍不够才由 Label 的 overrun 省略。
 	var shown_status := "" if _trailer_clean else GameI18n.source(status_text)
-	status_label.tooltip_text = shown_status
-	UiTheme.autoshrink_label(status_label, shown_status, 17, 10, Vector2(180.0, 28.0))
+	if status_label.text != shown_status or not status_label.clip_text:
+		status_label.tooltip_text = shown_status
+		UiTheme.autoshrink_label(status_label, shown_status, 17, 10, Vector2(180.0, 28.0))
 
 
 func _draw_effect_thumbnail(card: CardData, rect: Rect2, count := 1, show_counter := false) -> void:

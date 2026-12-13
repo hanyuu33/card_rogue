@@ -2764,6 +2764,10 @@ const FUNERAL_TRAIT:= "送葬"
 const FUNERAL_DRAW:= 1            # 每破坏 1 个单位抽几张
 
 
+# 单关和复现模式没有局内卡组，保留洗牌前的构筑大小。
+var standalone_deck_size := -1
+
+
 func _init(state_: FieldState) -> void :
 	state = state_
 	# R840：把场地的「落位回调」接到火墙入场灼烧上（唯一口，见 `FieldState.on_unit_placed`）。
@@ -13508,6 +13512,8 @@ func _echo_tick(side: String) -> void :
 	if n <= 0:
 		return
 	var deck_n: int = RunState.deck_ids.size() if side == SIDE_SELF else state.opp_deck_count
+	if side == SIDE_SELF and standalone_deck_size >= 0:
+		deck_n = standalone_deck_size
 	var dmg: int = ECHO_BASE_DMG + ECHO_STEP_DMG * (deck_n / ECHO_DECK_STEP)
 	var foe:= SIDE_OPPONENT if side == SIDE_SELF else SIDE_SELF
 	var hits:= 0
@@ -22047,6 +22053,7 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 	var atk_power:= attacker.effective_power() + _turn_dmg_bonus(side)\
 	+ _ally_dmg_bonus(attacker.card, side)
 	var hp_before:= defender.health
+	var armor_before := defender.armor
 	# ── R937 喷气机甲（9296）：**攻击单位时先击退 1 格，再造成伤害** ──
 	# 卡面顺序是「击退 → 伤害 → 眩晕」，所以位移必须排在 `_hit_unit` 之前。
 	# 位移走唯一口 `_knockback()`：位移免疫 / 被己方单位挡住 / 行边界非法落点全部自动生效，
@@ -22130,7 +22137,8 @@ func attack(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 		overflow = def_dmg - maxi(hp_before, 0)
 	_log("%s 攻击 %s：对方 -%d 生命" % [
 		attacker.card.card_name, defender.card.card_name, def_dmg])
-	action.emit("attack", {"src": src, "dst": dst, "damage": def_dmg, 
+	action.emit("attack", {"src": src, "dst": dst, "damage": def_dmg,
+		"armor_lost": maxi(0, armor_before - defender.armor),
 		"side": side, "overflow": overflow, 
 		"atk_name": attacker.card.card_name, "def_name": defender.card.card_name})
 	# R469：走 `_reap()` 而不是 `_destroy()` —— 超负荷单位被打穿不算死（负数存活），
@@ -22275,6 +22283,7 @@ func attack_hp(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 	var power:= attacker.effective_power() + _turn_dmg_bonus(side)\
 	+ _ally_dmg_bonus(attacker.card, side)
 	# R145：`dealt` = 真正落到 HP 上的伤害（减伤 / 挡下之后）。0 = 被完全挡下。
+	var hp_at_start := state.hp_opponent if side == SIDE_SELF else state.hp_self
 	var dealt:= power
 	if side == SIDE_SELF:
 		var hp_before_atk:= state.hp_opponent
@@ -22328,6 +22337,7 @@ func attack_hp(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> void :
 	# 石肤 / 荒野形态 / 护心 / 挡下之后只掉 1 点却飘「-12」是错的。
 	# `raw` 另存原始攻击力，留给「本该多少」这类显示（目前无人读）。
 	action.emit("hp", {"src": src, "dst": dst, "damage": dealt, "raw": power,
+		"hp_lost": mini(hp_at_start, dealt),
 		"side": side, "atk_name": attacker.card.card_name})
 	# ── R796 刺墙扩面（6073）：**HP 被普通攻击**时也反伤 ──
 	# 用户口径 R796「工事和 HP 被攻击时」。HP 直击走的是**本函数**（`attack()` 只管单位互殴），

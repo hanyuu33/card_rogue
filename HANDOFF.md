@@ -1,3 +1,10 @@
+## 2026-12-13 战斗命中与单关构筑修复
+
+本地提交 fix(battle): synchronize damage feedback with impact and preserve standalone decks。仅包含本节、battle_scene.gd、game_engine.gd 和 test_impact_timing.gd。原工作区已有的 deckjson 入口、关卡调整和其他修改未纳入。
+- 单关在洗牌前保留完整卡组，幽深回响与卡组查看共用构筑口径。攻击保留排队动作，命中时更新顶部生命、单位生命与护甲，致死目标在命中前保持原样，战果提示等演出结束。降低空闲帧的手牌、棋盘和文字刷新开销。
+- Godot 4.3 独立 APPDATA 运行 _verify.py 所列 12 个 --headless 套件全部通过，另跑 tools/check_staged.py --tracked。新增 --headless --path . --script res://scripts/test_impact_timing.gd -- --level 0 --nomusic，默认及工作区 20 张 deckjson 均 14 项通过。实际渲染检查 650/920/930/1030ms，致死命中前后与飘字正常。
+- 后续仍需移动端实机、密集多来源技能及首次加载耗时专项复测。BGM 无头退出有既有资源警告。没有推送。
+
 ## 2026-12-08 R1047 鸭蛋 0→1 费；叛逃机械三只基础移速 1→2
 
 店长两条口径：
