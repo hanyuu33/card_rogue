@@ -362,7 +362,11 @@
   "6104": {
    "name": "Engrenagem de aceleração",
    "desc": "A cada turno, compre 2 cartas adicionais; em seguida, uma carta aleatória da sua mão sem Dimensional ganha Dimensional (desaparece ao ser usada e não vai para a sua Pilha de descarte)."
-  }
+  },
+    "6105": {
+      "name": "Poste Defensivo",
+      "desc": "Sua Cerca de Madeira tem +4 de Vida (persistente; não acumula)."
+    }
  },
  "classes": {
   "森林精魄": {

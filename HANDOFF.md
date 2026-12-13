@@ -6202,3 +6202,32 @@ S2 frame 2 — generated frames_src/S2/0002.png. Verified 2048x1152 with System.
 对应提交 `Document Forest Spirit repaint batch 2 handoff`。内置 image_gen 逐张生成鸭妈妈、小鸭、游隼和鸭窝，各次唯一附件为 `_ref/ref_fde08630.png`，用于纸面及水彩质感。四张的动物侧脸均要求细暖棕眼线、深棕平涂小竖眼、每只可见眼恰好一个白点。场景分别为浅水岸领队、干林地叼橡叶、峡谷俯冲、略俯视守护三枚蛋。
 
 四张 `_s4` PNG 按素材目录惯例在本地交付。Pillow 居中 fit 至 448×404 并验证 PNG 完整性，逐张追加 `_pipeline_rework4_progress.json`。两份交付 HTML 与 `assets/pics` 的两项基准 SHA-256 前后吻合。遵照本轮禁读图要求，眼部 4 倍放大、画风和构图待莓华目视验收。
+
+
+## 2026-12-14 R1052 新增普通道具「防御木桩」6105（己方木栅栏生命 +4）
+
+店长口径：「新增普通道具：防御木桩。木栅栏的生命值提升4点。」
+
+### 判定
+- 「普通道具」= `tier 一般` / `source 奖励`，进普通奖励池；id 取空闲 **6105**。
+- 效果完全仿墙砖 6072（`_relic_on_enter_buffs` 内），判据从「所有工事」收窄到「己方 + 木栅栏 8001」（`LOADER_GIFT_FENCE`）。
+- 走 `relic_bonus_hp` 通道：加在 `p.card.health`/`p.health`，离场 `_card_leaving_field()` 减回 → 回手再上场不叠双份；与墙砖同时在场两件各自生效（木栅栏 8+4+4=16）。
+- 敌方木栅栏（9262 塞牌）、其余工事（铁栅栏/活体栅栏等）都不吃加成。
+
+### 落地内容
+| 文件 | 改动 |
+|---|---|
+| `relics.json` | 新增 6105（防御木桩 / 战斗 / 奖励 / 一般）；总数 90→91 |
+| `scripts/relic_repo.gd` | 奖励池 `reward_ids()` 登记 6105 |
+| `scripts/game_engine.gd` | 常量 `DEFENSE_POST_RELIC_ID:=6105` / `DEFENSE_POST_HP:=4` + 入场挂接段 |
+| `scripts/test_engine.gd` | `_test_r1052` 7 条断言；连锁数字锁同步（奖励分档 36→37/30→31、R810、R829/R835 demo 89→90、总数 90→91） |
+| `demo_scope.json` | 道具白名单补 6105（道具档试玩全放） |
+| `i18n/noncard_{zh_canonical,en,ja,es,pt,ru,zh_hant}.json` | 七语 name/desc 条目 |
+
+### 验证
+- `python _verify.py` 13/13 全绿：engine **7987✓/0✗**、reward 28 / bgm 40 / traps 269 / trapinput 77 / content 15 / mod 37 / fortauto 56 / rngsplit 22 / smoke 83。
+- 两处源码 `--check-only` 通过；JSON 全部可解析、七语齐、换行符按原样保留（json/gd 除 test_engine 为 LF，test_engine 纯 CRLF）。
+
+### 已知缺口 / 下一步
+- **图标未出**（店长 2026-12-14「先不做图」）：`assets/ui/relic_icon_6105.png` 暂缺。R577b 图标完整性锁已加**显式可撤销例外** `r1052_icon_pending=[6105]` + 守卫断言；补图后该守卫会红，提醒删掉例外恢复全量校验。图像生成本轮被权限拦截，未消耗额度、未落任何图。
+- 提交采用 index-only，仅提本轮自己的 hunk；并行会话在 game_engine.gd / test_engine.gd / HANDOFF.md 的未提交改动原样留在工作树，未混入。

@@ -1075,6 +1075,12 @@ const PAWN_AT:= 3     # R860 兵：本场第 3 个落地的己方盟友才获得
 #   与竖琴逐字同构 —— 只写 Placement 字段 + 出口，绝不写回 `card.power` 那种共享基数。
 const BRICK_RELIC_ID:= 6072
 const BRICK_HP:= 4
+# R1052 防御木桩（6105，一般档）：己方「木栅栏」生命 +4（持续生效，不叠加）。
+#   与墙砖 6072 逐字同构，只是判据从「所有工事」收窄到 LOADER_GIFT_FENCE(8001)。
+#   走 relic_bonus_hp 通道：离场由 `_card_leaving_field()` 减回，回手再上场不叠双份；
+#   若与墙砖同时在场，两件道具各自生效 → 木栅栏 +8。
+const DEFENSE_POST_RELIC_ID:= 6105
+const DEFENSE_POST_HP:= 4
 # R793 刺墙（6073，一般档）：己方**工事被普通攻击**时，攻击者受 SPIKE_WALL_DMG 点伤害。
 #   挂点与启示者「电磁屏障」（9200 二阶段）同一处 —— 见 `attack()` 里那一段。
 # R797 龟壳（6078，一般档）：**上回合没有攻击过的己方单位**受到的伤害 -SHELL_REDUCE
@@ -15799,6 +15805,16 @@ func _relic_on_enter_buffs(p: Placement) -> void :
 		p.card.health += BRICK_HP
 		p.health += BRICK_HP
 		_log("墙砖：%s 获得 +%d 生命（%d）" % [card.card_name, BRICK_HP, p.health])
+	# ── R1052 防御木桩（6105）──────────────────────────────────────
+	# 己方「木栅栏」(8001) +4 生命。与墙砖同一条 relic_bonus_hp 通道，离场还原。
+	# 判据必须同时满足：己方 + id == LOADER_GIFT_FENCE —— 敌方木栅栏（9262 塞牌）
+	# 与其余工事（铁栅栏 / 活体栅栏等）都不吃这份加成。
+	if (RunState.has_relic(DEFENSE_POST_RELIC_ID) and p.owner == SIDE_SELF
+			and card.id == LOADER_GIFT_FENCE):
+		p.relic_bonus_hp += DEFENSE_POST_HP
+		p.card.health += DEFENSE_POST_HP
+		p.health += DEFENSE_POST_HP
+		_log("防御木桩：%s 获得 +%d 生命（%d）" % [card.card_name, DEFENSE_POST_HP, p.health])
 	# ── R793 圣剑（6075）────────────────────────────────────────────
 	# 每场战斗**使用的第一个盟友** +10 力量（本场一次）。「第一个」= 本场第一个落地的
 	# 己方盟友 —— 与板甲 6070 同一条判据（兵 6071 自 R860 起改为第 3 个）：手牌打出与涂装机器人 8080「变成」

@@ -10112,9 +10112,9 @@ func _init() -> void:
 
 	var r289_leg := r289_repo.legendary_reward_ids()
 
-	check(r289_all.size() == 36 and r289_nor.size() == 30 and r289_leg.size() == 6,
+	check(r289_all.size() == 37 and r289_nor.size() == 31 and r289_leg.size() == 6,
 
-			"奖励分档：奖励池 36 件 = 一般 30 + 传奇 6（实际 %d / %d / %d）"
+			"奖励分档：奖励池 37 件 = 一般 31 + 传奇 6（实际 %d / %d / %d）"
 
 			% [r289_all.size(), r289_nor.size(), r289_leg.size()])
 
@@ -45145,11 +45145,18 @@ func _init() -> void:
 
 	var icon577_missing: Array[int] = []
 
+	# R1052（店长 2026-12-14「先不做图」）：防御木桩 6105 图标留待后补。
+	# 显式登记缺口，不静默跳过；补图后下方守卫会红，提醒删掉本例外恢复全量校验。
+	var r1052_icon_pending: Array[int] = [6105]
+
 	var icon577_src := FileAccess.get_file_as_string("res://relics.json")
 
 	var icon577_src_ok := true
 
 	for icon577_r: RelicData in icon577_repo.all_relics():
+
+		if icon577_r.id in r1052_icon_pending:
+			continue
 
 		if not ResourceLoader.exists(UiAssets.relic_icon_path(icon577_r.id)):
 
@@ -45165,9 +45172,13 @@ func _init() -> void:
 
 			"R577b 数据层：relics.json 每件道具都有 relic_icon_<id>.png（缺 %s）" % str(icon577_missing))
 
-	check(icon577_src_ok and icon577_repo.all_relics().size() == 90,
+	check(r1052_icon_pending == [6105]
+			and not ResourceLoader.exists(UiAssets.relic_icon_path(6105)),
+			"R1052 待补图守卫：6105 图标补上后请删掉 r1052_icon_pending 例外，恢复全量校验")
 
-			"R577b 保真锁：89 件道具的 id 都能在 relics.json 源文本里找到（R984 +加速齿轮 6104 / R983 +铆钉三件 6101/6102/6103 / R792 +板甲 6070 / 兵 6071 / 墙砖 6072 / R793 +刺墙 6073 / 应急装甲 6074 / R794 +圣剑 6075 / R796 +兔脚 6076 / 钻头 6077 / R797 +龟壳 6078 / R805 +蜂蜜 6079 / R806 +法术卷轴 6080 / R810 +新月耳饰 6081 / 太阳指环 6082 / 海妖鱼叉 6083 / 缺陷时钟 6084 / R824 +鸭子闹钟 6085 / R826 +音乐盒 6086 / R829 +这是礼帽 6087 / R830 +首饰盒 6088 / R835 +空故事书 6089 / R842 +稀有价值 6090）")
+	check(icon577_src_ok and icon577_repo.all_relics().size() == 91,
+
+			"R577b 保真锁：90 件道具的 id 都能在 relics.json 源文本里找到（R984 +加速齿轮 6104 / R983 +铆钉三件 6101/6102/6103 / R792 +板甲 6070 / 兵 6071 / 墙砖 6072 / R793 +刺墙 6073 / 应急装甲 6074 / R794 +圣剑 6075 / R796 +兔脚 6076 / 钻头 6077 / R797 +龟壳 6078 / R805 +蜂蜜 6079 / R806 +法术卷轴 6080 / R810 +新月耳饰 6081 / 太阳指环 6082 / 海妖鱼叉 6083 / 缺陷时钟 6084 / R824 +鸭子闹钟 6085 / R826 +音乐盒 6086 / R829 +这是礼帽 6087 / R830 +首饰盒 6088 / R835 +空故事书 6089 / R842 +稀有价值 6090）")
 	# ② 取图口：首末两件 + 信物回退
 
 	var icon577_t1 := UiAssets.relic_icon(6001)
@@ -80744,6 +80755,65 @@ func _test_r792() -> void:
 	RunState.relics = r792_sv_relics
 
 
+	# ============= R1052：防御木桩 6105（己方木栅栏 +4 生命） =============
+	var r1052_repo := RelicRepo.load_json()
+	var r1052_cards := CardRepo.load_json()
+	var r1052_def := r1052_repo.get_relic(6105)
+	var r1052_sv_relics: Array[int] = RunState.relics.duplicate()
+
+	var r1052_src := FileAccess.get_file_as_string("res://relics.json")
+	check(r1052_def != null and r1052_def.tier == "一般" and r1052_def.kind == "战斗"
+			and r1052_src.contains('"name": "防御木桩"'),
+			"R1052 数据层：防御木桩 6105 在库、一般档、战斗类")
+
+	check(r1052_repo.reward_ids().has(6105) and r1052_repo.normal_reward_ids().has(6105),
+			"R1052 数据层：防御木桩进普通奖励池")
+
+	var r1052_scope_src := FileAccess.get_file_as_string("res://demo_scope.json")
+	check(r1052_scope_src.contains("6105"), "R1052 白名单：demo_scope.json 已登记 6105")
+
+	# ① 己方木栅栏：8 + 4 = 12；离场还原 8（回手再上场不叠双份）
+	RunState.relics = [6105]
+	var r1052_eng := _new_engine([], 40, 40)
+	r1052_eng.state.energy = 30
+	r1052_eng.state.hand.clear()
+	r1052_eng.state.hand.append(CardData.from_dict(r1052_cards.get_card(8001).to_dict()))
+	var r1052_fence := r1052_eng.play_from_hand(0, Vector2i(5, 1))
+	check(r1052_fence != null and r1052_fence.health == 12 and r1052_fence.card.health == 12
+			and r1052_fence.relic_bonus_hp == 4,
+			"R1052 木栅栏 8+4=12（实得 %d）" % (r1052_fence.health if r1052_fence != null else -1))
+	var r1052_back := r1052_eng._card_leaving_field(r1052_fence)
+	check(r1052_back != null and r1052_back.health == 8,
+			"R1052 离场还原成 8 血（实得 %d）" % (r1052_back.health if r1052_back != null else -1))
+
+	# ② 非木栅栏工事不吃：活体栅栏 8018（2/8）仍是 8，relic_bonus_hp == 0
+	r1052_eng.state.energy = 30
+	r1052_eng.state.hand.clear()
+	r1052_eng.state.hand.append(CardData.from_dict(r1052_cards.get_card(8018).to_dict()))
+	var r1052_living := r1052_eng.play_from_hand(0, Vector2i(4, 1))
+	check(r1052_living != null and r1052_living.relic_bonus_hp == 0
+			and r1052_living.health == r1052_living.card.health,
+			"R1052 非木栅栏工事不加（活体栅栏 8018 实得 bonus=%d）"
+			% (r1052_living.relic_bonus_hp if r1052_living != null else -1))
+
+	# ③ 与墙砖叠加：两件都在 → 木栅栏 8+4+4=16（两件道具各自生效）
+	RunState.relics = [6105, 6072]
+	var r1052_both := _new_engine([], 40, 40)
+	r1052_both.state.energy = 30
+	r1052_both.state.hand.clear()
+	r1052_both.state.hand.append(CardData.from_dict(r1052_cards.get_card(8001).to_dict()))
+	var r1052_bf := r1052_both.play_from_hand(0, Vector2i(5, 1))
+	check(r1052_bf != null and r1052_bf.health == 16 and r1052_bf.relic_bonus_hp == 8,
+			"R1052 防御木桩+墙砖叠加 16 血（实得 %d）" % (r1052_bf.health if r1052_bf != null else -1))
+
+	# ④ 源码守卫：判据必须限定己方 + 木栅栏 id，走 relic_bonus_hp 通道
+	var r1052_ge_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
+	check_src(r1052_ge_src.contains("const DEFENSE_POST_RELIC_ID:= 6105")
+			and r1052_ge_src.contains("card.id == LOADER_GIFT_FENCE")
+			and r1052_ge_src.contains("p.relic_bonus_hp += DEFENSE_POST_HP"),
+			"R1052 源码守卫：限定己方木栅栏、走 relic_bonus_hp 离场还原通道")
+
+	RunState.relics = r1052_sv_relics
 
 
 func _test_r796() -> void:
@@ -82057,10 +82127,10 @@ func _test_r810() -> void:
 			r810_bad.append("%d 不在奖励池" % r810_id)
 	check(r810_bad.is_empty(), "R810 数据层：四件都在库 · 战斗类 · 奖励来源 · 进奖励池（%s）"
 			% str(r810_bad))
-	check(r810_repo.all_relics().size() == 90, "R824 数据层：道具总数 90 件（R987 +记账本 6094 / R984 +加速齿轮 6104 / +鸭子闹钟 6085 / R826 音乐盒 6086 / R829 这是礼帽 6087 / R830 首饰盒 6088 / R835 空故事书 6089 / R842 稀有价值 6090 / R983 铆钉三件 6101-6103）")
-	check(r810_repo.normal_reward_ids().size() == 30
+	check(r810_repo.all_relics().size() == 91, "R824 数据层：道具总数 91 件（R1052 +防御木桩 6105 / R987 +记账本 6094 / R984 +加速齿轮 6104 / +鸭子闹钟 6085 / R826 音乐盒 6086 / R829 这是礼帽 6087 / R830 首饰盒 6088 / R835 空故事书 6089 / R842 稀有价值 6090 / R983 铆钉三件 6101-6103）")
+	check(r810_repo.normal_reward_ids().size() == 31
 			and r810_repo.legendary_reward_ids().size() == 6,
-			"R810/R813 数据层：奖励池 30 一般 + 6 传奇 = 36")
+			"R810/R813 数据层：奖励池 31 一般 + 6 传奇 = 37")
 	check(r810_repo.get_relic(6081).desc == "每 3 场战斗，获得 1 点费用。",
 			"R810 新月耳饰：描述只写「每 3 场战斗，获得 1 点费用。」（%s）"
 					% r810_repo.get_relic(6081).desc)
@@ -83268,8 +83338,8 @@ func _test_r829() -> void:
 	check(r834_demo_duck.has(6087) and r834_demo_start2.has(6087),
 			"R829 试玩版：demo 下鸭绅士池（%d 件）与二层起点池都含礼帽 6087"
 			% r834_demo_duck.size())
-	check(r834_demo_all == 90,
-			"R829 试玩版：demo 下 all_relics 仍是 89（道具档「全部登陆」）")
+	check(r834_demo_all == 91,
+			"R829 试玩版：demo 下 all_relics 仍是 90（道具档「全部登陆」）")
 
 	# ── ③ 引擎：礼帽 —— 己方盟友死亡 → 洗回抽牌库 + 本局 -2 费 + 次元 ──
 	var r828_e := _new_engine([], 40, 40, -1, false)
@@ -83712,8 +83782,8 @@ func _test_r835() -> void:
 	var r835_demo_start1: Array[int] = rrepo.start_ids_for_layer(1)
 	var r835_demo_all: int = rrepo.all_relics().size()
 	GameBuild.set_test_demo(-1)
-	check(r835_demo_init.has(6089) and r835_demo_start1.has(6089) and r835_demo_all == 90,
-			"R835 试玩版：demo 下初始池（%d 件）与第一层起点池都含 6089，all_relics 仍 89"
+	check(r835_demo_init.has(6089) and r835_demo_start1.has(6089) and r835_demo_all == 91,
+			"R835 试玩版：demo 下初始池（%d 件）与第一层起点池都含 6089，all_relics 仍 90"
 			% r835_demo_init.size())
 
 	# ── ③ 计数：没这道具时走过的事件不补记 ──
