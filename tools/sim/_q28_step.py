@@ -1,16 +1,15 @@
 # -*- coding: utf-8 -*-
-"""队列28 末段断崖 · 多 seed 复现的「单档执行器」v2（一档一 seed，前台同步）。
+"""队列28 末段断崖 · 多 seed 复现的「单档执行器」v3（一档一 seed，前台同步）。
 
-来源与口径：codex 2026-12-14 18:05 裁决（`runs/_codex_1805.log`）。本文件是该裁决 Q4 的落地实现，
-**统计协议与 `_q28_multiseed.py` 完全一致**：seed 集合 {2,3,4}、各 200 iter、真刀 190/200、
-`--seed0 173003`、每点 40 局逐局配对、判据「净胜差 ≥12 局（=30pp）且双侧 exact p<0.05，方向为 200 更差」。
-
+v3 协议：seed 2/3/4 各 250 iter，V=173003 每点 40 局逐局配对。
+190 和 250 各自比 200 净多赢 ≥12 且各自双侧 exact p<0.05 才算低谷复现。
+三档完整后 ≥2/3 为跨 seed 复现。另报 190 对 250 的残余差距。
 v2 相对 v1 草稿的七处修正（裁决逐条要求）：
   1. 每次运行使用独立 attempt 目录，绝不覆盖既有产物（含 17:30 被终止那次的 70 iter 证据）；
   2. 训练与真刀两阶段**同时**显式 `SIM_OBS_CTX=1` 与 `SIM_INTEL=1`；
   3. 启动前端口被占则**拒绝启动**，不杀监听进程；收尾只清理「本次启动新增」的监听进程；
   4. 顺序闸：seed 3/4 必须在前一 seed 的 step_*.json 通过完整性校验后才允许启动；
-  5. 结果完整性检查：曲线 21 点且末点 iter==200、快照 ≥20 份、两组各 40 个二值；
+  5. 结果完整性检查：曲线 26 点且末点 iter==250、快照 ≥25 份、三组各 40 个二值；
   6. 判据改整数净胜差 `n10-n01 >= 12`，避免浮点比较漏判恰好 30pp；
   7. 原子完成标记：先写 `.tmp` 再 `os.replace`，中途被杀不会留下半份结果被误判。
 
@@ -38,10 +37,10 @@ PORT = 8893
 PROBE_PORT = 8903
 BASE = os.path.join(SIM, "runs", "_q28_multiseed")
 
-# 与 _q28_multiseed.py 逐字一致（源：codex 2026-12-14 17:35 裁决 / _trace_1700 启动参数）
+# 沿用原参数，仅延长预算（源：codex 2026-12-14 17:35 裁决 / _trace_1700 启动参数）
 TRAIN_ARGS = [
     "--decks", "runs/_iv_d7_lean.json", "--hp-ratio", "0.15", "--max-steps", "500",
-    "--per-combo", "200", "--steps", "2048", "--eval-every", "10", "--games", "40",
+    "--per-combo", "250", "--steps", "2048", "--eval-every", "10", "--games", "40",
     "--stage", "1", "--save-every", "10",
     "--kill-bonus-hp", "15", "--kill-escort-repeat",
     "--ckpt", "runs/_ckpt_w070c50/best_00_启示者.pt",
@@ -49,13 +48,12 @@ TRAIN_ARGS = [
     "--lr", "1e-4", "--ent", "0.03",
 ]
 LEGAL_SEEDS = (2, 3, 4)
-PROBE_POINTS = (190, 200)
+PROBE_POINTS = (190, 200, 250)
 PROBE_SEED0 = 173003
 GAMES = 40
 NETWIN_MIN = 12          # 40 局下 30pp = 12 局净胜差（整数实现，替代浮点 drop>=30.0）
 ALPHA = 0.05
-MIN_SNAPS = 20
-CURVE_LEN = 21           # iter 0..200，步长 10
+CURVE_LEN = 26           # iter 0..250，步长 10
 ENV = {"SIM_OBS_CTX": "1", "SIM_INTEL": "1"}
 
 
@@ -84,6 +82,21 @@ def judge(f190, f200, games=GAMES, netwin_min=NETWIN_MIN, alpha=ALPHA):
     ok = (netwin >= netwin_min) and (p < alpha) and n10 > n01
     return dict(ok=bool(ok), reason="", n10=n10, n01=n01, p=p, netwin=netwin,
                 wr190=sum(f190) / games, wr200=sum(f200) / games)
+
+
+def classify(f190, f200, f250):
+    drop = judge(f190, f200)
+    rebound = judge(f250, f200)
+    residual = judge(f190, f250)
+    if any(x["reason"] for x in (drop, rebound, residual)):
+        raise ValueError("invalid paired flags")
+
+    def counts(pair):
+        return {k: pair[k] for k in ("ok", "n10", "n01", "netwin", "p")}
+
+    return dict(drop=counts(drop), rebound=counts(rebound), residual=counts(residual),
+                reproduced=drop["ok"] and rebound["ok"])
+
 
 
 # ---------------------------------------------------------------- 进程/端口（只碰自己的）
@@ -132,7 +145,7 @@ def next_attempt(seed, base=None):
 
 
 def check_train(train_dir, curve_path):
-    """训练侧完整性：曲线 21 点且末点 iter==200、快照 >=20 份。"""
+    """训练侧完整性：曲线 26 点且末点 iter==250、快照 >=25 份。"""
     probs = []
     if not os.path.isfile(curve_path):
         return ["缺 curve.json"]
@@ -143,19 +156,16 @@ def check_train(train_dir, curve_path):
         return ["curve.json 不可解析：%s" % ex]
     if len(curve) != CURVE_LEN:
         probs.append("曲线点数 %d != %d" % (len(curve), CURVE_LEN))
-    if not curve or curve[-1].get("iter") != 200:
-        probs.append("末点 iter=%s != 200" % (curve[-1].get("iter") if curve else None))
-    snaps = [f for f in os.listdir(train_dir) if re.match(r"^snap_\d{3}_.+\.pt$", f)]
-    if len(snaps) < MIN_SNAPS:
-        probs.append("快照 %d 份 < %d" % (len(snaps), MIN_SNAPS))
-    for pt in PROBE_POINTS:
-        if not any(f.startswith("snap_%03d_" % pt) for f in snaps):
+    if [row.get("iter") for row in curve] != list(range(0, 251, 10)):
+        probs.append("曲线必须覆盖 0..250，步长 10")
+    for pt in range(10, 251, 10):
+        if not os.path.isfile(os.path.join(train_dir, f"snap_{pt:03d}_启示者.pt")):
             probs.append("缺 snap_%03d" % pt)
     return probs
 
 
 def check_probe(flags_path):
-    """真刀侧完整性：两组各 40 个二值。"""
+    """真刀侧完整性：三组各 40 个二值。"""
     if not os.path.isfile(flags_path):
         return ["缺 flags.json"], None
     try:
@@ -163,7 +173,8 @@ def check_probe(flags_path):
     except Exception as ex:
         return ["flags.json 不可解析：%s" % ex], None
     probs = []
-    for key in ("snap190", "snap200"):
+    for pt in PROBE_POINTS:
+        key = f"snap{pt}"
         got = fl.get(key, {}).get("flags")
         if not got:
             probs.append("缺 %s.flags" % key)
@@ -186,7 +197,7 @@ def order_gate(seed, base=None):
         d = json.load(open(prev, encoding="utf-8"))
     except Exception as ex:
         return False, "seed %d 结果不可解析：%s" % (seed - 1, ex)
-    if not d.get("integrity_ok"):
+    if not d.get("integrity_ok") or d.get("protocol") != 3 or d.get("seed") != seed - 1:
         return False, "seed %d 结果完整性未通过" % (seed - 1)
     return True, "seed %d 已验收" % (seed - 1)
 
@@ -243,7 +254,7 @@ def main():
         print("env     :", ENV)
         print("train   :", " ".join(train_cmd))
         print("probe   :", " ".join(probe_cmd))
-        print("judge   : 净胜局差 n10-n01 >= %d 且 exact p<%.2f（%d 局/点，200 更差）"
+        print("judge   : 净胜局差 n10-n01 >= %d 且 exact p<%.2f（%d 局/点，190 和 250 对 200 均须通过）"
               % (NETWIN_MIN, ALPHA, GAMES))
         return 0
 
@@ -306,10 +317,9 @@ def main():
         return 7
 
     f190, f200 = fl["snap190"]["flags"], fl["snap200"]["flags"]
-    v = judge(f190, f200)
-    if v["n10"] is None:
-        log("判据输入不合法：%s" % v["reason"])
-        return 7
+    f250 = fl["snap250"]["flags"]
+    verdict = classify(f190, f200, f250)
+    v = verdict["drop"]
 
     data = json.load(open(curve, encoding="utf-8"))["results"][0]
     res = dict(
@@ -317,19 +327,22 @@ def main():
         integrity_ok=True, env=dict(ENV),
         games=GAMES, netwin=v["netwin"], netwin_min=NETWIN_MIN, alpha=ALPHA,
         n10=v["n10"], n01=v["n01"], p=v["p"],
-        wr190=round(v["wr190"], 4), wr200=round(v["wr200"], 4),
+        wr190=sum(f190) / GAMES, wr200=sum(f200) / GAMES,
         loss190=fl["snap190"]["loss_hp_mean"], loss200=fl["snap200"]["loss_hp_mean"],
         steps190=fl["snap190"]["steps_mean"], steps200=fl["snap200"]["steps_mean"],
         best_iter=data.get("best_iter"), best_loss=data.get("best_loss"),
         curve_tail=data.get("curve", [])[-4:],
-        reproduced=bool(v["ok"]),
-        judge="n10-n01>=12 (=30pp/40) and exact p<0.05, 200 worse",
+        protocol=3, **verdict,
+        wr250=sum(f250) / GAMES, loss250=fl["snap250"]["loss_hp_mean"],
+        steps250=fl["snap250"]["steps_mean"],
+        judge="n10-n01>=12 (=30pp/40) and exact p<0.05, both 190 and 250 vs 200",
         note="单个 seed 不构成 2/3 结论，禁止单独对外报 PASS",
     )
     write_atomic(os.path.join(base, "step_%d.json" % seed), res)
-    log("seed=%d WR190=%.1f%% WR200=%.1f%% 净胜=%d p=%.3g → %s"
-        % (seed, 100 * v["wr190"], 100 * v["wr200"], v["netwin"], v["p"],
-           "复现" if v["ok"] else "未复现"))
+    log("seed=%d WR190=%.1f%% WR200=%.1f%% WR250=%.1f%% 下跌=%d p=%.3g 回升=%d p=%.3g → %s"
+        % (seed, 100 * res["wr190"], 100 * res["wr200"], 100 * res["wr250"], v["netwin"], v["p"],
+           res["rebound"]["netwin"], res["rebound"]["p"],
+           "复现" if res["reproduced"] else "未复现"))
     log("本档结束；三档集齐前不得总裁决")
     return 0
 
@@ -369,32 +382,42 @@ def selftest():
         ck("attempt 不覆盖既有", os.path.basename(nxt) == "attempt_02", nxt)
         ck("历史 attempt 内容未变", os.path.isfile(os.path.join(s2, "snap_010_x.pt")))
 
-        # 4) 训练完整性：19 份快照缺 190/200 → 拒；补齐 20 份 + 21 点曲线 → 过
+        # 4) 训练完整性：逐一检查快照和曲线
         d = os.path.join(base, "s2", "attempt_02")
         os.makedirs(d)
         curve = os.path.join(d, "curve.json")
         for i in range(1, 19):          # 010..180，故意缺 190/200
             open(os.path.join(d, "snap_%03d_启示者.pt" % (i * 10)), "w").close()
-        json.dump({"results": [{"curve": [{"iter": i * 10} for i in range(21)]}]},
+        json.dump({"results": [{"curve": [{"iter": i * 10} for i in range(CURVE_LEN)]}]},
                   open(curve, "w"), ensure_ascii=False)
         p1 = check_train(d, curve)
         ck("缺 snap_190/200 被拒", any("snap_190" in x for x in p1) and any("snap_200" in x for x in p1), p1)
         open(os.path.join(d, "snap_200_启示者.pt"), "w").close()
         open(os.path.join(d, "snap_190_启示者.pt"), "w").close()
-        ck("20 份 + 21 点曲线全部通过", check_train(d, curve) == [], check_train(d, curve))
+        for pt in range(210, 250, 10):
+            open(os.path.join(d, f"snap_{pt}_启示者.pt"), "w").close()
+        ck("缺快照 250", "缺 snap_250" in check_train(d, curve))
+        open(os.path.join(d, "snap_250_启示者.pt"), "w").close()
+        ck("25 份 + 26 点曲线全部通过", check_train(d, curve) == [], check_train(d, curve))
 
         # 5) 真刀完整性：39 局 → 拒
         fl = os.path.join(d, "flags.json")
         json.dump({"snap190": {"flags": [1] * 39}, "snap200": {"flags": [0] * 40}},
                   open(fl, "w"))
         pp, _ = check_probe(fl)
+        ck("缺真刀 250", "缺 snap250.flags" in pp)
+        low = [0] * 40
+        high = [1] * 12 + [0] * 28
+        ck("仅下降", not classify(high, low, low)["reproduced"])
+        ck("仅上升", not classify(low, low, high)["reproduced"])
+        ck("双侧各净胜12", classify(high, low, high)["reproduced"])
         ck("真刀 39 局被拒", any("39" in x for x in pp), pp)
         os.remove(fl)
         ck("缺 flags.json 被拒", check_probe(fl)[0] != [])
 
         # 6) 顺序闸：无 step_2 → 拒 seed 3；写入合规 step_2 → 放行
         ck("seed3 无前档被拒", order_gate(3, base)[0] is False, order_gate(3, base)[1])
-        write_atomic(os.path.join(base, "step_2.json"), dict(integrity_ok=True, seed=2))
+        write_atomic(os.path.join(base, "step_2.json"), dict(integrity_ok=True, seed=2, protocol=3))
         ck("seed3 前档验收后放行", order_gate(3, base)[0] is True, order_gate(3, base)[1])
         write_atomic(os.path.join(base, "step_4.json"), dict(integrity_ok=False, seed=4))
         ck("seed4 前进但前档完整性未过 → 拒", order_gate(4, base)[0] is False)

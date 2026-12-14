@@ -311,3 +311,11 @@ python -B -c "import functools, _probe_flags_1600 as q; q.P.run=functools.partia
 - 编排外新增两文件并对齐裁决修正：`_snapcurve_iter0.py`（iter 0 对照，裁决要求）、`_snapcurve_1915_stats2.py`（平均秩与预注册比较，
   报告全部修正数字由它产出）；不提交这两个脚本会让报告数字不可复算。`runs/` 原始产物原地保留、不入本次提交。
 - 本档零训练、零 push；未改 cards.json / 游戏 `*.gd` / strict-keys / 主判定 / 现役权重 / `train_ppo.py` 正式逻辑；未删历史 runs；未动其它 automation。
+
+## 2026-12-14 R1915 v3｜更正净增方向，预注册三点低谷
+
+- 覆盖上一档方向解读。独赢前:后，净增后减前。0→20 +11，0→50 +3，0→190 −10，110→190 −12，190→200 −42，200→250 +50。250 对起点 −2/80，未证明等效，谷宽未知。
+- 范围及拟提交文件（相对 tools/sim）：HANDOFF.md、_q28_step.py、_snapcurve_1915_stats2.py、_snapcurve_1915_result.md、_q30_audit_1925.md、_q30_audit_1925.py、_probe_ckpt_vf.py。排除 runs、一次性交接脚本及外部改动（含根 HANDOFF、游戏/素材、combo_train 等）。
+- 验证：python _snapcurve_1915_stats2.py 复算 1:51，p=2.35e-14，best140 位图相同。独立核对 44 行位图和 10 组净增通过。python _q28_step.py --selftest 20 项通过，python _q28_step.py --seed 2 --dry-run 三点通过。审计与探针脚本通过语法检查，指纹依据已有 JSON。零训练、零 push。
+- b300 日志仅到 60/300，无末权重。收工后按 _q30_audit_1925.md §5–6 去重登记，满足原开训条件后依次 python _q28_step.py --seed 2（再 3、4）。三档齐后统计 reproduced，≥2/3 唤醒低谷诊断，持续差距按 §6 单列；维持现役权重。
+- 对应提交拟为 sim: correct paired deltas and preregister three-point recovery test。基于 main 5cdca23c，首次 git add 被 .git/index.lock 权限阻断，审批请求失败，交接时以 git log 为准。

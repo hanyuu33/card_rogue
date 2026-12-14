@@ -31,6 +31,8 @@ def bits0(tag):
 
 
 def mcnemar(b1, b2):
+    if len(b1) != len(b2) or not b1 or set(b1+b2) - set("01"):
+        raise ValueError("invalid paired bits")
     n10 = sum(1 for a, b in zip(b1, b2) if a == "1" and b == "0")
     n01 = sum(1 for a, b in zip(b1, b2) if a == "0" and b == "1")
     n = n10 + n01
@@ -86,7 +88,7 @@ for target in (20, 50, 190):
     _, _, pall = mcnemar(b0, b1)
     print(" 0→%3d  V %2d:%-2d p=%.5g | F %2d:%-2d p=%.5g | 合并 %d:%d 净%+d/80 p=%.5g" % (
         target, rows[0][1], rows[0][2], rows[0][3], rows[1][1], rows[1][2], rows[1][3],
-        n10a, n01a, n10a - n01a, pall))
+        n10a, n01a, n01a - n10a, pall))
 
 print("\n=== 其余配对（合并口径 + 分集）===")
 for a, b in [(10, 20), (20, 50), (50, 110), (110, 190), (190, 200), (20, 200)]:
@@ -96,7 +98,7 @@ for a, b in [(10, 20), (20, 50), (50, 110), (110, 190), (190, 200), (20, 200)]:
     v = mcnemar(bits(a, "V"), bits(b, "V"))
     f = mcnemar(bits(a, "F"), bits(b, "F"))
     print(" %3d→%3d 合并 %2d:%-2d 净%+3d/80 p=%.5g | V %d:%d p=%.4g | F %d:%d p=%.4g" % (
-        a, b, n10, n01, n10 - n01, p, v[0], v[1], v[2], f[0], f[1], f[2]))
+        a, b, n10, n01, n01 - n10, p, v[0], v[1], v[2], f[0], f[1], f[2]))
 
 print("\n=== 选点有效性（前段 10–190，排除 200 崩塌） ===")
 pre = [i for i in ITERS if i < 200]
@@ -128,3 +130,22 @@ print("iter0 F %s" % bits0("F"))
 for it in ITERS:
     print("iter%3d V %s" % (it, bits(it, "V")))
     print("iter%3d F %s" % (it, bits(it, "F")))
+
+print("独赢前:后，净增后减前。以下为探索性延伸，不计入原曲线相关系数。")
+probe = os.path.join(SIM, "runs", "_probe_vf_b250.json")
+if os.path.exists(probe):
+    with open(probe, encoding="utf-8") as f:
+        ext = json.load(f)
+    last = ext["b250_last"]["per_set"]
+    for tag, seed in (("V", 173003), ("F", 191003)):
+        for record in (last[tag], ext["b250_best140"]["per_set"][tag]):
+            if record["seed0"] != seed or len(record["bits"]) != 40 or record["wins"] != record["bits"].count("1"):
+                raise ValueError(tag)
+        if ext["b250_best140"]["per_set"][tag]["bits"] != bits(140, tag):
+            raise ValueError("best != snap140")
+        print("iter250", tag, last[tag]["bits"])
+    for a in (0, 50, 140, 190, 200):
+        before = [(bits(a,t) if a else bits0(t)) for t in "VF"]
+        after = [last[t]["bits"] for t in "VF"]
+        x,y,p = mcnemar("".join(before), "".join(after))
+        print(a, "→250", x,y,y-x,p,[mcnemar(u,v) for u,v in zip(before,after)])
