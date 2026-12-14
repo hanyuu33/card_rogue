@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 if($Manifest){$Manifest=(Resolve-Path -LiteralPath $Manifest).Path}
-if($History -and $Manifest){throw "choose one mode"}
+if(($History -and $Manifest) -or ($SelfTest -and ($History -or $Manifest))){throw "choose one mode"}
 function Read-JsonFile($file) {
     Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
 }
@@ -84,15 +84,25 @@ function Measure-Experiment($blocks,$file){
     if($file -ne 'eval_016.json' -or $total -lt 288 -or $panels.Count -lt 2){return 'INELIGIBLE:design'}
     Get-RootTest @($values)
 }
+function Get-GateExitCode([string]$verdict){
+    if($verdict -cmatch '^mean=\S+ lower95=\S+ pass=True$'){return 0}
+    if($verdict -cmatch '^mean=\S+ lower95=\S+ pass=False$'){return 2}
+    if($verdict -cmatch '^INELIGIBLE:'){return 3}
+    throw 'unknown gate verdict'
+}
 if($SelfTest){
     if([math]::Abs((Get-T975 11)-2.20098516) -gt 1e-7 -or [math]::Abs((Get-T975 12)-2.17881283) -gt 1e-7){throw 'quantile'}
     if((Get-RootTest (1..12)) -notmatch 'pass=True' -or (Get-RootTest (-6..5)) -notmatch 'pass=False' -or (Get-RootTest (1..11)) -ne 'INELIGIBLE:k'){throw 'gate'}
+    if((Get-GateExitCode (Get-RootTest (1..12))) -ne 0 -or
+       (Get-GateExitCode (Get-RootTest (-6..5))) -ne 2 -or
+       (Get-GateExitCode (Get-RootTest (1..11))) -ne 3){throw 'exit code'}
     'PASS'; return
 }
 if(!$History){
     if(!$Manifest){throw 'supply -Manifest or -History or -SelfTest'}
-    Measure-Experiment (Read-JsonFile $Manifest) 'eval_016.json'
-    return
+    $lines=@(Measure-Experiment (Read-JsonFile $Manifest) 'eval_016.json')
+    $lines
+    exit (Get-GateExitCode $lines[-1])
 }
 $blocks=foreach($r in 121011,121012){
     foreach($e in 55000..55002){
