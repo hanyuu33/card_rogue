@@ -331,3 +331,8 @@ python -B -c "import functools, _probe_flags_1600 as q; q.P.run=functools.partia
 
 - 本轮新增 _codex_0015_result.md 与本节。Get-FileHash 和 PowerShell 旁档复算确认 T−C −11、T−I −5。裁决 §2 脚本一次执行 V +18.75pp、F +32.83pp，双面板未通过。关闭两线，维持基线，不补训。
 - main 7847b8d1。Git 与 Python 访问被拒，审批请求失败，未提交未推送。恢复 Git 后按 §3 隔离归档四件及本节，拟提交 test(sim): archive negative HP transfer and offline failure screening。保留本机 runs 和其他改动。
+
+## 2026-12-15 01:00 根级判定与多样性审计
+
+- 新增 _boss_root_gate.ps1、_codex_1215_0100_result.md，交接仅追加本节。Parser.ParseFile 0 错，独立 PowerShell 复算 2688 对吻合总账，五项各两根，不可主判。Q28 输入单题。维持冻结，不开训不推送。
+- main 992dd08a，Git/Python 和脚本执行受限，审批失败，尚无本轮提交。下一步按报告 §2 执行 .\_boss_root_gate.ps1 -SelfTest 和 -History，核对后按 §4 仅三件提交 test(sim): audit Boss reach by training root and deck coverage，再做 §3 离线校准。保留其他改动。
