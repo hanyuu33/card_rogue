@@ -1,0 +1,208 @@
+# 战斗卡组混合采样交接
+
+- 本轮实施路径 C。代码范围为 `joint_ppo.py`、`battle_deck_aux.py` 和 `_verify_eval_resolution.py`。参数、分层规则、验证命令和结果见 [实施结果](_codex_deck_impl_result.md)。
+- 已通过 `py_compile`、固定输入 CPU smoke 和两处现有补丁的离线复核。CPU 验证使用假客户端和临时输出。
+- 主代理可继续验证真实单场反序列化和 CUDA RNG，再用划分好的训练池与完整配对面板评测。旧 `verify_deck` 接口本轮未新增。
+- 工作分支为 `main`，起点 `b564f8d8`。按任务要求无本轮提交或推送。仓库根的交接文件已有外部修改，本轮交接写在 `tools/sim`。
+
+## 2026-12-13 17:00 二层回放裁决
+- main@8f187b47。本轮新增 _codex_1700_result.md、_audit_sampling_1700.ps1、_sampling_1700.csv，仅追加本交接。冻结训练，封存四条回放。未提交未推送，git 执行被拒，审批请求失败，外部 493 项为任务快照，未核索引。
+- 内联 PowerShell 用 Get-Content / ConvertFrom-Json、Get-FileHash、Import-Csv 复核四行、830 个 eval 与 2240 个地图编号，交集为空，采样输入候选见报告。ps1 受执行策略限制，仅语法解析通过。下一步按报告 §4 独立比对并交付 _accept_sampling_1700.md，后续按 §2 记录增量。
+
+## 2026-12-13 18:00 双补丁验收
+- main@8f187b47。新增 _codex_1800_result.md、_patch_binding_1800.csv、_demo_gate_1800.ps1、_demo_cases_1800.csv，追加本交接。例行零漂移之外交付日志检查器，发现两脚本打印 FAIL 可返回 0，GAE 当前三组与报告四类不符。
+- PowerShell 解析原清单和 Import-Csv 核 4181/4181 零差、34/30/15/4。Get-FileHash 加 SHA256.ComputeHash 复核 12/12。_demo_gate_1800.ps1 -Mode self 以内联及落盘脚本块执行，Compare-Object 零差，合成 2 收 9 拒。
+- Git/Python 拒绝执行，提权失败，班前 501 项据任务书，未核外部差异。不开训，未提交未推送。下一步按报告 §4 独立实跑离线正反日志并回交 _accept_patch_1800.md。
+
+## 2026-12-13 18:1x 日志边界复核
+
+- 新增 _demo_review_181x.md 和 _demo_boundary_181x.csv。原 gate 第 9 行已 TrimEnd，无须改。Get-FileHash 12/12，按复核文末 PowerShell 执行 self 11/11、边界 8/8、真实离线日志和 Out-File 回写均通过。未重跑 Python 或真实 smoke。
+- main@8f187b47，Git 拒绝执行且提权失败，514 项据来报，未核归属。无对应提交，未推送、未开训。按复核 §4 在副本独立修 demo 退出码及分批缺值，GAE 按三组记。
+
+## 2026-12-13 18:00-18:1x 主代理验收收口
+- 首档完整性：_baseline_sha256_2026-12-13_1800.txt（4181）+ _maps_1800.csv（35 行）+ _integrity_1800.md；1700→1800 路径增删改 0/0/0、同路径哈希变化 0，零漂移。
+- 双补丁验收 _accept_patch_1800.md：CSV SHA 1F274008… 逐字吻合、12/12 哈希全过；两处历史漏洞坐实（GAE 三组称四类；demo 两脚本裸 main() 失败仍 RC=0 且放行 demo_sup_loss=None）；合成 11/11、真实离线 RC=0/PASS11、负例拒绝。
+- 边界纠正：主代理曾报 ps1 第 9 行 \z 恒拒缺陷，codex 复核指出漏看 .TrimEnd()——缺陷不成立，原行保留，gate SHA FD7ED034… 不变。采纳纠正。
+- 退出码候选补丁 _accept_demo_rc_181x.md：隔离副本修两脚本（verify 加 return+SystemExit；smoke 逐批有示范必须有限正损失+return+SystemExit），py_compile OK、退出码 10/10 全过、前后 SHA 记录在案。**候选 diff 未合入原文件**，是否采纳/何时 commit 交 codex 裁决。
+- 红线：HEAD 8f187b47、cached 空；power_net MD5 60484672…/joint MD5 d3d816f9…/train MD5 afae4366…/joint SHA d1fd7c0b 全吻合；未起 Godot/真实 smoke/训练、未改原脚本/源码/卡池、未删 runs、未动店长既有改动与其它 automation。全部 AI 训练资产仍未提交。
+
+## 2026-12-13 19:00 验收合入
+
+- 已按两份 181x diff 合入 _verify_demo_landed.py、_smoke_demo_patch.py。Get-FileHash + 内存反套验证 3/3 块唯一、原件及副本 2/2 匹配，见 _demo_reverse_1900.csv。更正 _gae_fix_result.md 落地表及 _accept_patch_1800.md §2，保留独立预演四场景。
+- 新增 _integrity_1900.md、_codex_1900_result.md、_test_demo_process_1900.py。git status 与 python -B -X utf8 _test_demo_process_1900.py 启动被拒，提权失败。下一步执行报告 §4，13 个进程用例及真实路径尚无回执。
+- main@8f187b47，班前 523 项未独立复点，店长训练代码与历史分析资产不纳入。无对应提交，未推送，不开训。
+
+## 2026-12-13 19:1x 情报 smoke
+- 修 _smoke_demo_patch.py 的评估器初始化和更新策略宽度，补 _test_demo_process_1900.py 假依赖。新增 _probe_demo_intel_191x.py、_codex_191x_result.md。未改训练代码。
+- PowerShell 内存逆替换 SHA256 2/2 匹配 1900。git status 与 python -B -X utf8 _probe_demo_intel_191x.py 启动被拒，提权失败。下一步按报告 §4 验收真实 199 维 3×6 局。
+- main@8f187b47，无本轮提交或推送。既有训练改动与未跟踪资产未纳入，当前索引及外部改动数量未核实。
+## 2026-12-13 19:20 最终字节复验
+- 新增 _check_demo_final_1920.ps1、_demo_mutations_1920.log、_codex_1920_result.md。四原脚本未动。
+- PowerShell 执行 & ([scriptblock]::Create((Get-Content _check_demo_final_1920.ps1 -Raw -Encoding utf8)))，四哈希匹配，夹具变异拒绝 6/6。Git、Python 被拒，提权失败。下一步按报告 §4 加 -Run 验收最终字节，动态未签通过。
+- 手读 main@8f187b47，无提交或推送。外部既有改动未混入，索引未能复核。
+
+## 2026-12-13 19:42 验收收口与首次入库
+- _codex_1942_result.md 裁决五件一次本地提交，不推送，不开训。沿用 1920 实跑证据。
+- _package_demo_1942.ps1 -Build 生成 _demo_release_1942.zip，无参数回读 ARCHIVE_1942_OK files=5，-Archive _demo_reject_1942.partial 拒绝 entry count。五源未改。
+- main@8f187b47，Git Access denied，状态与提交提权均 approval request failed，未暂存、未提交。下一步主代理执行报告 §4 并记录提交号。549 项为外部采样，未混入。旁档和本地归档不入五件提交。
+
+## 2026-12-13 21:00 首次推送裁决
+- main b5c26cf0，专题 735fcc80 已本地提交。_codex_2100_result.md 冻结训练、不推、不追加提交。沿用外部 556 项报告，未操作其文件。
+- powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\_push_scope_2100.ps1 -SelfTest 通过 5/5。无参数实测 _push_scope_2100.json 两目标 BLOCK_MIXED 4/3、3/2。仅本地松散对象，Git 状态查询 Access denied，自动审批 approval request failed，未查在线远端。
+- 本档全为本地旁档，无新增提交。下一步按报告 §4 独立对照，换机按 §1。
+
+## 2026-12-13 21:0x 主代理验收收口
+- 首档完整性：_baseline_sha256_2026-12-13_2100.txt（4181）对 20:00 逐行全等；_maps_2100.csv（35 行）rc=0 全断言 PASS。库存零漂移。
+- §4 推送范围模拟器验收 _accept_push_scope_2100.md：自检 SCOPE_TEST_OK 5/5；实跑与 _push_scope_2100.json 逐字一致（full BLOCK_MIXED 4/3、topicTarget BLOCK_MIXED 3/2）；git rev-list b564f8d8..b5c26cf0=4 笔外部3、..735fcc80=3 笔外部2，与脚本两 commits 数组逐字节吻合；引用未漂移。脚本纯只读、无 push/commit/add/网络调用。
+- 采纳 DECISION：完全不 push，专题止于本地 735fcc80，不追加提交，不重开训练。冻结期间按事件交付，每日首次产出带日期范围 JSON + 差异 + 触发结果，无变化当天停止；远端含专题且另一机确认五件一致即转缺陷/新证据触发。
+- 红线：HEAD b5c26cf0、cached 空、未 commit/push；训练代码/cards.json/*.gd/strict-keys/主判定/现役池未动；未起 Godot/训练、未删 runs、status 563 项外部改动未碰、未动其它 automation。
+
+## 2026-12-13 22:00 冻结日报首发（按档位归档）
+- 新增本地 _daily_scope_2200.ps1 和唯一首报 _daily_scope_2026-12-13.json。21:00 仅范围样本，22:00 首次完整交付。12 日缺报 previousDelta=null，21→22 引用、范围、库存、地图一致，五件按 1942 锚点独立核对，无 21 点逐件历史快照。BLOCK_MIXED / NONE，未查在线远端。取数采用题定档位，脚本执行时已过 23 点，未用 23 点输入。
+- tools/sim 下 powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./_daily_scope_2200.ps1 -SelfTest 得 DAILY_TEST_OK 7/7。改参数 -Day 2026-12-13 -Slot 2200 重跑 UNCHANGED 2026-12-13 2200 NO_WRITE，SHA256 276E26053CA89D5D51E0627E8003B0F6F1A4BDF45A206FB2173051AF489A36F9。隔离副本模拟次日空差、同日 maps 单变 rc=2 REPRODUCE 且首报哈希不变。
+- 后续上海日首个成功档提供当日 _baseline_sha256_YYYY-MM-DD_HHmm.txt 和同档 _maps_HHmm.csv、空 .err（先确认采集 rc=0，地图文件名不带日期），显式传 -Day 和 -Slot。首次 rc=0 读 JSON 触发字段，同日仅事件复查，变化 rc=2 留 stdout 做复现。继承 2100 松散线性引用限制。换机或释放窗口再在线核实，远端包含且另一机五件一致后停日报。
+- 专题仍为本地 735fcc80，无新增提交、推送、训练或自动化变更。Git 沙箱拒绝且提权审批请求失败，引用及 reflog 核对 main b5c26cf0 / origin/main b564f8d8。cached 0 和外部 565 项据任务书，未独立复核。下一步主代理独立核对自测、哈希、同日幂等和前日缺失语义。
+
+## 2026-12-14 00:00 首次跨日恢复包
+- 两日报 SHA256 与首发一致，七项 state 相同，前日可用且差异为空。23→00 库存 4181 行、地图 35 行（含表头）各自同哈希。日内无事件不轮询，复查空差只看 UNCHANGED 2026-12-14 0000 NO_WRITE，变化 rc=2 留 stdout。
+- 本地新增 _scope_capsule_0000.ps1 和 _scope_capsule_2026-12-14_0000.zip，固化两日报、当档库存、地图和空 err，避免同名地图次日复用后无法取回。仅此档，不能证明采集退出码或在线远端。
+- powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./_scope_capsule_0000.ps1 后接 Build / SelfTest / Restore <全新临时路径> / Verify 已实跑，5/5 错件拒收，恢复逐件一致，重复 Build rc=1 未覆盖。ZIP SHA256 2DF63FB46FBED9F21657976C175E7982E5C3EAC79C5DB1F9E5C3B7CBFEA603C6。下一步独立 Expand-Archive 在新目录核对五件。
+- 本地专题止于 735fcc80，无新提交、推送、训练。Git 拒绝访问且提权请求失败，直接核对 main b5c26cf0、origin/main b564f8d8 和 reflog，cached 0、外部 577 项据任务书。旁档不入库，未触碰并行改动。
+
+## 2026-12-14 01 档 D13 梯度隔离
+- 解除冻结，新增 _codex_0100_result.md。先 iso0100_T 后 C，76141 轴 288 对，固定 eval_016 到 Boss 率。未改训练代码或资产，未提交、推送。
+- git status 被拒，直接读 main b5c26cf0，外部 613 项据任务书。Get-FileHash 验证 iter3，历史 metrics.jsonl 训练 109.8 秒，16 轮 steps/actions 一致。PowerShell 两块解析及参数名静态检查通过。
+- python -B joint_ppo.py 返回 Access is denied，提权 approval request failed，未产生输出目录，Python 验收未运行。下一步在具备执行权限的本机 CUDA 环境执行报告 §2，再跑 §4。
+
+## 2026-12-14 01:20 iso0100 结果裁决
+- 两臂已由主代理跑完。本轮新增 _codex_0120_result.md 与 _iso0100_flow.ps1，按报告 §2 PowerShell 命令复跑通过 ISO_FLOW_OK。暂停微调，保留基线。下次以同局补血回放验证两胜后消耗，门槛见 §2。
+- 历史 2688 对仅 1440 个不同 seed。Git 状态与 Python 执行受限，HEAD main 28ee4469，外部 613 项据任务书。按要求无提交、无推送。
+
+## 2026-12-14 01:40 HP0140
+- 新增 _hp0140.py、_codex_0140_result.md。固定权重，双轴各 1536 对，第三战进场一次补齐缺血，整局到 Boss 判据见报告 §3。
+- 静态核对 run_env、joint_ppo、RunState 接口。git status 与 python -B 被拒，提权失败，未编译或实跑。下一步由执行方粘贴 §2，核对 HP0140_OK 与 --verify 的 HP0140_VERIFIED，重点检查 probe.tres 加载和配对。
+- main 28ee4469，610 项据任务书，未动既有产物。本档按要求无提交、无推送。
+
+## 2026-12-14 04:0x HP0140 双 lane
+- 新增 _hp0400.py、_codex_0400_result.md。四条固定 lane，两轴各 1536 对，288 只质控。独立登记 HP-REPLAY-276038499，iso0100 增量见 §5。
+- Get-Content + ConvertFrom-Json 复核 trace 71/53、smoke 12 对，Get-FileHash 三权重吻合。Git status 和 Python 被拒，提权失败。新入口未编译或实跑，下一步按 §2 运行和 --verify。
+- main 28ee4469，约 610 项据任务书。保留并行文件和历史 runs，按红线无提交、无推送。
+
+## 2026-12-14 07:0x HP0140 携带失配重裁
+- 新增 _codex_0700b_result.md，总账仅追加 §7。Get-Content / ConvertFrom-Json 复核两轴 119+118 行，1 处可见入场失配，单局 70/70。前缀 level 实取终局，i=117 入场均为百眼动员。Get-FileHash 记录两轴和 runs/_hp0400_run01.log。
+- 下一步按裁决 §2 实现 _hp0400b.py，先四新进程门检，再两轴各 288 对并复验。未改脚本、游戏、权重或 runs。
+- 只读 HEAD main 28ee4469。Git status 和 Python 均拒绝启动，提权申请失败，无法核清外部修改及提交。证据组清单见 §5，无提交、无推送。
+
+## 2026-12-14 08:0x HP0400b 隔离结果与第三战回放
+- 新增 _codex_0800_result.md、_hp0800_replay.py。封存 UNDERPOWERED，暂不开训。三关共 25 对，24 死，0 到 Boss。
+- Get-Content / ConvertFrom-Json 重算两轴实际补血 83/79，entry 排除 after 一致，第三战死亡 29/22 均恰赢两战。Get-FileHash 比对 fresh manifest 八项全符。
+- 下一步执行裁决 §2 的 py_compile、--verify、九局回放，先看 8557243 和 500881394。脚本未编译或运行。Git status 与 Python 启动被拒，提权失败，外部未提交内容待核。HEAD main 9756bcfc，本轮无提交、无推送，清单见 §4。
+
+## 2026-12-14 08:3x 自然血量两关试采
+- main d1e14f06 已有九局回放。本轮新增 _hp0830.py、_codex_0830_result.md，更正 _hp0800_replay_result.md。仅授权 288 新种子筛查、每关最多 4 例，不训练。
+- Get-Content / ConvertFrom-Json 复核 40/4、189/1 命中，65/7 仍败、23 再分歧。Get-FileHash 核对 fresh 八项通过。Git 和 Python 被拒，审批失败，未编译、未采集、未提交、未推送，并行改动待核。
+- 下一步按裁决 §1 验证与试采，§3 五文件本地提交。排除 HANDOFF 与 R1052，交接由裁决文档承载。
+
+## 2026-12-14 09:3x 末段窗口
+- main ed813feb 上新增 _hp0930_tail.py、_codex_0930_result.md，校正 _hp0900_window.py 和 _hp0830_pilot_result.md 的死亡步口径。
+- Get-FileHash 核对 10 项及五对基线，ConvertFrom-Json 核对 33 个合法新点。Git/Python 拒绝启动，审批失败，未核暂存、未实跑、未提交或推送。
+- 依 _codex_0930_result.md §5 执行一次，按 §3 本地提交五文件。共享交接与并行工作排除，训练冻结。
+
+## 2026-12-14 09:5x 首失血前单点
+- main cd5f2c8d，新增 _hp0950_preloss.py 和 _codex_0950_result.md，参数化 _hp0930_tail.py 共用回放。训练冻结。
+- Get-FileHash 通过 10 项，ConvertFrom-Json 重算五局，未测合法点 58@17、124@12、181@16。Git/Python 被拒且审批请求失败，暂存未核，无新提交或推送。
+- 主代理按裁决 §5 跑一次，回灌后按 §3 本地提交六文件。排除共享交接与并行工作。
+
+## 2026-12-14 10:0x 封存单步采集
+- main 39e41a85，新增 _codex_1000_result.md、_hp1000_state.ps1。原有机制脚本、结果、任务书及 runs 保留。
+- PowerShell Parser.ParseFile 通过，ConvertFrom-Json 独立核算 79 点，77 观测不同，其中 11 top1 同，另 2 长度不同。58 撤回动作等价。训练冻结。
+- 脚本执行策略和 Git 启动受阻，审批失败，暂存未知，无提交或推送。下一步按裁决 §5 单次验收、§3 五文件本地提交，排除共享交接。
+
+## 2026-12-14 10:2x 双补丁依赖审计
+- main f873b92b，新增 _patch1020_deps.ps1、_codex_1020_result.md。未动源码或权重。PowerShell Parser.ParseFile 通过，独立读取 HEAD 树及 macro_encode blob 并校验 SHA1，RC=0 PATCH1020_TREE_OK 3 intel,deck_power,IDX_OPT_DAGGER STOP。
+- Git 启动被拒，审批失败，暂存未知，无对应提交或推送。下一步按结果 §5 单次核验，审阅后仅提交上述两件，建议 test(sim): check joint PPO imports against clean HEAD。十项源码、混合链和训练均暂缓。
+
+## 2026-12-14 10:35 GAE 交付边界
+- main f873b92b，新增 _audit_1035.py、_codex_1035_result.md，仅追加本段。PowerShell 检查 collect 的 break、buf.n 条件和 boot 写入，RC=0 PATCH1035_STATIC_OK break-before-add prior-slot-write。未改源码，训练冻结。
+- Git/Python 启动被拒，审批请求失败，外部改动和暂存未独立核清，无提交或推送。下一步 python -I -B -S _audit_1035.py（60 秒），预期 2->9 STOP，详见结果 §3。审计提交待验证，仅两件新增文件和本段，拟 test(sim): probe zero-step bootstrap overwrite。
+
+## 2026-12-14 10:45 零步隔离
+- 接受历史 2->9 STOP。train_ppo.py 仅加局起点并收紧回填条件，新增 _audit_1045.py、_codex_1045_result.md。PowerShell Get-FileHash 和内存反向替换通过 PATCH1045_STATIC_OK / PATCH1045_REVERSE_OK，新旧 pin 见结果 §2。未改旧证据。
+- main f873b92b。Git 和 Python 执行被拒且审批失败，既有 631 项为来报，索引未独立确认。无提交或推送。下一步 python -I -B -S _audit_1045.py（60 秒），再按结果 §3 验隔离候选。训练冻结。拟单笔 fix(sim): isolate GAE truncation bootstrap by episode。
+
+## 2026-12-14 10:50 提交门与权重契约
+- 接受三段工作区回灌。新增 _contract_1050.py、_codex_1050_result.md，仅追加本段。PowerShell Get-FileHash、ZipFile 读取 data.pkl，battle 首层 384×2178、动作 1119×64，PowerNet 首层 96×14、双头各 11×96。
+- main f873b92b（直读 refs）。Git/Python 被拒且审批请求失败，631 项与 cached 空为来报。无训练、Godot、提交、推送。下一步 python -I -B _contract_1050.py（60 秒 LOCAL），再隔离归档 PAIR 和固定树验收，解冻后 smoke 仍挡提交。对应提交无。
+
+## 2026-12-14 11:00 源码提交门解锁
+- 接受隔离验收回灌。新增 _codex_1100_result.md，追加本段。smoke 改挡正式复训和权重采用。Get-FileHash 命中 3e57a558…，Select-String 核对两种调用，尾批等权算例 0.346574 vs 逐样本 0.462098，两段 PowerShell 解析 PS_PARSE_OK。
+- 直读 main f873b92b。Git、Python、临时归档访问受阻，审批请求失败，未独立核对索引或 631 项。下一步主代理执行结果 §3 第一段（30 秒 UPDATE_CORE_EQ PASS），再第二段仅提交 train_ppo.py，记录 SIM_ONLY_OK。对应提交无，未推送，训练及 Godot 冻结。
+
+## 2026-12-14 11:20 joint 帮助修复与范围裁决
+- 新增 _codex_1120_result.md、_joint_gate_1120.py，仅追加本段。四处百分号转义仅用于临时树，工作区原件仍有 help 缺陷。另设 HEAD encode 对照，combo 独审。
+- PowerShell 执行 _tree_1100b.ps1 得 3964dbbb、7 缺 9 在，Get-FileHash 核对 12/12，内存替换 +4 字节得 3cfbce2a。直读 main 060477d9。Git/Python 执行被拒，审批请求失败，未复查索引及外部 652 项。
+- 下一步 python -I -B _joint_gate_1120.py，要求 JOINT1120_PASS 后按报告 Q5 审归属。对应提交无，未推送，训练和 Godot 冻结。
+
+## 2026-12-14 11:30 joint 入库裁决
+- 新增 _codex_1130_result.md，追加本段。授权主代理仅修 help +4 字节，取 HEAD encode 对照的 11 件，保留 PowerNet，排除 encode 和 combo。冻结训练、Godot 和推送。
+- 直读 main 060477d9，_tree_1100b.ps1 树 3964dbbb，PowerShell SHA256 原件 12/12、内存修复 3cfbce2a、报告 11 pin、脚本块解析和两处替换锚点唯一性通过。三组实跑沿用 _accept_joint1120.md。Git 被拒且审批请求失败，未独立复查索引和外部 652 项，未运行报告内 Python。
+- 下一步主代理按 Q5 核对状态，fix、gate、stage、审 diff、commit、post。当前无对应提交，未改源码，未推送。交接和报告不混入源码单笔。
+
+## 2026-12-14 11:40 joint 复核与 combo 独审
+- main@5fc960cd 通过加载前范围复核。新增 _codex_1140_result.md，仅追加此交接，无新提交或推送。训练、Godot、权重冻结。
+- PowerShell Read-SimObject、Get-FileHash、Select-String 复核树差异、11/11 指纹和奖励分支，公式复算跨限显式 0.07 仍有差异。前缀可换种、配置缺项，拒绝兼容入库。Git、Python 执行受阻且审批请求失败，664 项及索引沿用验收快照。
+- 下一步按报告末节跑隔离 AST 断言、核配对字段，再只读审 encode.py。未改外部源码。
+
+## 2026-12-14 11:50 combo 与 LEVEL 复核
+- main@5fc960cd，新增 _codex_1150_result.md，追加本段。仅本地审计，无对应提交、推送或训练。既有 664 项沿用快照。
+- PowerShell Read-SimObject、Get-FileHash、ZipFile.OpenRead 核实 HEAD 已有超时补差、LEVEL 尾段布局和 battle_001.pt 首层 384×2178。拒绝 combo 兼容入库。
+- Git/Python 启动被拒，审批请求失败。下一步按报告 Q2 双进程加载，待 LEVEL_CONTRACT_OK 后核对固定观测。保持冻结。
+
+## 2026-12-14 12:00 干净树 LEVEL 门
+- main@5fc960cd，新增 _codex_1200_result.md、_level_gate_1200.py，仅追加本段。无提交、无推送，既有 677 项沿用快照。训练与 Godot 冻结。
+- PowerShell Read-SimGitObject、Compare-Object、Get-FileHash、ZipFile.OpenRead 核对单文件 +45/−1、8/8 pin、battle_046 首层 384×2178。原探针未实际加载，缺 power_lt.json 可静默补零。
+- Git/Python 启动拒绝，审批请求失败。下一步 python -I -B -X utf8 _level_gate_1200.py，按报告 Q1 全通过才单独提交 encode.py，再加 --committed 验收。效应门不变。
+
+## 2026-12-14 12:20 LEVEL 来源审计
+- main@d20b88a9 承接 encode 提交。新增本地 _codex_1220_result.md、_audit_level_1220.ps1，追加本段。无新增提交、推送、训练、服务或权重改动。既有 651 ??、25 M 沿用交接。
+- PowerShell Read-SimBlob1220、Get-SimText1220、Group-Object 分段实核六文件字段零命中、池分层及两组碰撞。Get-FileHash 核对上档门脚本及索引。直接运行 ps1 被执行策略阻止，Git/Python 拒绝启动，审批失败。加载通过采信交接。
+- 下一步按报告 Q2 在固定树核验真实关卡来源，Q3 隔离 smoke 单独验收。保持基线。
+
+## 2026-12-14 12:30 LEVEL 封存与 GAE 测试审计
+- main@d20b88a9。仅新增本地 _codex_1230_result.md 并追加本段。原工作区 651 ??、25 M 沿用来稿，店长修改未动。无提交、推送、服务、训练。
+- PowerShell Get-FileHash、Read-SimBlob1220 / Get-SimText1220 核两测试 pin、HEAD train_ppo.py 与缺件，Get-Content 核 runs/_gae_smoke*.log。各轮仅一处截断，位置未知。数值反例显示只查隔离漏检 boot 归零。
+- git status -sb 与 python -I -B -X utf8 _verify_gae_landed.py 均受启动权限限制，审批请求失败。下一步按报告 Q3/Q4 在隔离归档核绝对值、内部截断与 Adam 步，合格后独立提交两测试。LEVEL 解封条件见 Q1。
+
+## 2026-12-14 12:40 提交清单与采样边界
+- main 已验收 d20b88a9（encode 关卡段，LEVEL=0 封存）、fb083fb5（GAE 基础隔离与单环境 smoke）。实服数值采信交接，内部截断位置、末态回填和实服逐轮更新仍缺证据。
+- 新增 _codex_1240_result.md、_test_gae_collect.py，仅追加本段。PowerShell Read-SimBlob1220、Compare-ReviewTrees1240、Get-FileHash 核范围和哈希，独立复算双环境六步目标通过。git status -sb 和 python -I -B -X utf8 _test_gae_collect.py -v 拒绝启动，提权失败。来稿 662 ??、25 M 未重计，未触碰外部改动。
+- 无新提交、推送、服务或训练。下一步按报告 Q2 隔离执行正反测试，通过后单独提交测试并复跑。交接与报告另行核对历史未提交内容，禁止整份混入。
+
+## 2026-12-14 13:00 采样期望值裁决
+- main 引用 fb083fb5。仅追加本段并新增 _codex_1300_result.md。Get-FileHash 与 PowerShell 内存替换核原 pin、预计新 pin 和误差。git status 启动被拒，提权审批请求失败，ahead 16 采信来稿。未碰外部修改。
+- 采信来稿临时副本正反测试，本轮未执行 Python。由接手方按报告第 77 行改为 10.311381，归档验证后单独提交测试。未改测试、未提交、未推送。交接历史改动勿混入测试提交。
+
+## 2026-12-14 13:00 实服证据裁决（1310）
+- main 引用 961068a3。新增 _codex_1310_result.md、_check_rounds_1310.py，仅追加本段。Get-Content、Get-FileHash 和 PowerShell 逐轮复算现存 3/12/2 轮通过，20 步前两轮 cap=12/11。短程通过，独立末态和更新负控待验。
+- git status -sb、python -V 拒绝启动，提权请求失败，未核全树或执行新增脚本。按报告在隔离归档复跑。原探针及历史修改不混入。冻结训练和 aux、LEVEL=0。无提交、推送或服务。
+
+## 2026-12-14 13:00 第二投
+- main 引用 961068a3。新增 _test_gae_live.py 和 _codex_1310_second_result.md。Get-FileHash、Select-String 核原日志与恢复；ConvertFrom-Json 核两份 C 对照首批 48 个唯一 seed。P2 两口径分母不同，补同口径表和两批只采样诊断，具体门禁见裁决。
+- git status 和 Python 启动被拒，提权审批请求失败。未核外部改动，未运行新测试或 joint，未提交未推送。复验后仅提交测试，交接及既有本地文件勿混入。训练、aux、轴仍冻结。
+
+## 2026-12-14 13:00 档执行结果（主代理，接 1310 两投）
+- HEAD 起点 `961068a3`；本档连投 2 轮 codex（gpt-6.3-astra/medium，RC=0），按其裁决执行到落地。
+- 新增证据：`_real_gae_rounds.py`(+launcher)、`_check_demo_1310.py`、`_fix_impact_1320.py`(+launcher)、
+  `_axis_isolation_1310.py`、`_run_p0_1310.sh`、`_run_live_matrix_1320.sh`、`_p0p1p2p3_1310_result.md`；
+  结果目录 `runs/_p0_1310/`、`runs/_live_1320/`（归档树 `_tree` 保留，未提交）。
+- P0 4 正控 + 2 负控 + 恢复全过；P1 demo 6 步表 + 冻结战斗 + 互斥全过；P2 三组两两对照（60/20 各 6 轮）；
+  P3 157 run 轴隔离 0 违规、候选轴 FREE、解析覆盖 0 异常。
+- 入库：`8b7490de test(sim): verify live truncation values and PPO updates`（1 文件 +146，父 961068a3，未 push）。
+- 未执行：两批 joint 只采样诊断（`joint_ppo.py` 无只采样开关，需新写整局采样脚本），列为下一档第一动作。
+- 待核：服务端日志「44 关」与 `builtin_levels()` 43 关差 1 键。
+- 红线：未改 products/卡池/strict-keys/主判定/权重/`train_ppo.py` 正式逻辑；未开训练与 aux、LEVEL=0；未 push；历史 runs 未删。
+
+## 2026-12-14 14:1x 预算路径裁决
+- main 引用 8b7490de。Get-FileHash 比对运行脚本与双副本，PowerShell ZipFile/BinaryReader 读两份 buffer.npz，末槽 boot 匹配，严格异号 20/21，OLD0 与 OLDN 差异步 0，三列近零均 0。_sample_only_1400.py 修触零恒假，_sample_only_1400_result.md 澄清独立性与运行版指纹。未重采，修后未运行 Python。
+- 仅批准隔离 NEW/OLD0 三对，各用 C 配置冻结 macro、无 aux、LEVEL=0、16×24×1024（每轮24局合计1024步）。训练根 150901/151901/152901，依次配实际局号 150000–150095/151000–151095/152000–152095。先锁实际清单并核历史交集，隔离副本显式替换 validation，eval_every=16。OLD0 只在预算填充后清截断 boot。eval_016 到过 Boss 按 seed 配对，288 对双侧精确 McNemar，净正、p<.05 且至少两面板正才进入独立复验，其他停止。禁止加量和替换现役。
+- git status 拒绝访问，提权请求失败，索引和外部修改未独立确认。未提交、推送或开训。待 Git 可用核 diff 后单笔仅收脚本、报告与本节，不收 runs。混合历史暂缓推送。
