@@ -358,3 +358,8 @@ python -B -c "import functools, _probe_flags_1600 as q; q.P.run=functools.partia
 - 前轮已提交 46bf136b、ba22def4。复核 _eval_seed_plan.py、_eval_seed_plan_result.md 与本地 runs 原件，新增 _codex_1215_0200_result.md 和本节。JS MT19937 重放 120/120，11520 唯一、276 对零交集。PowerShell ConvertFrom-Json 核 855 份评估、2816 种题号零交集，SHA256 512BA0D8…BA642 匹配。
 - 历史交集仅报告，复用前须前置排除。两个扩查池拒读，Restricted 未跑门禁。按报告 Q2 有条件再验门禁、V0 和固定权重回放。冻结基线，不开训。
 - Git、Python 启动受阻且自动审批失败。Git 可用先核 git status -sb、逐文件 diff 与 git diff --cached --check。拟一笔四件 test(sim): freeze and audit disjoint Boss evaluation seed plan，仅上列脚本、两份结果稿和本节。未提交、未推送，排除 runs 和其他改动。
+
+## 2026-12-15 02:10 题单硬化与离线契约
+- 基于 main 49b71114。范围为 _eval_seed_plan.py、_eval_history_0210.txt、test_eval_seed_plan.py、test_boss_root_contract.py、_codex_1215_0210_result.md 和本节。冻结原件只读，污染停用。无训练，不碰并行队。
+- Get-FileHash 与有序载荷复算一致，独立 JS 前置排除 6152 题后重放 120/120，无跳板。两派生池拒读，实际用池待核。Git/Python 启动被拒且自动审批失败，Restricted 未执行 ps1。
+- 待执行 python -B _eval_seed_plan.py 和 python -B -m unittest -v test_eval_seed_plan test_boss_root_contract，契约与唤醒见结果稿。核工作树和暂存差异后拟一笔 test(sim): harden frozen seed replay and exercise Boss gate contracts。未提交未推送，排除 runs 和他人改动。
