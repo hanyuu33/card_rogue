@@ -1,0 +1,56 @@
+{
+ "s2_best": {
+  "seed": 2,
+  "tag": "best",
+  "iter": 20,
+  "path": "runs/_q28_multiseed/s2/attempt_01/snap_020_启示者.pt",
+  "sha256": "3de95a2f87362e7e6172853e956d1fae9a832508186e735bef3c8a7c03cbeea1",
+  "best_iter": 20,
+  "best_loss": 4.48
+ },
+ "s2_last": {
+  "seed": 2,
+  "tag": "last",
+  "iter": 250,
+  "path": "runs/_q28_multiseed/s2/attempt_01/snap_250_启示者.pt",
+  "sha256": "4cd7e24e32359b9560308336cc5209e9193ea2661a9dbebfa1bfe02a63e886f2",
+  "best_iter": 20,
+  "best_loss": 4.48
+ },
+ "s3_best": {
+  "seed": 3,
+  "tag": "best",
+  "iter": 50,
+  "path": "runs/_q28_multiseed/s3/attempt_02/snap_050_启示者.pt",
+  "sha256": "3b911079791358f4091782e104c8fc3397812024fcb47a86b2415538462cb96e",
+  "best_iter": 50,
+  "best_loss": 3.46
+ },
+ "s3_last": {
+  "seed": 3,
+  "tag": "last",
+  "iter": 250,
+  "path": "runs/_q28_multiseed/s3/attempt_02/snap_250_启示者.pt",
+  "sha256": "7aefece89a72cad33ec5e4b722f73b1ba0c1d96a7d1c1f72a6f4b9fd1038a03b",
+  "best_iter": 50,
+  "best_loss": 3.46
+ },
+ "s4_best": {
+  "seed": 4,
+  "tag": "best",
+  "iter": 170,
+  "path": "runs/_q28_multiseed/s4/attempt_01/snap_170_启示者.pt",
+  "sha256": "8ae8bf94f5110214add52395df69dfb702b899328552318c4c4d3611d38fb369",
+  "best_iter": 170,
+  "best_loss": 5.06
+ },
+ "s4_last": {
+  "seed": 4,
+  "tag": "last",
+  "iter": 250,
+  "path": "runs/_q28_multiseed/s4/attempt_01/snap_250_启示者.pt",
+  "sha256": "87b416294d03c672bf0140a0b4e0b74e2eda968754d90dc579fd91fe03386f20",
+  "best_iter": 170,
+  "best_loss": 5.06
+ }
+}
