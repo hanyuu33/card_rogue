@@ -245,3 +245,69 @@
 - 修订 _r1446_roots_result.md §7，新增 _r1450_check.js。node --check _r1450_check.js 通过，node _r1450_check.js 与独立 V8 运行 13 格一致。12×960 正态 τ=2pp 误报 2.66%、功效 83.03%，同矩偏斜零假设误报 20.43%。12×720、14×480 正态也过双门。Python 被拒绝访问，原脚本未复跑。
 - 下一轮离线比较上述三设计，扫描负尾概率 10%、20%、30%、50% 的零均值 τ=2pp 两点分布及正态，按总成本排序。若偏斜门失败，优先扩独立根并重新校准。独立复验各目标格误报上界≤5%、+2pp 功效下界≥80% 后再审预算。训练仍需独立留出复现机制信号、新预注册、新目录及 R1445 两项故障注入通过。
 - main 引用 631b421f。Git 两入口拒绝访问，提权审批失败，工作树及暂存区未核实，未提交、未推送。恢复后检查 git status、分段 diff 和 git diff --cached --check，仅收 _r1446_roots.py、_r1446_final.py、_r1446_roots_result.md、_r1450_check.js、HANDOFF.md 的 R1446/R1450 段。拟提交 test(sim): calibrate root-level inference and stress-test skewed nulls。排除 _append_handoff_1655.py、runs 及无关改动。
+
+## 2026-12-14 队列28 终裁与冻结复验预注册
+
+- 撤销观测盲归因，原 +15pp 门槛不变，未证明达标。只立项 A，先验收训练稳定性与选点。保留现役权重。历史监督和终判按原时间留档，以本段为准。探针注释勘误，_real_hp_probe.run 已返回逐局 rows，丢失位图的是其 CLI 汇总落盘步骤。
+- Get-FileHash runs/_ckpt_k28*/*.pt 核对两份 28 血 best 同为 AB77DD783976…，末权重不同。Get-Content runs/_flags_1600_hp*.json 分文件解析，V8 核对 7×40 位及胜数，双侧 exact 为两倍 Binomial(b+c,0.5) 左尾至 min(b,c)，上限 1。42 种子 best 对 last 为 27:1，p=2.161e-7，从零 8:7，p=1。28 best 对 400 last 为 13:4，p=.04904，探索性，200 对 400 last 为 11:6，p=.3323。不得将单训练种子推广为机制结论。两种起始的 lr 也不同。
+- 读取 runs/_revelator_k28_42_seed200.json 的 results[0].curve，92000 起内评在 0/50/140/160/190/200 轮为 80/82.5/82.5/47.5/70/12.5%。50 轮为 loss 最低点。内评也报警，尚无证据证明选择器选错或精确崩点。拒绝 40/60/80 三次重训。
+- 首步仅授权零训练，固定 _iv_d7_lean.json 首题 42/524，CPU greedy，500 步，SIM_OBS_CTX=SIM_INTEL=1，串行。冻结 w070c50、seed200 best、last，SHA256 前缀依次 FE589AC7ED2F、924DAADAE397、982DC9D10DD7。新目录 runs/_q28_confirm_1645 只建一次，禁止覆盖。使用空闲独占端口和新日志，结束仅回收自启服务。以下在 sim 目录执行，启动前核对哈希与端口，临时指定 P.run 的 seed0，不修改历史脚本。
+
+```powershell
+$env:SIM_OBS_CTX='1'
+$env:SIM_INTEL='1'
+New-Item -ItemType Directory runs/_q28_confirm_1645 -ErrorAction Stop
+python -B -c "import functools, _probe_flags_1600 as q; q.P.run=functools.partial(q.P.run,seed0=173003); q.main()" --port 8897 --games 40 --hp-ratio 0.15 --max-steps 500 --ckpt init=runs/_ckpt_w070c50/best_00_启示者.pt --ckpt best=runs/_ckpt_k28_42_seed200/best_00_启示者.pt --ckpt last=runs/_ckpt_k28_42_seed200/00_启示者.pt --out runs/_q28_confirm_1645/flags.json
+```
+
+- 120 局，k=0..39，步长 104729。唯一主比较 best−last ≥15pp 且双侧配对 exact p<.05 才确认实质回退。init 比较只描述增益。通过则下一阶段另立单条 200 轮轨迹，冻结原参数，每 10 轮留快照，重点看 140–200，独立选点与终验。未通过先查可复现性，不追加抽样。今后验收必测起点、best、last，同哈希复用，保留轮次、哈希、种子、位图，选点集与终验集分离。手填基线禁用于验收。
+- 本轮仅追加本段。main 引用 e35e0890，Git 与 Python 拒绝访问，提权审批请求失败，未跑新面板、未训练、未提交、未推送。恢复后 git status -sb、git diff 和 git diff --cached 核对外部修改，只暂存本段及 _night28_supervision_1600.md、_night28_verdict_1640.md、_probe_flags_1600.py，git add -f -- runs/_flags_1600_hp28.json runs/_flags_1600_hp42.json。核对 git diff --cached --check 和文件范围，排除其它交接段与全部权重。拟提交 test(sim): audit queue 28 paired best and last outcomes。暂不推送。
+
+## 2026-12-14 18:05 Q28 续跑裁决（仅交接，未开训）
+
+- 复核 Get-Process -Id 30036,2312、Get-Content runs/_night29_state.json、runs/_q28_multiseed_state.json、s2/train.log 尾行和快照时间。queue29 第二臂 running，2312 未见，17:30:31 最后写入 iter 70，不能当退出时刻。宿主回收为首要假说，待宿主结束记录或进程退出事件核实。旧 s2 全保留，不计票。
+- 等 queue29 finished 且进程树退出、资源释放，8893/8903 空闲再开。前台一档一 seed，2→3→4，各从原始 ckpt 完整 200 iter。每 seed 首次外加最多两次外部中断重试，s2 已消耗首次。重试前排除残留并修复宿主问题，超限或代码异常转取证。完整训练已验收则只补同哈希双点探针，禁止按结果重抽。
+- 已有 _q28_step.py 草稿，先做独立 attempt 目录、互斥顺序、双环境变量、只清理自有进程、完整性检查和原子完成标记。两个脚本都要用 40 对净胜差 >=12 和双侧 exact p<0.05，缺 seed 禁止总裁决。自测 dry-run、边界、缺局、断档、拒绝覆盖后才放行。三份有效结果集齐按 >=2/3，不扩样不合并 p。
+- 本档仅追加此段。main 引用 26818cf5。git status 与 Python 拒绝访问，审批请求失败，未能复核脏树计数、执行 dry-run 或提交。恢复后核对 git status -sb、git diff --cached、逐文件差异，修订取证因果措辞并验证脚本，再只提交 _q28_multiseed.py、_q28_step.py、_q28_multiseed_forensics_1805.md。combo_train.py 和 HANDOFF.md 混合改动留工作树。无新提交，不推送。
+
+## 2026-12-14 18:05 档 · Q28 多 seed 复现终止取证 + 单档启动器 v2（主代理执行）
+
+- 目标：按 codex 17:35 预注册跑多 seed 复现（seed 2/3/4）。17:24:21 起跑，17:30:31 在 seed 2 的 iter 70/200 被外部终止。
+- 修改范围：新增 `_q28_step.py`（单档执行器 v2）、新增 `_q28_multiseed_forensics_1805.md`、改 `_q28_multiseed.py`（整数净胜判据 + 缺档禁总裁决）。
+- 证据：无 rc / 无 traceback / Application Error 0 条 / Security 4689 空 / System 2004 空 / 内存 28.8GB 余 / 端口 8893·8903 与 queue29 的 8887·8889 无交集；
+  并行队列父链 18:00 仍存活而本任务父链已消失 ⇒ 首要假说「本 automation 收尾回收自身后台树」，未证实。
+- 验证命令：`python -m py_compile _q28_multiseed.py _q28_step.py`；`python _q28_step.py --selftest`（15/15 PASS）；
+  `--dry-run --seed 2|3|4` 与 `--seed 5`（非法被拒 RC=2）；端口占用时拒绝启动（RC=5）、顺序闸拒绝（RC=6）、完整性拒绝（RC=7）。
+- 已知问题：训练未启动——codex Q3 要求 queue29 `finished` 且进程树退出、8893/8903 空闲、≥35 min 前台窗口；queue29 第二臂 18:13 时 iter 220/400，预计 19:15 前后收队。
+  s2 的 70 iter 残留按裁决保留作中断证据，不计票。
+- 下一步：queue29 收工后前台跑 `python _q28_step.py --seed 2`（单档约 22–25 min），通过后依次 seed 3、4；每 seed 首次 + 最多两次中断重试（s2 已耗 1 次）。
+- 对应提交：`be7693d6`（三文件 +710，未 push；ahead 28）。`combo_train.py` / 根 `HANDOFF.md` 混合改动留工作树。
+
+
+## 2026-12-14 19:40 档 · R1915 全曲线审计（0–200 二十一点 × 两套配对 seed）+ 末段断崖口径收窄
+
+- 目标：把「190→200 断崖」从单点对照推进到整条预算曲线，并回答「best-by-loss 选点有没有用」。零训练、只跑 eval。
+- 实验来源：`runs/_trace_1700/snap_{010..200}_启示者.pt`（同配方 200 iter 重跑，curve 21 点与旧跑全等，snap_050≡best、snap_200≡last）
+  ＋起点 `runs/_ckpt_w070c50/best_00_启示者.pt`（自身 iter 35）。口径：真刀 15% 血 → 42/524、启示者、greedy、500 步、每点 40 局；
+  两套配对 seed V=173003（17:35 授权验收集，仅作连续性核对）／F=191003（本轮新开）。独立端口 8905，未动并行队列任何文件。
+- 连续性核对：iter50 V 31/40、iter200 V 3/40，与 17:35 冻结复验逐位一致。
+- 主结果（合并 80 局/点）：起点 61/80；20 72/80；40 56/80；50 64/80；90 66/80；110 63/80；150 43/80；190 51/80；200 9/80。
+  早段 10–110 区间 70%–90%，无单调上升；V/F 全曲线平均秩 Spearman +0.791。
+- 起点对照（预先固定）：0→20 净 −11/80、p=0.0127（显著变差）；0→50 −3/80、p=0.690；0→190 +10/80、p=0.0872。
+  另有 110→190 +12/80、p=0.0290（显著回升）。⇒ 不是单向学习，而是大幅摆动、终点无净收益。
+- 选点：loss-best(50) 64/80 vs 真刀峰值(20) 72/80，20vs50 合并 +8/80、p=0.1153（v1 误写 0.19）。
+  评测掉血与真刀胜率平均秩相关 −0.318 / −0.529 / −0.583（10–110 / 10–190 / 全20点），含排序信息但不支撑精细选点。
+- 末段：190→200 合并 47:5、p=1.28e-9；掉血 26.4→38.0、步数 160→215，形态为「打不动+磨血」。
+  逐层 rel 更新量 190–200 与 170–180 同量级（body.0 11.40% vs 13.22%），无 nan/inf、无幅值爆炸 ⇒ 只排除端点幅值异常，机制未定位。
+- 实现层纠正：`train_ppo.py:357` 已有 `clip_grad_norm_(0.5)` ⇒ 取消「首次加梯度裁剪」候选实验。
+- 队列30 差异（只登记、不干预、不改其文件）：其 `--eval-every 20` 使 iter 50 无法参与选点，与队列28 的 10 不同，
+  「只改 iter 数」的前提不成立；`k30_b100` best_iter=0 且真刀日志 JSONDecodeError，不得计入有效比较。codex 已撤销「峰在 200 附近」前提。
+- 验证命令：`python -u _snapcurve_1915.py`、`python -u _snapcurve_iter0.py`、`python -u _snapcurve_1915_stats2.py`、`python _snap_diag_1910.py`
+  （均需 SIM_OBS_CTX=1 SIM_INTEL=1；stats2 用平均秩、合并+分集 McNemar，并内置逐局位图打印）。
+- 已知问题：本曲线只覆盖单条 lineage、单 training seed；跨 seed 复现（seed 2/3/4）因队列30 占机未启动。
+- 下一步（codex 19:40 裁决）：P0 seed 2/3/4 复现（等 queue30 收工 + 8893/8903 空闲 + 前台 ≥35 min，先 selftest 再 dry-run）；
+  P1 选点规则离线验证（另冻结 seed0=271003 独立验收集）；P2 梯度/行为诊断（最多 1×200 iter）；P3 优化器/熵干预暂不启动。
+- 提交：`sim: audit paired checkpoint curve and qualify late-collapse evidence`（5 路径按裁决，另含两处复审可复算脚本，见下）。
+- 编排外新增两文件并对齐裁决修正：`_snapcurve_iter0.py`（iter 0 对照，裁决要求）、`_snapcurve_1915_stats2.py`（平均秩与预注册比较，
+  报告全部修正数字由它产出）；不提交这两个脚本会让报告数字不可复算。`runs/` 原始产物原地保留、不入本次提交。
+- 本档零训练、零 push；未改 cards.json / 游戏 `*.gd` / strict-keys / 主判定 / 现役权重 / `train_ppo.py` 正式逻辑；未删历史 runs；未动其它 automation。
