@@ -29,3 +29,17 @@ Python、Git 启动拒绝，自动审批失败。下面是待验命令，当前�
 3. 实际用池可追溯且两臂第 16 轮检查点齐备，核零交集、路径和摘要，再验同权重每根五板各 96 题逐项配对。重审训练另需新干预、B 多题无回退、根间训练流独立和串行预算达标。
 
 拟一笔 test(sim): harden frozen seed replay and exercise Boss gate contracts。仅 _eval_seed_plan.py、_eval_history_0210.txt、test_eval_seed_plan.py、test_boss_root_contract.py、本稿、tools/sim/HANDOFF.md 本节。先核 git status -sb、逐文件差异、暂存内容和 git diff --cached --check。排除 runs、外部验证稿、brief、日志及店长改动。
+
+## 02:32 勘误与裁决（覆盖 0200、0210 派生池口径及上文唤醒第 3 条）
+
+据独立实测，runs/_pool_big_d13_aux_resample.json 与 runs/_pool_big_d13_aux_resample_holdout.json 可解析，分别含 236、36 条跑批记录，记录无 seed 字段。此前拒读仅反映工具权限。两池不属于历史评估题集，不进入题号排除集。无 seed 不能证明样本隔离。
+
+3. 分开核验题号和用池。用历史评估、保留区及已登记的原始采集计划核冻结题号零交集。对两臂实际加载的池、旧样本和课程追溯路径、摘要、来源与训练/留出归属，按实际加载逻辑核 deck/deck_cards 的构造、筛选、重复与采样权重，解释跨集重复。来源不明或隔离无法证明即停止。两臂第 16 轮检查点路径、摘要齐备后，固定各自权重，每根五板、每板 96 题逐项配对。重审训练仍须新干预、B 多题无回退、根间训练流独立和串行预算达标。
+
+接受 e7b73444 的独立回执，维持原冻结件与基线。生产 ps1 未实跑。独立稿 §4 的“唯一”撤回。Get-FileHash 匹配 FILE_SHA，PowerShell 解析确认 239790827 仅出现一次，位于 root=0、panel=0、eval_seed=121507 的首位。原 test_codes 保留原件并注入该题，5b 另用替身验证污染。独立用例 4、5 初版的临时目录缺历史，exclusions 先返回缺件错误，不能证明 FILE_SHA 分支。新增 test_quarantine_reasons 固定同一排除集，分别核改件隔离消息、原件污染日志与停用提示，均禁止生成。新增测试不计入已通过的 10 项。
+
+## 02:40 收尾裁决
+
+DECISION: 维持冻结件与基线。沿用上文第 1、2 条和 02:32 修订的第 3 条。题号与用池分别核验。未出现新干预或独立校准证据，不追加网格或训练。
+
+接受独立回执 11 项单测通过、负测 34 项通过。用例 5 的反向文案断言在回执之后补齐，须复跑。六件合一笔本地提交，含两份独立脚本及验收稿，排除 brief、日志、runs 和其他改动。Push NO。

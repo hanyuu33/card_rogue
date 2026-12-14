@@ -1,3 +1,5 @@
+import io
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -27,6 +29,28 @@ class SeedPlan(unittest.TestCase):
             root=0, panel=0, eval_seed=plan.START_SEED, why=["intersect_excluded"],
             hits=1, sample=first[:1], source=["history", "reserved"]))
         self.assertEqual(result["plan"][0]["eval_seed"], plan.START_SEED + 1)
+
+    def test_quarantine_reasons(self):
+        before = plan.OUT.read_bytes()
+        self.assertEqual(plan.sha(before), plan.FILE_SHA)
+        with TemporaryDirectory() as tmp, patch.object(sys, "argv", ["plan"]), \
+                patch.object(plan, "exclusions", return_value={239790827: {"extra"}}), \
+                patch.object(plan, "generate") as generate:
+            changed = Path(tmp) / "changed.json"
+            changed.write_bytes(before + b" ")
+            with patch.object(plan, "OUT", changed), patch.object(sys, "stderr", io.StringIO()) as err:
+                self.assertEqual(plan.main(), 3)
+                self.assertIn("frozen file changed; quarantine", err.getvalue())
+                self.assertNotIn("frozen_overlap", err.getvalue())
+            with patch.object(sys, "stderr", io.StringIO()) as err:
+                self.assertEqual(plan.main(), 3)
+                hit, stop = err.getvalue().splitlines()
+                self.assertEqual(json.loads(hit), dict(
+                    root=0, panel=0, eval_seed=121507, why=["frozen_overlap"],
+                    hits=1, sample=[239790827], source=["extra"]))
+                self.assertEqual(stop, "STOP: retire and preregister")
+            generate.assert_not_called()
+        self.assertEqual(before, plan.OUT.read_bytes())
 
     def test_codes(self):
         with patch.object(sys, "argv", ["plan", "--unknown"]):
