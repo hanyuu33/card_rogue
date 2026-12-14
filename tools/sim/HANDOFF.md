@@ -319,3 +319,10 @@ python -B -c "import functools, _probe_flags_1600 as q; q.P.run=functools.partia
 - 验证：python _snapcurve_1915_stats2.py 复算 1:51，p=2.35e-14，best140 位图相同。独立核对 44 行位图和 10 组净增通过。python _q28_step.py --selftest 20 项通过，python _q28_step.py --seed 2 --dry-run 三点通过。审计与探针脚本通过语法检查，指纹依据已有 JSON。零训练、零 push。
 - b300 日志仅到 60/300，无末权重。收工后按 _q30_audit_1925.md §5–6 去重登记，满足原开训条件后依次 python _q28_step.py --seed 2（再 3、4）。三档齐后统计 reproduced，≥2/3 唤醒低谷诊断，持续差距按 §6 单列；维持现役权重。
 - 对应提交拟为 sim: correct paired deltas and preregister three-point recovery test。基于 main 5cdca23c，首次 git add 被 .git/index.lock 权限阻断，审批请求失败，交接时以 git log 为准。
+
+## 2026-12-14 Q28 21:10 技术裁决
+- WorkBuddy 两轮中断 elapsed 5398958/5399019 ms。按每次运行约 90 分钟排程，seed2 有 killed，seed3 为高可信推断。A 立即执行，B 暂缓，C/D 否决。维持基线。
+- 只读核验 Select-String 工作日志、Get-Content step_2.json（v3 完整、1414.5 s、未复现）、Get-ChildItem s3/attempt_01（18 份等长）。Get-Process 仍见队列 33 PID 34724。Git 状态及 Python 自测/预演被拒，审批失败。只追加本文件，未提交未推送。
+- 下一步由原 automation 单一启动，确认全机串行、剩余至少 40 分钟、无 step_3.json，python _q28_step.py --selftest 后 --seed 3 --dry-run 检查 PASS/FREE/attempt_02，再 --seed 3 从头跑。首次中断留档，02 为首次重试，最多再一次。逐份比对 010..180 模型，验收 v3 后同条件跑 4。仅三档完整且至少两档双判通过才诊断。
+- 拟提交 sim: document Q28 interruption evidence and retry decision，仅修订后的 _q28_seed3_abort_2110.md 与本节，排除根交接、训练器、任务书和 runs。
+- 范围更新：已追加 _q28_seed3_abort_2110.md §7 并回读验证，连同本交接共两份文档。
