@@ -341,3 +341,8 @@ python -B -c "import functools, _probe_flags_1600 as q; q.P.run=functools.partia
 
 - 前轮已提交 6e317f25。本轮见 _codex_1215_0135_result.md，修订 E 报告并记录全量 hits。Get-Content + ConvertFrom-Json 重算 Wilson 60/60 吻合，15 个设计全失败。_boss_root_gate.ps1 增加清单退出码，Parser.ParseFile 0 错，Restricted 下未执行。
 - Git 启动被拒、审批失败，尚未提交或推送。拟按报告 Q3 分笔提交 test(sim): preserve Boss backfill and skew calibration evidence 和 fix(sim): return nonzero exit codes for rejected Boss manifests。先核对差异和 Q4 退出码，再按 Q2 离线校准 F。冻结基线，不开训，排除所有并行改动。
+
+## 2026-12-15 01:45 F 回执
+
+- 前轮已提交 41c08621、16a7a614。审阅 _root_floor_f.py，修订 _root_floor_f_result.md，新增 _codex_1215_0145_result.md。Get-Content -Encoding utf8 + ConvertFrom-Json 重算 Wilson 192/192 和偏斜拆分 48/48 通过。主轮 9/15、确认 9/9。24×480 配对数最少，耗时未定。
+- 下一步按报告 Q2 离线测试共享面板，不开训。Restricted 下退出码未实测。Git 与 Python 启动受阻，审批失败。拟按 Q3 一笔四件 test(sim): record Boss root variance floor calibration and review，未提交、未推送。
