@@ -206,3 +206,9 @@
 - main 引用 8b7490de。Get-FileHash 比对运行脚本与双副本，PowerShell ZipFile/BinaryReader 读两份 buffer.npz，末槽 boot 匹配，严格异号 20/21，OLD0 与 OLDN 差异步 0，三列近零均 0。_sample_only_1400.py 修触零恒假，_sample_only_1400_result.md 澄清独立性与运行版指纹。未重采，修后未运行 Python。
 - 仅批准隔离 NEW/OLD0 三对，各用 C 配置冻结 macro、无 aux、LEVEL=0、16×24×1024（每轮24局合计1024步）。训练根 150901/151901/152901，依次配实际局号 150000–150095/151000–151095/152000–152095。先锁实际清单并核历史交集，隔离副本显式替换 validation，eval_every=16。OLD0 只在预算填充后清截断 boot。eval_016 到过 Boss 按 seed 配对，288 对双侧精确 McNemar，净正、p<.05 且至少两面板正才进入独立复验，其他停止。禁止加量和替换现役。
 - git status 拒绝访问，提权请求失败，索引和外部修改未独立确认。未提交、推送或开训。待 Git 可用核 diff 后单笔仅收脚本、报告与本节，不收 runs。混合历史暂缓推送。
+
+## 2026-12-14 R1420 阴性归档与评估分辨力
+- main 引用 6857fc3c。R1400 STOP，不补局、不复验、不训练、不换权重。批准本地分两笔归档，暂不推送。git status / python _exp1400_verify.py 拒绝访问，两次提权均 approval request failed，不能核索引或提交。保留外部 GDScript、已有 _iso_tree_guard.py 及本文件其他段。
+- 在 tools/sim 用 PowerShell 内联执行 _r1420_audit.ps1 同文并解析文件通过（执行策略 Restricted）。两作废臂 eval_000 均拦下。六臂 eval_000/016、96 轮 metrics.jsonl、实际训练 seed 与历史清单通过，NEW/OLD0 独胜 5/2、4/3、2/3。Get-FileHash 按现有守卫范围核 199 同、仅 joint_ppo.py 异，cards.json 同。未验证补丁差异逐行内容。
+- node _r1420_power.js（本次 V8 执行同算法，输出换为 text）。独立同分布配对，双侧精确 McNemar，未计方向门槛。目标暂取 +2pp，q=19/288 时 288 对功效 19.35%，1440 对 82.22%，q=.10 时 2304 对 84.69%。下一步只离线按训练根模拟完整门槛，零效应误报≤5%、+2pp 通过率≥80% 才冻结新设计。既有守卫需补严格补丁哈希和首评层级硬停，未接启动器。
+- Git 恢复先核状态与分段 diff。第一笔只收任务书八文件和历史 _exp1400_seeds.json（不要重跑覆盖），第二笔只收 _r1420_audit.ps1、_r1420_power.js 和本节。无对应提交，runs 留本地。
