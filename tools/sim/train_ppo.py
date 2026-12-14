@@ -106,6 +106,8 @@ class Rollout:
         self.v = np.zeros(capacity, dtype=np.float32)
         self.r = np.zeros(capacity, dtype=np.float32)
         self.d = np.zeros(capacity, dtype=np.float32)   # 1.0 = 这一条是局末
+        self.boot = np.zeros(capacity, dtype=np.float32)   # 段末 bootstrap 价值
+        self.trunc = np.zeros(capacity, dtype=np.float32)  # 1=采样截断末(非真终止)
         self.n = 0
 
     def add(self, s, m, a, lp, v, r, done):
@@ -189,6 +191,8 @@ def collect_parallel(envs, model, device, buf, levels, rnd,
             buf.v[at:at + m] = b.v[:m]
             buf.r[at:at + m] = b.r[:m]
             buf.d[at:at + m] = b.d[:m]
+            buf.boot[at:at + m] = b.boot[:m]
+            buf.trunc[at:at + m] = b.trunc[:m]
             at += m
         if r:
             for k in stats:
@@ -232,6 +236,7 @@ def collect(env, model, device, buf, levels, rnd, hp_lo=HP_DEFAULT, hp_hi=HP_DEF
             kw["hp"] = max(1, int(round(float(kw["hp"]) * rnd.uniform(r_lo, r_hi))))
         obs = env.reset(level=level, seed=rnd.randint(1, 10 ** 9), **kw)
         hp0 = obs["hp"]
+        episode_start = buf.n
         guard = 0
         while not obs["done"] and guard < max_steps and not buf.full():
             guard += 1
@@ -244,6 +249,13 @@ def collect(env, model, device, buf, levels, rnd, hp_lo=HP_DEFAULT, hp_hi=HP_DEF
             nobs = env.step(action)
             buf.add(s, am.mask, idx, logp, val, nobs["reward"], nobs["done"])
             obs = nobs
+        # 截断退出(非 env done)：用末态价值 bootstrap 并标记，防止 GAE 串到下一局
+        if buf.n > episode_start and not obs.get("done") and buf.d[buf.n-1] < 0.5:
+            with torch.no_grad():
+                s_end = encode_state(obs)
+                _, v_end = model(torch.from_numpy(s_end).to(device).unsqueeze(0))
+                buf.boot[buf.n-1] = float(v_end.item())
+            buf.trunc[buf.n-1] = 1.0
         stats["games"] += 1
         stats["wins"] += 1 if obs.get("result") == "胜利" else 0
         stats["hp_loss"] += (hp0 - obs["hp"]) / max(1, obs["max_hp"]) * 100.0
@@ -290,10 +302,12 @@ def compute_gae(buf, gamma, lam, last_v=0.0):
     ret = np.zeros(buf.n, dtype=np.float32)
     gae = 0.0
     next_v = last_v
+    has_seg = hasattr(buf, "boot") and hasattr(buf, "trunc")
     for t in range(buf.n - 1, -1, -1):
         if buf.d[t] > 0.5:
-            next_v = 0.0
-            gae = 0.0
+            next_v, gae = 0.0, 0.0                    # 真终止
+        elif has_seg and buf.trunc[t] > 0.5:
+            next_v, gae = float(buf.boot[t]), 0.0      # 截断：bootstrap 并断开
         delta = buf.r[t] + gamma * next_v - buf.v[t]
         gae = delta + gamma * lam * gae
         adv[t] = gae
@@ -302,7 +316,16 @@ def compute_gae(buf, gamma, lam, last_v=0.0):
     return adv, ret
 
 
-def update(model, opt, buf, adv, ret, device, epochs, mb_size, clip, ent_coef):
+def update(model, opt, buf, adv, ret, device, epochs, mb_size, clip, ent_coef,
+           ent_out=None):
+    """PPO 更新。
+
+    ent_out：可选 list。传入则把本轮**平均策略熵**追加进去（诊断用，不改训练行为）。
+    熵是判断「先验是否过强」最直接的指标：继承来的权重熵值低到 0.1 以下时，
+    策略已经接近确定性，clip=0.2 + ent=0.01 基本推不动它，会锁死在局部最优
+    —— 第七队 d4e3_long（继承）40 iter 损血一动不动、d4e3_scratch（从零）降到
+    1/3，就是这件事的直接证据。
+    """
     n = buf.n
     adv_t = torch.from_numpy(adv).to(device)
     adv_t = (adv_t - adv_t.mean()) / (adv_t.std() + 1e-6)
@@ -312,6 +335,7 @@ def update(model, opt, buf, adv, ret, device, epochs, mb_size, clip, ent_coef):
     a_t = torch.from_numpy(buf.a[:n]).to(device)
     lp_t = torch.from_numpy(buf.lp[:n]).to(device)
     losses = []
+    ent_acc, ent_cnt = 0.0, 0
     for _ in range(epochs):
         perm = torch.randperm(n, device=device)
         for k in range(0, n, mb_size):
@@ -325,12 +349,16 @@ def update(model, opt, buf, adv, ret, device, epochs, mb_size, clip, ent_coef):
             pl = -surr.mean()
             vl = 0.5 * (value - ret_t[idx]).pow(2).mean()
             ent = dist.entropy().mean()
+            ent_acc += float(ent.item())
+            ent_cnt += 1
             loss = pl + vl - ent_coef * ent
             opt.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), 0.5)
             opt.step()
             losses.append(float((pl + vl).item()))
+    if ent_out is not None and ent_cnt:
+        ent_out.append(ent_acc / ent_cnt)
     return float(np.mean(losses)) if losses else 0.0
 
 
