@@ -336,3 +336,8 @@ python -B -c "import functools, _probe_flags_1600 as q; q.P.run=functools.partia
 
 - 新增 _boss_root_gate.ps1、_codex_1215_0100_result.md，交接仅追加本节。Parser.ParseFile 0 错，独立 PowerShell 复算 2688 对吻合总账，五项各两根，不可主判。Q28 输入单题。维持冻结，不开训不推送。
 - main 992dd08a，Git/Python 和脚本执行受限，审批失败，尚无本轮提交。下一步按报告 §2 执行 .\_boss_root_gate.ps1 -SelfTest 和 -History，核对后按 §4 仅三件提交 test(sim): audit Boss reach by training root and deck coverage，再做 §3 离线校准。保留其他改动。
+
+## 2026-12-15 01:35 E 验收与 F 预注册
+
+- 前轮已提交 6e317f25。本轮见 _codex_1215_0135_result.md，修订 E 报告并记录全量 hits。Get-Content + ConvertFrom-Json 重算 Wilson 60/60 吻合，15 个设计全失败。_boss_root_gate.ps1 增加清单退出码，Parser.ParseFile 0 错，Restricted 下未执行。
+- Git 启动被拒、审批失败，尚未提交或推送。拟按报告 Q3 分笔提交 test(sim): preserve Boss backfill and skew calibration evidence 和 fix(sim): return nonzero exit codes for rejected Boss manifests。先核对差异和 Q4 退出码，再按 Q2 离线校准 F。冻结基线，不开训，排除所有并行改动。
