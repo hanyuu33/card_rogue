@@ -45,14 +45,15 @@ def panel():
     return hashes, cases
 
 
-def save(name, obj):
-    (OUT / name).write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf8")
+def save(out, name, obj):
+    (out / name).write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf8")
 
 
-def run(hashes, cases):
-    b._prepare(OUT, hashes, "tail")
-    r.out, b.child = OUT, r.traced_child
-    save("manifest.json", dict(search=SEARCH, source_axis=p.AXIS, hold=p.HOLD,
+def run(hashes, cases, *, out=OUT, search=SEARCH, mode="tail",
+        verify=panel, marker="HP0930_TAIL_OK"):
+    b._prepare(out, hashes, mode)
+    r.out, b.child = out, r.traced_child
+    save(out, "manifest.json", dict(search=search, source_axis=p.AXIS, hold=p.HOLD,
                                sha256=hashes, steps={i: c[2] for i, c in cases.items()}))
     rows = []
     for i, (rec, tr, steps) in cases.items():
@@ -71,12 +72,12 @@ def run(hashes, cases):
                            preferred=x["second"], rejected=x["first"])
                 break
         rows.append(row)
-        save("progress.json", rows)
-    check(panel() == (hashes, cases), "source drift")
+        save(out, "progress.json", rows)
+    check(verify() == (hashes, cases), "source drift")
     wins = [row for row in rows if row["rescue"] is not None]
     passed = len({w["seed"] for w in wins}) >= 3 and len({w["level"] for w in wins}) == 2
     launches = sum(len(row["tested"]) for row in rows) + len(wins)
-    print("HP0930_TAIL_OK", len(rows), len(wins), "launches", launches,
+    print(marker, len(rows), len(wins), "launches", launches,
           "PASS" if passed else "STOP")
 
 
