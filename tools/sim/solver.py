@@ -147,7 +147,16 @@ class PolicySolver(Solver):
                 # R1021：按 ckpt 里记的 arch/hidden 重建，别拿默认结构硬套
                 self.model = Policy(int(state.get("hidden", 256)),
                                     str(state.get("arch", "v1")))
-            self.model.load_state_dict(state["model"])
+            sd = dict(state["model"])
+            # SIM_OBS_LEVEL=1：观测扩维后老 checkpoint 的第一层窄一列。
+            # 追加列补零（新关卡信息从「不知道」起步），其余原样加载；不丢弃任何旧权重。
+            first = self.model.body[0]
+            w = sd.get("body.0.weight")
+            if w is not None and w.shape[1] < first.weight.shape[1]:
+                pad = first.weight.shape[1] - w.shape[1]
+                sd["body.0.weight"] = torch.cat(
+                    [w, torch.zeros(w.shape[0], pad, device=w.device)], dim=1)
+            self.model.load_state_dict(sd)
             self.iter = int(state.get("iter", -1))
         else:
             if self.model is None:

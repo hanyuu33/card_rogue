@@ -19,6 +19,7 @@
 """
 
 import json
+import math
 import os
 import re
 
@@ -132,7 +133,17 @@ M_CTX_OPT_CARD_BUCKETS = 64
 M_CTX_OPT_RELIC_BUCKETS = 16
 IDX_OPT_CARD_ID = IDX_COST_DIFF + 1        # 候选卡身份桶
 IDX_OPT_RELIC_ID = IDX_OPT_CARD_ID + M_CTX_OPT_CARD_BUCKETS
-OPT_DIM = IDX_OPT_RELIC_ID + M_CTX_OPT_RELIC_BUCKETS
+## ---- R1036：大宝箱二选一的「拿生命之种」那一项（追加在末尾，理由见上）----
+## 为什么必须补：两个选项的 `op` 都是 `claim`（真游戏同一个按钮位），
+## 只差在拿什么；relic 身份桶只有 16 格、6062 会和候选道具撞桶，
+## 一旦撞上网络看到的就是「两个一模一样的领取」——信物在这一步被随机丢掉。
+IDX_OPT_TAKE_KEY = IDX_OPT_RELIC_ID + M_CTX_OPT_RELIC_BUCKETS
+## R1037（店长 12-10 夜间）：商店第三行「屠戮匕首」是 6063 信物，但选项里
+## 只有 `key="dagger"` + 价格，`relic` 字段是空的 —— 局外此前**看不见它是信物**，
+## 只当成一个普通服务。探针 `_probe_key_route.py`：24 局里商店出现 9 次、100% 进店，
+## keys 增量却是 0。补末尾一维让局外能认出它，旧 checkpoint 扩列补零即可。
+IDX_OPT_DAGGER = IDX_OPT_TAKE_KEY + 1
+OPT_DIM = IDX_OPT_DAGGER + 1
 
 ## 供「重训卡牌判断」用：选项里**只跟卡本身有关**的那几列。
 ## 为什么需要：s12/s13 的抓牌统计是「技能被提供 37~42%、只抓 0~0.5%」，
@@ -260,6 +271,70 @@ def deck_stats(run):
     }
 
 
+
+
+def deck_power(run):
+    """当前卡组的「上下文战力」——用来给抓卡动作发学分。
+
+    店长口径（12-10 01:32）：**禁止给单卡绑定固定战力**。同一张卡在不同卡组 /
+    道具 / 位置下战力天差地别，静态分值会毁掉灵活判断。所以这里评的不是「这张卡
+    值多少」，而是「这套卡组现在有多强」；抓卡的奖励取抓前抓后的差，于是：
+
+      * 卡组缺这类卡 → 边际稀缺度高 → 加分多；
+      * 同类已经堆了三四张 → 边际递减 → 加分趋近 0（自然学会别乱抓）；
+      * 道具 / 职业 / 层数作为乘子进来 → 同一个增量在不同处境下价值不同。
+
+    只做训练塑形，不改变任何观测维度，也不写进 cards.json。
+    """
+    db = card_db()
+    ids = run.get("deck_ids") or []
+    qualities = []           # 每张卡的「单卡质量分」，诅咒为负
+    cnt = {k: 0 for k in CARD_KINDS}
+    cost_sum = 0.0
+    n = 0
+    for raw in ids:
+        cid = raw.get("id") if isinstance(raw, dict) else raw
+        try:
+            cid = int(cid)
+        except (TypeError, ValueError):
+            continue
+        m = db.get(cid)
+        if not m:
+            continue
+        n += 1
+        k = m["kind"]
+        cnt[k] = cnt.get(k, 0) + 1
+        cost_sum += m["cost"]
+        # 单位强度：攻 + 血的一半；效果强度：伤害/治疗/格挡/抽牌/增益
+        body = m["pow"] + 0.5 * m["hp"]
+        eff = m["dmg"] + m["heal"] + m["block"] + 3.0 * m["draw"] + m["buff"]
+        base = (body + eff) * (0.5 + 0.5 * _clip01(m["rarity"] / 4.0))
+        if k == "诅咒":
+            qualities.append(-(base if base > 0 else 1.0))
+        else:
+            qualities.append(base)
+    if n == 0:
+        return 0.0
+    # ── 核心：与张数无关 ─────────────────────────────────────────
+    # 店长口径（12-10 01:38）：「加卡必增、删卡必减」是根本性错误，
+    # 卡组强度和张数必须无关。所以用**平均单卡质量**而非总量：
+    #   * 抓进一张强于当前均值的卡 → 均值上升 → 加分；
+    #   * 抓进一张废卡 → 均值被拉低 → 扣分（不奖励乱抓）；
+    #   * 删掉一张废卡 → 均值上升 → 加分（奖励精简）；
+    #   * 单纯多一张一样的卡 → 均值不变 → 不加分。
+    # log1p 只用来压缩卡面量级（盟友动辄 200+），不引入张数依赖。
+    avg_q = sum(qualities) / float(n)
+    strength = math.log1p(max(0.0, avg_q))
+    # 结构项：卡种多样性（占比，天然与张数无关）+ 费用曲线健康度
+    kinds = sum(1 for k in ("盟友", "技能", "效果", "工事", "场地") if cnt.get(k, 0) > 0)
+    diversity = kinds / 5.0
+    avg_cost = cost_sum / n
+    curve = 1.0 - _clip01(abs(avg_cost - 2.0) / 4.0)
+    raw_power = strength * 0.55 + diversity * 0.35 + curve * 0.25
+    # 处境乘子：道具越多、层数越早，这套卡组越值钱（同一增量在不同处境下价值不同）
+    relic_mult = 1.0 + 0.10 * len(run.get("relics") or [])
+    layer_early = 1.0 + 0.20 * max(0, 2 - int(_f(run.get("layer"), 1)))
+    return max(0.0, raw_power) * relic_mult * layer_early
 
 
 def _f(x, default=0.0):
@@ -480,6 +555,12 @@ def encode_option(x, gold, ds=None):
             v[IDX_OPT_RELIC_ID + _bucket(int(rid), M_CTX_OPT_RELIC_BUCKETS)] = 1.0
         except (TypeError, ValueError):
             pass
+    # ---- R1036：这一项是「拿信物（生命之种）」----
+    if x.get("take_key"):
+        v[IDX_OPT_TAKE_KEY] = 1.0
+    # ---- R1037：商店第三行的屠戮匕首 = 6063 信物 ----
+    if str(x.get("key", "")) == "dagger":
+        v[IDX_OPT_DAGGER] = 1.0
     return v
 
 

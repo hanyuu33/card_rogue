@@ -1,0 +1,1043 @@
+"""Fine-tune both policies on complete difficulty-0 runs. Run from tools/sim.
+
+SIM_OBS_CTX=1 python joint_ppo.py --out runs/joint_example --godot <Godot.exe>
+Use --iters 0 with a fresh output directory for a paired-seed evaluation.
+"""
+
+import argparse
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import ExitStack, contextmanager
+import json
+import math
+import multiprocessing
+import os
+from pathlib import Path
+import random
+import socket
+import subprocess
+import time
+
+import numpy as np
+import torch
+
+import macro_ppo as macro
+import intel
+from macro_encode import deck_power as deck_power_of_run, IDX_OPT_DAGGER
+import train_ppo as combat
+from run_env_client import RunEnvClient, wait_port
+from solver import PolicySolver
+
+
+MAX_DECISIONS = 220
+MAX_BATTLE = 400
+card_power_weight = 0.0   # 抓卡战力塑形权重，worker 初始化时按 --card-power 覆盖
+rand_prob = 0.0           # 局外盲抓概率（店长 12-08 口径 0.3），随机步不进 buffer
+deck_phi_beta = 0.0
+freeze_battle = False
+use_macro_spans = False
+l1_survival = False
+l1_deck_supervision = False
+macro_temperature = 1.0
+# 店长 12-10 密集中间奖励（默认全 0 = 旧行为；worker 初始化时按参数覆盖）：
+alive_step_reward = 0.0   # 战斗里每活过一回合给的分
+alive_survive_only = False  # 只给打赢下来的战斗回合发分；死掉的战斗不发
+layer_bonus = 0.0         # 进二/三层时额外给的分（环境侧已有 R_LAYER_STEP=15）
+boss_hit_reward = 0.0     # 对三层 Boss（启示者）每造成 1% 敌方最大血量伤害给的分
+# 店长 12-10「一层开局不裸」起步包（0 = 裸初始卡组，旧行为）：
+starter_cards = 0         # 开局直接抓 N 次战斗奖励三选一（走真实 queue_card_reward）
+starter_events = 0        # 开局给 N 次事件等价收益（不厚卡组形态）
+starter_fatigue = 0       # 开局额外塞 N 张疲惫 9149（用于 5 张 + 疲惫 的厚卡组版）
+l2_course = False         # 二层课程：固定 D13 实战构筑直接落二层（与起步包互斥）
+l2_course_keys = 0        # 二层课程起点预设信物件数：0=空；2=预置6061/6062只差匕首6063，验证买1件过层
+# 店长 12-11 凌晨：信物增量给分（训练侧塑形，不改游戏/strict-keys）。
+# 探针实证：90~110 金进店、匕首 75 金摆在桌上，策略 12/12 次都买了 70 金的 +5 上限，
+# 因为上限有即时环境分而信物只在 strict-keys 终局才有用。给中间信号让局外学会买。
+key_reward = 0.0          # 每新增 1 件信物给的分（0 = 关闭）
+shop_force_explore = False  # 只在训练时的商店场景强制选择匕首示范动作
+demo_loss_weight = 0.0     # 匕首示范监督损失权重（0=关闭监督更新）
+GAE_GAMMA = 0.998         # 与 train_batch 的 compute_gae 同值，随机步回报折现用
+ROOT = Path(__file__).resolve().parents[2]
+DEVICE = "cpu"            # 全局 device：主进程与 spawn worker 各自按 --device 设定（店长 12-10 GPU 改造）
+
+
+@contextmanager
+def training_slot(workers):
+    """Serialize memory-intensive Windows worker pools, including external launchers."""
+    if os.name != "nt" or workers < 4:
+        yield
+        return
+    import ctypes
+    from ctypes import wintypes
+    api = ctypes.WinDLL("kernel32", use_last_error=True)
+    create = api.CreateMutexW
+    create.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    create.restype = wintypes.HANDLE
+    wait = api.WaitForSingleObject
+    wait.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    wait.restype = wintypes.DWORD
+    api.ReleaseMutex.argtypes = api.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = create(None, False, r"Local\card_rogue_joint_ppo_worker_pool")
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        result = wait(handle, 0)
+        if result == 258:  # WAIT_TIMEOUT
+            print("Waiting for the active card_rogue training pool.", flush=True)
+            result = wait(handle, 0xffffffff)
+        if result not in (0, 128):  # acquired, or previous owner exited abnormally
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            yield
+        finally:
+            api.ReleaseMutex(handle)
+    finally:
+        api.CloseHandle(handle)
+
+
+def start_envs(stack, godot, directory, count, strict_keys=False, *, single_battle=False):
+    # Use private ephemeral ports. Only stop processes created by this call.
+    ports = None if single_battle else multiprocessing.get_context("spawn").Queue()
+    for i in range(count):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        log_name = "env_deck_aux.log" if single_battle else f"env_{i}.log"
+        log = stack.enter_context((directory / log_name).open("wb"))
+        script = "env_server.gd" if single_battle else "run_env.gd"
+        cmd = [godot, "--headless", "--path", str(ROOT), "--script",
+               f"res://tools/sim/{script}", f"--port={port}"]
+        if strict_keys and not single_battle:
+            cmd.append("--strict-keys")
+        process = subprocess.Popen(
+            cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        stack.callback(stop_env, process)
+        if single_battle:
+            return port
+        ports.put(port)
+    return ports
+
+
+def stop_env(process):
+    if process.poll() is None:
+        process.terminate()
+        process.wait(timeout=15)
+
+
+def init_worker(ports, guard, card_power_w=0.0, rand_p=0.0, intel_path=None, device="cpu",
+                phi_beta=0.0, frozen=False, temperature=1.0, macro_spans=False, survival=False,
+                alive_reward=0.0, alive_survive=False, layer_b=0.0, boss_hit=0.0,
+                start_cards=0, start_events=0, start_fatigue=0, deck_teacher=False,
+                course_l2=False, key_rew=0.0, shop_explore=False, course_l2_keys=0):
+    global env, loaded, guard_enabled, card_power_weight, rand_prob, DEVICE, deck_phi_beta, freeze_battle
+    global macro_temperature, use_macro_spans, l1_survival
+    global alive_step_reward, alive_survive_only, layer_bonus, boss_hit_reward
+    global starter_cards, starter_events, starter_fatigue, l2_course, key_reward
+    global shop_force_explore, l1_deck_supervision, l2_course_keys
+    l2_course = bool(course_l2)
+    l2_course_keys = int(course_l2_keys)
+    key_reward = float(key_rew)
+    shop_force_explore = bool(shop_explore)
+    l1_deck_supervision = deck_teacher
+    starter_cards = int(start_cards)
+    starter_events = int(start_events)
+    starter_fatigue = int(start_fatigue)
+    l1_survival = survival
+    use_macro_spans = macro_spans
+    alive_step_reward = float(alive_reward)
+    alive_survive_only = bool(alive_survive)
+    layer_bonus = float(layer_b)
+    boss_hit_reward = float(boss_hit)
+    torch.set_num_threads(1)
+    port = ports.get(timeout=30)
+    wait_port(port)
+    env = RunEnvClient(port=port, timeout=40)
+    loaded = None
+    guard_enabled = guard
+    card_power_weight = float(card_power_w)
+    rand_prob = float(rand_p)
+    deck_phi_beta, freeze_battle = phi_beta, frozen
+    macro_temperature = temperature
+    DEVICE = device
+    if intel_path:
+        intel.init(intel_path)
+
+
+def load_route(path, hidden=None, progress_aux=False, elite_l1_bias=None):
+    """加载局外权重；hidden 由存档自带或参数指定，扩容时走 expand_warm_start。
+
+    旧存档（s2/s3）没有 hidden 字段 → 默认 128；新存档写入 hidden 后，
+    指定更大的 hidden 即可把网络扩容并把旧权重搬到左上角。
+    intel_dim 由存档自带或环境变量决定：输入扩列同样走 expand_warm_start
+    （新列置 0，与 hidden 扩容一起一步到位，第一步输出与旧网络等价）。
+    """
+    st = torch.load(path, map_location="cpu", weights_only=False)
+    h = int(hidden if hidden is not None else st.get("hidden", 128))
+    idim = int(getattr(intel, "INTEL_DIM", 0))
+    has_progress = 'progress.weight' in st['model']
+    # 店长 12-10：一层精英先验，默认 0=不启用；给定值则为可学习参数的初值。
+    net = macro.MacroPolicy(hidden=h, intel_dim=idim, progress_aux=progress_aux or has_progress,
+                            elite_l1_bias=0.0 if elite_l1_bias is None else elite_l1_bias)
+    old_idim = int(st.get("intel_dim", 0))
+    # R1036：选项输入维也可能变（OPT_DIM 158→159：二选一多一维 `take_key`）。
+    # `load_state_dict` 即使 strict=False 也不接受 shape 不同的张量，所以这里必须先看
+    # 选项塔第一层的输入宽 —— 只有 three 一个参数受影响，其余层都能整份照搬。
+    opt_same = True
+    if 'o.0.weight' in st['model']:
+        opt_same = int(st['model']['o.0.weight'].shape[1]) == int(macro.OPT_DIM)
+    if h == int(st.get("hidden", 128)) and idim == old_idim and opt_same:
+        state = dict(st['model'])
+        if progress_aux and not has_progress:
+            state.update({f'progress.{k}': v for k, v in net.progress.state_dict().items()})
+        # 老 checkpoint 没有 elite_l1_bias 这个 key：strict=False 跳过，保留上面设的初值。
+        net.load_state_dict(state, strict=False)
+    else:
+        macro.expand_warm_start(net, st["model"])
+    return net
+
+
+class BattleGuard:
+    """Retry a different legal action after a no-op or repeated empty turns."""
+
+    def __init__(self):
+        self.rejected = set()
+        self.passes = 0
+        self.interventions = 0
+
+    def filter(self, actions):
+        blocked = self.rejected.copy()
+        if self.passes >= 2:
+            blocked.add(actions.index_of(["end", 0, 0]))
+        blocked.intersection_update(actions.idx2act)
+        if blocked and len(blocked) < len(actions):
+            actions.mask[list(blocked)] = False
+            self.interventions += 1
+
+    def observe(self, obs, nxt, index, action):
+        if nxt["scene"] != "battle" or nxt["run"]["n_battles"] > obs["run"]["n_battles"]:
+            self.rejected.clear()
+            self.passes = 0
+            return
+        b, after = obs["battle"], nxt["battle"]
+        if b["sig"] == after["sig"] and b["actions"] == after["actions"]:
+            self.rejected.add(index)
+            return
+        self.rejected.clear()
+        if action[0] == "end" and b["hp"] == after["hp"] and b["hp_opp"] == after["hp_opp"]:
+            self.passes += 1
+        else:
+            self.passes = 0
+
+
+def battle_step(obs, train, records, guard):
+    b = obs["battle"]
+    actions = combat.ActionMap(b)
+    if not len(actions):
+        raise RuntimeError(f"No encodable action: {b.get('actions')}")
+    if guard_enabled:
+        guard.filter(actions)
+    state = combat.encode_state(b)
+    index, lp, value = combat.act(fighter, state, actions.mask, DEVICE, greedy=not train)
+    action = actions.action_of(index)
+    nxt = env.bstep(action)
+    if guard_enabled:
+        guard.observe(obs, nxt, index, action)
+    if train:
+        before, after = obs["run"], nxt["run"]
+        ended = after["n_battles"] > before["n_battles"]
+        if ended:
+            # The post-win heal belongs to the run. Use the room ledger for combat.
+            kind = obs["battle_info"]["node"]
+            previous = before["by_type"].get(kind, {}).get("loss", 0)
+            hp = obs["battle_info"]["hp0"] - (after["by_type"][kind]["loss"] - previous)
+        else:
+            hp = nxt["battle"]["hp"]
+        reward = 4.0 * (hp - b["hp"]) / max(1, obs["battle_info"]["max0"]) - 0.006
+        if ended:
+            reward += 3.0 if after["n_won"] > before["n_won"] else -3.0
+        records.append((state, actions.mask, index, lp, value, reward, ended))
+    return nxt
+
+
+@torch.no_grad()
+def episode(job, fork=None):
+    global loaded, route, fighter
+    paths, seed, train, diff = job
+    if loaded is None or paths[0] != loaded[0]:
+        route = load_route(paths[0]).eval().to(DEVICE)
+    if loaded is None or paths[1] != loaded[1]:
+        fighter = (PolicySolver(paths[1], device=DEVICE).model
+                   if paths[1] != "auto" else None)
+    loaded = paths
+    torch.manual_seed(seed)
+    rnd = random.Random(seed ^ 0x5EED)   # 盲抓专用，与 torch 采样独立、按 seed 可复现
+    obs = env.reset(difficulty=diff, seed=seed, battle="ext" if fighter else "auto",
+                    starter_cards=starter_cards, starter_events=starter_events,
+                    starter_fatigue=starter_fatigue, l2_course=l2_course,
+                    l2_course_keys=l2_course_keys)
+    route_data, fights = [], []
+    guard = BattleGuard()
+    decisions = 0
+    cut = ""
+    shape = train and deck_phi_beta > 0
+    # Both frozen-battle arms use the same macro time axis, including blind decisions.
+    fold_spans = train and (shape or freeze_battle or use_macro_spans)
+    phi = intel.deck_potential(tuple(sorted(obs['run']['deck_ids']))) if shape else 0.0
+    spans = []
+    shape_delta = Counter()
+    policy_samples = {}
+    deck_pairs = []
+    demo_labels = []
+    pending_demo_reward = 0.0
+    fatal_choices = []
+    battle_actions = 0
+    layer3_boss_loss = None
+    initial_layer = int(obs["run"]["layer"])   # 店长12-10 层突破奖励的起点层
+    carry = 1.0          # 盲抓步的回报折现因子，累进最近一条 AI 步
+    last_ai = -1         # route_data 里最近一条 AI 步的下标
+    while not obs["done"] and decisions < MAX_DECISIONS:
+        g = macro.encode_global(obs)
+        if intel.INTEL_ON:
+            # 战力情报拼到 g 后面：画像(11关胜率/掉血)+长远(3档相似度)。
+            # 作为观测特征交给局外网络自己组合，不写死成奖励公式（情报官原则）。
+            g = np.concatenate([g, intel.encode(obs.get("run") or {})]).astype(np.float32)
+        mat, n = macro.encode_options(obs)
+        if not n:
+            cut = "no_options"
+            break
+        opts, mask = macro.pad_opts(mat, n)
+        # 店长 12-08 口径：训练时 rand_prob 概率纯随机选合法选项保多样性，
+        # 该步不写 buffer / 不产生梯度；评估（train=False）永远贪心。
+        is_rand = train and rand_prob > 0.0 and rnd.random() < rand_prob
+        # 强制购买提供独立的动作标签，购买回报按跳过的决策步折叠。
+        force_idx = None
+        if train and shop_force_explore and str(obs["scene"]).startswith("shop"):
+            for _i, _opt in enumerate(obs["opts"][:n]):
+                if str(_opt.get("key", "")) == "dagger":
+                    force_idx = _i
+                    is_rand = False
+                    break
+        is_demo = force_idx is not None
+        if is_rand:
+            action = rnd.randrange(n)
+            logp = value = 0.0
+        else:
+            if train and l1_deck_supervision:
+                from l1_deck_teacher import preference
+                pair = preference(obs, n)
+                if pair is not None:
+                    deck_pairs.append((len(route_data), *pair))
+            counts = policy_samples.setdefault(obs["scene"], Counter()) if train else None
+            if is_demo:
+                action = int(force_idx)
+            else:
+                action, logp, value, _ = macro.pick_action(route, g, opts, mask, DEVICE, greedy=not train,
+                                                           temp=macro_temperature if train else 1.0,
+                                                           sample_counts=counts)
+        if (fork is not None and "state" not in fork and n > 1
+                and obs["run"]["layer"] == 1 and obs["scene"] == fork["scene"]):
+            fork["state"] = (g, opts, mask)
+            fork["top"] = action
+            if fork["alternative"]:
+                roll = random.Random(seed ^ 0x8B34).randrange(n - 1)
+                action = roll + (roll >= action)
+            fork["action"] = action
+        # 抓卡战力塑形（店长口径：评「整套卡组变强多少」，非单卡固定分）。
+        # 只在局外决策点比较前后 deck_power，战斗内 bstep 不参与。
+        pw0 = deck_power_of_run(obs["run"]) if card_power_weight else 0.0
+        initial_run = obs["run"]
+        map_options = obs["opts"][:n] if obs["scene"] == "map" else ()
+        keys0 = int(obs["run"].get("keys", 0))
+        obs = env.step(action)
+        pw1 = deck_power_of_run(obs["run"]) if card_power_weight else 0.0
+        decisions += 1
+        reward = obs["reward"] + card_power_weight * (pw1 - pw0)
+        # 店长 12-11：信物是 strict-keys 的硬门槛，但中间没有正反馈 →
+        # 局外理性地拿 70 金买 +5 上限，也不买 75 金的匕首。这里补训练侧增量分。
+        if train and key_reward:
+            dk = int(obs["run"].get("keys", 0)) - keys0
+            if dk > 0:
+                reward += key_reward * dk
+        # 店长12-10：突破层数额外给分。初始层记在 initial_layer，每次 layer 抬升都发。
+        # 环境侧 R_LAYER_STEP=15 已经在 _next_layer 给过，这是叠加的密集档。
+        if train and layer_bonus and int(obs["run"]["layer"]) > int(initial_layer):
+            reward += layer_bonus * (int(obs["run"]["layer"]) - int(initial_layer))
+            initial_layer = int(obs["run"]["layer"])
+        steps = 0
+        pending_alive_steps = 0
+        # One route decision includes the entire battle and its settlement.
+        while obs["scene"] == "battle" and not obs["done"]:
+            before = obs['run']
+            fought = before['n_battles']
+            won = int(before.get('n_won', 0))
+            final_boss = before['layer'] == 3 and obs['battle_info']['node'] == 'boss'
+            # 店长12-10：对启示者（三层 boss）造成的伤害给微小分。
+            # hp_opp 是敌方当前血量，回合间下降量 / 敌方最大血量 = 造成伤害占比。
+            boss_hp_before = float(obs["battle"].get("hp_opp", 0)) if (boss_hit_reward and final_boss and obs.get("battle")) else None
+            boss_max_hp = float(obs["battle_info"].get("max0", 0)) if boss_hp_before is not None else 0.0
+            obs = battle_step(obs, train and not freeze_battle, fights, guard)
+            reward += obs["reward"]
+            if train and alive_step_reward and obs.get("battle") is not None:
+                if alive_survive_only:
+                    # 只记账，等战斗结算确认赢了再发；精英里边打边死不再拿这笔钱。
+                    pending_alive_steps += 1
+                else:
+                    reward += alive_step_reward   # 旧口径：每个战斗步都给分
+            if train and boss_hp_before is not None and obs.get("battle") is not None:
+                boss_hp_after = float(obs["battle"].get("hp_opp", boss_hp_before))
+                dmg_pct = max(0.0, boss_hp_before - boss_hp_after) / max(1.0, boss_max_hp) * 100.0
+                reward += boss_hit_reward * dmg_pct
+            steps += 1
+            battle_actions += 1
+            if obs["run"]["n_battles"] > fought:
+                steps = 0
+                if train and alive_survive_only and alive_step_reward and pending_alive_steps:
+                    if int(obs["run"].get("n_won", 0)) > won:
+                        reward += alive_step_reward * pending_alive_steps
+                    pending_alive_steps = 0
+                if final_boss:
+                    layer3_boss_loss = (obs['run']['by_type']['boss']['loss']
+                                        - before['by_type'].get('boss', {}).get('loss', 0))
+            if obs["scene"] == "battle" and steps >= MAX_BATTLE:
+                cut = "battle_cap"
+                if train and not freeze_battle:
+                    *prefix, r, _ = fights[-1]
+                    fights[-1] = (*prefix, r - 3, True)
+                break
+        if (train and not is_rand and map_options and initial_run["layer"] == 1
+                and obs["done"] and obs["run"]["hp"] <= 0 and decisions <= 8
+                and map_options[action].get("type") == "elite"):
+            for i, option in enumerate(map_options):
+                if (not option.get("cleared") and
+                        option.get("type") in ("rest", "event", "chest", "bigchest", "shop", "battle")):
+                    fatal_choices.append((len(route_data), i, action))
+        if train and l1_survival and initial_run["layer"] == 1:
+            # Reward only the first crossing and charge actual settled battle damage.
+            # The ledger excludes healing on victory and contains all completed fights.
+            before_rooms = initial_run["by_type"]
+            lost_hp = sum(room["loss"] - before_rooms.get(kind, {}).get("loss", 0)
+                          for kind, room in obs["run"]["by_type"].items())
+            reward += 15.0 * (obs["run"]["layer"] > 1) - 8.0 * lost_hp / max(1, initial_run["max_hp"])
+        if shape:
+            # Zero potential at the rollout boundary keeps discounted shaping telescoping.
+            boundary = obs['done'] or cut or decisions >= MAX_DECISIONS or not obs['opts']
+            phi_next = 0.0 if boundary else intel.deck_potential(tuple(sorted(obs['run']['deck_ids'])))
+            reward += deck_phi_beta * (GAE_GAMMA * phi_next - phi)
+            if not boundary and not is_rand:
+                shape_delta['up' if phi_next > phi else 'down' if phi_next < phi else 'same'] += 1
+            phi = phi_next
+        if train:
+            if is_demo:
+                demo_labels.append((g, opts, mask, int(force_idx)))
+            if is_rand or is_demo:
+                # 跳过的决策步沿用盲抓的回报折叠规则。
+                if last_ai >= 0:
+                    og, oo, om, oa, olp, ov, orr = route_data[last_ai]
+                    route_data[last_ai] = (og, oo, om, oa, olp, ov, orr + carry * reward)
+                    carry *= GAE_GAMMA
+                    if fold_spans:
+                        spans[-1] += 1
+                elif is_demo:
+                    pending_demo_reward += carry * reward
+                    carry *= GAE_GAMMA
+            else:
+                if pending_demo_reward:
+                    reward += pending_demo_reward
+                    pending_demo_reward = 0.0
+                route_data.append((g, opts, mask, action, logp, value, reward))
+                last_ai = len(route_data) - 1
+                carry = GAE_GAMMA if fold_spans else 1.0
+                if fold_spans:
+                    spans.append(1)
+        if cut:
+            break
+    result = obs["result"]
+    run = obs["run"]
+    if not obs["done"] and not cut:
+        cut = "decision_cap"
+    row = dict(seed=seed, result=result, cut=cut, layer=int(run["layer"]),
+               decisions=decisions, rooms=run["by_type"], last=run["last_battle"],
+               interventions=guard.interventions, stopped_at=obs.get("battle_info", {}).get("level", ""),
+               keys=int(run['keys']), final_hp=run['hp'], max_hp=run['max_hp'],
+               layer3_boss_loss=layer3_boss_loss, battle_actions=battle_actions)
+    if train:
+        row['policy_samples'] = policy_samples
+        if fatal_choices:
+            row["fatal_choices"] = fatal_choices
+        if l1_deck_supervision:
+            row['deck_pairs'] = deck_pairs
+        if shop_force_explore:
+            row['demo_labels'] = demo_labels
+            if demo_labels and last_ai < 0:
+                # 整局没有可接续的 AI 步时，保留示范回报供记录。
+                row['unassigned_demo_reward'] = pending_demo_reward
+    if shape:
+        row['deck_phi_changes'] = dict(shape_delta)
+    if fold_spans:
+        row['macro_spans'] = spans
+    if not train:
+        return row, [], []
+    if fights and not fights[-1][-1]:
+        raise RuntimeError(f"Unclosed fight: {row}; "
+                           f"route={len(route_data)} fights={len(fights)} last={fights[-1][-1]}")
+    if not route_data:
+        # 整局决策全被盲抓抽中（0.3^4≈0.8%，短局常见）：本局没有局外梯度样本，
+        # 但战斗是真实打出来的，保留给战斗模型；train_batch 会跳过空 moves 行。
+        # 旧代码把这种情况误判成「Unclosed trajectory」直接崩掉整批训练。
+        return row, [], fights
+    return row, route_data, fights
+
+
+def paired_episode(job):
+    paths, seed, train, diff = job
+    if not train or not 10**9 < seed < 2 * 10**9:
+        raise ValueError("Paired rollouts require a training seed")
+    row, moves, fights = episode(job)
+    scene = "map" if seed % 2 else "reward"
+    first = dict(scene=scene, alternative=False)
+    greedy = (paths, seed, False, diff)
+    base, _, _ = episode(greedy, first)
+    row["pair"] = dict(scene=scene, base=base)
+    if "state" not in first:
+        return row, moves, fights, None
+    other = dict(scene=scene, alternative=True)
+    alt, _, _ = episode(greedy, other)
+    if (other.get("top") != first["top"] or
+            not all(np.array_equal(a, b) for a, b in zip(first["state"], other["state"]))):
+        row["pair"].update(alternative=alt, prefix_diverged=True)
+        return row, moves, fights, None
+    actions = (first["action"], other["action"])
+    row["pair"].update(alternative=alt, actions=actions)
+
+    def survival(r):
+        # Prefer layer progression, then surviving more encounters before defeat.
+        return r["layer"], sum(room["won"] for room in r["rooms"].values())
+
+    one, two = survival(base), survival(alt)
+    if one == two or base["cut"] or alt["cut"]:
+        return row, moves, fights, None
+    winner, loser = actions if one > two else actions[::-1]
+    row["pair"]["winner"] = winner
+    return row, moves, fights, (*first["state"], winner, loser)
+
+
+def update_pairs(model, optimizer, labels):
+    if not labels:
+        return
+    g, opts, mask, winners, losers = [torch.as_tensor(np.stack(column), device=DEVICE)
+                                      for column in zip(*labels)]
+    indices = torch.arange(len(labels), device=DEVICE)
+    for _ in range(6):
+        logits, _, _ = model(g, opts, mask)
+        loss = torch.nn.functional.softplus(logits[indices, losers] - logits[indices, winners]).mean()
+        optimizer.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 0.5)
+        optimizer.step()
+
+
+def update_demo(model, optimizer, labels, weight=1.0, epochs=4):
+    if not labels or not weight:
+        return 0.0
+    g, opts, mask, idx = [torch.as_tensor(np.stack(column), device=DEVICE)
+                          for column in zip(*labels)]
+    idx = idx.long()
+    total = 0.0
+    for _ in range(epochs):
+        logits, _, _ = model(g, opts, mask)
+        logp = torch.log_softmax(logits, dim=-1)
+        chosen = logp.gather(-1, idx.unsqueeze(-1)).squeeze(-1)
+        loss = -(chosen * weight).mean()
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        total += float(loss.item())
+    return total / epochs
+
+
+def _budgeted_battles(batch, bbuf, budget, deck_aux, order_seed):
+    records, boot, trunc, aux_metrics = deck_aux if deck_aux is not None else ((), (), (), None)
+    quota = budget - len(records)
+    if (budget != len(bbuf.r) or quota < 2 or
+            (deck_aux is not None and not (len(records) >= 2 and len(records) == len(boot) == len(trunc)))):
+        raise ValueError("Invalid battle budget or auxiliary quota/boundary fields")
+    available = sum(len(fights) for _, _, fights in batch)
+    if available < quota:
+        raise ValueError(f"Natural battle step quota {quota} exceeds {available} available steps. "
+                         "Reconfigure both arms with the same feasible budget or increase run collection.")
+    order = list(batch)
+    random.Random(order_seed).shuffle(order)
+    cap = budget_cut = 0
+    for row, _, fights in order:
+        if not fights:
+            continue
+        if not fights[-1][-1]:
+            raise ValueError(f"Unclosed natural battle stream for run seed {row.get('seed')}")
+        keep = min(len(fights), quota - bbuf.n)
+        for record in fights[:keep]:
+            bbuf.add(*record)
+        if keep < len(fights) and not fights[keep - 1][-1]:
+            bbuf.boot[bbuf.n - 1] = fights[keep][4]
+            bbuf.trunc[bbuf.n - 1] = 1
+            budget_cut += 1
+        if keep == len(fights) and row.get("cut") == "battle_cap":
+            cap += 1
+        if bbuf.n == quota:
+            break
+    run_metrics = None
+    if aux_metrics is not None:
+        rooms = Counter()
+        for row, _, _ in batch:
+            rooms.update({kind: room["n"] for kind, room in row.get("rooms", {}).items()})
+        interventions = sum(row.get("interventions", 0) for row, _, _ in batch)
+        terminals = int(bbuf.d[:quota].sum())
+        mask_actions = int(bbuf.m[:quota].sum())
+        run_metrics = dict(actions=quota, segments=terminals + budget_cut,
+                           terminated=terminals - cap, truncated=budget_cut,
+                           battle_cap=cap, legal_mask_actions=mask_actions,
+                           mean_legal_actions=mask_actions / quota,
+                           deck_format={"instances": terminals + budget_cut},
+                           pool_hits=0, collected_actions=available, collected_rooms=dict(rooms),
+                           collected_interventions=interventions,
+                           collected_intervention_rate=interventions / available)
+    for record, value, truncated in zip(records, boot, trunc):
+        if (truncated not in (0, 1) or (record[-1] and truncated) or
+                (not truncated and value != 0)):
+            raise ValueError("Invalid auxiliary terminal/bootstrap boundary")
+        bbuf.add(*record)
+        bbuf.boot[bbuf.n - 1], bbuf.trunc[bbuf.n - 1] = value, truncated
+    if (bbuf.n != budget or not (bbuf.d[-1] or bbuf.trunc[-1]) or
+            np.any(bbuf.a < 0) or np.any(bbuf.a >= bbuf.m.shape[1]) or
+            not all(np.isfinite(field).all() for field in (bbuf.s, bbuf.lp, bbuf.v, bbuf.r, bbuf.boot)) or
+            not bbuf.m[np.arange(bbuf.n), bbuf.a].all()):
+        raise ValueError("Invalid budgeted battle batch: check capacity, final boundary, values and masks")
+    if aux_metrics is not None:
+        boundaries = (bbuf.d[quota:] + bbuf.trunc[quota:]).astype(bool)
+        lengths = np.diff(np.r_[0, np.flatnonzero(boundaries) + 1])
+        if (aux_metrics["actions"] != len(records) or
+                aux_metrics["segments"] != len(lengths) or
+                aux_metrics["terminated"] != int(bbuf.d[quota:].sum()) or
+                aux_metrics["truncated"] != int(bbuf.trunc[quota:].sum()) or
+                list(lengths) != [segment["actions"] for segment in aux_metrics["battles"]]):
+            raise ValueError("Auxiliary source metrics do not match battle boundaries")
+        return {"run": run_metrics, "deck_aux": aux_metrics}
+    return None
+
+
+def _update_battles(fight_net, fight_opt, bbuf, budgeted):
+    if bbuf is None or not bbuf.n:
+        return None
+    adv, ret = combat.compute_gae(bbuf, 0.995, 0.97)
+    if budgeted and not (np.isfinite(adv).all() and np.isfinite(ret).all()):
+        raise RuntimeError("Non-finite budgeted battle advantages or returns")
+    return combat.update(fight_net, fight_opt, bbuf, adv, ret, DEVICE, 3, 256, 0.15, 0.01)
+
+
+def train_batch(batch, route_net, fight_net, route_opt, fight_opt, temperature=1.0, entropy_coef=0.01, isolate_heads=False,
+                macro_gae_lambda=0.97, demo_loss_weight=0.0, *, deck_aux=None, battle_step_budget=0,
+                battle_order_seed=0, freeze_macro=False):
+    # 缓冲区宽度必须跟随当前局外网络（热启动扩容后可能是 GLOBAL_DIM+intel_dim），
+    # 不能固定用 GLOBAL_DIM，否则 199 维情报观测写不进 174 维缓冲。
+    mbuf = macro.MacroBuf(sum(len(m) for _, m, _ in batch),
+                          g_dim=route_net.g[0].in_features)
+    if (battle_step_budget < 0 or (battle_step_budget and fight_opt is None)
+            or (deck_aux is not None and not battle_step_budget)):
+        raise ValueError("A battle budget requires an updating battle model and auxiliary samples need a budget")
+    bbuf = combat.Rollout(battle_step_budget or sum(len(b) for _, _, b in batch)) if fight_opt is not None else None
+    progress = np.zeros((len(mbuf.r), 2), dtype=np.float32) if route_net.progress is not None else None
+    demo_labels = []
+    demo_enabled = False
+    for row, moves, fights in batch:
+        if 'demo_labels' in row:
+            demo_enabled = True
+            demo_labels.extend(row['demo_labels'])
+        # 全盲抓局没有局外样本：跳过局外写入，否则 mbuf.n=0 时 d[-1]/r[-1]
+        # 会误标上一局的末尾；战斗轨迹照常入 bbuf。
+        if moves:
+            start = mbuf.n
+            for move in moves:
+                i = mbuf.n
+                mbuf.g[i], mbuf.o[i], mbuf.m[i], mbuf.a[i], mbuf.lp[i], mbuf.v[i], mbuf.r[i] = move
+                mbuf.n += 1
+            mbuf.d[mbuf.n - 1] = 1
+            if row["cut"]:
+                mbuf.r[mbuf.n - 1] += macro.CUT_PENALTY
+            if 'macro_spans' in row:
+                mbuf.span[start:mbuf.n] = row['macro_spans']
+            mbuf.out[start:mbuf.n] = float(row["result"].startswith("通关"))
+            if progress is not None:
+                progress[start:mbuf.n] = ((row['layer'] - 1) / 2,
+                                         np.clip(row['final_hp'] / max(1, row['max_hp']), 0, 1))
+        if bbuf is not None and not battle_step_budget:
+            for record in fights:
+                bbuf.add(*record)
+    battle_sources = None
+    if battle_step_budget:
+        battle_sources = _budgeted_battles(batch, bbuf, battle_step_budget, deck_aux, battle_order_seed)
+    if freeze_macro:
+        bloss = _update_battles(fight_net, fight_opt, bbuf, battle_step_budget)
+        if bloss is not None and not np.isfinite(bloss):
+            raise RuntimeError("Non-finite PPO loss")
+        stats = dict(macro_steps=mbuf.n, battle_steps=bbuf.n if bbuf is not None else 0,
+                     battle_actions=sum(row.get('battle_actions', 0) for row, _, _ in batch),
+                     macro_loss=0.0, battle_loss=round(bloss, 4) if bloss is not None else None,
+                     demo_sup_loss=0.0)
+        if battle_sources is not None:
+            stats["battle_sources"] = battle_sources
+        return stats
+    # Independent boundaries: one GAE trace per run, one per battle.
+    adv, ret = macro.compute_gae(mbuf, GAE_GAMMA, macro_gae_lambda)
+    # 关闭强制探索时，兼容已有参数对自然购买动作的 PPO 权重。
+    legacy_policy_weights = None
+    if not demo_enabled and demo_loss_weight and mbuf.n:
+        actions = mbuf.a[:mbuf.n]
+        dagger_purchases = mbuf.o[np.arange(mbuf.n), actions, IDX_OPT_DAGGER] > 0.5
+        if dagger_purchases.any():
+            legacy_policy_weights = torch.ones(mbuf.n, device=DEVICE, dtype=torch.float32)
+            legacy_policy_weights[dagger_purchases] = float(demo_loss_weight)
+    mloss = macro.update(route_net, route_opt, mbuf, adv, ret, DEVICE, 3, 128, 0.15, entropy_coef,
+                         progress_targets=progress, temperature=temperature, isolate_heads=isolate_heads,
+                         policy_weights=legacy_policy_weights)
+    dloss = update_demo(route_net, route_opt, demo_labels, weight=demo_loss_weight)
+    bloss = _update_battles(fight_net, fight_opt, bbuf, battle_step_budget)
+    if not np.isfinite(mloss) or (bloss is not None and not np.isfinite(bloss)):
+        raise RuntimeError("Non-finite PPO loss")
+    if not np.isfinite(dloss):
+        raise RuntimeError("Non-finite demo supervision loss")
+    stats = dict(macro_steps=mbuf.n, battle_steps=bbuf.n if bbuf is not None else 0,
+                battle_actions=sum(row.get('battle_actions', 0) for row, _, _ in batch),
+                macro_loss=round(mloss, 4), battle_loss=round(bloss, 4) if bloss is not None else None,
+                demo_sup_loss=round(dloss, 4))
+    if battle_sources is not None:
+        stats["battle_sources"] = battle_sources
+    return stats
+
+
+def report(directory, name, rows, **extra):
+    with (directory / f"{name}.json").open("w", encoding="utf-8") as file:
+        json.dump([{key: value for key, value in row.items() if key != 'demo_labels'}
+                   for row in rows], file, ensure_ascii=False)
+    rooms = {}
+    for row in rows:
+        for kind, stats in row["rooms"].items():
+            rooms.setdefault(kind, Counter()).update(stats)
+    summary = dict(name=name, runs=len(rows), clear=sum(r["result"].startswith("通关") for r in rows),
+                   layer2=sum(r["layer"] >= 2 for r in rows), layer3=sum(r["layer"] >= 3 for r in rows),
+                   three_keys=sum(r.get('keys') == 3 for r in rows),
+                   clear_boss_loss_le50=sum(r['result'].startswith('通关')
+                                            and r.get('layer3_boss_loss') is not None
+                                            and r['layer3_boss_loss'] <= 50 for r in rows),
+                   early_elite_losses=sum(r['layer'] == 1 and r['decisions'] <= 8
+                                          and r['rooms'].get('elite', {}).get('n', 0) > 0
+                                          and r['rooms']['elite']['won'] == 0 for r in rows),
+                   cut=sum(bool(r["cut"]) for r in rows), rooms=rooms, **extra)
+    line = json.dumps(summary, ensure_ascii=False)
+    print(line, flush=True)
+    with (directory / "metrics.jsonl").open("a", encoding="utf-8") as file:
+        file.write(line + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--l1-deck-teacher", action="store_true",
+                        help="Distill first-layer counterfactual deck preferences on training rollouts.")
+    parser.add_argument("--l1-frontier", type=Path,
+                        help="Replay early elite losses, boss attempts and crossings from training seeds.")
+    parser.add_argument("--fatal-map-credit", action="store_true",
+                        help="Credit other forward routes at observed fatal early elite choices during training.")
+    parser.add_argument("--macro-lr", type=float, default=1e-4)
+    parser.add_argument("--macro-gae-lambda", type=float, default=0.97,
+                        help="Macro eligibility trace decay per elapsed decision.")
+    parser.add_argument("--paired-survival", action="store_true",
+                        help="Credit the first multi-option map or reward choice using paired training-seed continuations.")
+    parser.add_argument("--l1-survival", action="store_true",
+                        help="Training-only macro return: add 15 on crossing L1 and charge up to 8 per HP bar lost in battle.")
+    parser.add_argument("--macro-spans", action="store_true",
+                        help="Use elapsed macro steps for discounted blind decisions in joint training.")
+    parser.add_argument("--isolate-macro-heads", action="store_true",
+                        help="Reserve shared macro features for PPO and clip actor and critic gradients separately.")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--godot", required=True)
+    parser.add_argument("--macro", default="runs/macro_s30/last.pt")
+    parser.add_argument("--battle", default="runs/ppo_v19/best.pt")
+    parser.add_argument("--macro-hidden", type=int, default=0,
+                        help="局外网络 hidden 宽度；0=沿用存档自带（旧档 128），>0=扩容到此宽度并迁移旧权重（如 256）")
+    parser.add_argument("--intel", default="",
+                        help="战力评估器权重路径（如 runs/power_net_iter2.pt）；给定则情报向量拼进局外观测。"
+                             "需同时设环境变量 SIM_INTEL=1。留空=不带情报（旧行为）")
+    parser.add_argument("--card-power", type=float, default=0.0,
+                        help="抓卡战力塑形权重：按抓前抓后整套卡组的上下文战力差发分（非单卡固定分）。"
+                             "0=关闭（旧行为），建议 0.3~1.0")
+    parser.add_argument("--rand-prob", type=float, default=0.0,
+                        help="训练时局外盲抓概率（店长 12-08 口径 0.3）：随机步不进 buffer，"
+                             "回报折现归到上一个 AI 步，保证多样性。评估恒贪心")
+    parser.add_argument('--deck-phi-beta', type=float, default=0.0,
+                        help='Scale deck-profile potential shaping in macro training only')
+    parser.add_argument('--freeze-battle', action='store_true',
+                        help='Use the original greedy battle checkpoint throughout training')
+    parser.add_argument("--battle-deck-aux", action="store_true", default=False)
+    parser.add_argument("--battle-deck-pool", default="")
+    parser.add_argument("--battle-deck-layer", type=int, default=2)
+    parser.add_argument("--battle-deck-share", type=float, default=0.20)
+    parser.add_argument("--battle-step-budget", type=int, default=0)
+    parser.add_argument("--freeze-macro", action="store_true", default=False)
+    parser.add_argument('--progress-aux', action='store_true',
+                        help='Predict final layer and remaining HP from the macro value features')
+    parser.add_argument('--macro-entropy', type=float, default=0.01,
+                        help='Macro policy entropy coefficient during PPO updates')
+    parser.add_argument('--macro-temperature', type=float, default=1.0,
+                        help='Macro training sampling and PPO temperature; greedy eval is unchanged')
+    parser.add_argument('--macro-start-scale', type=float, default=1.0,
+                        help='Multiply the loaded macro policy readout once before training')
+    parser.add_argument('--elite-l1-bias', type=float, default=0.0,
+                        help='一层精英选项的 logit 先验偏置（店长12-10）。负值让弱卡组先绕开精英、'
+                             '活下来养卡；是可学习参数，训练会按需抬回。0=关闭（旧行为）')
+    parser.add_argument('--alive-step', type=float, default=0.0,
+                        help='战斗里每活过一回合给的分（店长12-10 密集中间奖励）。0=关闭')
+    parser.add_argument('--alive-survive-only', action='store_true',
+                        help='存活口径：每回合先记账，只有打赢的战斗才结算这些分；'
+                             '死掉的精英不发步数奖励。需配合 --alive-step')
+    parser.add_argument('--layer-bonus', type=float, default=0.0,
+                        help='进二/三层时额外给的分；环境侧已有 R_LAYER_STEP=15，这是叠加档。0=关闭')
+    parser.add_argument('--boss-hit', type=float, default=0.0,
+                        help='对三层 Boss（启示者）造成敌方最大血量 1%% 伤害给的分。0=关闭')
+    parser.add_argument('--starter-cards', type=int, default=0,
+                        help='开局直接抓 N 次战斗奖励三选一（一层开局不裸；卡组会变厚）。0=裸初始卡组')
+    parser.add_argument('--starter-events', type=int, default=0,
+                        help='开局给 N 次事件等价收益（35%%卡/25%%×80金/30%%道具/10%%巧克力，'
+                             '出处 R200 委托兑付）；不污染卡组，与 --starter-cards 等价形态')
+    parser.add_argument('--starter-fatigue', type=int, default=0,
+                        help='开局额外塞 N 张疲惫 9149（厚卡组版：5 张奖励卡 + 疲惫）')
+    parser.add_argument('--l2-course', action='store_true',
+                        help='二层课程：从固定 D13 实战构筑（71血/90金/4遗物/24张）直接落二层，'
+                             '专练选路与信物；与 --starter-* 互斥。训练与评估同口径')
+    parser.add_argument('--key-reward', type=float, default=0.0,
+                        help='训练侧每拿到 1 件信物给的分数（0=关闭）。'
+                             '评估永远不额外给分，避免把 eval 口径改假')
+    parser.add_argument('--l2-course-keys', type=int, default=0,
+                        help='二层课程起点预设信物件数：0=空；2=预置6061/6062只差匕首6063，验证买1件过层。需配 --l2-course')
+    parser.add_argument('--shop-force-explore', action='store_true',
+                        help='训练时在商店场景强制「买屠戮匕首」作监督示范，购买回报折叠进 AI 步。'
+                             '评估保持贪心。')
+    parser.add_argument('--demo-loss-weight', type=float, default=0.0,
+                        help='开启强制探索时的匕首示范监督损失权重（0=关闭监督更新）。'
+                             '关闭强制探索时沿用对自然购买动作的 PPO 权重。')
+    parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--iters", type=int, default=12)
+    parser.add_argument("--episodes", type=int, default=12)
+    parser.add_argument("--eval-every", type=int, default=6)
+    parser.add_argument("--games", type=int, default=24)
+    parser.add_argument("--seed", type=int, default=120912)
+    parser.add_argument("--eval-seed", type=int, default=55000)
+    parser.add_argument("--guard", action="store_true", help="Mask stalled actions during training and evaluation")
+    parser.add_argument("--curriculum", type=Path, help="Prior training directory, replay up to half a batch from layer 2+")
+    parser.add_argument("--fail-curriculum", action="append", type=Path, default=[],
+                        help="失败驱动重启：从这些历史目录按 situation 分桶+失败权重重放 seed（可多次给）。"
+                             "默认关闭，对不带此参数的训练（如正在跑的 s6）零影响")
+    parser.add_argument("--fail-share", type=float, default=0.5,
+                        help="fail-curriculum 每批替换为失败重放 seed 的比例（默认 0.5，与 --curriculum 同口径）")
+    parser.add_argument("--diff", type=int, default=0,
+                        help="整局难度档 0~13（默认 0=轻松；13=昂贵且三层上锁，需 3 信物）")
+    parser.add_argument("--device", default="auto",
+                        help="Torch device: auto（有 CUDA 则用 cuda）/ cpu / cuda（店长 12-10 GPU 改造）")
+    parser.add_argument("--strict-keys", action="store_true",
+                        help="严格信物口径：信物不齐且三层上锁时终局判负，保留 near +10。"
+                             "需环境进程带 --strict-keys，本脚本自动透传")
+    args = parser.parse_args()
+    if not 0 <= args.diff < 14:
+        parser.error("--diff 必须在 0~13")
+    if not math.isfinite(args.deck_phi_beta) or args.deck_phi_beta < 0:
+        parser.error('--deck-phi-beta must be finite and nonnegative')
+    if not math.isfinite(args.macro_entropy) or args.macro_entropy < 0:
+        parser.error('--macro-entropy must be finite and nonnegative')
+    if not math.isfinite(args.macro_temperature) or args.macro_temperature < 1e-6:
+        parser.error('--macro-temperature must be finite and at least 1e-6')
+    if not math.isfinite(args.macro_lr) or args.macro_lr <= 0:
+        parser.error("--macro-lr must be positive and finite")
+    if not 0 <= args.macro_gae_lambda <= 1:
+        parser.error("--macro-gae-lambda must be in [0, 1]")
+    if not math.isfinite(args.macro_start_scale) or not 0 < args.macro_start_scale <= 1:
+        parser.error('--macro-start-scale must be in (0, 1]')
+    if args.deck_phi_beta and (not intel.INTEL_ON or not args.intel or args.card_power):
+        parser.error('--deck-phi-beta requires SIM_INTEL=1 and --intel, and excludes --card-power')
+    if args.l1_deck_teacher and (not intel.INTEL_ON or not args.intel):
+        parser.error("--l1-deck-teacher requires SIM_INTEL=1 and --intel")
+    if os.getenv("SIM_OBS_CTX") != "1" or (args.iters and args.battle == "auto"):
+        parser.error("Set SIM_OBS_CTX=1 and use a learned battle policy for training.")
+    if min(args.workers, args.games, args.episodes, args.eval_every) < 1 or args.iters < 0:
+        parser.error("Invalid batch size, worker count or iteration count.")
+    if args.battle_step_budget < 0 or (args.battle_step_budget and
+                                      (args.battle_step_budget < 2 or args.freeze_battle or not args.iters)):
+        parser.error("--battle-step-budget requires at least 2 steps and an updating battle policy")
+    if args.battle_deck_aux:
+        if args.battle == "auto" or args.freeze_battle or not args.iters:
+            parser.error("--battle-deck-aux requires a learned, updating battle policy")
+        if not args.battle_deck_pool or not Path(args.battle_deck_pool).is_file():
+            parser.error("--battle-deck-aux requires an existing --battle-deck-pool file")
+        if args.battle_deck_layer < 1 or not 0 < args.battle_deck_share < 1 or not args.battle_step_budget:
+            parser.error("--battle-deck-aux requires a positive layer, share in (0, 1) and a step budget")
+        aux_steps = int(args.battle_step_budget * args.battle_deck_share)
+        if min(aux_steps, args.battle_step_budget - aux_steps) < 2:
+            parser.error("--battle-deck-aux needs at least two steps from each source")
+    with training_slot(args.workers):
+        run_training(args, parser)
+
+
+def run_training(args, parser):
+    torch.set_num_threads(1)
+    torch.manual_seed(args.seed)
+    global DEVICE
+    if args.device == "auto":
+        DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+    else:
+        DEVICE = args.device
+    if DEVICE.startswith("cuda") and not torch.cuda.is_available():
+        parser.error("--device=%s 但 torch 无 CUDA（请确认安装 +cu128 版）" % DEVICE)
+    print("device=%s" % DEVICE, flush=True)
+    paths = (args.macro, args.battle)
+    route_net = load_route(paths[0], hidden=args.macro_hidden or None,
+                           progress_aux=args.progress_aux,
+                           elite_l1_bias=args.elite_l1_bias).to(DEVICE)
+    if args.macro_start_scale != 1.0:
+        # Preserve initial action ordering. The optimizer subsequently learns at T=1.
+        with torch.no_grad():
+            route_net.score[-1].weight.mul_(args.macro_start_scale)
+            route_net.score[-1].bias.mul_(args.macro_start_scale)
+    route_opt = fight_net = fight_opt = None
+    if args.iters:
+        if not args.freeze_macro:
+            route_opt = torch.optim.Adam(route_net.parameters(), lr=args.macro_lr, eps=1e-5)
+        if not args.freeze_battle:
+            fight_net = PolicySolver(paths[1], device=DEVICE).model.train()
+            fight_opt = torch.optim.Adam(fight_net.parameters(), lr=4e-5, eps=1e-5)
+    args.out.mkdir(parents=True, exist_ok=False)
+    config = vars(args).copy()
+    if not args.battle_deck_aux:
+        for key in ("battle_deck_aux", "battle_deck_pool", "battle_deck_layer", "battle_deck_share"):
+            del config[key]
+    if not args.battle_step_budget:
+        del config["battle_step_budget"]
+    if not args.freeze_macro:
+        del config["freeze_macro"]
+    (args.out / "config.json").write_text(json.dumps(config, default=str, indent=2), encoding="utf-8")
+    # 扩容/加载后的初始权重先落一份到新目录：worker 在 it=0 评估时会读 paths[0]，
+    # 必须让它们拿到与 route_net 同宽的网络（否则扩容后 eval 仍跑 128 的旧权重）。
+    boost = int(route_net.g[0].out_features)
+    idim = int(getattr(route_net, "intel_dim", 0))
+    paths = (str(args.out / "macro_000.pt"), paths[1])
+    torch.save(dict(model={k: v.detach().cpu() for k, v in route_net.state_dict().items()},
+                    iter=0, hidden=boost, intel_dim=idim), paths[0])
+    print("局外网络 hidden=%d（初始权重已落到 %s）" % (boost, paths[0]))
+    rng = random.Random(args.eval_seed)
+    validation = [rng.randint(1, 10**9) for _ in range(args.games)]
+    # Reserve a disjoint range for training, including any future holdout tests.
+    train_seeds = random.Random(args.seed).sample(range(10**9 + 1, 2 * 10**9), args.iters * args.episodes)
+    if args.l1_frontier:
+        from fail_curriculum import frontier_seeds
+        if args.curriculum or args.fail_curriculum or args.episodes < 8:
+            parser.error("--l1-frontier needs its own seed schedule and at least eight episodes")
+        train_seeds = frontier_seeds(train_seeds, args.episodes, args.l1_frontier, args.seed)
+    if args.fail_curriculum:
+        import fail_curriculum as fc
+        _buckets = fc.collect_history(args.fail_curriculum)
+        if not _buckets:
+            parser.error("--fail-curriculum 目录里没有可重放的训练 seed")
+        print("[fail-cur] situation 分桶：\n%s" % fc.summary(_buckets), flush=True)
+        train_seeds = fc.resample_seeds(train_seeds, args.episodes,
+                                        args.fail_curriculum, args.seed, args.fail_share)
+        print("[fail-cur] 已按失败权重重排 train_seeds（每批替换 %d 个）"
+              % max(1, int(args.episodes * args.fail_share)), flush=True)
+    if args.curriculum:
+        advanced = sorted({r["seed"] for file in args.curriculum.glob("train_*.json")
+                           for r in json.loads(file.read_text(encoding="utf-8"))
+                           if r["layer"] >= 2 and 10**9 < r["seed"] < 2 * 10**9})
+        if not advanced:
+            parser.error("No layer 2+ training seeds")
+        replay = random.Random(args.seed + 1)
+        k = min(len(advanced), args.episodes // 2)
+        for start in range(0, len(train_seeds), args.episodes):
+            train_seeds[start:start + k] = replay.sample(advanced, k)
+    with ExitStack() as stack:
+        if args.battle_deck_aux:
+            import battle_deck_aux
+
+            port = start_envs(stack, args.godot, args.out, 1, single_battle=True)
+            wait_port(port)
+            aux_env = battle_deck_aux.DeckAuxClient(port=port, timeout=40)
+            stack.callback(aux_env.close)
+            try:
+                aux_schedule = battle_deck_aux.build_schedule(args.battle_deck_pool, aux_env.levels(),
+                                                              args.battle_deck_layer, args.diff)
+            except ValueError as exc:
+                parser.error(str(exc))
+            aux_steps = int(args.battle_step_budget * args.battle_deck_share)
+        ports = start_envs(stack, args.godot, args.out, args.workers,
+                           strict_keys=args.strict_keys)
+        pool = stack.enter_context(ProcessPoolExecutor(args.workers, initializer=init_worker,
+                                                       initargs=(ports, args.guard, args.card_power, args.rand_prob,
+                                                                 args.intel or None, DEVICE, args.deck_phi_beta,
+                                                                 args.freeze_battle, args.macro_temperature, args.macro_spans, args.l1_survival,
+                                                                 args.alive_step, args.alive_survive_only,
+                                                                 args.layer_bonus, args.boss_hit,
+                                                                 args.starter_cards, args.starter_events,
+                                                                 args.starter_fatigue, args.l1_deck_teacher,
+                                                                 args.l2_course, args.key_reward,
+                                                                 args.shop_force_explore, args.l2_course_keys),
+                                                       mp_context=multiprocessing.get_context("spawn")))
+        for it in range(args.iters + 1):
+            if it:
+                t0 = time.monotonic()
+                seeds = train_seeds[(it - 1) * args.episodes:it * args.episodes]
+                jobs = ((paths, seed, True, args.diff) for seed in seeds)
+                labels = []
+                if args.paired_survival:
+                    results = list(pool.map(paired_episode, jobs))
+                    batch = [result[:3] for result in results]
+                    labels = [result[3] for result in results if result[3] is not None]
+                    del results
+                else:
+                    batch = list(pool.map(episode, jobs))
+                deck_aux = None
+                if args.battle_deck_aux:
+                    deck_aux = battle_deck_aux.collect(aux_env, aux_schedule, fight_net, DEVICE,
+                                                       aux_steps, args.seed, it, max_steps=MAX_BATTLE)
+                stats = train_batch(batch, route_net, fight_net, route_opt, fight_opt,
+                                    temperature=args.macro_temperature, entropy_coef=args.macro_entropy,
+                                    isolate_heads=args.isolate_macro_heads, macro_gae_lambda=args.macro_gae_lambda,
+                                    demo_loss_weight=args.demo_loss_weight, deck_aux=deck_aux,
+                                    battle_step_budget=args.battle_step_budget,
+                                    battle_order_seed=f"battle-order:{args.seed}:{it}",
+                                    freeze_macro=args.freeze_macro)
+                if args.paired_survival and not args.freeze_macro:
+                    update_pairs(route_net, route_opt, labels)
+                    stats["paired_labels"] = len(labels)
+                if args.l1_deck_teacher and not args.freeze_macro:
+                    labels = [(*moves[t][:3], win, lose) for row, moves, _ in batch
+                              for t, win, lose in row["deck_pairs"]]
+                    update_pairs(route_net, route_opt, labels)
+                    stats["deck_labels"] = len(labels)
+                if args.fatal_map_credit and not args.freeze_macro:
+                    labels = [(*moves[t][:3], alt, fatal) for row, moves, _ in batch
+                              for t, alt, fatal in row.get("fatal_choices", ())]
+                    update_pairs(route_net, route_opt, labels)
+                    stats["fatal_labels"] = len(labels)
+                battle_path = paths[1] if args.freeze_battle else str(args.out / f'battle_{it:03}.pt')
+                macro_path = paths[0] if args.freeze_macro else str(args.out / f'macro_{it:03}.pt')
+                paths = (macro_path, battle_path)
+                if not args.freeze_macro:
+                    torch.save(dict(model={k: v.detach().cpu() for k, v in route_net.state_dict().items()},
+                                    iter=it, hidden=boost, intel_dim=idim), paths[0])
+                if fight_net is not None:
+                    torch.save(dict(model={k: v.detach().cpu() for k, v in fight_net.state_dict().items()},
+                                    iter=it, arch=fight_net.arch, hidden=fight_net.hidden), paths[1])
+                report(args.out, f"train_{it:03}", [r[0] for r in batch],
+                       seconds=round(time.monotonic() - t0, 1), **stats)
+                del batch
+            if it % args.eval_every == 0 or it == args.iters:
+                rows = [r[0] for r in pool.map(episode, ((paths, seed, False, args.diff) for seed in validation))]
+                report(args.out, f"eval_{it:03}", rows)
+
+
+if __name__ == "__main__":
+    main()

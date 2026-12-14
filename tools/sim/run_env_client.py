@@ -50,17 +50,32 @@ class RunEnvClient:
         return o
 
     # ---------------------------------------------------------------- 接口
-    def reset(self, difficulty=0, seed=0, cls="", battle="auto", hp0=0):
+    def reset(self, difficulty=0, seed=0, cls="", battle="auto", hp0=0,
+              starter_cards=0, starter_events=0, starter_fatigue=0, l2_course=False, l2_course_keys=0):
         """battle="auto" 由环境内置贪心打完；"ext" 停下等 `bstep` 逐动作推进。
 
         `hp0` **仅采集用**（`collect_decks.py`）：强行改写起点血量，
         让还没练起来的策略也能走到精英 / Boss，把那里的卡组采下来。
         训练与评测永远不给它。
+
+        `starter_cards` / `starter_events` / `starter_fatigue`（店长 12-10）：
+        一层开局起步包 —— 初始卡组不再裸奔。前者抓 N 张真实奖励卡（卡组变厚），
+        中者是等价事件收益（不污染卡组），后者额外塞疲惫卡（厚卡组形态）。
         """
         req = {"cmd": "reset", "difficulty": difficulty, "seed": seed,
                "cls": cls, "battle": battle}
         if hp0:
             req["hp0"] = int(hp0)
+        if starter_cards:
+            req["starter_cards"] = int(starter_cards)
+        if starter_events:
+            req["starter_events"] = int(starter_events)
+        if starter_fatigue:
+            req["starter_fatigue"] = int(starter_fatigue)
+        if l2_course:
+            req["l2_course"] = True
+        if l2_course_keys:
+            req["l2_course_keys"] = int(l2_course_keys)
         return self._unpack(self._rpc(req))
 
     def step(self, idx):

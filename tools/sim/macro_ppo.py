@@ -28,17 +28,19 @@ import torch
 import torch.nn as nn
 
 from macro_encode import (CARD_STATS_N, GLOBAL_DIM, IDX_CARD_STATS,
-                          IDX_OPT_RARITY, MAX_OPTS, OPT_DIM,
+                          IDX_OPT_RARITY, MAX_OPTS, OPT_DIM, N_KIND, TYPE_INDEX,
                           encode_global, encode_options)
 from run_env_client import RunEnvClient, wait_port
 
 NEG = -1e9
+IDX_OPT_ELITE = N_KIND + TYPE_INDEX["elite"]   # 选项向量里「精英房」one-hot 的下标
 
 
 class MacroPolicy(nn.Module):
-    def __init__(self, hidden=128):
+    def __init__(self, hidden=128, intel_dim=0, progress_aux=False, elite_l1_bias=0.0):
         super().__init__()
-        self.g = nn.Sequential(nn.Linear(GLOBAL_DIM, hidden), nn.ReLU(),
+        self.intel_dim = intel_dim
+        self.g = nn.Sequential(nn.Linear(GLOBAL_DIM + intel_dim, hidden), nn.ReLU(),
                                nn.Linear(hidden, hidden), nn.ReLU())
         self.o = nn.Sequential(nn.Linear(OPT_DIM, hidden), nn.ReLU(),
                                nn.Linear(hidden, hidden), nn.ReLU())
@@ -52,14 +54,26 @@ class MacroPolicy(nn.Module):
         nn.init.orthogonal_(self.v.weight, 1.0)
         nn.init.orthogonal_(self.w.weight, 1.0)
         nn.init.zeros_(self.w.bias)
+        self.progress = nn.Linear(hidden, 2) if progress_aux else None
+        # 店长 12-10 口径：给「一层绕开精英」一个可学习的起跑偏置。
+        # 它是策略先验，不是焊死的规则——训练中梯度会按需抬回/压低。
+        # 默认 0 不改变任何旧行为；只对 layer==1 且选项类型为 elite 生效。
+        self.elite_l1_bias = nn.Parameter(torch.tensor(float(elite_l1_bias)))
 
-    def forward(self, g, opts, mask):
+    def forward(self, g, opts, mask, isolate_heads=False):
         zg = self.g(g)                                   # [B,H]
         b, k, _ = opts.shape
         zo = self.o(opts.reshape(b * k, OPT_DIM)).reshape(b, k, -1)
         h = torch.cat([zg.unsqueeze(1).expand(b, k, -1), zo], dim=-1)
-        logits = self.score(h).squeeze(-1).masked_fill(~mask, NEG)
-        return logits, self.v(zg).squeeze(-1), self.w(zg).squeeze(-1)
+        logits = self.score(h).squeeze(-1)
+        # g[:,0] = clip(layer/3,0,1)，layer==1 → 1/3；用 <=0.5 判一层。
+        # opts[...,IDX_OPT_ELITE] = 该选项是否为精英房的 one-hot。
+        is_l1 = (g[:, 0] <= 0.5).unsqueeze(1).to(logits.dtype)
+        is_elite = opts[:, :, IDX_OPT_ELITE].to(logits.dtype)
+        logits = logits + self.elite_l1_bias * is_l1 * is_elite
+        logits = logits.masked_fill(~mask, NEG)
+        head_input = zg.detach() if isolate_heads else zg
+        return logits, self.v(head_input).squeeze(-1), self.w(head_input).squeeze(-1)
 
 
 class MacroBuf:
@@ -69,8 +83,10 @@ class MacroBuf:
     而且只有 rollout 期间存在。
     """
 
-    def __init__(self, cap):
-        self.g = np.zeros((cap, GLOBAL_DIM), dtype=np.float32)
+    def __init__(self, cap, g_dim=None):
+        # g_dim 默认 GLOBAL_DIM；联合训练带情报向量时由调用方传入
+        # 网络首层宽度（GLOBAL_DIM + intel_dim），否则热启动扩列后写入会越界。
+        self.g = np.zeros((cap, GLOBAL_DIM if g_dim is None else int(g_dim)), dtype=np.float32)
         self.o = np.zeros((cap, MAX_OPTS, OPT_DIM), dtype=np.float32)
         self.m = np.zeros((cap, MAX_OPTS), dtype=np.bool_)
         self.a = np.zeros(cap, dtype=np.int64)
@@ -79,6 +95,7 @@ class MacroBuf:
         self.r = np.zeros(cap, dtype=np.float32)
         self.d = np.zeros(cap, dtype=np.float32)
         self.out = np.zeros(cap, dtype=np.float32)
+        self.span = np.ones(cap, dtype=np.int32)
         self.n = 0
 
     def full(self):
@@ -95,17 +112,28 @@ def pad_opts(mat, n):
 
 
 @torch.no_grad()
-def pick_action(model, g, opts, mask, device, greedy=False, temp=1.0):
+def pick_action(model, g, opts, mask, device, greedy=False, temp=1.0, sample_counts=None,
+                force_idx=None):
+    """force_idx: 训练侧示范动作——强制选该下标，但 logp/value **仍用策略自己的分布**，
+    这样它是一条合法的 on-policy 样本，能写进 buffer 被 PPO 学到（区别于盲抓随机步）。"""
     G = torch.from_numpy(g).to(device).unsqueeze(0)
     O = torch.from_numpy(opts).to(device).unsqueeze(0)
     M = torch.from_numpy(mask).to(device).unsqueeze(0)
     logits, v, w = model(G, O, M)
     logits = logits[0] / max(1e-6, temp)
+    if force_idx is not None and 0 <= int(force_idx):
+        idx = int(force_idx)
+        dist = torch.distributions.Categorical(logits=logits)
+        return (idx, float(dist.log_prob(torch.tensor(idx, device=device))),
+                float(v.item()), float(torch.sigmoid(w[0]).item()))
     if greedy:
         idx = int(torch.argmax(logits))
         return idx, 0.0, float(v.item()), float(torch.sigmoid(w[0]).item())
     dist = torch.distributions.Categorical(logits=logits)
     idx = int(dist.sample())
+    if sample_counts is not None and mask.sum() > 1:
+        sample_counts["multi"] += 1
+        sample_counts["non_top"] += int(idx != int(logits.argmax()))
     return (idx, float(dist.log_prob(torch.tensor(idx, device=device))),
             float(v.item()), float(torch.sigmoid(w[0]).item()))
 
@@ -292,6 +320,7 @@ def merge_bufs(dst, parts):
         dst.r[k:k + n] = b.r[:n]
         dst.d[k:k + n] = b.d[:n]
         dst.out[k:k + n] = b.out[:n]
+        dst.span[k:k + n] = b.span[:n]
         k += n
     dst.n = k
 
@@ -362,18 +391,24 @@ def compute_gae(buf, gamma, lam):
         if buf.d[t] > 0.5:
             next_v = 0.0
             gae = 0.0
-        delta = buf.r[t] + gamma * next_v - buf.v[t]
-        gae = delta + gamma * lam * gae
+        span = int(buf.span[t])
+        discount = gamma ** span
+        delta = buf.r[t] + discount * next_v - buf.v[t]
+        gae = delta + discount * lam ** span * gae
         adv[t] = gae
         ret[t] = gae + buf.v[t]
         next_v = buf.v[t]
     return adv, ret
 
 
-def update(model, opt, buf, adv, ret, device, epochs, mb, clip, ent, win_coef=1.0):
+def update(model, opt, buf, adv, ret, device, epochs, mb, clip, ent, win_coef=1.0,
+           progress_targets=None, temperature=1.0, isolate_heads=False, policy_weights=None):
     n = buf.n
+    if n == 0:
+        return 0.0
     adv_t = torch.from_numpy(adv).to(device)
-    adv_t = (adv_t - adv_t.mean()) / (adv_t.std() + 1e-6)
+    if n > 1:
+        adv_t = (adv_t - adv_t.mean()) / (adv_t.std() + 1e-6)
     ret_t = torch.from_numpy(ret).to(device)
     out_t = torch.from_numpy(buf.out[:n]).to(device).clamp(0.0, 1.0)
     g_t = torch.from_numpy(buf.g[:n]).to(device)
@@ -381,26 +416,44 @@ def update(model, opt, buf, adv, ret, device, epochs, mb, clip, ent, win_coef=1.
     m_t = torch.from_numpy(buf.m[:n]).to(device)
     a_t = torch.from_numpy(buf.a[:n]).to(device)
     lp_t = torch.from_numpy(buf.lp[:n]).to(device)
+    progress_t = (torch.from_numpy(progress_targets).to(device)
+                  if progress_targets is not None else None)
+    if isolate_heads:
+        actor = [p for module in (model.g, model.o, model.score) for p in module.parameters()]
+        critics = [p for module in (model.v, model.w, model.progress) if module is not None
+                   for p in module.parameters()]
     losses = []
     for _ in range(epochs):
         perm = torch.randperm(n, device=device)
         for k in range(0, n, mb):
             idx = perm[k:k + mb]
-            logits, value, wlogit = model(g_t[idx], o_t[idx], m_t[idx])
-            dist = torch.distributions.Categorical(logits=logits)
+            logits, value, wlogit = model(g_t[idx], o_t[idx], m_t[idx], isolate_heads=isolate_heads)
+            dist = torch.distributions.Categorical(logits=logits / temperature)
             logp = dist.log_prob(a_t[idx])
             ratio = (logp - lp_t[idx]).exp()
             surr = torch.min(ratio * adv_t[idx], ratio.clamp(1 - clip, 1 + clip) * adv_t[idx])
-            pl = -surr.mean()
+            if policy_weights is None:
+                pl = -surr.mean()
+            else:
+                w = policy_weights[idx]
+                pl = -(surr * w).sum() / w.sum().clamp_min(1e-6)
             vl = 0.5 * (value - ret_t[idx]).pow(2).mean()
             # 胜率头：多标签 BCE，目标 1=通关 / 0.5=「胜利？」/ 0=失败
             wl = -(out_t[idx] * torch.log(torch.sigmoid(wlogit) + 1e-6)
                    + (1 - out_t[idx]) * torch.log(1 - torch.sigmoid(wlogit) + 1e-6)).mean()
             e = dist.entropy().mean()
             loss = pl + vl + win_coef * wl - ent * e
+            if progress_t is not None:
+                features = model.g(g_t[idx])
+                progress = model.progress(features.detach() if isolate_heads else features)
+                loss += 0.25 * nn.functional.binary_cross_entropy_with_logits(progress, progress_t[idx])
             opt.zero_grad()
             loss.backward()
-            nn.utils.clip_grad_norm_(model.parameters(), 0.5)
+            if isolate_heads:
+                nn.utils.clip_grad_norm_(actor, 0.5)
+                nn.utils.clip_grad_norm_(critics, 0.5)
+            else:
+                nn.utils.clip_grad_norm_(model.parameters(), 0.5)
             opt.step()
             losses.append(float((pl + vl + win_coef * wl).item()))
     return float(np.mean(losses)) if losses else 0.0
@@ -477,6 +530,71 @@ def _type_loss(stats, key):
 
 def _fmt_pct(v):
     return "—" if v is None else "%.1f%%" % v
+
+
+def expand_warm_start(model, sd):
+    """扩容热启动：hidden 变大时旧权重原样保留，新单元「输出隔离」逐步长出。
+
+    为什么需要：joint_ppo 的局外网络原来 hidden=128（10.9 万参数），战斗侧
+    hidden=384（123 万参数）。店长要求扩容局外以延缓曲线拉平。直接 load_state_dict
+    会因形状不同整份拒绝；本函数逐层对齐。
+
+    关键设计——**扩容第一步必须与旧网络逐点等价**：
+    实测若给新单元随机权重，g.0 新维激活 ~1.5，经 g.2 随机新行放大到 ~4.3，
+    再滚到 score 头变成 logits 差 263 —— 一上来就把练好的策略打乱。所以：
+      * 旧块（左上角）原样抄；
+      * **新单元的输出侧置零**：第一层的「新行」、后续层的「新列」都置 0，
+        使新隐藏单元对下游暂时无贡献，forward 与旧网络数值完全一致；
+      * 新单元的输入侧（第一层新行的权重本身）保留正交初始化，
+        训练时梯度会先把输出侧权重从 0 慢慢养起来 —— 新容量是「可生长」的。
+
+    层映射（old H → new H'，hidden 只出现在这些位置）：
+      g.0.weight [H,in]→[H',in]:  新行置 0（新单元输出侧）
+      g.2.weight [H,H]→[H',H']:   新行置 0；旧列保留（旧单元 → 新单元，可生长）
+                                  新列置 0（新单元 → 任何单元，输出侧）
+      score.0.weight [H,H*2]→[H',H'*2]: 结构同 g.2，新行/新列置 0
+      v/w.weight [1,H]→[1,H']:    新列置 0（新单元 → 头，输出侧）
+      bias 变大: 旧值抄前段，新增置 0
+    """
+    cur = model.state_dict()
+    merged, grown, dropped = {}, [], []
+    for k, v in sd.items():
+        if k not in cur:
+            dropped.append(k)
+            continue
+        cv = cur[k]
+        if tuple(v.shape) == tuple(cv.shape):
+            merged[k] = v
+        elif v.dim() == 2 and cv.dim() == 2 and v.shape[0] <= cv.shape[0] and v.shape[1] <= cv.shape[1]:
+            t = cv.clone()
+            with torch.no_grad():
+                t.zero_()                       # 新行/新列一律 0 → 输出隔离
+            if k == "score.0.weight":
+                # score.0 的输入是 [z_g(H), z_o(H)] 拼接。旧 H=128、新 H'=256：
+                # 旧 z_g 列 [0:128] → 新 [0:128]；旧 z_o 列 [128:256] → 新 [256:384]。
+                # 若整块抄到左上角，o 塔特征会对错列（score 输出差 50+），必须按段对齐。
+                old_h = v.shape[1] // 2
+                t[:v.shape[0], :old_h] = v[:, :old_h]                 # z_g 段
+                t[:v.shape[0], cv.shape[1] // 2:cv.shape[1] // 2 + old_h] = v[:, old_h:]  # z_o 段
+            else:
+                t[:v.shape[0], :v.shape[1]] = v     # 旧块原样抄
+            merged[k] = t
+            grown.append("%s %s→%s" % (k, list(v.shape), list(cv.shape)))
+        elif v.dim() == 1 and cv.dim() == 1 and v.shape[0] <= cv.shape[0]:
+            t = cv.clone()
+            with torch.no_grad():
+                t.zero_()
+            t[:v.shape[0]] = v
+            merged[k] = t
+            grown.append("%s %s→%s" % (k, list(v.shape), list(cv.shape)))
+        else:
+            dropped.append("%s %s→%s" % (k, list(v.shape), list(cv.shape)))
+    model.load_state_dict(merged, strict=False)
+    if grown:
+        print("扩容热启动（新单元输出隔离）：", " / ".join(grown))
+    if dropped:
+        print("扩容热启动跳过（无法映射）：", " / ".join(dropped))
+    return grown, dropped
 
 
 def warm_start(model, sd):
