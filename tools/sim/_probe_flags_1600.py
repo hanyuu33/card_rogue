@@ -33,7 +33,7 @@ def main():
     ap.add_argument("--max-steps", type=int, default=500)
     ap.add_argument("--hp-ratio", type=float, default=0.10)
     ap.add_argument("--seed0", type=int, default=61000,
-                    help="首局种子；第 k 局 = seed0 + k*104729（各权重共用同一序列��可配对）")
+                    help="首局种子；第 k 局 = seed0 + k*104729（各权重共用同一序列，可配对）")
     ap.add_argument("--ckpt", action="append", default=[])
     ap.add_argument("--out", default="runs/_flags_1600.json")
     args = ap.parse_args()
