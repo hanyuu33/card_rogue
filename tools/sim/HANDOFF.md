@@ -326,3 +326,8 @@ python -B -c "import functools, _probe_flags_1600 as q; q.P.run=functools.partia
 - 下一步由原 automation 单一启动，确认全机串行、剩余至少 40 分钟、无 step_3.json，python _q28_step.py --selftest 后 --seed 3 --dry-run 检查 PASS/FREE/attempt_02，再 --seed 3 从头跑。首次中断留档，02 为首次重试，最多再一次。逐份比对 010..180 模型，验收 v3 后同条件跑 4。仅三档完整且至少两档双判通过才诊断。
 - 拟提交 sim: document Q28 interruption evidence and retry decision，仅修订后的 _q28_seed3_abort_2110.md 与本节，排除根交接、训练器、任务书和 runs。
 - 范围更新：已追加 _q28_seed3_abort_2110.md §7 并回读验证，连同本交接共两份文档。
+
+## 2026-12-15 00:15 HP 迁移与离线难例裁决
+
+- 本轮新增 _codex_0015_result.md 与本节。Get-FileHash 和 PowerShell 旁档复算确认 T−C −11、T−I −5。裁决 §2 脚本一次执行 V +18.75pp、F +32.83pp，双面板未通过。关闭两线，维持基线，不补训。
+- main 7847b8d1。Git 与 Python 访问被拒，审批请求失败，未提交未推送。恢复 Git 后按 §3 隔离归档四件及本节，拟提交 test(sim): archive negative HP transfer and offline failure screening。保留本机 runs 和其他改动。
