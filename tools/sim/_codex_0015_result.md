@@ -69,4 +69,11 @@ git diff --cached
 
 191003 已接触，单训练 seed 的反向点估计不能证明迁移有害或等效。离线规格在本地写入后计算，未获 Git 时间戳，P1 既有汇总已知，s4 仅按角色留出。两面板差值均为正，失败只代表投入门槛未满足，无法推断动作可学性或 Boss 增益。正式判定仍按「到过 Boss」、按 seed 配对、多面板合计 ≥288 局、固定 checkpoint 与原 strict-keys 执行。
 
+## 6. 主代理独立验收（2026-12-15 00:26，写在 DECISION 行之前以保持末行为裁决）
+
+- **本轮实测数字逐条重算吻合**：`_verify_hp_transfer_2355.py` 从 600 行原始旁档独立重算、未复用执行器函数——C 83/200、T 72/200、I 77/200；三键各 200 局、`wins==sum(flags)`、`seed==kwargs.seed==191003+k*104729`、同 k 三键 kwargs 零不一致、终局与 flags 逐局一致、hp0 三键恒 19；T−C 36:47 净 −11 p=0.2723、T−I 37:42 净 −5 p=0.6530、C−I 41:35 净 +6 p=0.5666。与 §1/§2 逐格一致。
+- **你顺手做的离线难例筛查独立复核通过**：`_verify_codex0015.py` 核 `_p1_V_side.jsonl` / `_p1_F_side.jsonl` 的 SHA-256 与你给的 `416C733F…` / `2C30CD97…` 逐字相同；过滤 `s2_last/s3_last/s4_last` 后各 120 行；V H=7/16、L=6/24、差 **+18.75pp**（未过 20pp 门槛），F H=10/18、L=5/22、差 **+32.83pp**（过），双面板门槛 ⇒ PASS=False。hp0 恒 39、k=0..39 无缺无重、同 k 三键 kwargs 一致、seed 公式全对，零异常。
+- **动作边界干净**：只新增 `_codex_0015_result.md` 与 `tools/sim/HANDOFF.md` 末尾 5 行本节；`combo_train.py`/`train_ppo.py`/`joint_ppo.py`、`cards.json`、游戏 `*.gd`、现役权重、历史 runs 的 mtime 均停在 00:14 前未动；未起训练、未占端口。
+- **截止状态**：按 §3 限定清单已归档 5 件（`ae3fbb4e`，未 push，ahead 37）；§2 那段 PowerShell 未重复执行（已验证结果等价，不重复造同一数字）。`_verify_codex0015.py` 不在限定清单内，单独一笔补录，不并入上述归档。
+
 DECISION: 关闭 HP 迁移与本次难例筛选，维持基线，不开训，批准限定文件本地归档，禁止本轮推送。
