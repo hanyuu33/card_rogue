@@ -104,8 +104,19 @@ CTX_DIM = (CTX_DECK_BUCKETS + CTX_DISC_BUCKETS + CTX_TOOL_BUCKETS
            + CTX_EFF_BUCKETS + CTX_EFF_BUCKETS + CTX_NEW_BUCKETS + CTX_EXTRA_SCALARS
            + CTX_FULL_BUCKETS + N_CELLS * CTX_CELL_STATUS + len(CTX_AFFIX_NAMES))
 
+# ---- 关卡身份段（店长 12-11 口径）：关卡分类 + 具体关卡 + 启示者三阶段 --------
+# 都是界面上看得见的信息（难度标 / 关卡名 / 阶段横幅），进观测不算偷看。
+# ⚠️ 独立开关 SIM_OBS_LEVEL：默认关 → 老管线/老权重维度不变，跑着的任务不受影响。
+#    打开时 STATE_DIM 追加 LEVEL_DIM，必须配 solver 的旧权重扩列才吃得下 checkpoint。
+LEVEL_TIERS = 5            # 普通 / 普通困难 / 精英 / 精英困难 / boss（对应 game_levels TIER_*）
+LEVEL_ID_BUCKETS = 32      # 具体关卡身份（关卡 key 的字符串哈希桶）
+REV_PHASES = 3             # 启示者阶段 1/2/3 一热（非启示者全 0）
+LEVEL_DIM = LEVEL_TIERS + LEVEL_ID_BUCKETS + REV_PHASES
+
 OBS_CTX = os.environ.get("SIM_OBS_CTX", "0") == "1"
-STATE_DIM = BASE_STATE_DIM + (CTX_DIM if OBS_CTX else 0)
+OBS_LEVEL = os.environ.get("SIM_OBS_LEVEL", "0") == "1"
+STATE_DIM = (BASE_STATE_DIM + (CTX_DIM if OBS_CTX else 0)
+             + (LEVEL_DIM if OBS_LEVEL else 0))
 
 #: 房间类型顺序（`RunState.map_cells[i]["type"]`，下一格选项用）
 NODE_KINDS = ["battle", "elite", "boss", "event", "shop", "rest", "treasure", "?"]
@@ -235,7 +246,40 @@ def encode_state(obs, out=None):
             v[o + 11 + hash_bucket(int(cid))] = 1.0
     if OBS_CTX:
         encode_ctx(obs, v, BASE_STATE_DIM)
+    if OBS_LEVEL:
+        encode_level(obs, v, BASE_STATE_DIM + (CTX_DIM if OBS_CTX else 0))
     return v
+
+
+def encode_level(obs, v, base):
+    """关卡身份段（SIM_OBS_LEVEL=1）：分类 5 档 + 具体关卡 + 启示者阶段。
+
+    数据源 = obs["ctx"]（关卡名/难度/阶段，界面可见），阶段也可从 board 的
+    boss_phase 兜底。启示者三阶段用 one-hot，非启示者该段全 0。
+    """
+    ctx = obs.get("ctx") or {}
+    o = base
+    # ① 关卡分类 5 档 one-hot（0..4 = 普通/普通困难/精英/精英困难/boss）
+    tier = int(_f(ctx.get("level_tier"), -1))
+    if 0 <= tier < LEVEL_TIERS:
+        v[o + tier] = 1.0
+    o += LEVEL_TIERS
+    # ② 具体关卡身份：优先关卡 key（稳定），缺省退到关卡名。名字哈希桶。
+    key = str(ctx.get("level_key") or "") or str(ctx.get("level_name") or "")
+    if key:
+        v[o + _name_bucket(key, LEVEL_ID_BUCKETS)] = 1.0
+    o += LEVEL_ID_BUCKETS
+    # ③ 启示者阶段 1/2/3 一热。ctx.rev_phase 由 GDScript 从引擎 Placement.boss_phase 取；
+    #    单场 eval 等链路若没给 ctx，则从棋盘上带 boss_phase 的单位兜底。
+    phase = int(_f(ctx.get("rev_phase"), 0))
+    if phase <= 0:
+        for b in (obs.get("board") or []):
+            bp = int(_f(b.get("boss_phase"), 0))
+            if bp > 0:
+                phase = bp
+                break
+    if 1 <= phase <= REV_PHASES:
+        v[o + phase - 1] = 1.0
 
 
 def _name_bucket(name, buckets):
