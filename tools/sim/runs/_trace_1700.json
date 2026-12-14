@@ -1,0 +1,206 @@
+{
+ "meta": {
+  "decks": "runs/_iv_d7_lean.json",
+  "per_combo": 200,
+  "steps": 2048,
+  "games": 40,
+  "ckpt": "runs/_ckpt_w070c50/best_00_启示者.pt",
+  "arch": "v2",
+  "hidden": 384,
+  "virtual_hp": false,
+  "max_steps": 500,
+  "stage": 1,
+  "p3_bonus": null,
+  "boss_value": {
+   "启示者": {
+    "goal_bonus": 7.0,
+    "phase3_bonus": 0.0
+   }
+  },
+  "boss_value_override": {},
+  "engine_shape_hp": 0.0,
+  "engine_ids": [
+   9002,
+   9061
+  ],
+  "kill_bonus_hp": 15.0,
+  "kill_escort_repeat": true,
+  "ent": 0.03,
+  "lr": 0.0001,
+  "seed": 1,
+  "total_secs": 1113.9
+ },
+ "results": [
+  {
+   "stage": 1,
+   "prefix": null,
+   "level": "启示者",
+   "tier": null,
+   "key": "启示者|8001,8001,8002,8002,8002,8002,8002,8003,8003,8004,9002,9004,9010,9010,9031,9035,9036,9037,9040,9052,9055,9056,9057,9058,9059,9063,9065,9067,9067,9067,9075,9076,9186,9206,9246,9289",
+   "deck_n": 36,
+   "hp": 42,
+   "max_hp": 524,
+   "relics": [
+    6022,
+    6002,
+    6024,
+    6016,
+    6084,
+    6006
+   ],
+   "curve": [
+    {
+     "iter": 0,
+     "win": 0.8,
+     "loss": 6.09,
+     "boss_damage": 91.3,
+     "phase": 3
+    },
+    {
+     "iter": 10,
+     "win": 0.775,
+     "loss": 7.7,
+     "boss_damage": 88.9,
+     "phase": 3
+    },
+    {
+     "iter": 20,
+     "win": 0.725,
+     "loss": 8.42,
+     "boss_damage": 87.9,
+     "phase": 3
+    },
+    {
+     "iter": 30,
+     "win": 0.625,
+     "loss": 11.09,
+     "boss_damage": 83.0,
+     "phase": 3
+    },
+    {
+     "iter": 40,
+     "win": 0.675,
+     "loss": 9.32,
+     "boss_damage": 86.3,
+     "phase": 3
+    },
+    {
+     "iter": 50,
+     "win": 0.825,
+     "loss": 5.68,
+     "boss_damage": 91.8,
+     "phase": 3
+    },
+    {
+     "iter": 60,
+     "win": 0.7,
+     "loss": 9.3,
+     "boss_damage": 86.2,
+     "phase": 3
+    },
+    {
+     "iter": 70,
+     "win": 0.725,
+     "loss": 9.52,
+     "boss_damage": 86.1,
+     "phase": 3
+    },
+    {
+     "iter": 80,
+     "win": 0.75,
+     "loss": 7.14,
+     "boss_damage": 90.0,
+     "phase": 3
+    },
+    {
+     "iter": 90,
+     "win": 0.75,
+     "loss": 6.33,
+     "boss_damage": 90.6,
+     "phase": 3
+    },
+    {
+     "iter": 100,
+     "win": 0.725,
+     "loss": 6.56,
+     "boss_damage": 90.2,
+     "phase": 3
+    },
+    {
+     "iter": 110,
+     "win": 0.675,
+     "loss": 9.92,
+     "boss_damage": 84.5,
+     "phase": 3
+    },
+    {
+     "iter": 120,
+     "win": 0.575,
+     "loss": 14.16,
+     "boss_damage": 78.1,
+     "phase": 3
+    },
+    {
+     "iter": 130,
+     "win": 0.725,
+     "loss": 7.74,
+     "boss_damage": 88.6,
+     "phase": 3
+    },
+    {
+     "iter": 140,
+     "win": 0.825,
+     "loss": 6.01,
+     "boss_damage": 92.1,
+     "phase": 3
+    },
+    {
+     "iter": 150,
+     "win": 0.55,
+     "loss": 10.82,
+     "boss_damage": 83.3,
+     "phase": 3
+    },
+    {
+     "iter": 160,
+     "win": 0.475,
+     "loss": 14.4,
+     "boss_damage": 77.5,
+     "phase": 3
+    },
+    {
+     "iter": 170,
+     "win": 0.45,
+     "loss": 12.76,
+     "boss_damage": 80.0,
+     "phase": 3
+    },
+    {
+     "iter": 180,
+     "win": 0.475,
+     "loss": 12.78,
+     "boss_damage": 80.5,
+     "phase": 3
+    },
+    {
+     "iter": 190,
+     "win": 0.7,
+     "loss": 9.7,
+     "boss_damage": 85.6,
+     "phase": 3
+    },
+    {
+     "iter": 200,
+     "win": 0.125,
+     "loss": 13.44,
+     "boss_damage": 78.5,
+     "phase": 3
+    }
+   ],
+   "best_loss": 5.68,
+   "best_iter": 50,
+   "overfit": 7.76,
+   "secs": 1103.8
+  }
+ ]
+}
