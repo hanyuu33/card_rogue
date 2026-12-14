@@ -346,3 +346,8 @@ python -B -c "import functools, _probe_flags_1600 as q; q.P.run=functools.partia
 
 - 前轮已提交 41c08621、16a7a614。审阅 _root_floor_f.py，修订 _root_floor_f_result.md，新增 _codex_1215_0145_result.md。Get-Content -Encoding utf8 + ConvertFrom-Json 重算 Wilson 192/192 和偏斜拆分 48/48 通过。主轮 9/15、确认 9/9。24×480 配对数最少，耗时未定。
 - 下一步按报告 Q2 离线测试共享面板，不开训。Restricted 下退出码未实测。Git 与 Python 启动受阻，审批失败。拟按 Q3 一笔四件 test(sim): record Boss root variance floor calibration and review，未提交、未推送。
+
+## 2026-12-15 01:55 G 复核与跨根互斥
+
+- main 1c88acbf。审阅并修正 _root_floor_shared.py 说明、_root_floor_shared_result.md，补 _boss_root_gate.ps1 跨根交集拒绝与自测，裁决见 _codex_1215_0155_result.md。Get-Content -Encoding UTF8 + ConvertFrom-Json 复算 Wilson 24/24、拆分 12/12、判定 6/6。两轮 0、48 通过，120 失败。es55000 交集 96/96，终局层数一致 95/96。Parser.ParseFile 零错误，Restricted 下未跑动态测试。
+- 下一步按报告 Q2、Q3 验退出码、预检互斥清单与固定权重回放、复审 V0。不开训。Git、Python 启动被拒且审批失败。Q4 分两笔 test(sim): record shared-panel Boss variance floor stress results 和 fix(sim): reject overlapping evaluation seeds across Boss roots，未提交、未推送。排除 runs、brief、log 和外部改动。

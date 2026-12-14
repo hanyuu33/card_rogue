@@ -46,6 +46,17 @@ function Read-BossMap($dir,$file){
     }
     $map
 }
+function Get-SeedOverlap($roots){
+    $owner=@{}
+    foreach($r in ($roots.Keys | Sort-Object)){
+        foreach($id in $roots[$r].seen.Keys){
+            if($owner.ContainsKey($id)){
+                return "seed=$id roots=$($owner[$id]),$r"
+            }
+            $owner[$id]=$r
+        }
+    }
+}
 function Measure-Experiment($blocks,$file){
     $roots=@{}; $panels=@{}; $dirs=@{}
     $total=0; $left=0; $right=0
@@ -81,7 +92,11 @@ function Measure-Experiment($blocks,$file){
         $row.delta/$row.seen.Count
     }
     "n=$total onlyC=$left onlyT=$right k=$($roots.Count) panels=$($panels.Count) $file"
+    $overlap=Get-SeedOverlap $roots
+    if($overlap){Write-Host "cross-root overlap $overlap"}
     if($file -ne 'eval_016.json' -or $total -lt 288 -or $panels.Count -lt 2){return 'INELIGIBLE:design'}
+    if($roots.Count -lt 12){return 'INELIGIBLE:k'}
+    if($overlap){return 'INELIGIBLE:seed_overlap'}
     Get-RootTest @($values)
 }
 function Get-GateExitCode([string]$verdict){
@@ -91,6 +106,11 @@ function Get-GateExitCode([string]$verdict){
     throw 'unknown gate verdict'
 }
 if($SelfTest){
+    $sample=@{A=@{seen=@{'1'=1}}; B=@{seen=@{'2'=1}}}
+    if(Get-SeedOverlap $sample){throw 'disjoint seeds'}
+    $sample.B.seen.Add('1',1)
+    if((Get-SeedOverlap $sample) -ne 'seed=1 roots=A,B' -or
+       (Get-GateExitCode 'INELIGIBLE:seed_overlap') -ne 3){throw 'shared seed'}
     if([math]::Abs((Get-T975 11)-2.20098516) -gt 1e-7 -or [math]::Abs((Get-T975 12)-2.17881283) -gt 1e-7){throw 'quantile'}
     if((Get-RootTest (1..12)) -notmatch 'pass=True' -or (Get-RootTest (-6..5)) -notmatch 'pass=False' -or (Get-RootTest (1..11)) -ne 'INELIGIBLE:k'){throw 'gate'}
     if((Get-GateExitCode (Get-RootTest (1..12))) -ne 0 -or
