@@ -351,3 +351,10 @@ python -B -c "import functools, _probe_flags_1600 as q; q.P.run=functools.partia
 
 - main 1c88acbf。审阅并修正 _root_floor_shared.py 说明、_root_floor_shared_result.md，补 _boss_root_gate.ps1 跨根交集拒绝与自测，裁决见 _codex_1215_0155_result.md。Get-Content -Encoding UTF8 + ConvertFrom-Json 复算 Wilson 24/24、拆分 12/12、判定 6/6。两轮 0、48 通过，120 失败。es55000 交集 96/96，终局层数一致 95/96。Parser.ParseFile 零错误，Restricted 下未跑动态测试。
 - 下一步按报告 Q2、Q3 验退出码、预检互斥清单与固定权重回放、复审 V0。不开训。Git、Python 启动被拒且审批失败。Q4 分两笔 test(sim): record shared-panel Boss variance floor stress results 和 fix(sim): reject overlapping evaluation seeds across Boss roots，未提交、未推送。排除 runs、brief、log 和外部改动。
+
+
+## 2026-12-15 02:00 互斥题号预检收尾
+
+- 前轮已提交 46bf136b、ba22def4。复核 _eval_seed_plan.py、_eval_seed_plan_result.md 与本地 runs 原件，新增 _codex_1215_0200_result.md 和本节。JS MT19937 重放 120/120，11520 唯一、276 对零交集。PowerShell ConvertFrom-Json 核 855 份评估、2816 种题号零交集，SHA256 512BA0D8…BA642 匹配。
+- 历史交集仅报告，复用前须前置排除。两个扩查池拒读，Restricted 未跑门禁。按报告 Q2 有条件再验门禁、V0 和固定权重回放。冻结基线，不开训。
+- Git、Python 启动受阻且自动审批失败。Git 可用先核 git status -sb、逐文件 diff 与 git diff --cached --check。拟一笔四件 test(sim): freeze and audit disjoint Boss evaluation seed plan，仅上列脚本、两份结果稿和本节。未提交、未推送，排除 runs 和其他改动。
