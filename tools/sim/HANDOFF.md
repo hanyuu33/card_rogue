@@ -212,3 +212,19 @@
 - 在 tools/sim 用 PowerShell 内联执行 _r1420_audit.ps1 同文并解析文件通过（执行策略 Restricted）。两作废臂 eval_000 均拦下。六臂 eval_000/016、96 轮 metrics.jsonl、实际训练 seed 与历史清单通过，NEW/OLD0 独胜 5/2、4/3、2/3。Get-FileHash 按现有守卫范围核 199 同、仅 joint_ppo.py 异，cards.json 同。未验证补丁差异逐行内容。
 - node _r1420_power.js（本次 V8 执行同算法，输出换为 text）。独立同分布配对，双侧精确 McNemar，未计方向门槛。目标暂取 +2pp，q=19/288 时 288 对功效 19.35%，1440 对 82.22%，q=.10 时 2304 对 84.69%。下一步只离线按训练根模拟完整门槛，零效应误报≤5%、+2pp 通过率≥80% 才冻结新设计。既有守卫需补严格补丁哈希和首评层级硬停，未接启动器。
 - Git 恢复先核状态与分段 diff。第一笔只收任务书八文件和历史 _exp1400_seeds.json（不要重跑覆盖），第二笔只收 _r1420_audit.ps1、_r1420_power.js 和本节。无对应提交，runs 留本地。
+
+## 2026-12-14 R1420 执行：两笔归档提交 + 守卫 v2 + R1421 P0
+
+- 两笔提交已落地（codex 裁决批准、暂不 push）：`19e61ce0` 归档 R1400 九文件（含 `_exp1400_seeds.json` 历史快照）、`7eebaad6` 收 `_r1420_audit.ps1` / `_r1420_power.js` / 交接段。提交前把 Write 工具写出的 CRLF 统一为 LF（`_exp1400_prereg.md` 78 处、`_exp1400_seeds.json` 1521 处、`HANDOFF.md` 1 处），否则 `git diff --check` 会按行尾空格拦下。
+- 守卫 v2（`_iso_tree_guard.py`）：七段闸门 tree/patch/prelaunch/eval0/train1/iters/final，任一 `GUARD_FAIL` 即 exit 1。新增「补丁差异指纹」`changed_sha`（R1400 这批 = `d1706bf4…`，10 行差异，上限 12）。二层课程硬断言改为 **`layer>=2` 且 `max_hp>=71`**：层一起始时 `max_hp` 散在 51–66、layer 多为 1；二层起始 96/96 层为 2、`max_hp` 全 >=71。原因很直接——config 里 `l2_course=True` 骗得过任何静态检查。
+- 正反例已跑：正式六臂 P1NEW / P2NEW 全段 `GUARD_OK`；作废臂 `prelaunch` 通过而 `eval0` 报 `layer>=2 fails=92`、`max_hp>=71 fails=91`，`train1` 报 22 局不合课程；树被换回 HEAD 版时 `tree` 报 `DIFFER run_env.gd` + `_setup_l2_course count=0`。
+- `_run_exp1400.sh` 已接入闸门（起跑前 tree+patch，每臂后 prelaunch/eval0/train1/iters/final），`bash -n` 通过、P2NEW 五段复跑全 OK。**下次训练必须走带闸门版本，不许裸跑。**
+- R1421 P0 完成：`_r1421_ledger.py` 汇总 290 组历史配对（q 中位 6.25%、p90 10.4%、max 13.5%）；`_r1421_power.py` 跑完整判定流程（净正 + 精确 McNemar + 面板方向门槛），R=1500、MC ±1.3%。结论：288 对检 +2pp 仅 19.3%，与 codex 的 19.35% 独立吻合；1440 对达 82.0%（q=6.6%）、2304 对 86.3%（q=10%）、3456 对 84.1%（q=15%）；零效应误报全 <=2.8%。训练根异质性 tau=2pp 时瓶颈是根数而非对数（3 根 2880 对 78.1%，4 根 2880 对 84.0%）。+1pp 在任何可行预算下 <80%，已如实标注。
+- 未做（P1）：分层 / CUPED 降方差验证、辅助连续指标与主指标一致性验证。是否 commit 本批 R1421 产物与守卫 v2 交 codex 判断。
+
+## 2026-12-14 R1445 裁决（覆盖上段预算与误报结论）
+
+- 维持 R1400 STOP，不训练、不换权重、不推送。守卫与评估分两笔本地归档，排除追加脚本和 runs。main 日志确认 19e61ce0、7eebaad6。git status 与 python --version 拒绝访问，Git 提权审批失败，索引未知，本轮尚无提交。
+- PowerShell 读取 runs/_r1421_power.json 仅剩四根 R=800。修订 _r1421_power.py 分根数与次数保存并打印所有 τ 零效应格，Python 待复测。修订 _r1421_power_result.md，新增 node _r1445_check.js（实际在 V8 运行同文，console.log 换 text，每格 5 万次）。q=6.6%、τ=2pp 时三根 1440 / 四根 2880 平均零效应通过率 14.53% / 18.94%，预算不冻结。+1pp 在 q=4%、τ=0、3456 对可达 82.22%。
+- 下一步离线按独立训练根校准，固定方向规则后独立复验，目标场景误报 95% 上界 ≤5% 且 +2pp 功效 95% 下界 ≥80% 才重审预算。出现独立留出可复现的机制信号后再做 P1。启动还须新预注册、新目录和故障注入证明 eval0 失败时未进入 train1，train1 失败时未进入 train2。旧启动器在整臂结束才检查动态门，禁止复跑覆盖。
+- Git 恢复先核 status、分段 diff、git diff --cached --check，复跑 python _r1421_power.py 1500 3 与 python _r1421_power.py 800 4、bash -n _run_exp1400.sh 和守卫正反例。第一笔收守卫、说明、启动器，第二笔收台账、模拟、报告、独立复核和 HANDOFF 本轮两段。
