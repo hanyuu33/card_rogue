@@ -6344,3 +6344,22 @@ S2 frame 2 — generated frames_src/S2/0002.png. Verified 2048x1152 with System.
 - 报告记录（只读未动手）：12 月全量换画在工作树未提交（M 353 + 新增未追踪 4：9263/9264/9286/9298；加早批 4 张 = 361 主图，mtime 12-01~12-17）；临时版包已按工作树打包（ctex md5 逐张对上）。
 - HTML 复核：标签平衡；369 张内嵌图（362 图鉴 + 3 待审表 + 4 大图）；Chrome 无头截图三处（顶部摘要 / 总览图鉴 / 包内核对）布局正常。
 
+
+## 2026-12-18 R1053f 9301「滚球」新风格转正 + 其余待审清空
+
+**判定**：店长指示「滚球应用新风格其他待审扔掉」→ ① 9301 新风格从 `_pending/9301.png` approve 进正式主目录；② `_pending/` 里其余待审全部清空（11 月前 115 张、12 月已入库残留副本 9299/9300、全部 `.import`、`raw/` 归档）。
+
+### 落地内容
+| 文件 | 改动 |
+|---|---|
+| `assets/pics/9301.png` (+`.import`) | 自 `_pending/9301.png` 移入（`python tools/cardart.py approve 9301`），206,236 B，md5 `7640d440…`（与待审件字节一致）；Godot 重新导入 → `res://.godot/imported/9301.png-03616a07….ctex`（143,056 B） |
+| `assets/pics/_pending/` | 清空为仅剩 `manifest.json`：117 张待审 png + 全部 `.import` + `raw/`（345 MB，含 `_alt`/`_old`）删除；目录 386 MB → 168 KB |
+| `assets/pics/_pending/manifest.json` | 仅补 9301 出生档案（name 滚球 / created 2026-12-18 / status approved / approved 2026-12-18 / ref 新风格 6 张 `_ref` / prompt 指向 `art_src/.../9301_rollball_newstyle.txt`）；`updated=2026-12-18` |
+| `art_src/2026-12-18_滚球_R1053/raw/9301_oldstyle_v1.png`（不入库） | 旧风格 v1 成品（9301 自己的历史版，不算「其他待审」）：自 `_pending/raw/` 挪入归档，314,437 B，md5 `6bcfa6ca…`；README 同步更新口径 |
+
+### 验证
+- `python _verify.py` 全绿（13 套，EXIT=0）：assets 3638 检查（素材 1015）/ 0 硬禁 / 0 未接入、engine **8017✓/0✗**、reward 28✓、bgm 40✓、traps 269✓、trapinput 77✓、content 15✓、mod 37✓、fortauto 56✓、rngsplit 22✓、smoke 83✓（assemble Combination failures 0、mana PASS）。
+- `godot --headless --path . --import` EXIT=0，新 `assets/pics/9301.png.import` 指向 `.godot/imported/9301.png-03616a0798864ec57c5504c032c9ea80.ctex`。
+- `python tools/cardart.py list` →「没有待确认的卡图。」；`tools/audit_assets_extra.py` ⑥ → `_pending` 有 0 张 png。
+- 未 push。注：`reports/临时版卡图报告_R1053_20261218.html` 中「9301 待审 / 12 月待审 3 张」口径已过时（本轮未重生成报告）。
+
