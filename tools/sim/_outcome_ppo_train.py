@@ -36,14 +36,22 @@ def masked_log_softmax(logits, mask):
 
 
 @torch.no_grad()
-def collect_iter(env, cells, model, gen, temp=1.0, max_steps=1200):
-    """每 cell 1 条 on-policy 采样（T=temp）；返回扁平 (S,M,A,LP,V,ADV,RET) 与统计。"""
+def collect_iter(env, cells, model, gen, temp=1.0, max_steps=1200, reward_mode="win"):
+    """每 cell 1 条 on-policy 采样（T=temp）；返回扁平 (S,M,A,LP,V,ADV,RET) 与统计。
+
+    reward_mode:
+      "win"（默认，与 22:00 先导完全一致）：R = 1.0 if won else 0.0
+      "hp"（23:xx HP-aware 预注册）：R = won ? 0.5 + 0.5*hp_frac : 0.0，
+           hp_frac = clip(final_hp / max_hp, 0, 1)（胜局剩余血量占上限比例）
+    """
     S, M, A, LP, V = [], [], [], [], []
     spans = []  # (start, end, R)
     wins = 0
     lens = []
     v_vals = []
     ent_vals = []
+    hp_fracs = []  # 胜局（或全部）终局 hp_frac，仅作诊断
+    score_sum = 0.0
     for m in cells:
         obs = env.reset(**m["replay_kw"])
         start = len(A)
@@ -77,7 +85,17 @@ def collect_iter(env, cells, model, gen, temp=1.0, max_steps=1200):
         won = obs.get("result") == "胜利"
         wins += 1 if won else 0
         lens.append(i)
-        spans.append((start, len(A), 1.0 if won else 0.0))
+        maxhp = float(obs.get("max_hp") or m["replay_kw"].get("max_hp") or 0.0)
+        hp = float(obs.get("hp") or 0.0)
+        hpf = max(0.0, min(1.0, hp / maxhp)) if maxhp > 0 else 0.0
+        if reward_mode == "hp":
+            r = (0.5 + 0.5 * hpf) if won else 0.0
+        else:
+            r = 1.0 if won else 0.0
+        if won:
+            hp_fracs.append(hpf)
+        score_sum += r
+        spans.append((start, len(A), r))
 
     n = len(A)
     S = np.asarray(S, dtype=np.float32).reshape(n, STATE_DIM)
@@ -92,6 +110,8 @@ def collect_iter(env, cells, model, gen, temp=1.0, max_steps=1200):
         ADV[a0:b0] = r - V[a0:b0]
     st = {
         "rollout_wins": wins, "rollout_n": len(cells), "steps": int(n),
+        "rollout_score": round(score_sum / max(1, len(cells)), 4),
+        "rollout_won_hp_frac": round(float(np.mean(hp_fracs)) if hp_fracs else 0.0, 4),
         "mean_len": round(float(np.mean(lens)) if lens else 0.0, 2),
         "mean_v": round(float(np.mean(v_vals)) if v_vals else 0.0, 4),
         "mean_ent": round(float(np.mean(ent_vals)) if ent_vals else 0.0, 4),
@@ -174,6 +194,8 @@ def main():
     ap.add_argument("--vf", type=float, default=0.5)
     ap.add_argument("--ent", type=float, default=0.01)
     ap.add_argument("--temp", type=float, default=1.0)
+    ap.add_argument("--reward", default="win", choices=["win", "hp"],
+                    help="win=终局二值（22:00 先导默认）；hp=胜局按剩余血量比例 0.5+0.5*hp_frac")
     ap.add_argument("--target-kl", type=float, default=0.05)
     ap.add_argument("--max-steps", type=int, default=1200)
     ap.add_argument("--stop-win", type=float, default=0.45,
@@ -214,7 +236,8 @@ def main():
     stop_reason = "budget"
     for it in range(1, args.iters + 1):
         t0 = time.time()
-        data, cst = collect_iter(env, cells, model, gen, temp=args.temp, max_steps=args.max_steps)
+        data, cst = collect_iter(env, cells, model, gen, temp=args.temp, max_steps=args.max_steps,
+                                 reward_mode=args.reward)
         t_collect = time.time() - t0
         model.train()
         ust = ppo_update(model, data, opt, args, rng)
@@ -228,10 +251,11 @@ def main():
         summary["iters"].append(rec)
         logf.write(json.dumps(rec, ensure_ascii=False) + "\n")
         logf.flush()
-        print("iter=%02d train_won=%d/%d (%.1f%%) len=%.1f ent=%.3f kl=%.5f clip=%.3f "
+        print("iter=%02d train_won=%d/%d (%.1f%%) score=%.4f wonhpf=%.3f len=%.1f ent=%.3f kl=%.5f clip=%.3f "
               "pg=%.4f v=%.4f steps=%d t=%.0fs" % (
                   it, cst["rollout_wins"], cst["rollout_n"],
                   100.0 * cst["rollout_wins"] / max(1, cst["rollout_n"]),
+                  cst["rollout_score"], cst["rollout_won_hp_frac"],
                   cst["mean_len"], cst["mean_ent"], ust["approx_kl"], ust["clipfrac"],
                   ust["pg_loss"], ust["v_loss"], cst["steps"], t_total), flush=True)
 
