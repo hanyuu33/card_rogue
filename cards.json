@@ -7543,6 +7543,28 @@
       "target_mode": "none",
       "color": "火",
       "image": ""
+    },
+    {
+      "id": 9301,
+      "name": "滚球",
+      "kind": "场地",
+      "cost": 2,
+      "power": 0,
+      "health": 0,
+      "attack_range": 0,
+      "move_speed": 0,
+      "rarity": 1,
+      "group": "player",
+      "class": "机械之心",
+      "traits": [
+        "场地生效·友",
+        "仅玩家可放置"
+      ],
+      "affixes": [],
+      "effect_text": "对一列的第一个敌人造成 14 点伤害，之后掉落到其面前的格子，可以被盟友拾起并且费用 -1。",
+      "target_mode": "column",
+      "color": "火",
+      "image": ""
     }
   ]
 }

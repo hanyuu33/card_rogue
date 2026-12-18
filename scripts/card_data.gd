@@ -804,10 +804,12 @@ func is_damage_spell() -> bool:
 func needs_target() -> bool:
 	## 目标是单位（攻击/火焰箭/击退/削弱/寒冰箭）或格子（火球术）的技能，
 	## 使用前必须先指定目标 —— UI 据此进入选目标模式，引擎据此拒绝空目标施放。
+	## R1053：`column`（滚球 9301 —— 场地卡但「只选列」）同样要先选目标；
+	## 它不走 `needs_cell()`（那判据只认整格目标）。
 	## ⚠️ **不含 `hand_unit` / `hand_any`**（R90「系统升级」8039 / R198「回收」8064）：
 	## 那两套目标都在**手牌**里，不走棋盘选目标（`_spell_target_cells` 返回的是棋盘格），
 	## 界面另开分支（`_sys_upgrade_idx` / `_recycle_idx`）。
-	return target_mode == "unit" or target_mode == "cell"
+	return target_mode == "unit" or target_mode == "cell" or target_mode == "column"
 
 
 func needs_cell() -> bool:

@@ -6231,3 +6231,44 @@ S2 frame 2 — generated frames_src/S2/0002.png. Verified 2048x1152 with System.
 ### 已知缺口 / 下一步
 - **图标未出**（店长 2026-12-14「先不做图」）：`assets/ui/relic_icon_6105.png` 暂缺。R577b 图标完整性锁已加**显式可撤销例外** `r1052_icon_pending=[6105]` + 守卫断言；补图后该守卫会红，提醒删掉例外恢复全量校验。图像生成本轮被权限拦截，未消耗额度、未落任何图。
 - 提交采用 index-only，仅提本轮自己的 hunk；并行会话在 game_engine.gd / test_engine.gd / HANDOFF.md 的未提交改动原样留在工作树，未混入。
+## 2026-12-18 R1053 新增机械之心稀有场地卡「滚球」9301（选列 · 14 伤 · 可拾起回手费用 -1）
+
+店长口径：「新增机械之心稀有场地卡 滚球 费用2 对一列的第一个敌人造成14伤害，之后掉落到其面前的格子，可以被盟友拾起并且费用－1。（使用时只选列。造成伤害后在伤害目标下方一格生成场地，类似陷阱，但是需要友方单位在此格使用/移动到此/在此停留到回合结束才能触发。触发后回到手卡（回合结束则在手卡丢弃后）。括号内不加入文本。）
+
+### 判定
+- 卡面只写公开效果：`对一列的第一个敌人造成 14 点伤害，之后掉落到其面前的格子，可以被盟友拾起并且费用 -1。`（括号内触发细则不进 `effect_text`）。
+- 新 `target_mode = "column"`：`CardData.needs_target()` 加 `or target_mode == "column"`；`needs_cell()` 不变。
+- 出手走 `use_spell` 开头分流 `_cast_roll_ball()`（**刻意不进 `_use_spell_body()`**：那张手牌用掉后变成场上的球，不进弃牌区、不记技能次数）。
+- 「第一个敌人」= 从 row 5 往 row 0 扫、所选列第一个 `owner == opponent` 的敌方单位（与激光巨炮同一口径）；空列不合法、不扣费。
+- 落点 = `(hit.x + 1, hit.y)`（伤害目标下方一格，朝我方一侧），`state.set_field(card, drop_cell, SIDE_SELF)`；目标在最下行时不生成场地。
+- 三种拾起触发（统一口 `_roll_ball_pickup(cell, how, at_turn_end)`），只认**友方**（单位 owner == `field_owner[cell]`）：
+  1. 使用：`_on_unit_placed`（友方单位落位到球格）；
+  2. 移动到此：`_on_unit_moved`（一切走 `move_unit` 的位移）+ `_swap_two_units` 单独补一次换位落点；
+  3. 停留到回合结束：`_field_owner_tick(side)` 在 `is_persistent_field` 早退前单独判 9301（它没有「持续场地」trait），回手后再由 `end_turn()` 的 `discard_hand()` 弃进弃牌区。
+- 回手 = `_new_own_card` 独立副本 → `cost = max(0, cost - 1)` 直接烤进副本（同轻量化 8068 的永久减费口径，可叠加到 0）→ `_grant_to_hand`（满手进弃牌区不蒸发）。
+- 拦截手动落格：`_play_from_hand_body` 在 `_pay` 前拦 `card.is_field() and card.needs_target()`（不扣费、卡留手牌）。
+- 自动出牌：`_autoplay_play` 对 9301 走选列分支；`_autoplay_spell_targets` 对它返回「每列第一个敌人所在格」。
+- `cards.json`：id 9301，kind 场地，class 机械之心，cost 2，rarity 1（稀有），traits `["场地生效·友","仅玩家可放置"]`，color 火。
+
+### 落地内容
+| 文件 | 改动 |
+|---|---|
+| `cards.json` | 追加 9301 滚球（总数 361→362；CRLF 保持） |
+| `i18n/{zh_canonical,cards_en,cards_es,cards_ja,cards_pt,cards_ru,cards_zh_hant}.json` | 9301 七语 name / effect_text |
+| `scripts/card_data.gd` | `needs_target()` 认 `column` |
+| `scripts/game_engine.gd` | R1053 常量块 + `use_spell` 分流 + `_roll_ball_target` / `roll_ball_cells` / `_cast_roll_ball` / `_roll_ball_pickup` + 三处触发挂接 + `_play_from_hand_body` 拦截 + 自动出牌两处 |
+| `scripts/battle_scene.gd` | 选列提示 / 点选 / 拖拽 / 落点 / 高亮（`_spell_target_cells` 对 column 返回整列） |
+| `scripts/test_engine.gd` | 新增 `_test_r1053`（18 条断言）；连锁计数锁 361→362 / 279→280 / 机械之心 79→80 / 奖励池 214→215 等；R887 探针 id 9301~9303→9401~9403；R79 场地手动放置样本排除 column；R847 边框锁加 9301 |
+| `scripts/test_reward.gd` | 总数 361→362 / 奖励池 214→215 / 注入后 232→233 |
+| `tools/_probe_content_override.gd` / `tools/_probe_mod_loader.gd` | 基线 361→362 连带计数 |
+| `assets/ui/field_frame_9301.png` (+`.import`) | 滚球场地边框 248×220 RGBA（开口高 93.5px ≥ 92.4、宽 114px ≥ 76.6，自检通过） |
+
+### 出图（codex，产物在 `art_src/2026-12-18_滚球_R1053/`，art_src 不入库）
+- 卡图：`_run_card.py`（模型 `gpt-6.1-sol`，style anchor `assets/pics/9166.png` 图生图）→ `raw/9301_滚球_v1.png`（1254² 方形，滚动型机械：象牙奶油壳体 + 旧黄铜箍带 + 齿圈 + 上发条钥匙 + 两个暖金齿轮观察窗，左后方扬尘草痕）→ `_finish_card.py 9301` 落 `assets/pics/_pending/9301.png`（448×404 RGBA，**未 approve**）。
+- 场地图：`_run_frame.py` 纯文生图（`prompts/9301_rollball.txt`，113:100 横画布，奶油象牙铆接板 + 黄铜轨 + 四角齿轮 + 上下发条钥匙饰，中心纯白）→ `_cut_frame.py` 双泛洪抠白底 + 血边 + 自检 → `assets/ui/field_frame_9301.png`。
+- 店长确认卡图后：`python tools/cardart.py approve 9301`。
+
+### 验证
+- `python _verify.py` 13/13 全绿：engine **8011✓/0✗**、reward 28 / content 15 / mod 37 / bgm 40 / traps 269 / trapinput 77 / fortauto 56 / rngsplit 22 / smoke 83、assets 3614 检查 0 硬禁。
+- `cards.json` / i18n 全部可解析；`battle_scene.gd` / `cards.json` 整文件换行被并行改动刷成 LF，已规范回 HEAD 的 CRLF（真实差异分别 81/14 行与 22/0 行）——顺带让 R472 源码锁恢复命中（`pending_rewards = []\r\n` 那条 or 兜底）。
+- 提交采用 index-only，仅提本轮自己的 hunk；并行会话在 `battle_scene.gd`（胜窗缎带/字体/--deckjson）、`game_engine.gd`（R1049 档位互换）、`test_engine.gd`（R1049/R1052/R1020 check_src）、`HANDOFF.md` 的未提交改动原样留在工作树，未混入。

@@ -1832,6 +1832,26 @@ const PERSIST_UPGRADE_TRAIT:= "持续改造"   # 改造工厂的判据 trait
 const PLAYER_ONLY_FIELD_TRAIT:= "仅玩家可放置"
 const UPGRADE_FACTORY_ATK:= 1
 const UPGRADE_FACTORY_HP:= 1
+# ── R1053：滚球 9301（机械之心 · 2 费 · 稀有 · **场地卡**，但走「选列」目标模式）──
+# 用户口径（2026-12-18）：「对一列的第一个敌人造成 14 伤害，之后掉落到其面前的格子，
+#   可以被盟友拾起并且费用 -1。（使用时只选列。造成伤害后在伤害目标下方一格生成场地，
+#   类似陷阱，但是需要友方单位在此格使用 / 移动到此 / 在此停留到回合结束才能触发。
+#   触发后回到手卡（回合结束则在手卡丢弃后）。）」
+# 机制定位：它不是持续型场地（没有「持续场地」trait，不参与 `_field_aura_tick` /
+#   `_field_owner_tick` 的持续结算），也不是 R503 删掉的那套「敌人经过即触发」旧陷阱 ——
+#   是**只认友方**的**可拾起场地**：
+#     * 出手走 `use_spell` → `_cast_roll_ball()`（只读列号；对第一个敌人 14 伤；
+#       之后 `set_field` 落到目标下方一格，row + 1 朝我方一侧）；
+#     * 这张手牌**不进弃牌区**（它变成了场上的球）—— 所以 `use_spell()` 开头就把它分流走，
+#       不进 `_use_spell_body()`（那边会记技能次数、把卡送弃牌 / 消耗区）；
+#     * 拾起唯一口 `_roll_ball_pickup()`：摘场地 → 独立副本**费用 -1**（下限 0，烤进副本、
+#       本场永久，同轻量化 8068 的口径）→ `_grant_to_hand` 回手；
+#     * 三种触发：单位落位 `_on_unit_placed`（使用）/ 位移 `_on_unit_moved`（移动 + 换位）/
+#       使用者回合结束 `_field_owner_tick`（停留到回合结束：回手后由 `discard_hand()` 弃掉）。
+#   判据统一认「友方」= 单位 owner == 场地 owner（`state.field_owner[cell]`），敌方踩上不触发。
+const ROLL_BALL_ID:= 9301
+const ROLL_BALL_DMG:= 14
+const ROLL_BALL_COST_CUT:= 1
 # ── R381：漩涡 9186 / 鹅 9187（森林精魄剧情卡，暂无解锁渠道）──
 # 漩涡（R557 起 3 费场地）：持续型场地（同清泉 / 维修间那族，但结算时点见下）。
 #   * 使用（放置）时：若落格没有单位，随机把一个「与此格距离 1」的单位拉过来 ——
@@ -5189,6 +5209,18 @@ func _autoplay_play(hand_index: int) -> bool:
 		#    否则等于白白丢掉一张手牌。
 		_log("鸭语耳环：%s 是 X 费卡，自动出牌跳过" % card.card_name)
 		return false
+	if card.id == ROLL_BALL_ID:
+		# R1053 滚球：场地卡但走「选列」目标（`needs_target()` 为真、`is_spell()` 为假）——
+		# 不能掉进下面的单位落位分支（那条会走 `play_from_hand` 把卡手动摆在场上）。
+		# 从有敌人的列里随机挑一格，走 use_spell（内部按列号结算）。
+		var rb_cells := _autoplay_spell_targets(card)
+		if rb_cells.is_empty():
+			_log("鸭语耳环：滚球没有可选的列（整场没有敌人），自动出牌跳过")
+			return false
+		var rb_target: Vector2i = rb_cells[rng.randi() % rb_cells.size()]
+		var rb_before := state.self_card_plays
+		use_spell(hand_index, rb_target)
+		return state.self_card_plays > rb_before
 	if card.is_spell():
 		# R202：需要选手牌目标的技能（系统升级 / 回收 / 填充）没有棋盘目标，自动出牌无法替他选。
 		if card.target_mode in ["hand_unit", "hand_any"]:
@@ -5268,6 +5300,13 @@ func _autoplay_spell_targets(card: CardData) -> Array[Vector2i]:
 	## 自动出牌时给技能挑一组**合法目标**；实际使用时会从中随机选一个。
 	var out: Array[Vector2i] = []
 	if not card.needs_target():
+		return out
+	if card.target_mode == "column":
+		# R1053 滚球：每列取「第一个敌人所在格」当代表（use_spell 只读列号 `.y`）
+		for rb_col in FieldState.BOARD_COLS:
+			var rb_tc := _roll_ball_target(rb_col, SIDE_SELF)
+			if rb_tc.x >= 0:
+				out.append(rb_tc)
 		return out
 	if card.id == ICE_WALL_SPELL_ID:
 		out.append(Vector2i(FieldState.OPPONENT_ROWS, FieldState.BOARD_COLS / 2))
@@ -6457,7 +6496,17 @@ func _on_unit_placed(p: Placement) -> void :
 	## `FieldState.place()` 的落位回调（R840）。
 	## 火墙在场期间**新落地**的单位 → 与「走进来」同价挨一次灼烧。
 	## 判据在 `_fire_wall_enter()` 里（`dealt` 账本上没有这个实例 = 刚入场）。
-	if p == null or _fire_walls.is_empty():
+	if p == null:
+		return
+	# R1053 滚球：友方单位「在此格使用」（从手牌打出 / 召唤落地）→ 拾起该格的滚球。
+	# ⚠️ 放在火墙早退之前：没有火墙时这条也要跑。
+	if p.card != null:
+		var rb_cell := _cell_of(p)
+		if rb_cell.x >= 0 and p.owner == str(state.field_owner.get(rb_cell, SIDE_SELF)):
+			var rb_f: CardData = state.field_at(rb_cell)
+			if rb_f != null and rb_f.id == ROLL_BALL_ID:
+				_roll_ball_pickup(rb_cell, "使用")
+	if _fire_walls.is_empty():
 		return
 	_pending_fire_enter.append(p)
 	_flush_fire_enter()
@@ -6882,6 +6931,13 @@ func _play_from_hand_body(hand_index: int, cell: Vector2i) -> Placement:
 	var x_unit:= -1
 	if card.x_cost and card.traits.has(OWLBEAR_TRAIT):
 		x_unit = _drill_x(maxi(0, state.energy_of(SIDE_SELF)))
+	# R1053 滚球（9301）：场地卡但**只选列**（target_mode = column，needs_target() 为真）——
+	# 出手必须走 `use_spell` → `_cast_roll_ball()`（先 14 伤、再掉落到目标下方一格），
+	# 不允许像普通场地卡那样手动铺到任意格；绕过界面的路径（回放 / 自动出牌）同样拦在这里。
+	# 放在 `_pay` 之前：拒放不扣费、卡留手牌。
+	if card.is_field() and card.needs_target():
+		_log("%s：请选择一列后使用（不能直接落在格子上）" % card.card_name)
+		return null
 	var paid:= _pay(card)
 	# 栅栏修复术（6021）：把栅栏打到已有栅栏的格子上 → 合并（不新建单位）
 	var stack_onto: Placement = state.unit_at(cell)
@@ -10751,9 +10807,144 @@ func _scroll_try_copy(card: CardData) -> void:
 
 func use_spell(hand_index: int, target = null, free_cast := false) -> String:
 	## R810：同 `play_from_hand` —— 薄壳 + 缺陷时钟判定（技能卡也算「打出的第 N 张牌」）。
-	var out := _use_spell_body(hand_index, target, free_cast)
+	## R1053：滚球（9301）是**场地卡**但走选列目标 —— 在这里分流到 `_cast_roll_ball()`：
+	##   界面点击 / 拖拽、联机回放、自动出牌（鸭语耳环）全从 use_spell 进来，分流一处不漏。
+	##   刻意**不进** `_use_spell_body()`：那边记技能次数 / 走 `_spell_card_gone()` 送弃牌区，
+	##   而滚球用掉之后是「变成场上的球」，要等被拾起才回手。
+	var is_rb := hand_index >= 0 and hand_index < state.hand.size() \
+			and state.hand[hand_index] != null \
+			and state.hand[hand_index].id == ROLL_BALL_ID \
+			and state.hand[hand_index].is_field()
+	var out: String
+	if is_rb:
+		out = _cast_roll_ball(hand_index, target, free_cast)
+	else:
+		out = _use_spell_body(hand_index, target, free_cast)
 	_clock_maybe_switch()
 	return out
+
+
+func _roll_ball_target(col: int, side: String = SIDE_SELF) -> Vector2i:
+	## R1053 滚球：「这一列的第一个敌人」= 从**我方视角**朝对方半场逐行找，遇到的第一个敌方单位。
+	## 盘面行 0..5、我方在下（3..5），所以从 row 5 往 0 扫、第一个 owner != side 的单位格子；
+	## 与激光巨炮 `_laser_column_target()` 的「第一个」（不是「最近」）同一口径。
+	## 整列没有敌人 → Vector2i(-1, -1)。
+	var foe := SIDE_OPPONENT if side == SIDE_SELF else SIDE_SELF
+	var row := FieldState.BOARD_ROWS - 1
+	while row >= 0:
+		var c := Vector2i(row, col)
+		var q: Placement = state.unit_at(c)
+		if q != null and q.owner == foe:
+			return c
+		row -= 1
+	return Vector2i(-1, -1)
+
+
+func roll_ball_cells(side: String = SIDE_SELF) -> Array[Vector2i]:
+	## R1053 滚球：可选的「列」→ 整列 6 格（界面高亮 / 点选 / 自动出牌共用）。
+	## 只收**这一列有第一个敌人**的列：空列打不出伤害，不该亮成合法目标。
+	var out: Array[Vector2i] = []
+	for col in FieldState.BOARD_COLS:
+		if _roll_ball_target(col, side).x < 0:
+			continue
+		for row in FieldState.BOARD_ROWS:
+			out.append(Vector2i(row, col))
+	return out
+
+
+func _cast_roll_ball(hand_index: int, target = null, free_cast := false) -> String:
+	## R1053 滚球（9301）完整结算：只选列 → 第一个敌人 14 伤 → 掉落到目标下方一格生成场地。
+	##   * `target` 只读**列**：Vector2i 取 `.y`（点该列任意一格都算选这一列）；也收 int 列号。
+	##   * 伤害走 `_op_deal_damage()`（减伤 / 护盾 / 易伤 / 反伤链照常；可致死并由其收尾）。
+	##   * 落点 = `(hit.x + 1, hit.y)`（「目标下方一格」）。越界（目标已在最下行）→ 不生成场地。
+	##   * 手牌在结算前 `remove_at`：这张卡不进弃牌区，它变成了场上的球（`set_field` 存副本）。
+	if _assemble_busy():
+		return "请先完成组合"
+	if hand_index < 0 or hand_index >= state.hand.size():
+		return "（手牌序号无效）"
+	var card: CardData = state.hand[hand_index]
+	if card == null or card.id != ROLL_BALL_ID:
+		return "（这张卡不是滚球）"
+	if card.unplayable:
+		return "%s：这张卡不能打出" % card.card_name
+	var cap_msg := _play_cap_blocked()
+	if cap_msg != "":
+		return cap_msg
+	var col := -1
+	if target is Vector2i:
+		col = target.y
+	elif target is int or target is float:
+		col = int(target)
+	if col < 0 or col >= FieldState.BOARD_COLS:
+		return "滚球：请选择一列（点击某一列任意一格）"
+	var hit_cell := _roll_ball_target(col, SIDE_SELF)
+	if hit_cell.x < 0:
+		return "滚球：第 %d 列没有敌人，请选有敌人的一列" % (col + 1)
+	if not free_cast:
+		if not can_pay_card(card):
+			return "费用不足（需要 %d，当前 %d）" % [cost_of(card), state.energy_of(SIDE_SELF)]
+		_pay(card)
+	state.hand.remove_at(hand_index)
+	var hit_p: Placement = state.unit_at(hit_cell)
+	var hit_name: String = hit_p.card.card_name if hit_p != null else "?"
+	var detail := _op_deal_damage(SIDE_SELF, ROLL_BALL_DMG, hit_cell)
+	# 伤害结算可能已触发胜负（全员阵亡）→ 结束后不再往盘上放球。
+	if over:
+		_on_turn_first_play(SIDE_SELF, card)
+		_note_card_played(SIDE_SELF, card)
+		_log("滚球：对 %s 造成 %d 点伤害（%s）" % [hit_name, ROLL_BALL_DMG, detail])
+		return "对 %s 造成 %d 点伤害" % [hit_name, ROLL_BALL_DMG]
+	var drop_cell := Vector2i(hit_cell.x + 1, hit_cell.y)
+	var dropped := false
+	var old_f: CardData = null
+	if drop_cell.x >= 0 and drop_cell.x < FieldState.BOARD_ROWS:
+		old_f = state.set_field(card, drop_cell, SIDE_SELF)
+		dropped = true
+		if old_f != null:
+			_log("场地覆盖：%s 被新的 %s 顶掉" % [old_f.card_name, card.card_name])
+		_log("滚球：第 %d 列第一个敌人 %s @ %s 受到 %d 点伤害（%s）→ 掉落到 %s" % [
+				col + 1, hit_name, str(hit_cell), ROLL_BALL_DMG, detail, str(drop_cell)])
+		action.emit("field_place", {"cell": drop_cell, "card": card,
+				"replaced": old_f != null, "side": SIDE_SELF})
+		action.emit("roll_ball_drop", {"from": hit_cell, "to": drop_cell,
+				"card": card, "damage": ROLL_BALL_DMG, "side": SIDE_SELF})
+	else:
+		_log("滚球：%s 已在最下行，没有更下方一格 → 没有生成场地" % hit_name)
+	_on_turn_first_play(SIDE_SELF, card)
+	_note_card_played(SIDE_SELF, card)
+	if not dropped:
+		return "对 %s 造成 %d 点伤害（下方没有格子，未生成场地）" % [hit_name, ROLL_BALL_DMG]
+	return "第 %d 列：%s 受到 %d 点伤害 → 滚球掉落到 %s" % [
+			col + 1, hit_name, ROLL_BALL_DMG, str(drop_cell)]
+
+
+func _roll_ball_pickup(cell: Vector2i, how: String, at_turn_end := false) -> bool:
+	## R1053 滚球场地被**友方单位拾起**的唯一口（`how` = "使用" / "移动" / "回合结束"）。
+	##   * 摘场地走 `clear_field()`（唯一擦除口）；
+	##   * 回手的必须是**独立副本**（`_new_own_card`）：场上是 `set_field` 存的副本，直接复用
+	##     会让下一次 set_field 与手牌共用对象；
+	##   * **费用 -1**（`ROLL_BALL_COST_CUT`，下限 0）直接烤进副本的 `cost`（同轻量化 8068 的
+	##     永久减费口径：本场战斗有效，弃回牌库再抽到仍带着；每次被拾起继续累减）；
+	##   * 回手走 `_grant_to_hand()`（唯一口：手牌满 → 进弃牌区，不会蒸发）；
+	##   * 回合结束触发（`at_turn_end = true`）：`_field_owner_tick()` 在 `discard_hand()` **之前**，
+	##     所以卡先回手、随后被回合结束的弃手牌一步送进弃牌区（用户口径「回合结束则在手卡丢弃后」）。
+	if cell.x < 0 or cell.x >= FieldState.BOARD_ROWS or cell.y < 0 or cell.y >= FieldState.BOARD_COLS:
+		return false
+	var f: CardData = state.field_at(cell)
+	if f == null or f.id != ROLL_BALL_ID:
+		return false
+	state.clear_field(cell)
+	var back := _new_own_card(f)
+	back.traits = (back.traits as Array).duplicate()
+	var cost_before: int = back.cost
+	back.cost = maxi(0, back.cost - ROLL_BALL_COST_CUT)
+	var granted: bool = _grant_to_hand(back, "滚球")
+	_log("滚球：被友方单位「%s」拾起 → 回到手卡（费用 %d → %d）%s" % [
+			how, cost_before, back.cost,
+			"" if granted else "，手牌已满 → 进弃牌区"])
+	action.emit("roll_ball_pickup", {"cell": cell, "card": back, "how": how,
+			"cost": back.cost, "to_hand": granted, "at_turn_end": at_turn_end})
+	return true
 
 
 func _use_spell_body(hand_index: int, target = null, free_cast := false) -> String:
@@ -12323,6 +12514,16 @@ func _swap_two_units(cell_a: Vector2i, cell_b: Vector2i, caster_side := SIDE_SEL
 		return "（交换会把单位送到对方后排，没有生效）"
 	state.board[cell_a] = pb
 	state.board[cell_b] = pa
+	# R1053 滚球：换位不走 `move_unit()`，这里补一次「移动到此」的拾起判定 ——
+	# pb 落到了 cell_a、pa 落到了 cell_b，两格各按「落点格的场地 owner == 单位 owner」判。
+	for _rb_pair: Array in [[pb, cell_a], [pa, cell_b]]:
+		var rb_p: Placement = _rb_pair[0]
+		var rb_c: Vector2i = _rb_pair[1]
+		if rb_p == null or rb_p.owner != str(state.field_owner.get(rb_c, SIDE_SELF)):
+			continue
+		var rb_f: CardData = state.field_at(rb_c)
+		if rb_f != null and rb_f.id == ROLL_BALL_ID:
+			_roll_ball_pickup(rb_c, "移动")
 	# R967：交换**真的发生**才给费（两条闸门在上面已经 return，走到这里必定成功）。
 	if caster_side == SIDE_SELF:
 		state.energy += SWAP_UNITS_ENERGY
@@ -20709,7 +20910,18 @@ func _field_owner_tick(side: String) -> void :
 		if p == null or p.health <= 0:
 			continue
 		var f: CardData = state.field_at(cell)
-		if f == null or not is_persistent_field(f):
+		if f == null:
+			continue
+		# R1053 滚球：**不是持续型场地**（无「持续场地」trait），走的是「友方单位停留到
+		# 回合结束」这一条拾起触发：按**使用者回合**（`field_owner == side`）判，
+		# 且站着的必须是友方（`p.owner == side`）。拾起 = 回手 → 随后 `end_turn()` 里的
+		# `discard_hand()` 把这张刚回手的卡弃进弃牌区（用户口径「回合结束则在手卡丢弃后」）。
+		# 放在 `is_persistent_field` 早退之前 —— 滚球没有那个 trait，会被早退漏掉。
+		if f.id == ROLL_BALL_ID:
+			if p.owner == side and str(state.field_owner.get(cell, SIDE_SELF)) == side:
+				_roll_ball_pickup(cell, "回合结束", true)
+			continue
+		if not is_persistent_field(f):
 			continue
 		if str(state.field_owner.get(cell, SIDE_SELF)) != side:
 			continue
@@ -23414,7 +23626,15 @@ func _on_unit_moved(p: Placement, src: Vector2i, dst: Vector2i) -> void:
 	## ⚠️ 只认 `EGG_PITCHER_ID`：蛋自己也被 `move_unit()` 搬（跟随 / 摆回炮位），那一刻
 	##    回调里的 `p` 是蛋、不是投手，必须早退 —— 否则互相搬来搬去，蛋会原地打转。
 	## ⚠️ 换位不走 `move_unit`，由 `_swap_two_units()` 自己补 —— 见那里的注释。
-	if p == null or p.card == null or p.card.id != EGG_PITCHER_ID:
+	if p == null:
+		return
+	# R1053 滚球：友方单位「移动到此」（移动 / 闪现 / 跳跃 / 击退 / 拉人…，一切走 move_unit 的
+	# 位移都会到这里）→ 拾起该格的滚球。敌方单位移到球格**不触发**（认 owner == 场地 owner）。
+	if p.owner == str(state.field_owner.get(dst, SIDE_SELF)):
+		var rb_f: CardData = state.field_at(dst)
+		if rb_f != null and rb_f.id == ROLL_BALL_ID:
+			_roll_ball_pickup(dst, "移动")
+	if p.card == null or p.card.id != EGG_PITCHER_ID:
 		return
 	if _egg_follow_busy:
 		return

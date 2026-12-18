@@ -1450,5 +1450,9 @@
    "name": "Torre de Bombardeo",
    "effect_text": "Al entrar, añade una «Bombardeo Cargado» a tu pila de robo. Al atacar, en su lugar juega una «Bombardeo Cargado» de tu pila de robo contra el objetivo."
   }
+ },
+ "9301": {
+  "name": "Bola Rodante",
+  "effect_text": "Inflige 14 de daño al primer enemigo de una columna; después cae en la casilla frente a ese enemigo. Puede ser recogida por aliados y su coste se reduce en 1."
  }
 }

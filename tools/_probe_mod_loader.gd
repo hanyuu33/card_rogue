@@ -45,7 +45,7 @@ func _initialize() -> void:
 	var base_count := base.all_cards().size()
 	var proto := _proto_card()
 	var base_card := base.get_card(CARD_ID)
-	_check("基线 361 张", base_count == 361, str(base_count))
+	_check("基线 362 张", base_count == 362, str(base_count))
 	_check("基线原型卡可读", not proto.is_empty() and base_card != null, str(proto.size()))
 	var base_cost := base_card.cost if base_card != null else -1
 	var base_power := base_card.power if base_card != null else -1
@@ -61,7 +61,7 @@ func _initialize() -> void:
 	DataPaths.reset_root()
 
 	# ---- 1) 空 mod 根 ----
-	_check("空 mod 根 = 基线 361", CardRepo.load_json().all_cards().size() == 361,
+	_check("空 mod 根 = 基线 362", CardRepo.load_json().all_cards().size() == 362,
 			str(CardRepo.load_json().all_cards().size()))
 
 	# ---- 2) 单 mod 加一张 ----
@@ -70,7 +70,7 @@ func _initialize() -> void:
 	})
 	DataPaths.reset_root()
 	var r2 := CardRepo.load_json()
-	_check("单 mod 加卡后 362", r2.all_cards().size() == 362, str(r2.all_cards().size()))
+	_check("单 mod 加卡后 363", r2.all_cards().size() == 363, str(r2.all_cards().size()))
 	_check("新卡 id 读得到", r2.get_card(NEW_A) != null)
 	_check("新卡名字正确", r2.get_card(NEW_A).card_name == "PROBE_A" if r2.get_card(NEW_A) != null else "null")
 
@@ -80,7 +80,7 @@ func _initialize() -> void:
 	})
 	DataPaths.reset_root()
 	var r3 := CardRepo.load_json()
-	_check("两个 mod 共存 = 363", r3.all_cards().size() == 363, str(r3.all_cards().size()))
+	_check("两个 mod 共存 = 364", r3.all_cards().size() == 364, str(r3.all_cards().size()))
 	_check("A 的卡还在", r3.get_card(NEW_A) != null)
 	_check("B 的卡也在", r3.get_card(NEW_B) != null)
 
@@ -97,7 +97,7 @@ func _initialize() -> void:
 			"%d / %d" % [c4.cost if c4 != null else -1, base_cost])
 	_check("深合并：power 仍是基线值", c4 != null and c4.power == base_power,
 			"%d / %d" % [c4.power if c4 != null else -1, base_power])
-	_check("深合并后总数仍是 363", r4.all_cards().size() == 363, str(r4.all_cards().size()))
+	_check("深合并后总数仍是 364", r4.all_cards().size() == 364, str(r4.all_cards().size()))
 
 	# ---- 5) priority 仲裁 ----
 	_mk("mod_lo", {"id": "lo", "name": "LO", "priority": 40}, {
@@ -116,7 +116,7 @@ func _initialize() -> void:
 	_mk("mod_broken_json", {"id": "broken"}, {"cards.json": "{ this is not json"})
 	DataPaths.reset_root()
 	var r6 := CardRepo.load_json()
-	_check("坏清单目录被跳过", r6.all_cards().size() == 363, str(r6.all_cards().size()))
+	_check("坏清单目录被跳过", r6.all_cards().size() == 364, str(r6.all_cards().size()))
 	## problems 只记「清单层」问题（坏清单 / 缺依赖 / 重复 id）。
 	## 坏 cards.json 属于数据层，由 DataPaths 自己 push_warning，刻意不进这里 ——
 	## 分层清楚，将来管理页才能分开显示「这个 mod 装坏了」和「这个 mod 的数据有一处跳过了」。
@@ -138,7 +138,7 @@ func _initialize() -> void:
 	DataPaths.reset_root()
 	var r8 := CardRepo.load_json()
 	_check("缺依赖的 mod 被剔除", r8.get_card(NEW_D) == null)
-	_check("剔除后总数不变（364 = 360 + A/B/C）", r8.all_cards().size() == 364, str(r8.all_cards().size()))
+	_check("剔除后总数不变（365 = 361 + A/B/C）", r8.all_cards().size() == 365, str(r8.all_cards().size()))
 
 	# ---- 9) i18n 深合并 ----
 	## 先切到 en 再取基线：zh 分支下 card_name 走的是原文，拿不到英文表。
@@ -177,12 +177,12 @@ func _initialize() -> void:
 	# ---- 11b) 启停（R818）----
 	# 停用 = 不进 load_order，但仍在 all_mods 里（设置页还要能列出来再打开）。
 	var before_off := CardRepo.load_json().all_cards().size()
-	_check("启停：停用前是 364", before_off == 364, str(before_off))
+	_check("启停：停用前是 365", before_off == 365, str(before_off))
 	ModRegistry.set_enabled("a", false)
 	DataPaths.reset_root()
 	var r_off := CardRepo.load_json()
 	_check("停用后 A 的卡消失", r_off.get_card(NEW_A) == null)
-	_check("停用后总数 363", r_off.all_cards().size() == 363, str(r_off.all_cards().size()))
+	_check("停用后总数 364", r_off.all_cards().size() == 364, str(r_off.all_cards().size()))
 	_check("停用后 all_mods 仍列得出它", _has_mod("a"), str(ModRegistry.all_mods().size()))
 	_check("is_enabled(a) = false", not ModRegistry.is_enabled("a"))
 	_check("cfg 已落盘", FileAccess.file_exists(_cfg), _cfg)
@@ -190,7 +190,7 @@ func _initialize() -> void:
 	ModRegistry.set_enabled("a", true)
 	DataPaths.reset_root()
 	var r_on := CardRepo.load_json()
-	_check("重新启用后回到 364", r_on.all_cards().size() == 364, str(r_on.all_cards().size()))
+	_check("重新启用后回到 365", r_on.all_cards().size() == 365, str(r_on.all_cards().size()))
 	_check("is_enabled(a) = true", ModRegistry.is_enabled("a"))
 
 	# ---- 12) 全部卸载 ----
@@ -202,7 +202,7 @@ func _initialize() -> void:
 	GameI18n.reset_cache()
 	_rm_rf(_root)
 	var after := CardRepo.load_json()
-	_check("卸载后回到 361", after.all_cards().size() == 361, str(after.all_cards().size()))
+	_check("卸载后回到 362", after.all_cards().size() == 362, str(after.all_cards().size()))
 	_check("卸载后卡名回基线", after.get_card(CARD_ID).card_name == base_card.card_name,
 			after.get_card(CARD_ID).card_name)
 

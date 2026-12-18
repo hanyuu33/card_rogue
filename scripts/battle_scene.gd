@@ -5970,6 +5970,9 @@ func _use_hand_card(i: int) -> void:
 		queue_redraw()
 		return
 	if card.is_effect():
+			elif card.needs_target():
+				# R1053 滚球（场地卡 · 选列目标）
+				status_text = "%s（场地）：再点一次使用，点击某一列任意一格" % card.card_name
 		# 效果卡：支付费用 → 进入左侧效果区持续生效
 		if not engine.can_pay_card(card):
 			_energy_fail(card, i)   # R151 P2-15
@@ -5979,8 +5982,8 @@ func _use_hand_card(i: int) -> void:
 		_clear_selection()
 		queue_redraw()
 		return
-	if not card.is_spell():
-		return  # 随从/工事：等待点击棋盘格放置
+	if not card.is_spell() and not card.needs_target():
+		return  # 随从/工事：等待点击棋盘格放置（R1053：选列目标卡如滚球走下面的选目标分支）
 	if not engine.can_pay_card(card):
 		_energy_fail(card, i)   # R151 P2-15
 		_clear_selection()
@@ -6117,7 +6120,7 @@ func _start_drag(i: int, pos: Vector2) -> void:
 			status_text = "%s：拖到棋盘任意处打出（无效果）" % card.card_name
 		queue_redraw()
 		return
-	if not card.is_spell() and not card.is_effect():
+	if not card.is_spell() and not card.is_effect() and not card.needs_target():
 		# 随从 / 工事：拖到自己半场（下 3 行）的空格放置；
 		# 持「栅栏修复术」且手里是栅栏 → 已有栅栏的格子也可落（叠栅栏，橙色）
 		_drag_spell_cells = []
@@ -6136,6 +6139,9 @@ func _start_drag(i: int, pos: Vector2) -> void:
 		elif card.traits.has(GameEngine.AMBUSH_TRAIT):
 			# R930 埋伏：落点不再只有自己半场 —— 提示语要跟着改，否则玩家看到
 			# 敌方半场亮绿格，却被这句「自己半场空格」绕回原点。
+			elif card.id == GameEngine.ROLL_BALL_ID:
+				target_hint = "**一列**（点该列任意一格：对第一个敌人 %d 伤，之后滚落到其下方一格）" \
+						% GameEngine.ROLL_BALL_DMG
 			status_text = "%s：拖到绿色格子放置（「埋伏」：可以放进敌方半场，对方后排行除外）" % card.card_name
 		else:
 			status_text = GameI18n.ui("battle", "BATTLE_DRAG_PLACE_SELF", "%s：拖到绿色格子放置（自己半场空格）") % card.card_name
@@ -6172,6 +6178,7 @@ func _start_drag(i: int, pos: Vector2) -> void:
 		# R198 / R202 当年把这几张的拖拽显式关掉（`_drag_anywhere = false`），理由是怕松手
 		# 落进 `use_spell` 分支被引擎拒、联机还会白发一条 spell。现在改成「拖到棋盘任意处
 		# 松手 → 与点击**同一个入口** `_use_hand_card()`」：只记下标、下一帧弹选卡页，
+		# R1053：选列目标卡（滚球 9301，kind=场地、target_mode=column）不在此列 —— 它走下面的目标分支。
 		# **不调 use_spell、不发联机消息、不扣费**（扣费发生在选卡页确认时）。
 		# `_drag_anywhere` 在这里只表示「这块区域能松手」，分流在 `_finish_drag` 里按 kind 做。
 		_drag_spell_cells = []
@@ -6179,7 +6186,8 @@ func _start_drag(i: int, pos: Vector2) -> void:
 		status_text = "%s：拖到棋盘任意处松手 → 弹出选卡页" % card.card_name
 		queue_redraw()
 		return
-	if card.is_spell() and card.needs_target():
+	if card.needs_target():
+		# R1053：`needs_target()` 不只技能 —— 滚球 9301（场地卡 · 选列）也走这里。
 		_drag_spell_cells = _spell_target_cells(card)
 		# 目标格为空但可直击对方玩家的技能（攻击/火焰箭）：拖到棋盘任意处释放
 		_drag_anywhere = _drag_spell_cells.is_empty() and card.id in [8002, 9003]
@@ -6242,6 +6250,8 @@ func _own_place_cells(card: CardData) -> Array[Vector2i]:
 
 func _field_place_cells(card: CardData) -> Array[Vector2i]:
 	## 场地卡的合法格：按**这张卡的生效对象**逐格问引擎（field_place_allowed）。
+	elif card.id == GameEngine.ROLL_BALL_ID:
+		status_text = "%s：拖到某一列任意一格上释放（高亮整列）" % card.card_name
 	## 刻意**不**自己算禁行 —— R78 之前界面算一遍 ban 行、引擎也算一遍，
 	## 两边万一不同步极难查。委托唯一口就只有一个真相。
 	## card 传 null 时引擎按「敌」处理（陷阱默认口径）。
@@ -6424,7 +6434,7 @@ func _finish_drag(pos: Vector2) -> void:
 				"target": null})
 		queue_redraw()
 		return
-	if card.is_spell():
+	if card.is_spell() or card.needs_target():
 		if not cells.is_empty():
 			# 需要目标：必须落在有效目标格（目标单位/格子）上。
 			# R117：这里同样走吸附（`_drop_cell`）——判定口径与 `_draw_drag` 的光圈完全同源。
@@ -6480,6 +6490,7 @@ func _cast_spell(i: int, cell: Vector2i, card: CardData) -> void:
 		_say("潜入：先点一个己方盟友，再点目的格")
 		return
 	if card.id == GameEngine.INFILTRATE_ID and _infiltrate_src.x >= 0:
+			# R1053：滚球（场地卡 · 选列）也从这里落 —— cells 是整列 6 格，落哪格都只取列号。
 		# 潜入第二段：盟友已选，这里点的是目的格
 		var src := _infiltrate_src
 		_clear_selection()
@@ -7698,6 +7709,10 @@ func _spell_target_cells(card: CardData) -> Array[Vector2i]:
 		out.sort()
 	elif card.id == GameEngine.ARMOR_PLATE_ID:
 		# 加厚装甲 8044（R95，机械之心）：只列**己方盟友**（工事不能选，
+	if card.target_mode == "column":
+		# R1053 滚球（9301）：**选列** —— 整列 6 格都亮（点该列任意一格 = 选这一列）。
+		# 只有「这一列存在第一个敌人」的列才是合法目标（与引擎 `roll_ball_cells()` 同一口）。
+		return engine.roll_ball_cells(GameEngine.SIDE_SELF)
 		# 与「升级」不同）。同样必须在这里过滤，别等玩家付了费才被拒。
 		for c: Vector2i in engine.state.board:
 			var ap: Placement = engine.state.board[c]
