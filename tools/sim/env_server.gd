@@ -29,7 +29,7 @@ var levels := {}              # 关卡名 -> Dictionary
 var drv = null                # BattleDriver 实例（未开局为 null）
 var server: TCPServer
 var peer: StreamPeerTCP = null
-var buf := ""
+var buf := PackedByteArray()
 var port := DEFAULT_PORT
 var _quit_requested := false
 
@@ -67,7 +67,7 @@ func _serve() -> void:
 			if server.is_connection_available():
 				peer = server.take_connection()
 				peer.set_no_delay(true)
-				buf = ""
+				buf = PackedByteArray()
 				print("[env] 客户端接入")
 			else:
 				continue
@@ -85,11 +85,18 @@ func _serve() -> void:
 		var chunk: Array = peer.get_partial_data(n)
 		if int(chunk[0]) != OK:
 			continue
-		buf += (chunk[1] as PackedByteArray).get_string_from_utf8()
-		while buf.find("\n") >= 0:
-			var i := buf.find("\n")
-			var line := buf.substr(0, i).strip_edges()
-			buf = buf.substr(i + 1)
+		# R1218-2300：按**字节**攒行、整行再解 UTF-8。旧写法逐块 get_string_from_utf8()，
+		# 分片落在多字节字符中间时该字符解成 U+FFFD（实测 9235「留手」→「�手」，留手失效
+		# → 回合结束被弃 → 同种子同动作轨迹漂移）；整行字节到位再解码不受分片影响。
+		var pb: PackedByteArray = chunk[1]
+		buf.append_array(pb)
+		while true:
+			var i := buf.find(10)
+			if i < 0:
+				break
+			var line_b := buf.slice(0, i)
+			buf = buf.slice(i + 1)
+			var line := line_b.get_string_from_utf8().strip_edges()
 			if line != "":
 				_reply(line)
 

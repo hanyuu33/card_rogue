@@ -141,7 +141,7 @@ const R_RELIC := 1.5
 var repo: CardRepo
 var server: TCPServer
 var peer: StreamPeerTCP = null
-var buf := ""
+var buf := PackedByteArray()
 var port := DEFAULT_PORT
 var _quit_requested := false
 ## 店长 12-10 口径：最高难度（≥10）三层需凑齐 3 信物才开放；二层打完却凑不齐，
@@ -256,7 +256,7 @@ func _process(_delta: float) -> bool:
 		if server.is_connection_available():
 			peer = server.take_connection()
 			peer.set_no_delay(true)
-			buf = ""
+			buf = PackedByteArray()
 			print("[run] 客户端接入")
 		return false
 	peer.poll()
@@ -270,11 +270,18 @@ func _process(_delta: float) -> bool:
 	var chunk: Array = peer.get_partial_data(n)
 	if int(chunk[0]) != OK:
 		return false
-	buf += (chunk[1] as PackedByteArray).get_string_from_utf8()
-	while buf.find("\n") >= 0:
-		var cut := buf.find("\n")
-		var line := buf.substr(0, cut).strip_edges()
-		buf = buf.substr(cut + 1)
+	# R1218-2300：按**字节**攒行、整行再解 UTF-8。旧写法逐块 get_string_from_utf8()，
+	# 分片落在多字节字符中间时该字符解成 U+FFFD（实测 9235「留手」→「�手」，留手失效
+	# → 回合结束被弃 → 同种子同动作轨迹漂移）；整行字节到位再解码不受分片影响。
+	var pb: PackedByteArray = chunk[1]
+	buf.append_array(pb)
+	while true:
+		var cut := buf.find(10)
+		if cut < 0:
+			break
+		var line_b := buf.slice(0, cut)
+		buf = buf.slice(cut + 1)
+		var line := line_b.get_string_from_utf8().strip_edges()
 		if line != "":
 			_handle(line)
 	return false
