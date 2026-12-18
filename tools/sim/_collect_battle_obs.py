@@ -65,6 +65,53 @@ def load_ckpt(path, device):
     return m.to(device).eval(), st
 
 
+def _cell_map(obs):
+    m = {}
+    for b in (obs.get("board") or []):
+        try:
+            cell = int(b.get("r", 0)) * 3 + int(b.get("c", 0))
+        except Exception:
+            continue
+        m[cell] = b
+    return m
+
+
+def _unit(b, cell=None):
+    if not b:
+        return None
+    d = {"id": b.get("id"), "name": b.get("name"), "hp": b.get("hp"), "max_hp": b.get("max_hp"),
+         "own": b.get("own")}
+    if cell is not None:
+        d["cell"] = cell
+        d["r"] = b.get("r")
+        d["c"] = b.get("c")
+    return d
+
+
+def describe_action(obs, a):
+    """把动作三元组翻成可读的「牌/目标」映射（只读 obs，不改行为）。
+
+    格子编号 = r*3 + c（同 encode.py:207 `N_CELLS=18`）；board 是占用格的单位列表。
+    """
+    hand = obs.get("hand") or []
+    cmap = _cell_map(obs)
+    kind = a[0] if a else ""
+    x = int(a[1]) if len(a) > 1 else 0
+    y = int(a[2]) if len(a) > 2 else 0
+    d = {"kind": kind, "x": x, "y": y}
+    if kind in ("play", "spell", "effect"):
+        if 0 <= x < len(hand):
+            h = hand[x]
+            d["card"] = {"slot": x, "id": h.get("id"), "name": h.get("name"),
+                         "cost": h.get("cost"), "kind": h.get("kind")}
+        if kind in ("play", "spell"):
+            d["target"] = _unit(cmap.get(y), y)
+    elif kind in ("attack", "move"):
+        d["attacker"] = _unit(cmap.get(x), x)
+        d["target"] = _unit(cmap.get(y), y)
+    return d
+
+
 def choose(model, obs, device):
     """返回 (动作三元组 list 或 None, 合法动作数)。"""
     s = encode_state(obs)
@@ -123,6 +170,10 @@ def main():
     ap.add_argument("--diff", type=int, default=13)
     ap.add_argument("--seed0", type=int, default=880000000)
     ap.add_argument("--branch-trials", type=int, default=2)
+    ap.add_argument("--branch-trials-won", type=int, default=0,
+                    help="对胜利局也做控制分支（测单步替换对已胜局的破坏率）")
+    ap.add_argument("--alt-sweep", type=int, default=0,
+                    help="每个分支步额外跑遍该步全部合法替代动作，记 alt_total/alt_win_count")
     args = ap.parse_args()
 
     outdir = Path(args.out)
@@ -135,7 +186,11 @@ def main():
     lr = env.levels()
     tier_of = {str(l["name"]): str(l.get("tier_name", "")) for l in lr if isinstance(l, dict)}
     avail = set(tier_of)
-    levels = [x.strip() for x in args.levels.split(",") if x.strip() and x.strip() in avail]
+    avail_all = sorted(avail)
+    if args.levels.strip().lower() == "all":
+        levels = avail_all
+    else:
+        levels = [x.strip() for x in args.levels.split(",") if x.strip() and x.strip() in avail]
     pool = DeckPool.load(args.decks) if args.decks else None
     model, st = load_ckpt(args.ckpt, device)
 
@@ -209,41 +264,67 @@ def main():
             total += 1
             print("[%d] %s steps=%d won=%s result=%s" % (idx, tag, r["steps"], r["won"], r["result"]), flush=True)
 
-            # 反事实分支：只在原局失败时试
-            if r["won"] or not recs or args.branch_trials <= 0:
+            # 反事实分支：失败局做「改一步能否翻盘」；胜利局也做控制分支（--branch-trials-won）
+            trials = args.branch_trials if not r["won"] else args.branch_trials_won
+            if not recs or trials <= 0:
                 continue
-            n = len(recs)
-            cand = [i for i in range(n) if len(recs[i]["actions"]) >= 2]
+            cand = [i for i in range(len(recs)) if len(recs[i]["actions"]) >= 2]
             if not cand:
                 continue
-            pick_rng = random.Random(seed * 31 + 7)
+            pick_rng = random.Random(seed * 31 + 7 + (0 if not r["won"] else 17))
             picks = []
             pool_c = list(cand)
             pick_rng.shuffle(pool_c)
-            for step_i in pool_c[: args.branch_trials]:
+            for step_i in pool_c[:trials]:
                 alts = [x for x in recs[step_i]["actions"] if x != recs[step_i]["chosen"]]
                 if not alts:
                     continue
                 alt = alts[pick_rng.randrange(len(alts))]
                 picks.append((step_i, alt))
+            sweep_left = args.alt_sweep
             for step_i, alt in picks:
                 rb = run_episode(env, kw, model, device, branch={"step": step_i, "action": alt}, collect=False)
                 orig_digest = recs[step_i]["obs_digest"]
                 prefix_match = (rb.get("branch_obs_digest") == orig_digest)
+                sobs = recs[step_i]["obs"]
                 row = {
                     "tag": tag, "level": lv, "seed": seed, "step": step_i,
+                    "turn": sobs.get("turn"), "hp_at": sobs.get("hp"), "hp_opp_at": sobs.get("hp_opp"),
+                    "energy_at": sobs.get("energy"),
                     "obs_digest": orig_digest, "n_actions": len(recs[step_i]["actions"]),
                     "chosen": recs[step_i]["chosen"], "alt": alt,
+                    "chosen_desc": describe_action(sobs, recs[step_i]["chosen"]),
+                    "alt_desc": describe_action(sobs, alt),
                     "prefix_match": prefix_match,
                     "orig_won": r["won"], "orig_result": r["result"],
                     "branch_won": rb["won"], "branch_result": rb["result"],
                     "branch_steps": rb["steps"], "branch_final": rb["final"],
                 }
+                if sweep_left > 0:
+                    sweep_left -= 1
+                    alts_all = [x for x in recs[step_i]["actions"] if x != recs[step_i]["chosen"]]
+                    wins_actions = []
+                    n_match = 0
+                    for a2 in alts_all:
+                        if a2 == alt:
+                            r2 = rb
+                        else:
+                            r2 = run_episode(env, kw, model, device, branch={"step": step_i, "action": a2}, collect=False)
+                        if r2.get("branch_obs_digest") == orig_digest:
+                            n_match += 1
+                            if r2["won"]:
+                                wins_actions.append(a2)
+                    row["sweep_total"] = len(alts_all)
+                    row["sweep_match"] = n_match
+                    row["sweep_win_count"] = len(wins_actions)
+                    row["sweep_wins"] = wins_actions[:16]
                 bf.write(json.dumps(row, ensure_ascii=False) + "\n")
                 bf.flush()
                 if prefix_match and (not r["won"]) and rb["won"]:
                     cf_hits += 1
                     print("    CF-HIT step=%d chosen=%s alt=%s -> branch won" % (step_i, recs[step_i]["chosen"], alt), flush=True)
+                elif prefix_match and r["won"] and not rb["won"]:
+                    print("    CTRL-BREAK step=%d chosen=%s alt=%s -> branch lost" % (step_i, recs[step_i]["chosen"], alt), flush=True)
     bf.close()
     env.close()
     print("DONE games=%d cf_hits=%d out=%s" % (total, cf_hits, outdir))
