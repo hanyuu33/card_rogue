@@ -6326,3 +6326,11 @@ S2 frame 2 — generated frames_src/S2/0002.png. Verified 2048x1152 with System.
 - 待审图在游戏内卡面右下角带黄色三角角标（`CardFace._draw_pending_mark`，R478 既有语义）；9301 卡图仍待 `approve`。
 - 复现：`python _release.py --temp`（可选 `--no-verify` / `--target=目录`）。
 
+
+## 2026-12-18 R1053d 卡图完整报告（reports/卡图完整报告_R1053_20261218.html）
+
+- 单文件 HTML（1.20 MB，无外链）：9301 新旧两版卡面验收页 + 实机预览 + 物品预览内嵌；素材清单（规格/字节/sha256 前 12）；出图管线参数；362 张卡图覆盖（361 正式 + 9301 临时待审，0 缺图）；待审池 118 张分类明细（临时生效 1 / 留档备份 115 / 非卡孤图 8083 / 沉睡变体 9116_sleep，带 118 缩略图与搜索筛选）；manifest 对账；临时版包核对；复现命令与待办。
+- 生成器 `art_src/2026-12-18_滚球_R1053/_make_report.py`（现场读 cards.json / 目录 / manifest / `_e.txt` / 临时版 exe 字节扫描；不入库）。HTML 复核：标签平衡、122 张内嵌图（4 大图 + 118 缩略图）。
+- 报告记录的新发现（仅记录未动手）：`manifest.json` 92 条里无 9301 条目、113 张 pending 无条目；4 张 approved 残留 pending（9014/9237/9238/9239）；主目录有未追踪副产物 `clockwork_sphere_20261218.png`（R1053 旧风格首跑方形图）。
+- 临时版 exe sha256 前 12 = `0a2656bffbc5`（409.25 MB），包内 `_pending` 118/118、raw 0。
+
