@@ -144,6 +144,12 @@ var peer: StreamPeerTCP = null
 var buf := ""
 var port := DEFAULT_PORT
 var _quit_requested := false
+## 店长 12-10 口径：最高难度（≥10）三层需凑齐 3 信物才开放；二层打完却凑不齐，
+## 真游戏结算标题是「胜利？」——店长要求这条分支 **win 直接判 0**，
+## 但只在 result 文本上标「判负」，ret 里前面攒的小分（含 near +10）照旧保留，
+## 不额外倒扣：判负与前面拿的小分无关。
+## 默认 false 保持旧文本「胜利？」；命令行带 --strict-keys 才标「判负」。
+var strict_keys := false
 
 var sc := "over"            ## 当前决策场景
 var opts: Array = []        ## [{i, kind, label, ...}]
@@ -231,6 +237,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_args():
 		if a.begins_with("--port="):
 			port = int(a.substr(7))
+		elif a == "--strict-keys":
+			strict_keys = true
 	repo = CardRepo.load_json()
 	# 训练进程绝不碰玩家档案：战斗记录 / ProfileData 都改写测试文件。
 	RunState.set_records_test_mode()
@@ -347,6 +355,23 @@ func _do_reset(req: Dictionary) -> Dictionary:
 	var gold0 := int(req.get("gold0", 0))
 	if gold0 > 0:
 		RunState.gold = gold0
+	# ── 店长 12-10：一层开局「不裸」起步包 ──
+	# 裸初始卡组（12~13 张）在一层精英 0 胜、Boss 27% 胜，训练样本里根本长不出
+	# 「一层之后」的世界。这里给两种**等价形态**的起步包，二选一或叠加：
+	#   starter_cards  N → 直接抓 N 次「战斗奖励三选一」（走真实 queue_card_reward）
+	#   starter_events N → N 次「事件等价抽奖」，权重照 R200 委托兑付：
+	#                      35% 卡牌奖励 / 25% 80 金币 / 30% 随机道具 / 10% 巧克力
+	# 差别只在「卡组是否变厚」：卡牌形态战力强但抽到废牌概率升，事件形态不污染卡组。
+	# 所有加卡走 RunState 唯一口（deck_ids / deck_mods / 评分器同源）——
+	# intel 按 deck_ids 元组缓存，卡组一变立刻重算，不存在「评分器看不见新卡」。
+	var n_starter := int(req.get("starter_cards", 0))
+	var n_events := int(req.get("starter_events", 0))
+	var starter_fatigue := int(req.get("starter_fatigue", 0))
+	# 二层课程起点（Codex sol 12-10 建议）：与起步包互斥，固定构筑直接落二层。
+	if bool(req.get("l2_course", false)):
+		_setup_l2_course(int(req.get("l2_course_keys", 0)))
+	elif n_starter > 0 or n_events > 0 or starter_fatigue > 0:
+		_grant_starter_pack(n_starter, n_events, starter_fatigue)
 	done = false
 	result = ""
 	step_i = 0
@@ -362,6 +387,73 @@ func _do_reset(req: Dictionary) -> Dictionary:
 	sc = "map"
 	_refresh()
 	return {"ok": true, "obs": _obs(), "reward": 0.0, "done": done}
+
+
+func _setup_l2_course(preset_keys: int = 0) -> void:
+	## 店长 12-10 授权的课程迁移：从「已过一层」的 D13 实战构筑起步，
+	## 专练二层选路 / 三信物，再回填一层。卡组来自 runs/_pool_big_d13.json runs[22]
+	## （D13 二层「量产流水线」胜局快照），血量取其真实到达区间的保守值 71。
+	## 遗物按「已持有」直接赋值，避免重放 6004 的即时删卡副作用。
+	var d: Array[int] = [8001, 8001, 8001, 8001, 8002, 8002, 8002, 8002, 8002,
+			8003, 8003, 8004, 9040, 9062, 9235, 9039, 9003, 8082,
+			9035, 9250, 9057, 9038, 9077]
+	RunState.deck_ids = d
+	RunState.deck_mods = []
+	RunState.ensure_deck_mods()
+	RunState.card_growth = {}
+	var rl: Array[int] = [6022, 6004, 6007, 6049]
+	RunState.relics = rl
+	var kl: Array[int] = []
+	if preset_keys >= 1:
+		kl.append(6061)
+	if preset_keys >= 2:
+		kl.append(6062)
+	RunState.key_relics = kl
+	RunState.gold = 90
+	RunState.max_hp = 71
+	RunState.advance_layer(2)   # 满血 + 二层地图 + 二层起始道具三选一
+	RunState.hp = RunState.max_hp
+
+
+func _grant_starter_pack(n_cards: int, n_events: int, n_fatigue: int) -> void:
+	## 开局起步包（地址见 `_do_reset` 调用处）。**只在 reset 里跑一次**。
+	## 选卡一律用 `run_rng` 随机挑：不引入「上帝视角挑最优」的偏见，
+	## 也不额外消耗战斗链（run_rng 与 battle_rng 是两条独立流）。
+	for _i in n_cards:
+		var qi := RunState.queue_card_reward("normal")
+		if qi < 0:
+			break
+		var e: Dictionary = RunState.pending_rewards[qi]
+		var cands: Array = e.get("candidates", [])
+		if cands.is_empty():
+			continue
+		var pick := int(cands[RunState.run_rng.randi() % cands.size()])
+		RunState.pick_pending_card(qi, pick)
+	# 事件形态：一次抽奖 = 一个事件房的收益分布（出处 R200 `_delivery_settle`）
+	for _j in n_events:
+		var r: float = RunState.run_rng.randf()
+		if r < 0.10:
+			RunState.chocolate += 1
+		elif r < 0.40:
+			var rid: int = RunState.roll_reward_relic()
+			if rid > 0:
+				RunState.gain_relic(rid)
+		elif r < 0.65:
+			RunState.gain_gold(80)
+		else:
+			var qj := RunState.queue_card_reward("normal")
+			if qj >= 0:
+				var e2: Dictionary = RunState.pending_rewards[qj]
+				var c2: Array = e2.get("candidates", [])
+				if not c2.is_empty():
+					RunState.pick_pending_card(qj, int(c2[RunState.run_rng.randi() % c2.size()]))
+	if n_fatigue > 0:
+		# 5 张版专用：模拟「贪抓 + 难度 6 起行动力低」的厚卡组形态。
+		# 直接 add_card 而非 sync_fatigue —— 开局巧克力是满的，sync 会立刻把它洗掉。
+		for _k in n_fatigue:
+			RunState.add_card(RunState.FATIGUE_CARD_ID)
+	# 起步包不留给奖励面板：候选已处理完的条目一并清掉，否则第一格就是奖励页。
+	RunState.clear_pending_rewards()
 
 
 func _level_names() -> Array:
@@ -903,8 +995,22 @@ func _reward_opts() -> Array:
 			out.append({"i": out.size(), "kind": "reward", "op": "skip", "entry": idx,
 					"label": "放弃工具"})
 		elif kind == "relic_or_key":
-			out.append({"i": out.size(), "kind": "reward", "op": "claim", "entry": idx,
-					"label": "领取（道具 / 信物二选一）"})
+			# R543 / 真游戏 `reward_panel.gd::_claim_key_choice(take_key)`：大宝箱的
+			# 「奖励道具 / 生命之种」二选一。仿真器原来把它压成一条「领取」，而
+			# `claim_pending_reward()` 不认这个 kind（内部直接转 `skip_key_choice`），
+			# 于是 6062 在仿真里**没有任何获取路径** → strict-keys 恒 2/3、数学上不可通关。
+			# 这里按真实面板展开成三条：拿道具 / 拿种子 / 放弃。
+			var rid2 := int(e.get("relic_id", -1))
+			if rid2 > 0:
+				out.append({"i": out.size(), "kind": "reward", "op": "claim",
+						"entry": idx, "relic": rid2, "take_key": false,
+						"label": "领取道具「%s」" % RunState.relic_display_name(rid2)})
+			var kid := int(e.get("key_id", RunState.SEED_RELIC_ID))
+			out.append({"i": out.size(), "kind": "reward", "op": "claim",
+					"entry": idx, "relic": kid, "take_key": true,
+					"label": "领取信物「%s」" % RunState.relic_display_name(kid)})
+			out.append({"i": out.size(), "kind": "reward", "op": "skip", "entry": idx,
+					"label": "放弃二选一"})
 		else:
 			# 金币 / 最大生命 / 核心兑换等：点开就是领
 			out.append({"i": out.size(), "kind": "reward", "op": "claim", "entry": idx,
@@ -924,7 +1030,12 @@ func _do_reward(o: Dictionary) -> void:
 		"delete":
 			ok = bool(RunState.claim_deck_delete_reward(idx, int(o.get("deck", 0))))
 		"claim":
-			ok = bool(RunState.claim_pending_reward(idx))
+			# 大宝箱二选一带 `take_key`（true=生命之种 / false=奖励道具）；
+			# 其余「点开就是领」的条目没有这个字段，仍走统一领取。
+			if o.has("take_key"):
+				ok = bool(RunState.claim_key_choice(idx, bool(o.get("take_key"))))
+			else:
+				ok = bool(RunState.claim_pending_reward(idx))
 		"skip":
 			ok = bool(RunState.skip_pending_reward(idx))
 	# ⚠️ 领取/选择**都可能被拒**（R1006 实测）：工具栏满时 `claim_pending_reward`
@@ -1300,9 +1411,16 @@ func _relic_opts() -> Array:
 # ────────────────────────────────────────────────────────────── 换层 / 终局
 func _next_layer() -> void:
 	var nxt := GameLayers.next_layer(RunState.current_layer)
-	if nxt == GameLayers.LAYER_THREE and not RunState.can_enter_third_layer():
-		# 二层打完、三层上锁且信物不齐：真游戏的结算标题是「胜利？」
-		_finish("near", "胜利？（三层未开放：信物 %d/3）" % RunState.key_relics.size())
+	if nxt == GameLayers.LAYER_THREE and (not RunState.can_enter_third_layer() \
+			or (strict_keys and not RunState.has_all_keys())):
+		# 二层打完、三层上锁且信物不齐：真游戏结算标题是「胜利？」（near +10）。
+		# 店长 12-10：这条分支 win 直接判 0——result 文本标「判负」，
+		# 让 startswith("通关") / startswith("胜利？") 都为 false（macro_ppo 的 0.5 半胜也归零）。
+		# 但 kind 仍是 near：前面二层攒的小分照拿，判负与前面的奖励无关，不倒扣成 R_LOSE。
+		if strict_keys:
+			_finish("near", "判负：未凑齐 3 信物进三层（信物 %d/3）" % RunState.key_relics.size())
+		else:
+			_finish("near", "胜利？（三层未开放：信物 %d/3）" % RunState.key_relics.size())
 		return
 	RunState.advance_layer(nxt)
 	ret += R_LAYER_STEP

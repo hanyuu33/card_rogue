@@ -317,7 +317,7 @@ def compute_gae(buf, gamma, lam, last_v=0.0):
 
 
 def update(model, opt, buf, adv, ret, device, epochs, mb_size, clip, ent_coef,
-           ent_out=None):
+           ent_out=None, part_out=None):
     """PPO 更新。
 
     ent_out：可选 list。传入则把本轮**平均策略熵**追加进去（诊断用，不改训练行为）。
@@ -336,6 +336,7 @@ def update(model, opt, buf, adv, ret, device, epochs, mb_size, clip, ent_coef,
     lp_t = torch.from_numpy(buf.lp[:n]).to(device)
     losses = []
     ent_acc, ent_cnt = 0.0, 0
+    pl_acc, vl_acc = 0.0, 0.0   # 提案C#2 纯日志拆分（不影响梯度/返回值）
     for _ in range(epochs):
         perm = torch.randperm(n, device=device)
         for k in range(0, n, mb_size):
@@ -351,6 +352,8 @@ def update(model, opt, buf, adv, ret, device, epochs, mb_size, clip, ent_coef,
             ent = dist.entropy().mean()
             ent_acc += float(ent.item())
             ent_cnt += 1
+            pl_acc += float(pl.item())
+            vl_acc += float(vl.item())
             loss = pl + vl - ent_coef * ent
             opt.zero_grad()
             loss.backward()
@@ -359,7 +362,13 @@ def update(model, opt, buf, adv, ret, device, epochs, mb_size, clip, ent_coef,
             losses.append(float((pl + vl).item()))
     if ent_out is not None and ent_cnt:
         ent_out.append(ent_acc / ent_cnt)
-    return float(np.mean(losses)) if losses else 0.0
+    _ret = float(np.mean(losses)) if losses else 0.0
+    if part_out is not None and ent_cnt:
+        # 纯日志：分项均值（pl+vl 应等于返回的 loss）
+        part_out.clear()
+        part_out.update({"pl": pl_acc / ent_cnt, "vl": vl_acc / ent_cnt,
+                         "ent": ent_acc / ent_cnt, "loss": _ret})
+    return _ret
 
 
 @torch.no_grad()
