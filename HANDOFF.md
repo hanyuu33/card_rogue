@@ -6272,3 +6272,34 @@ S2 frame 2 — generated frames_src/S2/0002.png. Verified 2048x1152 with System.
 - `python _verify.py` 13/13 全绿：engine **8011✓/0✗**、reward 28 / content 15 / mod 37 / bgm 40 / traps 269 / trapinput 77 / fortauto 56 / rngsplit 22 / smoke 83、assets 3614 检查 0 硬禁。
 - `cards.json` / i18n 全部可解析；`battle_scene.gd` / `cards.json` 整文件换行被并行改动刷成 LF，已规范回 HEAD 的 CRLF（真实差异分别 81/14 行与 22/0 行）——顺带让 R472 源码锁恢复命中（`pending_rewards = []\r\n` 那条 or 兜底）。
 - 提交采用 index-only，仅提本轮自己的 hunk；并行会话在 `battle_scene.gd`（胜窗缎带/字体/--deckjson）、`game_engine.gd`（R1049 档位互换）、`test_engine.gd`（R1049/R1052/R1020 check_src）、`HANDOFF.md` 的未提交改动原样留在工作树，未混入。
+
+## 2026-12-18 R1053b 滚球 9301：新风格卡图进临时版 + 场地物品图（像陷阱一样摆物品）
+
+店长口径：「第一，要用新风格也做一份，加到临时版。另外，场地上要像陷阱一样放物品，也做一份。」
+
+### 判定
+- 新风格 = 出图权威约束总纲 §一（日系简笔水彩绘本）：画风前缀逐字入 prompt；6 张新风格 `_ref`（1/2/3/5/6/7，第 4 张角色三视图不传）作质感锚；旧图不进图生图（`referenced_image_paths` 无旧图）。
+  - ⚠️ codex CLI 在本机 `exec_command` 被拒（`orchestrator_helper_launch_failed: ShellExecuteExW ... 5`）——prompt 写「先读总纲路径」会让它跑去 shell 读文件然后空手退出（首轮 2 次全 FAIL 查明）；改为把约束/画风前缀全文写进 prompt（不要求读文件）后一次成功。
+- 临时版 = `assets/pics/_pending/`：新风格写 `_pending/9301.png`（游戏内回退可读）；旧风格 v1 归档 `_pending/raw/9301_oldstyle_v1.png`（与上一版字节一致）并保留 `_R1053_卡面验收_oldstyle.png`、`_R1053_448x404_9301_oldstyle.png`。
+- 场地物品 = 像陷阱图标（`trap_icon_<id>.png`，128×128 RGBA，`TrapArt.draw` 在格中心画短边 0.40）那样，给滚球场地的格子摆一张「物品」图：
+  - 新素材 `assets/ui/field_item_9301.png`（128×128 RGBA）：`_finish_item.py` 边缘泛洪去纯白底 → 血边扩散 → 等比缩到 112px 居中；自检四角透 / 中心不透明 / 覆盖 43.7%。
+  - `FieldArt` 新增 `ITEM_PREFIX="field_item_"` / `ITEM_RATIO=0.50` / `item_of` / `has_item` / `draw_item`（居中按短边等比，缺图返回 false 不画）。
+  - `battle_scene._draw_field_markers()` 在边框之后调用 `FieldArt.draw_item()`：55px 居中（在边框开口内，不压框）；实机层序 = `_draw_grid()`（格底→边框+物品）→ `_draw_board_cards()`（单位卡压在上面）；与 `_draw_trap_markers()` 图标同一层。
+
+### 落地内容
+| 文件 | 改动 |
+|---|---|
+| `scripts/field_art.gd` | +物品图接口（ITEM_PREFIX / ITEM_RATIO / item_of / has_item / draw_item，+34 行） |
+| `scripts/battle_scene.gd` | `_draw_field_markers` 画 `FieldArt.draw_item`（+6 行） |
+| `scripts/test_engine.gd` | `_test_r1053` 第 ⑬ 段 6 条断言（素材存在 / 128×128 / 中心不透明+角全透 / 未知 id 空 / 源码锁 draw_item） |
+| `assets/ui/field_item_9301.png` (+`.import`) | 128×128 RGBA 场地物品图（新风格水彩） |
+
+### 出图（art_src 不入库；`art_src/2026-12-18_滚球_R1053/`）
+- 新风格卡图：`_run_newstyle.py`（`gpt-6.3-astra`，6 新风格 refs）→ `raw/9301_滚球_newstyle.png` 1254² → `R1053_VER=_newstyle _finish_card.py 9301` → `_pending/9301.png`（448×404）；验收 `_R1053_卡面验收_newstyle.png`。
+- 场地物品：同驱动 `9301_item`（2 refs）→ `raw/9301_item.png` → `_finish_item.py` → `assets/ui/field_item_9301.png`；预览 `processed/_item_preview.png`。
+- 实机预览重合成 `_R1053_实机预览.png`（4 格：滚球场地框+物品 / 单位站上去 / 陷阱 7012 44px 对照 / 漩涡 9186 边框对照）。
+- README 更新交付表与复现命令。
+
+### 验证
+- `python _verify.py` 13/13 全绿：engine **8017✓/0✗**（+6 条 R1053 物品断言）、assets 3619 检查（素材 1014）/0 硬禁、reward 28 / bgm 40 / traps 269 / trapinput 77 / content 15 / mod 37 / fortauto 56 / rngsplit 22 / smoke 83。
+- 卡图仍 **未 approve**（等店长选版）；确认后 `python tools/cardart.py approve 9301`。

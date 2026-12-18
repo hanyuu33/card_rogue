@@ -88236,4 +88236,25 @@ func _test_r1053() -> void:
 	check(el_ok and el.state.energy == 3 and el.state.hand.is_empty()
 			and el.state.self_card_plays == 1,
 			"R1053 自动出牌：use_spell 分流正常（%s / 余费 %d）" % [el_rs, el.state.energy])
-			"R1051 三段伤害合计：9 + 15 + 9（靶剩 %d）" % t3.health)
+
+	# ⑬ 场地物品图（R1053b）：像陷阱图标一样摆在场地格正中 —— field_item_9301.png 透明底 128×128
+	var item_tex := FieldArt.item_of(GameEngine.ROLL_BALL_ID)
+	check(item_tex != null, "R1053 场地物品图：应能取到 field_item_9301.png（像陷阱一样在格上放物品）")
+	if item_tex != null:
+		check(item_tex.get_width() == 128 and item_tex.get_height() == 128,
+				"R1053 场地物品图应为 128×128 正方形（实际 %d×%d）"
+				% [item_tex.get_width(), item_tex.get_height()])
+		var iimg := item_tex.get_image()
+		check(iimg != null, "R1053 场地物品图能取出 Image（核透明底用）")
+		if iimg != null:
+			var iw := iimg.get_width()
+			var ih := iimg.get_height()
+			check(iimg.get_pixel(0, 0).a == 0.0 and iimg.get_pixel(iw - 1, ih - 1).a == 0.0
+					and iimg.get_pixel(iw / 2, ih / 2).a >= 0.8,
+					"R1053 场地物品图：透明底（角全透）+ 中心物品不透明")
+	check(FieldArt.has_item(GameEngine.ROLL_BALL_ID) and not FieldArt.has_item(999999),
+			"R1053 场地物品图：未知 id 不该有素材（缺图要回退成只画边框，不能报错）")
+	var bs1053: String = FileAccess.get_file_as_string("res://scripts/battle_scene.gd")
+	check_src(bs1053.find("FieldArt.draw_item(self, Rect2(rect.get_center() - Vector2(isz * 0.5, isz * 0.5),") >= 0
+			and bs1053.find("var isz := minf(CELL_W, CELL) * FieldArt.ITEM_RATIO") >= 0,
+			"R1053 源码：_draw_field_markers 用 FieldArt.draw_item 把物品图画在场地格正中（像陷阱一样）")

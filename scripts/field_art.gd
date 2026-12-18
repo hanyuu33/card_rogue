@@ -30,6 +30,40 @@ const FRAME_PREFIX := "field_frame_"
 ## 就必然露馅（实机：卡片上下顶出边框）。相邻格靠边框自己的深色外描边分格，不需要留缝。
 const FRAME_INSET := 0.0
 
+## R1053：场地**物品图**（`assets/ui/field_item_<id>.png`）—— 像陷阱图标（`TrapArt`）一样，
+## 在场地格正中央摆出这张场地自己的物件（滚球 = 一颗躺在格里的发条球）。
+## 与边框两回事：边框 = 这格「还挂着这条效果」的围边；物品 = 这格摆着的是什么东西。
+## 约定同 TrapArt：有图贴图、缺图返回 false，调用方继续（只画边框，不空着）。
+const ITEM_PREFIX := "field_item_"
+## 物品占格子短边的比例（格子 124×110 → 55px）。比陷阱图标 0.40 略大一点：场地框中间是空的，
+## 物品要当这格的「主体」；仍留在边框开口（93.5px 高 / 114px 宽）里，不压框、不越到邻格。
+const ITEM_RATIO := 0.50
+
+
+static func item_of(id: int) -> Texture2D:
+	## 该场地卡的物品贴图；没有就返回 null（调用方不画物品）。
+	return UiAssets.get_tex(ITEM_PREFIX + str(id))
+
+
+static func has_item(id: int) -> bool:
+	return item_of(id) != null
+
+
+static func draw_item(ci: CanvasItem, rect: Rect2, id: int, alpha := 1.0) -> bool:
+	## 居中铺一张正方形物品图；没有素材返回 false（调用方必须跳过，不能拿边框充数）。
+	## rect 给长方形也按短边等比居中，别把素材拉扁。
+	var tex := item_of(id)
+	if tex == null:
+		return false
+	var s := minf(rect.size.x, rect.size.y)
+	var r := Rect2(rect.get_center() - Vector2(s * 0.5, s * 0.5), Vector2(s, s))
+	if alpha < 1.0:
+		ci.draw_texture_rect(tex, r, false, Color(1.0, 1.0, 1.0, alpha))
+	else:
+		ci.draw_texture_rect(tex, r, false)
+	return true
+
+
 
 static func frame_of(id: int) -> Texture2D:
 	## 该场地卡的边框贴图；没有就返回 null（调用方回退程序化画法）。

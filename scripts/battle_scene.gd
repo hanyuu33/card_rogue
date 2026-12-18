@@ -11014,6 +11014,12 @@ func _draw_field_markers() -> void:
 		# 缺素材（mod 去图 / 旧包没带图）时照旧写出来 —— 那种情况下文字是唯一辨识手段。
 		# R503/R562：标记角标直接写当前加伤数值 —— 现在固定 +1，但照旧读 `mark_bonus`
 		# （数值出口只有一个，将来若调档位/加变体，画法不用跟着改）。
+		# R1053：场地上**像陷阱一样摆物品**——物品图（field_item_<id>.png）画在格子正中，
+		# 读法与 `_draw_trap_markers()` 的图标一致（那格摆着的是什么东西）；缺图不画。
+		# 摆在边框之后（边框中心全透，叠上去不挡），压过角标前先出图。
+		var isz := minf(CELL_W, CELL) * FieldArt.ITEM_RATIO
+		FieldArt.draw_item(self, Rect2(rect.get_center() - Vector2(isz * 0.5, isz * 0.5),
+				Vector2(isz, isz)), card.id)
 		if not framed:
 			var tag := card.card_name
 			if card.id == GameEngine.MARK_ID:
