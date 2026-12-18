@@ -33,6 +33,7 @@ func _init(repo_: CardRepo, lvl: Dictionary, deck_: Array[CardData], player_hp: 
 	level = lvl
 	for c in deck_:
 		deck.append(c)
+	var _full_n: int = deck.size()
 
 	var srng := RandomNumberGenerator.new()
 	srng.seed = shuffle_seed
@@ -42,6 +43,12 @@ func _init(repo_: CardRepo, lvl: Dictionary, deck_: Array[CardData], player_hp: 
 
 
 	engine = GameEngine.new(state)
+	# R1218-2000：单场口径对齐 battle_scene（run_active=false 时 standalone_deck_size = 本次完整卡组张数）。
+	# 不设的话 `_echo_tick`（9002 幽深回响）会去读跨局累积的 RunState.deck_ids.size()：
+	# 全新进程读出 0（每下 1 伤，比真实卡组小很多），跑久了的进程则越读越大（实测 9 → 241），
+	# 同一张卡在不同会话 / 同一会话先后局伤害都不一致。整局链路 run_active=true 不碰。
+	if not RunState.run_active:
+		engine.standalone_deck_size = _full_n
 	# 与 battle_scene 同步：死亡 / 原生效果延后结算（headless 下由 drive_enemy 收尾）
 	engine.defer_death_effects = true
 	engine.defer_primal_effects = true

@@ -191,6 +191,23 @@ func _do_reset(r: Dictionary) -> Dictionary:
 	#    训练里就会时不时凭空多一件道具（静默、且只影响部分局）。
 	RunState.relics.clear()
 	RunState.spent_relics.clear()
+	# R1218-2000：单场环境**跨局 RunState 隔离**（同 start_run 的新局初值）。
+	# 单场 env_server 从不 start_run，但战斗内的卡会写这些跨战斗全局：
+	#   `RunState.add_card`（懊悔 9265 / 音符·其他职业盟友）→ deck_ids 只增不减；
+	#   `RunState.grow_card`（击杀成长）→ card_growth；雕像 statue_charge（+1/回合）；
+	#   lucky7_turns / crescent_battles（每回合 / 每场计数）；pipe_ready（烟斗领用）。
+	# 不清就会随会话累积：实测同一局（启示者_g04）幽深回响伤害 全新 1 → r3 会话 9 → 采样会话 241，
+	# 同种子同动作胜负随「此前跑过多少局」改变（r3 记 134 胜，污染进程重评 137 胜）。
+	# 只清这些会跨战斗累积的字段；`player_class` / `difficulty` 等下段照旧按请求写。
+	RunState.deck_ids.clear()
+	RunState.deck_mods.clear()
+	RunState.card_growth.clear()
+	RunState.statue_charge = 0
+	RunState.lucky7_turns = 0
+	RunState.crescent_battles = 0
+	RunState.pipe_ready = false
+	RunState.core_lost = 0
+	RunState.core_armed = false
 	if r.has("relics"):
 		for x in (r["relics"] as Array):
 			RunState.relics.append(int(x))
