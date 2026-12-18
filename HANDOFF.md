@@ -6303,3 +6303,26 @@ S2 frame 2 — generated frames_src/S2/0002.png. Verified 2048x1152 with System.
 ### 验证
 - `python _verify.py` 13/13 全绿：engine **8017✓/0✗**（+6 条 R1053 物品断言）、assets 3619 检查（素材 1014）/0 硬禁、reward 28 / bgm 40 / traps 269 / trapinput 77 / content 15 / mod 37 / fortauto 56 / rngsplit 22 / smoke 83。
 - 卡图仍 **未 approve**（等店长选版）；确认后 `python tools/cardart.py approve 9301`。
+
+## 2026-12-18 R1053c 临时版可玩性：新增 `--temp` 打包（全解锁 + 包内带 `assets/pics/_pending` 待审卡图）
+
+**判定**：临时版（新风格 9301 等待审卡图在 `assets/pics/_pending/`）**不能**直接当独立包玩 ——
+① 现有 `dist/Quackill.exe` / `E:/work/卡牌肉鸽_测试版/Quackill.exe` 是 12-09 23:53 的包，早于 R1053（12-18 13:17）；
+② 原 6 处预设 `exclude_filter` 都排除 `assets/pics/_pending/*`，任何常规导出都不带待审卡图。
+**对策**：新增临时版构建通道（不碰测试版 / 发布版 / 试玩版产物）。
+
+### 落地内容
+| 文件 | 改动 |
+|---|---|
+| `export_presets.cfg` | 新增 `[preset.6]` `Windows Desktop Temp`（克隆 preset.0；`exclude_filter` 把 `assets/pics/_pending/*` 换成 `assets/pics/_pending/raw/*`，`export_path=dist/Quackill_temp.exe`） |
+| `_release.py` | 新增 `--temp`（与 `--release`/`--demo` 三选一）：preset `Windows Desktop Temp`、单文件 `Quackill_temp.exe`、默认目标 `E:/work/卡牌肉鸽_临时版`；全解锁（`custom_features=""`，非 release/demo） |
+| `tools/audit_assets_extra.py` | ⑥ 体检：`Windows Desktop Temp` 有意不排除 `_pending`，从「漏排」统计中单列说明；其余 6 处常规预设仍逐个要求带 `assets/pics/_pending/*` |
+| 产物（不入库） | `E:/work/卡牌肉鸽_临时版/Quackill_temp.exe` 409.25 MB（429,129,296 B）+ `玩法说明.txt` + `自检.bat`；`dist/Quackill_temp.exe` 同字节 |
+
+### 验证（`python _release.py --temp`，EXIT=0）
+- 动手前完整回归 13 套全绿：assets 3627 检查（素材 1015）/0 硬禁、engine **8017✓/0✗**、reward 28、bgm 40、traps 269、trapinput 77、content 15、mod 37、fortauto 56、rngsplit 22、smoke 83。
+- 包内自检（发布产物实跑）：engine **6982✓** / reward 28✓ / bgm 31✓ / smoke 82 通过 / 0 失败（源码锁在包内按设计跳过）。
+- 包体字节扫描：`assets/pics/_pending/` 下 118 张 png 全部在包内（含 `9301.png`），`_pending/raw/` 0 条被排除；`assets/ui/field_item_9301.png`（R1053b 场地物品图）与 `field_frame_9301.png` 均在包内；`dist/Quackill.exe`、`卡牌肉鸽_测试版` 未被覆盖。
+- 待审图在游戏内卡面右下角带黄色三角角标（`CardFace._draw_pending_mark`，R478 既有语义）；9301 卡图仍待 `approve`。
+- 复现：`python _release.py --temp`（可选 `--no-verify` / `--target=目录`）。
+

@@ -6,6 +6,8 @@
     python _release.py --release        构建**发布版**（职业·难度渐进解锁，见 unlock_system.gd）
     python _release.py --demo           构建**试玩版**（只开森林精魄/暗影刺客、各 60 张、难度≤1、
                                         剧情不解锁、二层 Boss 即「胜利？」—— 见 game_build.gd）
+    python _release.py --temp           构建**临时版**（全解锁，并把 assets/pics/_pending/ 待审卡图
+                                        一并打进包 —— 临时卡图试玩用；预设 Windows Desktop Temp）
     python _release.py --no-verify      跳过回归（已经手工跑过时）
     python _release.py --with-content   测试版也带 content/（专门验证覆盖层时用）
     python _release.py --two-file       测试版强制双文件（调试用，一般不传）
@@ -89,11 +91,15 @@ TARGET_TEST = os.path.join(os.path.dirname(ROOT), "卡牌肉鸽_测试版")
 # R817：试玩版单独一份目录 —— 它和发布版**同名文件不同内容**（卡池裁过），
 # 混在一个目录里会被 Steam depot / 手动拷贝弄反，所以物理隔开。
 TARGET_DEMO = os.path.join(os.path.dirname(ROOT), "卡牌肉鸽_试玩版")
+# R1053c：临时版单独一份目录 —— 全解锁 + pck 含 assets/pics/_pending/ 待审卡图，
+# 只给店长试玩最新临时卡图用，不与测试版/发布版混。
+TARGET_TEMP = os.path.join(os.path.dirname(ROOT), "卡牌肉鸽_临时版")
 TARGET = TARGET_RELEASE   # 兼容旧引用；main() 会按形态重选
 
 PRESET = "Windows Desktop"
 PRESET_RELEASE = "Windows Desktop Release"   # R550：发布版（custom_features=cardrogue_release）
 PRESET_DEMO = "Windows Desktop Demo"         # R817：试玩版（custom_features=cardrogue_demo）
+PRESET_TEMP = "Windows Desktop Temp"         # R1053c：临时版（全解锁 + 含 assets/pics/_pending 待审卡图）
 EXE_NAME = "Quackill.exe"
 PCK_NAME = "Quackill.pck"
 EXTRA = "release"
@@ -297,8 +303,10 @@ def main():
     release = "--release" in args
     # R817：试玩版与发布版互斥 —— 两个都传是笔误，别猜，直接停。
     demo = "--demo" in args
-    if release and demo:
-        die("--release 与 --demo 不能同时用：它们要覆盖同一个目标目录。")
+    # R1053c：临时版（全解锁 + pck 带上 _pending 待审卡图）同样互斥。
+    temp = "--temp" in args
+    if sum(1 for x in (release, demo, temp) if x) > 1:
+        die("--release / --demo / --temp 三选一：它们要覆盖同一个目标目录。")
     if release:
         PRESET = PRESET_RELEASE
         sfx = "_release"
@@ -307,6 +315,11 @@ def main():
     elif demo:
         PRESET = PRESET_DEMO
         sfx = "_demo"
+        EXE_NAME = "Quackill" + sfx + ".exe"
+        PCK_NAME = "Quackill" + sfx + ".pck"
+    elif temp:
+        PRESET = PRESET_TEMP
+        sfx = "_temp"
         EXE_NAME = "Quackill" + sfx + ".exe"
         PCK_NAME = "Quackill" + sfx + ".pck"
 
@@ -320,7 +333,14 @@ def main():
     two_file = True if (release or demo) else ("--two-file" in args)
     with_content = release or demo or ("--with-content" in args)
 
-    target = TARGET_RELEASE if release else (TARGET_DEMO if demo else TARGET_TEST)
+    if release:
+        target = TARGET_RELEASE
+    elif demo:
+        target = TARGET_DEMO
+    elif temp:
+        target = TARGET_TEMP
+    else:
+        target = TARGET_TEST
     for a in args:
         if a.startswith("--target="):
             target = a.split("=", 1)[1].strip().strip('"')
@@ -334,6 +354,9 @@ def main():
         print("发布模式：%s  |  构建：试玩版（Steam 试玩 / 展会）" % mode)
         print("内容口径：森林精魄 + 暗影刺客各 60 张 / 难度 ≤ 1 / 二层 Boss 即结算")
         print("热更层：随包 content/ —— 后续**修复**走这里同步到试玩版")
+    elif temp:
+        print("发布模式：%s  |  构建：临时版（全解锁 + pck 含 assets/pics/_pending 待审卡图）" % mode)
+        print("热更层：不带 —— 单文件完整包（待审图在卡面右下角带黄色三角角标）")
     else:
         print("发布模式：%s  |  构建：测试版（内部 / 试玩）" % mode)
         print("热更层：%s" % ("随包 content/（显式指定）" if with_content
