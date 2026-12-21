@@ -1135,7 +1135,7 @@ func _test_r570_actions() -> void:
 	##     表达不了 → 整张先不进池；影魔后半句是动态计数 → 同理）。
 	## 本轮进池 7 张，六个新动作各抽唯一实现口与母卡共用。
 	var repo := CardRepo.load_json()
-	# ① buff_per_ally（猎犬 9040）：场上 2 个**其他**盟友 → +2×2 力量；自己不算、工事不算
+	# ① buff_per_ally（狗 9040）：场上 2 个**其他**盟友 → +2×2 力量；自己不算、工事不算
 	var eng := GameEngine.new(FieldState.new([], 20, 20, -1, "测试", false))
 	eng.ai_enabled = false
 	for i in 2:
@@ -1292,7 +1292,7 @@ func _test_r570_actions() -> void:
 	# ⑨ 源码锁：六条动作各有唯一实现口，母卡与组合共用同一段
 	var gs := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
 	check(gs.find("func _buff_per_other_ally") >= 0 and gs.count("_buff_per_other_ally(") >= 3,
-			"R570 源码锁：每盟友成长只有 `_buff_per_other_ally` 一个实现口（猎犬 + 组合）")
+			"R570 源码锁：每盟友成长只有 `_buff_per_other_ally` 一个实现口（狗 + 组合）")
 	check(gs.find("func _buff_by_surplus_energy") >= 0 and gs.count("_buff_by_surplus_energy(") >= 4,
 			"R570 源码锁：剩余费用成长只有 `_buff_by_surplus_energy` 一个实现口（地狱猫/鲜血堡垒 + 组合）")
 	check(gs.find("func _raise_hand_cost") >= 0 and gs.count("_raise_hand_cost(") >= 3,
@@ -1661,14 +1661,24 @@ func _test_r604_opening() -> void:
 	check(ts.find("NAME_EN") < 0,
 			"R607 标题页不另起第二行（大标题走 GameBrand.title_text()）")
 
-	# R609：标题页按钮改两行（上排最多 4 / 下排恒 3），**风格沿用旧版** ——
-	# 店长口径：「不要把按键风格也改了」。旧版按钮宽 220（VBox 拉满容器的结果），
-	# 高度由 Button 自身决定，所以这里锁「宽 220、不给高度」，防止有人再压窄或写死高度。
+	# R609：标题页按钮分两行（上排最多 4 / 下排恒 3）。
+	# R1061（店长：标题页按钮样式和位置都不对，改水彩专用底）：
+	# 按钮统一 250×50（与 title_btn_*.png 原生像素 1:1），样式走 UiTheme.apply_title_button。
 	var tt := FileAccess.get_file_as_string("res://scenes/title.tscn")
 	check(tt.find("Row1") >= 0 and tt.find("Row2") >= 0,
 			"R609 标题页按钮分两行（Buttons/Row1 + Buttons/Row2）")
-	check(ts.find("Vector2(220, 0)") >= 0 and ts.find("Vector2(136, 52)") < 0,
-			"R609 按钮宽度回到 220、高度不自定（保持原版外观）")
+	check(ts.find("Vector2(250, 52)") >= 0 and ts.find("Vector2(136, 52)") < 0,
+			"R1061 标题页按钮 250×52（贴图原生像素 1:1）")
+	check(ts.find("UiTheme.apply_title_button") >= 0 and ts.find("UiTheme.apply_button(") < 0,
+			"R1061 标题页按钮全部走 apply_title_button（水彩专用底）")
+	check(FileAccess.file_exists("res://assets/ui/title_btn_primary.png")
+			and FileAccess.file_exists("res://assets/ui/title_btn_plain.png"),
+			"R1061 标题页水彩按钮底素材在位（primary / plain）")
+	var ut := FileAccess.get_file_as_string("res://scripts/ui_theme.gd")
+	check(ut.find("static func apply_title_button") >= 0
+			and ut.find("UiAssets.title_btn_primary()") >= 0
+			and ut.find("UiAssets.title_btn_plain()") >= 0,
+			"R1061 apply_title_button 查得到两张水彩按钮底（缺图回退 apply_button）")
 
 func _test_r714_defer_note() -> void:
 	## R716：组合产物「下半 note 自带结算时点」—— 店长实测的那张：

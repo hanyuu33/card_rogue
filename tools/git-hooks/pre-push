@@ -13,6 +13,9 @@
 set -u
 
 BAN_RE='^(art_src/|assets/pics/_pending/|assets/ui/_bgnew/|release/trailer/|generated-images/|assets/audio/_audition/)'
+# R1065（店长：「参考图可以推」）：与 tools/check_staged.py 的 ART_REF_ALLOW 同一条精确豁免，
+#   只放行新风格 7 张参考图目录；其余 art_src/ 照旧拦。别改成宽泛的 `_ref/`。
+ALLOW_RE='^art_src/2026-12-10_森林精魄卡图交付/_ref/'
 BAD=0
 
 while read -r _local_ref local_sha _remote_ref remote_sha; do
@@ -27,7 +30,7 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
     fi
 
     hits=$(git log --no-merges --pretty=format: --name-only $range 2>/dev/null \
-           | grep -E "$BAN_RE" | sort -u)
+           | grep -E "$BAN_RE" | grep -Ev "$ALLOW_RE" | sort -u)
     if [ -n "$hits" ]; then
         BAD=1
         echo "✗ 待推送的提交里出现了不该入库的素材路径：" >&2

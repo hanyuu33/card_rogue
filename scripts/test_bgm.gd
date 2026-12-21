@@ -11,7 +11,7 @@ extends SceneTree
 ##
 ## ⚠️ `Bgm` 是 `class_name`（不是 autoload），全局类名在 `_init()` 阶段就能解析。
 
-const SLOTS := ["title", "class_pick", "map", "map2", "map3",
+const SLOTS := ["title", "class_pick", "map", "map2", "map3", "shop",
 		"battle", "battle_elite", "battle_boss",
 		"battle_revelator_p1", "battle_revelator_p2", "battle_revelator_p3"]
 
@@ -214,6 +214,8 @@ func _run(b: Bgm) -> void:
 		var ms := FileAccess.get_file_as_string("res://scripts/map_scene.gd")
 		check(ms.find("Bgm.play_map(RunState.current_layer)") >= 0,
 				"map_scene 按 RunState.current_layer 自动取 map / map2")
+		var shop_src := FileAccess.get_file_as_string("res://scripts/shop_scene.gd")
+		check(shop_src.find('Bgm.play("shop")') >= 0, "shop_scene 挂 shop 槽位")
 		var bs := FileAccess.get_file_as_string("res://scripts/battle_scene.gd")
 		check(bs.find("Bgm.play_battle(") >= 0,
 				"battle_scene 按关卡 tier 自动取战斗曲")
@@ -224,7 +226,7 @@ func _run(b: Bgm) -> void:
 			if imp.find("loop=true") < 0:
 				bad_loop.append(slot2)
 		check(bad_loop.is_empty(),
-				"11 个 .ogg.import 都是 loop=true（异常 %s）" % str(bad_loop))
+				"12 个 .ogg.import 都是 loop=true（异常 %s）" % str(bad_loop))
 		check(FileAccess.file_exists("res://assets/audio/_audition/.gdignore"),
 				"assets/audio/_audition/.gdignore 在位（候选曲不进导入表/发布包）")
 

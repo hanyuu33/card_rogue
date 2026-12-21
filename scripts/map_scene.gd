@@ -418,7 +418,16 @@ func _ready() -> void:
 		"sub": GameI18n.ui("map", "MAP_MENU_SUBTITLE", "冒险地图"),
 	})
 	# R825：两个入口收进顶栏天然空档，不压首领条、标记工具、信物或地图格。
-	_reward_panel = RewardPanel.attach(self, Vector2(300, 10))
+	# R1063（店长：返回奖励按钮和左边贴太紧、橙色版在左边字不明显）：
+	# 原来钉在 (300,10) —— 右沿离「冒险地图」标题只剩 9px，又跟左侧任何东西都不对齐。
+	# 改到**左上信息列**：(14,12) 与下方「本层首领」徽章同一条 14px 左边距、同向竖排；
+	# 样式不再用橙皮纸 `apply_return_button`，改与右上「完整卡组 / 设置」同款的实心深底 chip，
+	# 浅字深底在地图左侧浅色水彩上反而更清楚。
+	_reward_panel = RewardPanel.attach(self, Vector2(14, 12))
+	if _reward_panel._btn != null:
+		UiTheme.apply_chip(_reward_panel._btn, true)
+		_reward_panel._btn.size = Vector2(190, 42)
+		_reward_panel._btn.custom_minimum_size = Vector2(190, 42)
 	_reward_panel.on_closed = _on_map_reward_closed
 	# R825：商店返回不再只靠「点脚下那格」；读档回来也有明确按钮，货架仍读 shop_states。
 	_shop_return_btn = Button.new()
@@ -1093,6 +1102,7 @@ func _draw() -> void:
 	_draw_marks()        # R177：玩家标记画在地图内容之上、HUD 之下
 	_draw_hud()
 	_draw_sidebar()
+	_draw_cell_tip()      # R1062：悬停任意地图格 → 房间类型 +（可走时）巧克力 -1
 	_draw_mark_buttons()   # R177：三个标记模式按钮（最上层，不被任何面板盖）
 	_draw_relics()
 	_draw_key_relics()      # R543：信物图标（难度 ≥11 或已持有信物时，持续显示在左侧）
@@ -1281,8 +1291,12 @@ func _draw_states() -> void:
 			draw_dashed_line(Vector2(g.end.x, g.position.y), g.end, rc, 1.8, 7.0)
 			draw_dashed_line(g.end, Vector2(g.position.x, g.end.y), rc, 1.8, 7.0)
 			draw_dashed_line(Vector2(g.position.x, g.end.y), g.position, rc, 1.8, 7.0)
-		if _hover_id == id and _is_available(cell):
-			draw_rect(r.grow(5.0), Color(1, 1, 1, 0.75), false, 2.0)
+		if _hover_id == id:
+			if _is_available(cell):
+				draw_rect(r.grow(5.0), Color(1, 1, 1, 0.75), false, 2.0)
+			else:
+				# R1062：非可走格也给一圈淡框 —— 悬停提示写着「这格是什么」时得看得出指哪格
+				draw_rect(r.grow(5.0), Color(1, 1, 1, 0.34), false, 1.6)
 		# 鸭之低语：命运替玩家选中的那间（紫色脉动圈）
 		if _whisper_auto and not _whisper_next.is_empty() and id == int(_whisper_next["id"]):
 			var p2 := 0.5 + 0.5 * sin(_t * 6.0)
@@ -1560,11 +1574,6 @@ func _draw_chocolate() -> void:
 	draw_string(_font_bold, Vector2(rect.position.x + 5.0 + CHOCO_ICON_W + 6.0,
 			rect.position.y + 21.0), "×%d" % n,
 			HORIZONTAL_ALIGNMENT_LEFT, 46, UiTheme.FS_BODY, col)
-	# 悬停在「没走过」的相邻房间上 → 提示这次移动要花 1 块
-	if _hover_id >= 0 and _hover_id < RunState.map_cells.size():
-		var hc: Dictionary = RunState.map_cells[_hover_id]
-		if _is_available(hc) and not _visited(hc) and hc["type"] != "start":
-			_draw_cost_tip()
 
 
 func _choco_shown() -> int:
@@ -1576,18 +1585,56 @@ func _choco_shown() -> int:
 	return roundi(UiRoll.value("map.choco", target))
 
 
-func _draw_cost_tip() -> void:
-	## 悬浮提示：巧克力图标 -1（图标槽与计数区/过场共用同一个画法）
-	var w := 104.0
-	var h := 30.0
-	var px: float = clampf(_mouse.x + 14.0, 8.0, size.x - w - 8.0)
-	var py: float = clampf(_mouse.y - h - 8.0, 8.0, size.y - h - 8.0)
+func _draw_cell_tip() -> void:
+	## R1062（店长：地图悬停要显示的不只是巧克力 -1，还有这个格子是什么）：
+	## 光标旁小窗 = 房间图标 + 类型名；能前进且会扣巧克力时再加一行「巧克力 -1」。
+	## 任意图层都画（第三层不吃巧克力也得看清这格是什么）；面板 / 标记模式 / 过场时让位。
+	if _hover_id < 0 or _hover_id >= RunState.map_cells.size():
+		return
+	if (_relics_visible or _records_visible or _deck_visible or _mark_mode >= 0
+			or not _anim_cell.is_empty()):
+		return
+	var hc: Dictionary = RunState.map_cells[_hover_id]
+	if hc.is_empty() or RogueMap.is_void(hc):
+		return
+	var dt := RogueMap.display_type(hc)
+	var title := RogueMap.type_label(dt)
+	var show_cost := (_is_available(hc) and not _visited(hc) and str(hc["type"]) != "start"
+			and RunState.current_layer != GameLayers.LAYER_THREE)
+	var title_w := _font_bold.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	var w := clampf(maxf(132.0, title_w + 64.0), 132.0, 260.0)
+	var h := 64.0 if show_cost else 36.0
+	# 小窗贴在**被悬停那格**的右侧（右边不够就挪到左侧、再夹回屏内）—— 跟着光标上方画
+	# 会盖住那格的图标与白框，从格子矩形起算，悬停的这格始终完整可见。
+	var cr := _cell_rect(hc)
+	var px: float = cr.end.x + 8.0
+	if px + w > size.x - 8.0:
+		px = cr.position.x - w - 8.0
+	px = clampf(px, 8.0, size.x - w - 8.0)
+	var py: float = clampf(cr.get_center().y - h * 0.5, 8.0, size.y - h - 8.0)
 	var rect := Rect2(px, py, w, h)
-	draw_rect(rect, Color(0.08, 0.09, 0.13, 0.94), true)
-	draw_rect(rect, UiTheme.ACCENT_GOLD, false, 1.3)
-	_draw_choco_icon(Rect2(px + 5.0, py + 5.0, 34.0, 20.0))
-	draw_string(_font_bold, Vector2(px + 43, py + 20), "-1",
-			HORIZONTAL_ALIGNMENT_LEFT, 60, UiTheme.FS_BODY, Color("f2c14e"))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.085, 0.095, 0.13, 0.95)
+	sb.set_corner_radius_all(9)
+	sb.border_color = UiTheme.ACCENT_GOLD
+	sb.set_border_width_all(1.2)
+	sb.shadow_color = Color(0, 0, 0, 0.30)
+	sb.shadow_size = 5
+	sb.shadow_offset = Vector2(0, 2)
+	draw_style_box(sb, rect)
+	var icon := UiAssets.node_icon(dt)
+	if icon != null:
+		draw_texture_rect(icon, CardFace.fit_rect(icon.get_size(),
+				Rect2(px + 10.0, py + 8.0, 20.0, 20.0)), false)
+	else:
+		draw_rect(Rect2(px + 10.0, py + 9.0, 18.0, 18.0),
+				UiTheme.MAP_NODE_COLORS.get(dt, UiTheme.INK_500), true)
+	draw_string(_font_bold, Vector2(px + 36.0, py + 24.0), title,
+			HORIZONTAL_ALIGNMENT_LEFT, w - 44.0, 15, UiTheme.SAND)
+	if show_cost:
+		_draw_choco_icon(Rect2(px + 10.0, py + 30.0, 34.0, 20.0))
+		draw_string(_font_bold, Vector2(px + 48.0, py + 46.0), "-1",
+				HORIZONTAL_ALIGNMENT_LEFT, 60.0, UiTheme.FS_BODY, Color("f2c14e"))
 
 
 # ------------------------------------------------------------ 进场过场

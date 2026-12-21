@@ -1,10 +1,10 @@
 ======================================================================
 A  cards.json  vs  i18n/zh_canonical.json
-  cards=361 zh=361  仅 cards 有=[]  仅 zh 有=[]
+  cards=362 zh=362  仅 cards 有=[]  仅 zh 有=[]
   合计：名字不符 0 / 效果不符 0
 ======================================================================
 B  relics.json  vs  i18n/noncard_zh_canonical.json
-  relics=90 noncard_zh=90  仅 relics=[]  仅 noncard=[]
+  relics=91 noncard_zh=91  仅 relics=[]  仅 noncard=[]
   合计：名字不符 0 / 描述不符 0
 ======================================================================
 C  noncard zh / en / ja / es  id 集合与空值
@@ -20,6 +20,6 @@ F  scripts/l10n.gd 内置表  vs  i18n/interface_*.json
   合计不符 0
 ======================================================================
 G  demo_scope.json 白名单规模（只报数，不判等）
-  demo_scope: {'cards': 120, 'events': 25, 'relics': 90, 'traps': 19}
-  仓库：cards=361 / relics=90 / traps=19
+  demo_scope: {'cards': 120, 'events': 25, 'relics': 91, 'traps': 19}
+  仓库：cards=362 / relics=91 / traps=19
   判据在 `_test_r817()`：道具档要求基线 == all_relics()，卡/工具按白名单裁

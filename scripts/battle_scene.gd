@@ -701,7 +701,7 @@ var _discard_tex: Texture2D    # R140：弃牌区图标（assets/ui/discard_icon
 var _void_tex: Texture2D       # R140：消耗（消失）区次元图标（assets/ui/void_icon.png）
 var _hp_icon: Texture2D        # R156：双方血量图标（icon_health.png，与生命徽章同款血滴）
 var _font: FontFile
-var _font_bold: FontFile
+var _font_bold: Font
 
 # 关卡与教程：
 var _cur_level: Dictionary = {}
@@ -1028,10 +1028,14 @@ const WIN_PANEL_SIDE := 580.0
 ## R549 改成**矩形裁块**：四边都落在纯绿缎带内部（字 bbox 各扩 8px），矩形内像素原样保留、
 ## 完全不透明 —— 物理上不可能出洞；边缘只做 4px 柔化（边两侧本来就是同一块绿）。
 ## 盾徽 / 月桂 / 两端飘带翼全部用空白底板原生那套（少抠一块就少一处错位）。
-## 叠放坐标是量出来的：字 bbox 设计稿 (555,152)-(983,237) → 扩边后矩形 (547,144)，
-## 按缎带宽度比 1.0137 映射到底板、再乘 1254→580 系数 0.4625 → 位置 (187.8, 108.2)。
+## 2026-12-17 水彩补绘版：底板改为米色圆角板 + 顶部一块扁平绿带（无飘带翼），
+## 缎带素材 `battle_win_ribbon.png` 改为**透明底纯金字**（只有「战斗胜利」四个字，
+## 绿带已经画在底板里）。所以叠放坐标按新底板绿带实测重新定：
+## 底板 1160→580 显示，绿带 (94,54)-(485,137) 中心 (289.5, 95.5)；
+## 素材 417×95 按 0.5 显示成 208.5×47.5（半宽 104.25 / 半高 23.75）
+## → 位置 (185.25, 71.75)。非中文的兜底标题框共用同一中心锚点，跟着一起走。
 ## 素材 417×95 按 0.5 显示成 208.5×47.5（2x 出图）。
-const WIN_RIBBON_POS := Vector2(187.8, 108.2)
+const WIN_RIBBON_POS := Vector2(185.25, 71.75)
 var _win_panel: Control
 var _win_gold_box: Control            # 金币整块（本场没发金币时整块收掉）
 var _win_gold_num: Label              # 「+50」大字
@@ -1187,6 +1191,13 @@ func _ready() -> void:
 	_build_level_menu()
 	_build_over_panel()
 	_build_win_panel()
+	# 调试参数必须**先于** `_load_entry_level()` 解析：`--deckjson` 会把 run_active
+	# 置 false，否则这次加载会按存档里那个 run 走一遍，并顺手写一份开战检查点
+	# （`_mark_battle_checkpoint` 只看那时的 run_active）—— 等于污染玩家的进度。
+	var _early_args := OS.get_cmdline_user_args()
+	for i in _early_args.size():
+		if _early_args[i] == "--deckjson" and i + 1 < _early_args.size():
+			_load_debug_deck(str(_early_args[i + 1]))
 	# R339：**必须在 `_load_entry_level()` 之前**抓 —— 那一句会跑开局第 1 个我方回合，
 	#       跨战斗计数（lucky 7）当场 +1。检查点要的是「这一场开打之前」的局状态。
 	if RunState.run_active:
@@ -1216,7 +1227,7 @@ func _ready() -> void:
 	# R571：`cancelled` 信号已随「取消组合」按钮一起删掉 —— 组合页只有「确认组合」一个出口。
 	add_child(_assemble_overlay)
 	# 命令行 -- --screenshot / -- --demo：自动化演示与截图（验证视觉效果用）
-	var args := OS.get_cmdline_user_args()
+	var args := _early_args
 	_demo_args = args
 	_shot_pending = "--screenshot" in args or "--demo" in args
 	# R764：宣传录制专用（`--trailer-clean`）—— 战斗内的说明文字（状态栏提示 / 说明类
@@ -1229,6 +1240,7 @@ func _ready() -> void:
 	if _shot_pending:
 		_demo_frame = 0
 		_shot_frame = 45 if "--spellshot" in args else 150  # 45 = 法术飘字进行中
+	# `--deckjson` 已在 _ready 开头解析（必须早于 _load_entry_level），这里不再重复。
 	if "--customdeck" in args:
 		pass  # 卡组构筑已移除（肉鸽版固定初始卡组），参数保留兼容旧命令
 	# R325：`--diff N` = 难度档位（出图核验「难度加成仍是白字」用）。
@@ -3415,8 +3427,8 @@ func _ready() -> void:
 		_shot_t0 = _now()
 		queue_redraw()
 	if "--hound" in args and engine != null:
-		# 演示：猎犬（9040）+ 快速出击（9041）——
-		#   ① 猎犬上场快照：场上 2 个其他盟友 → +4 力量（3 → 7）
+		# 演示：狗（9040）+ 快速出击（9041）——
+		#   ① 狗上场快照：场上 2 个其他盟友 → +4 力量（3 → 7）
 		#   ② 快速出击：本回合手牌中的盟友费用 -1（手牌费用圆显绿）
 		engine.state.energy = 5
 		engine.state.place(repo.get_card(8003), Vector2i(4, 0), GameEngine.SIDE_SELF)
@@ -3426,10 +3438,10 @@ func _ready() -> void:
 		engine.state.hand.append(repo.get_card(GameEngine.HOUND_ID))
 		engine.state.hand.append(repo.get_card(8003))
 		engine.use_spell(0)                                    # 快速出击：本回合盟友 -1
-		engine.play_from_hand(0, Vector2i(4, 1))               # 打猎犬：3 → 7 力量（+4 快照）
+		engine.play_from_hand(0, Vector2i(4, 1))               # 打狗：3 → 7 力量（+4 快照）
 		_hover_hand = 0
 		_hover_card = engine.state.hand[0]                     # 手里的农民 → 绿色费用「2」（原 3）
-		status_text = "猎犬：上场时 2 个其他盟友 → +4 力量（3→7）；快速出击：手牌盟友费用 -1（绿色）"
+		status_text = "狗：上场时 2 个其他盟友 → +4 力量（3→7）；快速出击：手牌盟友费用 -1（绿色）"
 		_shot_t0 = _now()
 		queue_redraw()
 	if "--overflows" in args and engine != null:
@@ -3707,6 +3719,10 @@ var _earring_done := false      # 播完了（用来撤掉提示 / 解锁操作�
 var _shot_pending := false
 var _demo_pending := false
 var _demo_args: Array = []      # -- 后的用户参数（demo 分支判断用）
+## 调试：`--deckjson <path>` 注入的卡组快照（人类复现训练题面用）。
+## 非空时 `load_level()` 直接拿它建牌库，绕过 RunState.build_deck / 关卡默认卡组。
+## **不置 run_active** —— 那会触发开战前的存档快照，污染正在跑的那一局。
+var _dbg_deck_ids: Array[int] = []
 var _demo_frame := 0
 var _shot_frame := 150
 ## R361 时序探针（只服务 `--r361probe`）：记录「攻击动画 / 伤害特效」的先后。
@@ -4883,13 +4899,49 @@ func _refresh_bg_texture() -> void:
 			GameLevels.layer_of(_cur_level))
 
 
+func _load_debug_deck(path: String) -> void:
+	## 调试专用（`--deckjson <path>`）：读一份 {deck:[卡id], relics:[道具id], hp, max_hp}
+	## 快照塞进 RunState，让人类用**和 AI 训练时完全相同**的牌 / 遗物 / 血量打同一关。
+	## 用途 = 人机对照：同一题面人打一把，判断卡点出在「卡组构筑」还是「打法」。
+	## 只改内存静态量；不动 run_active（false 才不会写开战存档快照）。
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_warning("--deckjson 打不开：%s" % path)
+		return
+	var d: Variant = JSON.parse_string(f.get_as_text())
+	if not (d is Dictionary):
+		push_warning("--deckjson 解析失败（要 JSON 对象）：%s" % path)
+		return
+	var obj: Dictionary = d
+	_dbg_deck_ids.clear()
+	for v: Variant in obj.get("deck", []):
+		_dbg_deck_ids.append(int(v))
+	RunState.hp = int(obj.get("hp", RunState.hp))
+	RunState.max_hp = int(obj.get("max_hp", RunState.max_hp))
+	var rel: Array[int] = []
+	for v: Variant in obj.get("relics", []):
+		rel.append(int(v))
+	RunState.relics = rel
+	RunState.run_active = false
+	print("[deckjson] 牌 %d 张 / 遗物 %d 件 / hp %d/%d" % [
+		_dbg_deck_ids.size(), rel.size(), RunState.hp, RunState.max_hp])
+
+
 func load_level(lvl: Dictionary) -> void:
 	## 按关卡配置开局（对应 Python 版 Level.build_engine）。
 	repo = CardRepo.load_json()
 	# 肉鸽 run：用当前卡组（初始 + 奖励卡）；单关/演示模式用关卡默认卡组
-	var deck: Array[CardData] = RunState.build_deck(repo) \
-			if RunState.run_active and not RunState.deck_ids.is_empty() \
-			else GameLevels.deck_for(str(lvl["deck_key"]), repo)
+	var deck: Array[CardData]
+	if not _dbg_deck_ids.is_empty():
+		# 调试卡组（`--deckjson`）：逐张取卡库共享实例，缺定义的 id 跳过（同 build_deck 口径）。
+		for _dbcid: int in _dbg_deck_ids:
+			var _dbcard := repo.get_card(_dbcid)
+			if _dbcard != null:
+				deck.append(_dbcard)
+	else:
+		deck = RunState.build_deck(repo) \
+				if RunState.run_active and not RunState.deck_ids.is_empty() \
+				else GameLevels.deck_for(str(lvl["deck_key"]), repo)
 	# 玩家生命来自肉鸽 run 状态（最大/当前，跨战斗保留）；关卡里的 player_hp 仅作兜底
 	var p_hp: int = RunState.hp if RunState.hp > 0 else int(lvl["player_hp"])
 	# R871：战斗种子来自**战斗链**（`RunState.next_battle_seed()`），不再从 `run_rng` 摘一颗。
@@ -5918,6 +5970,9 @@ func _on_left_click(pos: Vector2, hand_hint := -1) -> void:
 				status_text = "%s（效果卡）：再点一次启用，放入左侧效果区持续生效" % card.card_name
 			elif card.is_spell() and card.needs_target():
 				status_text = "%s（技能）：再点一次使用，需点击一个目标" % card.card_name
+			elif card.needs_target():
+				# R1053 滚球（场地卡 · 选列目标）
+				status_text = "%s（场地）：再点一次使用，点击某一列任意一格" % card.card_name
 			elif card.is_spell() and card.x_cost:
 				# R124：0 费用也能用（X 记 0）—— 这时别再说「消耗 0 点」，
 				# 直接讲清「这一下砸不出流星」，玩家自己决定要不要空放。
@@ -5970,9 +6025,6 @@ func _use_hand_card(i: int) -> void:
 		queue_redraw()
 		return
 	if card.is_effect():
-			elif card.needs_target():
-				# R1053 滚球（场地卡 · 选列目标）
-				status_text = "%s（场地）：再点一次使用，点击某一列任意一格" % card.card_name
 		# 效果卡：支付费用 → 进入左侧效果区持续生效
 		if not engine.can_pay_card(card):
 			_energy_fail(card, i)   # R151 P2-15
@@ -6087,6 +6139,9 @@ func _use_hand_card(i: int) -> void:
 						GameEngine.RUSH_PUNCH_SPLASH]
 			elif card.id == GameEngine.WHIRL_BLADE_ID:
 				target_hint = "十字中心格"
+			elif card.id == GameEngine.ROLL_BALL_ID:
+				target_hint = "**一列**（点该列任意一格：对第一个敌人 %d 伤，之后滚落到其下方一格）" \
+						% GameEngine.ROLL_BALL_DMG
 			status_text = "%s：点击%s（右键取消）" % [card.card_name, target_hint]
 	else:
 		engine.use_spell(i)
@@ -6123,6 +6178,7 @@ func _start_drag(i: int, pos: Vector2) -> void:
 	if not card.is_spell() and not card.is_effect() and not card.needs_target():
 		# 随从 / 工事：拖到自己半场（下 3 行）的空格放置；
 		# 持「栅栏修复术」且手里是栅栏 → 已有栅栏的格子也可落（叠栅栏，橙色）
+		# R1053：选列目标卡（滚球 9301，kind=场地、target_mode=column）不在此列 —— 它走下面的目标分支。
 		_drag_spell_cells = []
 		_drag_anywhere = false
 		_drag_place = true
@@ -6139,9 +6195,6 @@ func _start_drag(i: int, pos: Vector2) -> void:
 		elif card.traits.has(GameEngine.AMBUSH_TRAIT):
 			# R930 埋伏：落点不再只有自己半场 —— 提示语要跟着改，否则玩家看到
 			# 敌方半场亮绿格，却被这句「自己半场空格」绕回原点。
-			elif card.id == GameEngine.ROLL_BALL_ID:
-				target_hint = "**一列**（点该列任意一格：对第一个敌人 %d 伤，之后滚落到其下方一格）" \
-						% GameEngine.ROLL_BALL_DMG
 			status_text = "%s：拖到绿色格子放置（「埋伏」：可以放进敌方半场，对方后排行除外）" % card.card_name
 		else:
 			status_text = GameI18n.ui("battle", "BATTLE_DRAG_PLACE_SELF", "%s：拖到绿色格子放置（自己半场空格）") % card.card_name
@@ -6178,7 +6231,6 @@ func _start_drag(i: int, pos: Vector2) -> void:
 		# R198 / R202 当年把这几张的拖拽显式关掉（`_drag_anywhere = false`），理由是怕松手
 		# 落进 `use_spell` 分支被引擎拒、联机还会白发一条 spell。现在改成「拖到棋盘任意处
 		# 松手 → 与点击**同一个入口** `_use_hand_card()`」：只记下标、下一帧弹选卡页，
-		# R1053：选列目标卡（滚球 9301，kind=场地、target_mode=column）不在此列 —— 它走下面的目标分支。
 		# **不调 use_spell、不发联机消息、不扣费**（扣费发生在选卡页确认时）。
 		# `_drag_anywhere` 在这里只表示「这块区域能松手」，分流在 `_finish_drag` 里按 kind 做。
 		_drag_spell_cells = []
@@ -6198,6 +6250,8 @@ func _start_drag(i: int, pos: Vector2) -> void:
 	_drag_to_effects = card.is_effect()
 	if card.is_effect():
 		status_text = "%s：拖到左侧效果区（或自己半场）启用" % card.card_name
+	elif card.id == GameEngine.ROLL_BALL_ID:
+		status_text = "%s：拖到某一列任意一格上释放（高亮整列）" % card.card_name
 	elif not _drag_spell_cells.is_empty():
 		status_text = "%s：拖到高亮目标上释放" % card.card_name
 	else:
@@ -6250,8 +6304,6 @@ func _own_place_cells(card: CardData) -> Array[Vector2i]:
 
 func _field_place_cells(card: CardData) -> Array[Vector2i]:
 	## 场地卡的合法格：按**这张卡的生效对象**逐格问引擎（field_place_allowed）。
-	elif card.id == GameEngine.ROLL_BALL_ID:
-		status_text = "%s：拖到某一列任意一格上释放（高亮整列）" % card.card_name
 	## 刻意**不**自己算禁行 —— R78 之前界面算一遍 ban 行、引擎也算一遍，
 	## 两边万一不同步极难查。委托唯一口就只有一个真相。
 	## card 传 null 时引擎按「敌」处理（陷阱默认口径）。
@@ -6438,6 +6490,7 @@ func _finish_drag(pos: Vector2) -> void:
 		if not cells.is_empty():
 			# 需要目标：必须落在有效目标格（目标单位/格子）上。
 			# R117：这里同样走吸附（`_drop_cell`）——判定口径与 `_draw_drag` 的光圈完全同源。
+			# R1053：滚球（场地卡 · 选列）也从这里落 —— cells 是整列 6 格，落哪格都只取列号。
 			var spell_drop = _drop_cell(pos, cells)
 			if spell_drop != null:
 				if not engine.can_pay_card(card):
@@ -6490,7 +6543,6 @@ func _cast_spell(i: int, cell: Vector2i, card: CardData) -> void:
 		_say("潜入：先点一个己方盟友，再点目的格")
 		return
 	if card.id == GameEngine.INFILTRATE_ID and _infiltrate_src.x >= 0:
-			# R1053：滚球（场地卡 · 选列）也从这里落 —— cells 是整列 6 格，落哪格都只取列号。
 		# 潜入第二段：盟友已选，这里点的是目的格
 		var src := _infiltrate_src
 		_clear_selection()
@@ -7657,6 +7709,10 @@ static func shared_shield_target_ok(p: Placement) -> bool:
 func _spell_target_cells(card: CardData) -> Array[Vector2i]:
 	## 技能的可点目标格：火球术=任意格；击退/龙息=敌方单位；狂暴=己方盟友；其余=战场上所有单位。
 	var out: Array[Vector2i] = []
+	if card.target_mode == "column":
+		# R1053 滚球（9301）：**选列** —— 整列 6 格都亮（点该列任意一格 = 选这一列）。
+		# 只有「这一列存在第一个敌人」的列才是合法目标（与引擎 `roll_ball_cells()` 同一口）。
+		return engine.roll_ball_cells(GameEngine.SIDE_SELF)
 	if card.id == GameEngine.FIREBALL_ID:
 		for x in FieldState.BOARD_ROWS:
 			for y in FieldState.BOARD_COLS:
@@ -7709,10 +7765,6 @@ func _spell_target_cells(card: CardData) -> Array[Vector2i]:
 		out.sort()
 	elif card.id == GameEngine.ARMOR_PLATE_ID:
 		# 加厚装甲 8044（R95，机械之心）：只列**己方盟友**（工事不能选，
-	if card.target_mode == "column":
-		# R1053 滚球（9301）：**选列** —— 整列 6 格都亮（点该列任意一格 = 选这一列）。
-		# 只有「这一列存在第一个敌人」的列才是合法目标（与引擎 `roll_ball_cells()` 同一口）。
-		return engine.roll_ball_cells(GameEngine.SIDE_SELF)
 		# 与「升级」不同）。同样必须在这里过滤，别等玩家付了费才被拒。
 		for c: Vector2i in engine.state.board:
 			var ap: Placement = engine.state.board[c]
@@ -8625,7 +8677,7 @@ func _build_win_panel() -> void:
 	plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	plate.texture = UiAssets.get_tex("battle_win_plate")
 
-	# 缎带标题：**美术素材**（金字 + 一圈绿缎带，矩形裁块），运行时不再画字。
+	# 缎带标题：**美术素材**（透明底纯金字，叠在底板自带的绿带上），运行时不再画字。
 	# 素材 417×95 → 按 0.5 显示成 208.5×47.5，位置由量出来的 WIN_RIBBON_POS 固定。
 	# 尺寸从纹理算：素材重出（换「失败」字样 / 换配色）只替换 png，这里不用动。
 	var ribbon := TextureRect.new()

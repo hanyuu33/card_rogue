@@ -807,11 +807,12 @@
   PeriTune | https://peritune.com/
   许可协议：https://creativecommons.org/licenses/by/4.0
 
-  曲目（均为官方 loop 版原文件，未裁剪、未变调、未重编码）：
+  曲目（10 首 PeriTune 官方 loop 原文件未裁剪；Meadow Thoughts 与 Town Theme RPG 为 CC0 循环处理版）：
     Holy_Place（标题）· Piano_Refreshing（角色选择）
-    Poema（第一层）· Strategy4（第二层）· Firmament3（第三层）
+    Meadow Thoughts（第一层）· Strategy4（第二层）· Firmament3（第三层）
     Dramatic（一般战斗）· EpicBattle（精英战斗）· Raid_FolkMetal（Boss 战斗）
     Soaring / Rapid4 / Havoc（启示者三阶段）
+    Town Theme RPG（商店）
 
   署名不等于背书：以上仅为来源致谢，不代表原作者与本作存在合作或授权关系。
 

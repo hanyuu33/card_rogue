@@ -8,22 +8,26 @@ extends Node
 ##   Bgm.play_battle(int(lvl["tier"]), GameLevels.bg_key(lvl))
 ##                                           # 战斗：按分级自动选（启示者有专属曲）
 ##
-## 槽位（文件 = `assets/audio/bgm/<槽位>.ogg`，全部 PeriTune 官方 loop 版，
+## 槽位（文件 = `assets/audio/bgm/<槽位>.ogg`，10 首 PeriTune、2 首 CC0，
 ## 已按无缝循环导入 —— `.import` 里 `loop=true`）：
 ##
 ## | 槽位 | 场景 | 曲目 |
 ## |---|---|---|
 ## | `title`        | 标题页       | PerituneMaterial_Holy_Place |
 ## | `class_pick`   | 角色选择     | PerituneMaterial_Piano_Refreshing |
-## | `map`          | 第一层地图   | PerituneMaterial_Poema |
+## | `map`          | 第一层地图   | Meadow Thoughts (CC0) |
 ## | `map2`         | 第二层地图   | PerituneMaterial_Strategy4 |
 ## | `map3`         | 第三层地图   | PerituneMaterial_Firmament3_Calm |
+## | `shop`         | 商店         | Town Theme RPG (CC0) |
 ## | `battle`       | 一般战斗     | PerituneMaterial_Dramatic |
 ## | `battle_elite` | 精英战斗     | PerituneMaterial_EpicBattle |
 ## | `battle_boss`  | Boss 战斗    | PerituneMaterial_Raid_FolkMetal |
 ## | `battle_revelator_p1` | 启示者 第 1 阶段 | PerituneMaterial_Soaring |
 ## | `battle_revelator_p2` | 启示者 第 2 阶段 | PerituneMaterial_Rapid4 |
 ## | `battle_revelator_p3` | 启示者 第 3 阶段 | PerituneMaterial_Havoc |
+##
+## 原 map 为 PerituneMaterial_Poema，备份在 `art_src/audio_legacy_2026-12-12/map_poema_peritune.ogg`。
+## 新 map 和 shop 两首均为 CC0，无需署名。
 ##
 ## ⚠️ **为什么不用 autoload**（R176 踩过的坑，别改回去）：
 ## autoload 的「全局标识符」要等主循环对象建好、由 `Main::start()` 把节点
@@ -63,9 +67,10 @@ static var volume := 1.0
 const SLOT_TRACKS := {
 	"title": "PerituneMaterial_Holy_Place",
 	"class_pick": "PerituneMaterial_Piano_Refreshing",
-	"map": "PerituneMaterial_Poema",
+	"map": "Meadow Thoughts (CC0)",
 	"map2": "PerituneMaterial_Strategy4",
 	"map3": "PerituneMaterial_Firmament3_Calm",
+	"shop": "Town Theme RPG (CC0)",
 	"battle": "PerituneMaterial_Dramatic",
 	"battle_elite": "PerituneMaterial_EpicBattle",
 	"battle_boss": "PerituneMaterial_Raid_FolkMetal",

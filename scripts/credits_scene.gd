@@ -29,10 +29,10 @@ const CREDITS_TEXT := """[center]
 [font_size=32][color=#ffffff]Godot 4.3[/color][/font_size]
 
 
-[font_size=26][color=#9a9a9a]音乐 · PeriTune（CC BY 4.0）[/color][/font_size]
+[font_size=26][color=#9a9a9a]音乐 · PeriTune（CC BY 4.0）+ CC0[/color][/font_size]
 [font_size=24][color=#c8c8c8]Holy_Place
 Piano_Refreshing
-Poema
+Meadow Thoughts（第一层）· CC0 · 无需署名
 Strategy4
 Dramatic
 EpicBattle
@@ -40,7 +40,8 @@ Raid_FolkMetal
 Firmament3
 Soaring
 Rapid4
-Havoc[/color][/font_size]
+Havoc
+Town Theme RPG（商店）· CC0 · 无需署名[/color][/font_size]
 
 [font_size=20][color=#888888]https://peritune.com/
 License: Creative Commons CC BY 4.0

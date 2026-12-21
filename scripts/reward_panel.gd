@@ -836,6 +836,12 @@ const REWARD_INNER_LINE := Color("fffaf0")
 const REWARD_RIBBON := Color("b29a63")
 const REWARD_TEAL := Color("65aaa3")
 const REWARD_TEXT := Color("514735")
+## R1062（店长：点选卡牌后「确认选择这张」不够明显，疑为颜色问题）：
+## 选卡页可点的主按钮改蜜金实底，与米白纸底按钮分开；已点选的卡另加一圈金环。
+const CONFIRM_GOLD_BG := Color("f5b83d")
+const CONFIRM_GOLD_LINE := Color("8a4e12")
+const CONFIRM_GOLD_INK := Color("452608")
+const PICK_RING := Color("f2a91f")
 
 ## R501：素材改从图生图里切（`art_src/2026-11-02_奖励页UI/process.py` 生成）。
 ## 卡片 / 按钮走 StyleBoxTexture 九宫格，纹章 = 来源色盾形底 + 金边框架。
@@ -1997,7 +2003,11 @@ func _layer_image(key: String, rect: Rect2) -> void:
 func _draw_reward_heading(pr: Rect2) -> void:
 	var rr := Rect2(pr.position.x - 18, pr.position.y - 27, 301, 76)
 	_layer_image("01", rr)
-	_root.draw_string(_font_bold, rr.position + Vector2(112, 47), GameI18n.ui("reward", "REWARD_CARD_HEADING", "卡牌奖励"), HORIZONTAL_ALIGNMENT_LEFT, 180, 30, Color("f1ddb1"))
+	# R1063：与 v2 同一口径 —— 对整块题签居中（旧写法是 LEFT 对齐 + 固定 112 偏移，四字偏右）。
+	var baseline := rr.get_center().y + (_font_bold.get_ascent(30) - _font_bold.get_descent(30)) * 0.5
+	_root.draw_string(_font_bold, Vector2(rr.position.x, baseline),
+			GameI18n.ui("reward", "REWARD_CARD_HEADING", "卡牌奖励"),
+			HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 30, Color("f1ddb1"))
 
 
 func _draw_layer_card(card: CardData, rr: Rect2, selected: bool) -> void:
@@ -2007,6 +2017,19 @@ func _draw_layer_card(card: CardData, rr: Rect2, selected: bool) -> void:
 	CardFace.draw(_root, card, rr, card.health, selected, false, _font, _font_bold,
 			-1, false, false, false, 0, -1, -1, false, true)
 	CardFace._draw_growth_mark(_root, card, rr, _font_bold)
+
+
+func _draw_picked_card_ring(rr: Rect2) -> void:
+	## R1062（店长：点选卡牌后「确认选择这张」不够明显）：三选一里已点选的那张卡压一圈蜜金粗环，
+	## 四角各一枚铜钉圆点；只画在卡框外侧（grow≥7），不挡卡图与文字。
+	_root.draw_rect(rr.grow(8.0), Color(1.0, 0.80, 0.24, 0.30), false, 6.0)
+	_root.draw_rect(rr.grow(7.0), PICK_RING, false, 3.0)
+	_root.draw_rect(rr.grow(11.0), Color(1.0, 0.88, 0.46, 0.55), false, 1.6)
+	var g := rr.grow(7.0)
+	for c: Vector2 in [Vector2(g.position.x, g.position.y), Vector2(g.end.x, g.position.y),
+			Vector2(g.end.x, g.end.y), Vector2(g.position.x, g.end.y)]:
+		_root.draw_circle(c, 6.0, PICK_RING)
+		_root.draw_circle(c, 2.6, Color("fff3c4"))
 
 
 func _draw_cards() -> void:
@@ -2033,6 +2056,9 @@ func _draw_cards() -> void:
 			continue
 		var rr := _card_rect_in(e, i)
 		_draw_layer_card(card, rr, i == _pick_sel or i == _hover_card)
+		if i == _pick_sel and not settled:
+			# R1062：已点选（待确认）的卡 → 醒目金环 + 四角铜钉，与「仅悬停」的淡发光区分
+			_draw_picked_card_ring(rr)
 		var plate := Rect2(rr.get_center().x - 48, rr.end.y + 14, 96, 26)
 		_layer_image("10" if card.rarity == 2 else "09", plate)
 		_root.draw_string(_font_bold, plate.position + Vector2(0, 19), card.rarity_name(), HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 17, card.rarity_color())
@@ -2168,6 +2194,19 @@ func _draw_card_detail(cands: Array) -> void:
 func _draw_btn(r: Rect2, text: String, primary: bool, disabled: bool) -> void:
 	if _view != VIEW_CARDS:
 		_capsule_btn(r, text, primary, disabled)
+		return
+	if primary and not disabled:
+		# R1062（店长：点选卡牌后「确认选择这张」不够明显，疑为颜色问题）：
+		# 可点的主按钮改**蜜金实底 + 深棕粗描边 + 外圈金光 + 深棕粗字**，与旁边米白纸底按钮一眼分开；
+		# 仍是事件驱动重绘（不引入逐帧动画）。
+		_round_box(r.grow(3.0), r.size.y * 0.5 + 3.0, Color(1.0, 0.76, 0.22, 0.30), Color(0, 0, 0, 0), false)
+		_round_box(r, r.size.y * 0.5, CONFIRM_GOLD_BG, CONFIRM_GOLD_LINE, true, 3)
+		_round_box(r.grow(-4.0), r.size.y * 0.5 - 4.0, Color(0, 0, 0, 0), Color(1, 1, 1, 0.55), false, 1)
+		_root.draw_line(Vector2(r.position.x + r.size.y * 0.48, r.position.y + 7.0),
+				Vector2(r.end.x - r.size.y * 0.48, r.position.y + 7.0), Color(1, 1, 1, 0.45), 2.0, true)
+		_root.draw_string(_font_bold,
+				r.position + Vector2(0, r.size.y * 0.5 + UiTheme.FS_SUBHEAD * 0.36),
+				text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, UiTheme.FS_SUBHEAD, CONFIRM_GOLD_INK)
 		return
 	var key := "04" if disabled else ("03" if text.begins_with("←") else "02")
 	_layer_image(key, r)

@@ -178,6 +178,7 @@ var _row3_base := 0
 
 
 func _ready() -> void:
+	Bgm.play("shop")
 	UiTheme.attach_stage(self)   # R519：宽屏下内容居中，背景溢出铺满两侧
 	_font = UiTheme.font()
 	_font_bold = UiTheme.font_bold()
@@ -902,12 +903,31 @@ func _fit_cover(tex: Texture2D, box: Rect2) -> Rect2:
 
 func _draw_header() -> void:
 	## R481（用户口径）：商店**不再自己画金币** —— 头像框那条 HUD 已经常驻显示金币，
-	## 这里再摆一份纯属重复。标题带（64 高）只剩标题，基线随之下移居中（字高 24 → 41）。
+	## 这里再摆一份纯属重复。
 	## ⚠️ 顶部留白别急着砍：`DeckViewer` / `RelicViewer` 两个悬浮按钮挂在右上角 (1150,6)/(1044,6)，
 	##    标题带压到 40 以下就会贴到它们。
-	UiTheme.draw_info_card(self, Rect2(_vs().x * 0.5 - 150, 10, 300, 48))
-	draw_string(_font_bold, Vector2(0, 41), GameI18n.ui("shop", "SHOP_TITLE", "神 秘 商 店"),
-			HORIZONTAL_ALIGNMENT_CENTER, _vs().x, UiTheme.FS_HEADING, UiTheme.PAGE_INK)
+	## R1064：通用 info_card 圆角条换成专属「悬挂木招牌」；素材不含文字，
+	## 六语标题仍由 GameI18n 提供并单独居中，长译文逐号缩字，绝不烘进图里。
+	var title := GameI18n.ui("shop", "SHOP_TITLE", "神 秘 商 店")
+	var sign := UiAssets.get_tex("shop_title_sign")
+	if sign != null:
+		var rr := Rect2(_vs().x * 0.5 - 190, 0, 380, 76)
+		draw_texture_rect(sign, rr, false)
+		# 避开两侧猫爪 / 叶饰与上方吊绳；按字体实际 ascent/descent 竖向居中。
+		var text_rr := Rect2(rr.position.x + 34, rr.position.y + 20,
+				rr.size.x - 68, rr.size.y - 26)
+		var fs := UiTheme.FS_HEADING
+		while fs > 16 and _font_bold.get_string_size(title,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > text_rr.size.x:
+			fs -= 1
+		var baseline := text_rr.get_center().y + (_font_bold.get_ascent(fs) - _font_bold.get_descent(fs)) * 0.5
+		draw_string(_font_bold, Vector2(text_rr.position.x, baseline), title,
+				HORIZONTAL_ALIGNMENT_CENTER, text_rr.size.x, fs, UiTheme.PAGE_INK)
+	else:
+		# 缺图回退：保留原来的通用题签，标题不会空白。
+		UiTheme.draw_info_card(self, Rect2(_vs().x * 0.5 - 150, 10, 300, 48))
+		draw_string(_font_bold, Vector2(0, 41), title,
+				HORIZONTAL_ALIGNMENT_CENTER, _vs().x, UiTheme.FS_HEADING, UiTheme.PAGE_INK)
 
 
 

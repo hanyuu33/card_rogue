@@ -466,6 +466,17 @@ static func title_art_en() -> Texture2D:
 	return get_tex("title_art_en")
 
 
+static func title_btn_primary() -> Texture2D:
+	## R1061 标题页专用主按钮底（委托 codex 按水彩主视觉出图，原生 250×50，透明圆角）：
+	## 蜂蜜金水彩底 + 暖棕手绘描边。缺图返回 null → `UiTheme.apply_title_button` 回退旧按钮样式。
+	return get_tex("title_btn_primary")
+
+
+static func title_btn_plain() -> Texture2D:
+	## R1061 标题页专用次按钮底（同上）：奶油纸水彩底 + 暖棕手绘描边。缺图回退同上。
+	return get_tex("title_btn_plain")
+
+
 static func language_bg() -> Texture2D:
 	## R660 首次语言选择背景：1920×1080，codex 纯文生图（无文字）。
 	## 缺图返回 null → 选择页回退 `title_art` → `title_bg`，不会黑屏。

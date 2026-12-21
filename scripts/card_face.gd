@@ -1266,7 +1266,7 @@ static func _draw_value_pip(canvas: CanvasItem, box: Rect2, k: float,
 	canvas.draw_circle(pc, pr, Color(0.07, 0.05, 0.03, 0.94 * alpha))
 	canvas.draw_arc(pc, pr, 0.0, TAU, 18,
 			Color(1.0, 0.97, 0.86, 0.90 * alpha), maxf(1.0, 0.9 * k))
-	var f: FontFile = UiTheme.font_bold()
+	var f: Font = UiTheme.font_bold()
 	var fs := maxi(8, roundi(pr * 1.55 / (1.0 + 0.30 * float(maxi(0, digits - 1)))))
 	var txt := str(n)
 	var tw: float = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -1287,7 +1287,7 @@ static func _draw_count_pip(canvas: CanvasItem, box: Rect2, k: float,
 	canvas.draw_circle(pc, pr, Color(0.07, 0.05, 0.03, 0.94 * alpha))
 	canvas.draw_arc(pc, pr, 0.0, TAU, 18,
 			Color(1.0, 0.97, 0.86, 0.90 * alpha), maxf(1.0, 0.9 * k))
-	var f: FontFile = UiTheme.font_bold()
+	var f: Font = UiTheme.font_bold()
 	var fs := maxi(8, roundi(pr * 1.45))
 	var txt := str(n) if n < 10 else "9+"
 	var tw: float = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -1393,7 +1393,7 @@ static func rarity_tag_layout(text: String, rect: Rect2, font_bold: Font,
 static func _draw_rarity_tag(canvas: CanvasItem, card: CardData, rect: Rect2,
 		k: float, pad: float, compact := false) -> void:
 	## 保留中央稀有度色签，左右以金色补齐成与卡同宽的完整矩形。
-	var f: FontFile = UiTheme.font_bold()
+	var f: Font = UiTheme.font_bold()
 	var txt: String = card.rarity_name()
 	var L := rarity_tag_layout(txt, rect, f, compact)
 	var row: Rect2 = L["row"]

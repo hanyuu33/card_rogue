@@ -2763,7 +2763,7 @@ func _init() -> void:
 
 
 
-	# 乌鸦 / 猎犬 / 快速出击（9039~9041，2026-09-30）
+	# 乌鸦 / 狗 / 快速出击（9039~9041，2026-09-30）
 
 	var nc_crow := repo.get_card(9039)
 
@@ -2781,7 +2781,7 @@ func _init() -> void:
 
 			and nc_hound.health == 13 and nc_hound.rarity == 0,
 
-			"猎犬：普通 3 费 4/13 程1 速1")
+			"狗：普通 3 费 4/13 程1 速1")
 
 	var nc_qs := repo.get_card(9041)
 
@@ -2871,7 +2871,7 @@ func _init() -> void:
 
 
 
-	# 猎犬：使用时按「自己场上其他盟友」数量一次性 +2 力量（快照、不含自己/工事/敌方）
+	# 狗：使用时按「自己场上其他盟友」数量一次性 +2 力量（快照、不含自己/工事/敌方）
 
 	var eng_hound := _new_engine([], 20, 20, -1, false)
 
@@ -2899,15 +2899,15 @@ func _init() -> void:
 
 			and pl_hound.effective_power() == 8,
 
-			"猎犬：上场时场上 2 个其他盟友 → +4 力量（4 → 8；工事/敌方不算）")
+			"狗：上场时场上 2 个其他盟友 → +4 力量（4 → 8；工事/敌方不算）")
 
 	eng_hound.state.place(_card(8003, "农民", "盟友", 3, 3, 8), Vector2i(3, 2))
 
-	check(pl_hound.effective_power() == 8, "猎犬：加成是上场快照 → 之后再上盟友不追加")
+	check(pl_hound.effective_power() == 8, "狗：加成是上场快照 → 之后再上盟友不追加")
 
 	eng_hound._destroy(Vector2i(4, 0))
 
-	check(pl_hound.effective_power() == 8, "猎犬：盟友阵亡也不回落（快照）")
+	check(pl_hound.effective_power() == 8, "狗：盟友阵亡也不回落（快照）")
 
 	var eng_hound_lone := _new_engine([], 20, 20, -1, false)
 
@@ -2925,7 +2925,7 @@ func _init() -> void:
 
 			and pl_hound_lone.effective_power() == 4,
 
-			"猎犬：场上没有其他盟友 → 保持 4 力量（不含自己）")
+			"狗：场上没有其他盟友 → 保持 4 力量（不含自己）")
 
 
 
@@ -5322,7 +5322,7 @@ func _init() -> void:
 
 			and str(r228_lv["key"]) == "scrapyard"
 
-			and int(r228_lv["tier"]) == GameLevels.TIER_NORMAL_HARD
+			and int(r228_lv["tier"]) == GameLevels.TIER_ELITE_HARD
 
 			and GameLevels.layer_of(r228_lv) == GameLayers.LAYER_TWO
 
@@ -5334,7 +5334,7 @@ func _init() -> void:
 
 			and int(r228_units[4][0]) == 9152,
 
-			"R228 关卡「废料场」：第二层·普通敌人-困难，2 拾荒者 + 3 废弃机器人")
+			"R228 关卡「废料场」：第二层·精英敌人-困难（R1049 与赫尔墨斯的试炼互换档位），2 拾荒者 + 3 废弃机器人")
 
 	check(r228_units.size() == 5
 
@@ -13162,7 +13162,7 @@ func _init() -> void:
 
 			+ "R135 太阳熔炉进第二层普通困难 / R149 钢铁要塞进第二层精英困难（R162 阿斯克勒庇厄斯 R506 下调精英简单） / R150 赫菲斯托斯工坊进第二层 Boss"
 
-			+ " / R158 量产流水线·量产铁砧进第二层普通简单、双机炮阵进第二层普通困难 / R228 废料场进第二层普通困难）")
+			+ " / R158 量产流水线·量产铁砧进第二层普通简单、双机炮阵进第二层普通困难 / R228 废料场进第二层普通困难；R1049 废料场 ↔ 赫尔墨斯的试炼互换档位）")
 
 	var lva: Dictionary = _level_named("使魔鸭群")
 
@@ -14312,11 +14312,11 @@ func _init() -> void:
 
 	check(GameLevels.normal_pool(GameLayers.LAYER_TWO).size() == 10,
 
-			"第二层普通池 10 关（专属：普通简单 4 + 普通困难 6（R936 重锤阵线 +1；R935 百眼动员由普通简单上调 +1）；R758 计量工坊；R856 太阳熔炉上调精英简单 → −1；R722 巨炮防线已上调精英困难；R135 太阳熔炉 / R158 量产流水线·量产铁砧·双机炮阵 / R174 百眼动员 / R228 废料场）")
+			"第二层普通池 10 关（专属：普通简单 4 + 普通困难 6（R936 重锤阵线 +1；R935 百眼动员由普通简单上调 +1）；R758 计量工坊；R856 太阳熔炉上调精英简单 → −1；R722 巨炮防线已上调精英困难；R135 太阳熔炉 / R158 量产流水线·量产铁砧·双机炮阵 / R174 百眼动员 / R1049 赫尔墨斯的试炼（原废料场位置，档位互换））")
 
 	check(GameLevels.elite_pool(GameLayers.LAYER_TWO).size() == 10,
 
-			"第二层精英池 10 关（专属：精英简单 4 + 精英困难 6（R934 赫尔墨斯的试炼由简单上调）；R856 太阳熔炉从普通困难上调 +1；R778 龙族巢穴移到第一层 −1、阿斯克勒庇厄斯的试炼降为普通困难 −1、计量工坊升为精英困难 +1；R722 巨炮防线上调到精英困难；R541 普罗诺亚之影（精英简单）；R502 执法者的审判（精英简单）；R149 钢铁要塞 / R161 赫尔墨斯的试炼；R449 哈气骑士团已下调到第一层）")
+			"第二层精英池 10 关（专属：精英简单 4 + 精英困难 6（R934 赫尔墨斯的试炼由简单上调、R1049 下调普通困难，同轮废料场上调顶替）；R856 太阳熔炉从普通困难上调 +1；R778 龙族巢穴移到第一层 −1、阿斯克勒庇厄斯的试炼降为普通困难 −1、计量工坊升为精英困难 +1；R722 巨炮防线上调到精英困难；R541 普罗诺亚之影（精英简单）；R502 执法者的审判（精英简单）；R149 钢铁要塞 / R228 废料场；R449 哈气骑士团已下调到第一层）")
 
 	var l2_battle_pool: Array[Dictionary] = []
 
@@ -37237,7 +37237,7 @@ func _init() -> void:
 
 	check(str(r161_lvl["name"]) == "赫尔墨斯的试炼"
 
-			and int(r161_lvl["tier"]) == GameLevels.TIER_ELITE_HARD
+			and int(r161_lvl["tier"]) == GameLevels.TIER_NORMAL_HARD
 
 			and GameLevels.layer_of(r161_lvl) == GameLayers.LAYER_TWO
 
@@ -37255,7 +37255,7 @@ func _init() -> void:
 
 			and Vector2i(r161_lvl["enemy_units"][2][6]) == Vector2i(0, 2),
 
-			"R397 赫尔墨斯的试炼：精英困难（R934 由精英简单上调），赫尔墨斯 7 攻 (2,1) + 后排左 (0,0) / 右 (0,2) 各一只量产型赫尔墨斯")
+			"R397 赫尔墨斯的试炼：普通困难（R934 由精英简单上调精英困难，R1049 与废料场互换档位下调），赫尔墨斯 7 攻 (2,1) + 后排左 (0,0) / 右 (0,2) 各一只量产型赫尔墨斯")
 
 
 
@@ -45149,9 +45149,8 @@ func _init() -> void:
 
 	var icon577_missing: Array[int] = []
 
-	# R1052（店长 2026-12-14「先不做图」）：防御木桩 6105 图标留待后补。
-	# 显式登记缺口，不静默跳过；补图后下方守卫会红，提醒删掉本例外恢复全量校验。
-	var r1052_icon_pending: Array[int] = [6105]
+	# R1052 遗留缺口已补：防御木桩 6105 图标随水彩图集入库（2026-12-16），例外清空恢复全量校验。
+	var r1052_icon_pending: Array[int] = []
 
 	var icon577_src := FileAccess.get_file_as_string("res://relics.json")
 
@@ -45176,9 +45175,9 @@ func _init() -> void:
 
 			"R577b 数据层：relics.json 每件道具都有 relic_icon_<id>.png（缺 %s）" % str(icon577_missing))
 
-	check(r1052_icon_pending == [6105]
-			and not ResourceLoader.exists(UiAssets.relic_icon_path(6105)),
-			"R1052 待补图守卫：6105 图标补上后请删掉 r1052_icon_pending 例外，恢复全量校验")
+	check(r1052_icon_pending.is_empty()
+			and ResourceLoader.exists(UiAssets.relic_icon_path(6105)),
+			"R1052 图标已补齐：6105 防御木桩图标入库，全量校验已恢复")
 
 	check(icon577_src_ok and icon577_repo.all_relics().size() == 91,
 
@@ -66192,7 +66191,7 @@ func _init() -> void:
 
 	check(r506b_pool.size() == 6,
 
-		"R506b 三层精英抽关池 = 第二层精英困难 6 关（R722 巨炮防线 + R778 计量工坊 + R934 赫尔墨斯的试炼；实际 %d）" % r506b_pool.size())
+		"R506b 三层精英抽关池 = 第二层精英困难 6 关（R722 巨炮防线 + R778 计量工坊 + R1049 废料场（原赫尔墨斯的试炼，档位互换）；实际 %d）" % r506b_pool.size())
 
 	var r506b_ok := true
 
@@ -75947,8 +75946,13 @@ func _init() -> void:
 	_test_r990f()
 
 	_test_r1051()
+
 	_test_r1053()
 
+	_test_r1062()
+
+	_test_r1063()
+	_test_r1064()
 
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
@@ -84580,12 +84584,12 @@ func _test_r1020() -> void:
 
 	# ── ⑥ 源码守卫（行为已经测过，这里钉住「唯一口」不被绕开）──
 	var r1020_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
-	check(r1020_src.contains("func _egg_follow_pitcher(p: Placement, new_cell: Vector2i) -> Vector2i:"),
+	check_src(r1020_src.contains("func _egg_follow_pitcher(p: Placement, new_cell: Vector2i) -> Vector2i:"),
 			"R1020 守卫：跟蛋仍是唯一口 `_egg_follow_pitcher()`"
 			+ "（R1021 起改由 `move_unit()` 的位移回调驱动，`move()` 不再自己调）")
-	check(r1020_src.contains("if _cell_of(egg) != _egg_front_cell(cell, p.owner):"),
+	check_src(r1020_src.contains("if _cell_of(egg) != _egg_front_cell(cell, p.owner):"),
 			"R1020 守卫：行动前按**坐标**判蛋在不在正前方（不是按距离 ≤1）")
-	check(r1020_src.contains("var egg_now: Vector2i = _egg_follow_pitcher(p, spot) if egg != null else old_egg_cell"),
+	check_src(r1020_src.contains("var egg_now: Vector2i = _egg_follow_pitcher(p, spot) if egg != null else old_egg_cell"),
 			"R1020 守卫：蛋碎后的随机回后排也走同一个跟蛋口（口径不会两处漂）")
 
 
@@ -84691,13 +84695,13 @@ func _test_r1021() -> void:
 	# ── ⑥ 源码守卫：口径只在一处 ──
 	var r1021_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
 	var r1021_fs := FileAccess.get_file_as_string("res://scripts/field_state.gd")
-	check(r1021_fs.contains("on_unit_moved.call(board[dst], src, dst)"),
+	check_src(r1021_fs.contains("on_unit_moved.call(board[dst], src, dst)"),
 			"R1021 守卫：位移回调挂在 `move_unit()` 唯一写盘口（不是逐条位移函数去加）")
-	check(r1021_src.contains("state.on_unit_moved = _on_unit_moved"),
+	check_src(r1021_src.contains("state.on_unit_moved = _on_unit_moved"),
 			"R1021 守卫：引擎 `_init()` 把位移回调接上")
-	check(r1021_src.contains("_egg_follow_after_swap(pa, cell_b)"),
+	check_src(r1021_src.contains("_egg_follow_after_swap(pa, cell_b)"),
 			"R1021 守卫：换位（不走 move_unit）单独补了跟蛋")
-	check(not r1021_src.contains("if p.card.id == EGG_PITCHER_ID:\n\t\t_egg_follow_pitcher(p, dst)"),
+	check_src(not r1021_src.contains("if p.card.id == EGG_PITCHER_ID:\n\t\t_egg_follow_pitcher(p, dst)"),
 			"R1021 守卫：`move()` 不再自己跟蛋（同一件事不许两处负责）")
 
 
@@ -88019,6 +88023,7 @@ func _test_r1051() -> void:
 			"R1051 炮击隔开后：恢复抽 1 张（手牌 %d / 牌库 %d→%d）" % [
 					e3.state.hand.size(), deck3, e3.state.deck.size()])
 	check(t3.health == 40 - 9 - 15 - 9,
+			"R1051 三段伤害合计：9 + 15 + 9（靶剩 %d）" % t3.health)
 
 
 func _test_r1053() -> void:
@@ -88258,3 +88263,73 @@ func _test_r1053() -> void:
 	check_src(bs1053.find("FieldArt.draw_item(self, Rect2(rect.get_center() - Vector2(isz * 0.5, isz * 0.5),") >= 0
 			and bs1053.find("var isz := minf(CELL_W, CELL) * FieldArt.ITEM_RATIO") >= 0,
 			"R1053 源码：_draw_field_markers 用 FieldArt.draw_item 把物品图画在场地格正中（像陷阱一样）")
+
+
+func _test_r1062() -> void:
+	## R1062：① 9040 更名 猎犬→狗：中文源 + 六语译文同步；② 地图悬停 = 房间类型 + 可走时巧克力 -1；
+	## ③ 选牌奖励：点选后「确认选择这张」改蜜金实底主按钮 + 已点选卡金环。
+	var repo1062 := CardRepo.load_json()
+	var dog1062: CardData = repo1062.get_card(9040)
+	check(dog1062 != null and dog1062.card_name == "狗" and dog1062.traits.has("犬")
+			and dog1062.cost == 3 and dog1062.power == 4 and dog1062.health == 13
+			and dog1062.effect_text.contains("+2 力量"),
+			"R1062 9040 更名「狗」：犬特性 / 3 费 4 力 13 生 / +2 力量效果文不变")
+	check(dog1062 != null and not dog1062.card_name.contains("猎犬"),
+			"R1062 9040 旧名「猎犬」已撤下")
+	var want1062 := {"en": "Dog", "ja": "犬", "es": "Perro", "ru": "Собака", "pt": "Cão", "zh_hant": "狗"}
+	for lg: String in want1062:
+		var raw1062 := FileAccess.get_file_as_string("res://i18n/cards_%s.json" % lg)
+		var obj1062 = JSON.parse_string(raw1062)
+		var nm1062 := ""
+		if obj1062 is Dictionary and obj1062.has("cards") and obj1062["cards"].has("9040"):
+			nm1062 = str(obj1062["cards"]["9040"].get("name", ""))
+		check(nm1062 == str(want1062[lg]),
+				"R1062 9040 译文名 %s = %s（实际 %s）" % [lg, want1062[lg], nm1062])
+	check(str((JSON.parse_string(FileAccess.get_file_as_string("res://i18n/zh_canonical.json")) as Dictionary)["cards"]["9040"]["name"]) == "狗",
+			"R1062 zh_canonical 9040 = 狗")
+	var ms1062 := FileAccess.get_file_as_string("res://scripts/map_scene.gd")
+	check_src(ms1062.find("func _draw_cell_tip") >= 0
+			and ms1062.find("RogueMap.type_label(dt)") >= 0
+			and ms1062.find("\t_draw_sidebar()\n\t_draw_cell_tip()") >= 0
+			and ms1062.find("_draw_cost_tip") < 0,
+			"R1062 地图悬停：_draw_cell_tip 常驻 _draw（不只挂在巧克力 HUD 上），显示房间类型 + 可走时巧克力 -1")
+	var rp1062 := FileAccess.get_file_as_string("res://scripts/reward_panel.gd")
+	check_src(rp1062.find("CONFIRM_GOLD_BG") >= 0
+			and rp1062.find("func _draw_picked_card_ring") >= 0
+			and rp1062.find("_draw_picked_card_ring(rr)") >= 0
+			and rp1062.find("if primary and not disabled:") >= 0
+			and rp1062.find("CONFIRM_GOLD_INK") >= 0,
+			"R1062 选牌奖励：可点确认改蜜金实底主按钮 + 已点选卡金环")
+
+
+func _test_r1063() -> void:
+	## R1063（店长）：①「卡牌奖励」题签对整块横幅居中（v2 与 legacy 两版）；
+	## ② 地图「返回待领奖励」挪到左上信息列 (14,12)，换实心深底 chip（不再是橙皮纸底）。
+	var v2r1063 := FileAccess.get_file_as_string("res://scripts/reward_panel_adventure_v2.gd")
+	check_src(v2r1063.find("HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, fs, UiTheme.PAGE_INK") >= 0
+			and v2r1063.find("rr.size.x * 0.34") < 0
+			and v2r1063.find("REWARD_CARD_HEADING") >= 0,
+			"R1063 卡牌奖励题签：对整块横幅居中 + PAGE_INK 深字（旧的 34%..94% 主体假设已撤）")
+	var rp1063 := FileAccess.get_file_as_string("res://scripts/reward_panel.gd")
+	check_src(rp1063.find("HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 30, Color(\"f1ddb1\")") >= 0,
+			"R1063 legacy 题签同样对整块居中")
+	var ms1063 := FileAccess.get_file_as_string("res://scripts/map_scene.gd")
+	check_src(ms1063.find("RewardPanel.attach(self, Vector2(14, 12))") >= 0
+			and ms1063.find("UiTheme.apply_chip(_reward_panel._btn, true)") >= 0,
+			"R1063 地图返回待领奖励：左上信息列 (14,12) + 实心深底 chip（与完整卡组同款）")
+
+
+
+func _test_r1064() -> void:
+	## R1064（店长）：神秘商店四字标题从通用圆角条升级为专属木招牌素材；
+	## 文字不烘进图，保留 GameI18n 与缺图回退。
+	var ss1064 := FileAccess.get_file_as_string("res://scripts/shop_scene.gd")
+	check_src(ss1064.find("UiAssets.get_tex(\"shop_title_sign\")") >= 0
+			and ss1064.find("draw_texture_rect(sign, rr, false)") >= 0
+			and ss1064.find("GameI18n.ui(\"shop\", \"SHOP_TITLE\"") >= 0
+			and ss1064.find("while fs > 16") >= 0
+			and ss1064.find("UiTheme.draw_info_card(self") >= 0,
+			"R1064 商店标题：专属透明木招牌 + 六语文字居中/长文缩字 + 缺图回退")
+	var tex1064 := UiAssets.get_tex("shop_title_sign")
+	check(tex1064 != null and tex1064.get_width() == 900 and tex1064.get_height() == 200,
+			"R1064 shop_title_sign.png 已导入且为 900×200")

@@ -22,7 +22,7 @@ extends RefCounted
 ## 这些不是「不好看」，是**没有系统** —— 后果是层级失效、改一处要翻几十处、必然漏。
 ##
 ## ## 规矩（新增或修改界面代码时必须遵守）
-## 1. **字体**：一律 `UiTheme.font()` / `UiTheme.font_bold()`。
+## 1. **字体**：正文用 `font()` / `font_bold()`，标题用 `font_title()` / `font_title_strong()`。
 ##    **不准**再出现 `SystemFont.new()`。
 ## 2. **颜色**：界面里**不准**再写裸 `Color("xxxxxx")` / `Color(r,g,b)`。
 ##    需要新颜色 → **先在这里加令牌**，再引用。（白/黑/`Color(1,1,1,0.5)` 这类
@@ -48,12 +48,6 @@ extends RefCounted
 ##   要让它在小卡上也出现，只能改「字号不随卡片线性缩放」这条 —— 属于玩法信息密度问题，
 ##   不是排版问题，先记在这里。
 ##
-## ## 未决
-## * ~~`font_bold()` 依赖系统提供 Bold 字面~~ **R180 已解决**：内嵌思源黑体
-##   （`assets/fonts/SourceHanSansCN-Regular/Bold.otf`，OFL 授权可商用），`font()` /
-##   `font_bold()` 改走 `FontFile` —— 同时根治安卓乱码（微软雅黑是 Windows 字体，
-##   安卓上 SystemFont 回退默认字体 → 中文豆腐块），跨平台字形/字宽一致，粗体是真 Bold。
-
 # ══════════════════════════════════════════════════════════════════════
 # 字体
 # ══════════════════════════════════════════════════════════════════════
@@ -65,12 +59,15 @@ extends RefCounted
 ## 的 SystemFont 兜底族名（几乎不会走到）。
 const FONT_NAMES := ["Microsoft YaHei UI", "Microsoft YaHei", "SimHei"]
 
-## 内嵌思源黑体（Source Han Sans CN，OFL 授权可商用）—— Regular 正文 / Bold 强调。
-const FONT_PATH_REGULAR := "res://assets/fonts/SourceHanSansCN-Regular.otf"
-const FONT_PATH_BOLD := "res://assets/fonts/SourceHanSansCN-Bold.otf"
+## R151：正文用霞鹜新晰黑，标题用霞鹜文楷。三个字面按需加载并共享。
+const FONT_PATH_REGULAR := "res://assets/fonts/LXGWNeoXiHei.ttf"
+const FONT_PATH_TITLE := "res://assets/fonts/LXGWWenKai-Regular.ttf"
+const FONT_PATH_TITLE_MEDIUM := "res://assets/fonts/LXGWWenKai-Medium.ttf"
 
 static var _font: FontFile = null
-static var _font_bold: FontFile = null
+static var _font_bold: Font = null
+static var _font_title: FontFile = null
+static var _font_title_strong: FontFile = null
 
 
 static func font() -> FontFile:
@@ -80,11 +77,27 @@ static func font() -> FontFile:
 	return _font
 
 
-static func font_bold() -> FontFile:
-	## 强调字体。R180 起直接用**真粗体字面**（思源黑体 Bold），不再是 SystemFont 伪粗体。
+static func font_bold() -> Font:
 	if _font_bold == null:
-		_font_bold = _load_font_file(FONT_PATH_BOLD)
+		var fv := FontVariation.new()
+		fv.base_font = font()
+		fv.variation_embolden = 0.42
+		# 给粗体行顶留 1px，避免横幅按 25px 行高把两行紧贴在 52px 木牌上。
+		fv.spacing_top = 1
+		_font_bold = fv
 	return _font_bold
+
+
+static func font_title() -> FontFile:
+	if _font_title == null:
+		_font_title = _load_font_file(FONT_PATH_TITLE)
+	return _font_title
+
+
+static func font_title_strong() -> FontFile:
+	if _font_title_strong == null:
+		_font_title_strong = _load_font_file(FONT_PATH_TITLE_MEDIUM)
+	return _font_title_strong
 
 
 static func _load_font_file(path: String) -> FontFile:
@@ -224,7 +237,8 @@ const CARD_NAMEPLATE_X0 := 0.080
 const CARD_NAMEPLATE_X1 := 0.920
 ## 卡名区 / 属性栏的分界与属性栏下沿。R843h 起详情卡名独占至 CARD_BODY_BOTTOM。
 const CARD_BODY_BOTTOM := 0.845
-const CARD_STATS_BOTTOM := 0.940
+# R863 已停用的内嵌属性栏：略收高度，图标随之缩小，给新晰黑长数字留宽。
+const CARD_STATS_BOTTOM := 0.930
 ## 战斗手牌 / 选卡不画正文：卡图同样增高，稀有度与卡名分别独占一行。
 const CARD_COMPACT_ART_RATIO := 0.600
 const CARD_COMPACT_RARITY_TOP := 0.610
@@ -782,6 +796,85 @@ static func autoshrink_label(lb: Label, text: String, fs_max := -1, fs_min := 10
 	return fs
 
 
+## `place_centered()` 首次调用时记在 Label 上的「原始字号」元键 —— 缩过之后仍能回到基准。
+const META_PLACE_FS0 := "_pc_fs0"
+
+
+## R151：Label 换字后会按最小尺寸重新布局，文字居中只影响框内绘制，
+## 左上角仍在原位，框越宽中心就越往右漂。每次先量本地字体、定尺寸，
+## 再从传入的中心反算左上角。返回实际字号，空文本返回 0。
+static func place_centered(lb: Label, center: Vector2, max_w: float,
+		max_h := -1.0, fs_max := -1, fs_min := 10) -> int:
+	var text := lb.text
+	if text.strip_edges() == "":
+		lb.custom_minimum_size = Vector2.ZERO
+		lb.clip_text = true
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lb.size = Vector2.ZERO
+		lb.position = center - lb.size * 0.5
+		lb.pivot_offset = Vector2.ZERO
+		return 0
+	var face := lb.get_theme_font("font")
+	# 字号基准只在**首次**调用时锁定：本函数会把缩过的字号写回 override，
+	# 若每次都从 override 起算，第二次缩到的 15px 就变成第三次的上限 —— 反复刷新
+	# 同一块牌子（事件换台词、奖励换数量）字号会一路往下掉，最后糊成一团。
+	var fs := fs_max if fs_max > 0 else int(lb.get_meta(
+			META_PLACE_FS0, lb.get_theme_font_size("font_size")))
+	if not lb.has_meta(META_PLACE_FS0):
+		lb.set_meta(META_PLACE_FS0, fs)
+	var w := text_need(face, text, max_w, fs, false).x
+	var bounds: Vector2
+	if w <= max_w:
+		lb.autowrap_mode = TextServer.AUTOWRAP_OFF
+		lb.clip_text = false
+		# 高度取 Label 自己的最小行高（含 line_spacing），**不要**用 `Font.get_height()`：
+		# 实测 16px 下新晰黑 `get_height()` = 17、Label 实际最小高 = 23，差 6px ——
+		# 拿 17 当上限会让单行短文本被判「撑破框」而误开裁剪（连一个「短」字都被裁）。
+		var h := lb.get_minimum_size().y
+		bounds = Vector2(w, minf(max_h, h) if max_h > 0 else h)
+	else:
+		var limit := max_h if max_h > 0 else 1e6
+		var spacing := float(lb.get_theme_constant("line_spacing"))
+		fs = fit_font_size(face, text, max_w, limit, fs, fs_min, true, spacing)
+		var wrapped := text_need(face, text, max_w, fs, true, spacing)
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lb.clip_text = max_h > 0 and wrapped.y > limit
+		bounds = Vector2(max_w, max_h if max_h > 0 else wrapped.y)
+	lb.add_theme_font_size_override("font_size", fs)
+	lb.custom_minimum_size = Vector2.ZERO
+	# 先让 Label 按目标宽度折行，避免上一帧的窄宽度把本帧最小高度撑大。
+	if not lb.clip_text and lb.autowrap_mode != TextServer.AUTOWRAP_OFF:
+		lb.clip_text = true
+		lb.size = bounds
+		lb.clip_text = false
+	lb.size = bounds
+	# Godot 4.3 会用单行最小行高撑开极矮的框。仅在实际越界时启用裁剪并重置尺寸。
+	# 留 1px 容差：亚像素取整造成的 0.3px 抖动不该触发裁剪（一裁就掉字）。
+	if lb.size.y > bounds.y + 1.0 or lb.size.x > bounds.x + 1.0:
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lb.clip_text = true
+		lb.size = bounds
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lb.position = center - lb.size * 0.5
+	lb.pivot_offset = lb.size * 0.5
+	return fs
+
+
+static func place_in_box(lb: Label, box: Rect2, fs_max := -1, fs_min := 10) -> int:
+	return place_centered(lb, box.get_center(), box.size.x, box.size.y, fs_max, fs_min)
+
+
+## 复用同一套度量，左边界固定，宽度变化只移动右边界。
+static func place_left(lb: Label, left_x: float, center_y: float, max_w: float,
+		max_h := -1.0, fs_max := -1, fs_min := 10) -> int:
+	var fs := place_centered(lb, Vector2(left_x + max_w * 0.5, center_y),
+			max_w, max_h, fs_max, fs_min)
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	lb.position.x = left_x
+	return fs
+
+
 static func _fit_action_button(btn: Button, primary: bool, night := false) -> void:
 	if btn.size.y <= 0:
 		return
@@ -838,6 +931,58 @@ static func apply_button(btn: Button, primary := false, _on_dark := false,
 	if not btn.resized.is_connected(fit):
 		btn.resized.connect(fit)
 	fit.call_deferred()
+	UiPressFx.attach(btn)
+
+
+const TITLE_BTN_MARGIN_X := 42
+const TITLE_BTN_MARGIN_Y := 14
+const TITLE_BTN_INK := Color("4a2a12")        ## 主按钮字：深焦糖棕（配蜂蜜金底）
+const TITLE_BTN_INK_PLAIN := Color("5c4126")  ## 次按钮字：暖棕（配奶油纸底）
+const TITLE_BTN_INK_OFF := Color("8a7b68")
+
+
+static func _title_btn_tex(tex: Texture2D) -> StyleBoxTexture:
+	## 标题页专用按钮底（R1061）：250×50 原生像素贴图，九宫格两端 42px 不拉伸。
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = TITLE_BTN_MARGIN_X
+	sb.texture_margin_right = TITLE_BTN_MARGIN_X
+	sb.texture_margin_top = TITLE_BTN_MARGIN_Y
+	sb.texture_margin_bottom = TITLE_BTN_MARGIN_Y
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	return sb
+
+
+static func apply_title_button(btn: Button, primary := false) -> void:
+	## R1061 标题页专用按钮（只给 `title_scene` 用，别扩散到别的界面）：
+	## 水彩手绘按钮底 `title_btn_primary` / `title_btn_plain`，与新版水彩主视觉同一画风；
+	## 缺图仍回退 `apply_button` 旧样式。hover / pressed 只靠贴图染色 + `UiPressFx` 缩放。
+	if btn == null:
+		return
+	var tex: Texture2D = UiAssets.title_btn_primary() if primary else UiAssets.title_btn_plain()
+	if tex == null:
+		apply_button(btn, primary)
+		return
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sb := _title_btn_tex(tex)
+		if state == "hover":
+			sb.modulate_color = Color(1.06, 1.04, 0.97)
+		elif state == "pressed" or state == "hover_pressed":
+			sb.modulate_color = Color(0.90, 0.88, 0.82)
+		elif state == "disabled":
+			sb.modulate_color = Color(1.0, 1.0, 1.0, 0.5)
+		btn.add_theme_stylebox_override(state, sb)
+	btn.add_theme_stylebox_override("focus", _btn_box(Color.TRANSPARENT, Color("c8951c"), 2, 25))
+	var ink := TITLE_BTN_INK if primary else TITLE_BTN_INK_PLAIN
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color",
+			"font_hover_pressed_color", "font_focus_color"]:
+		btn.add_theme_color_override(state, ink)
+	btn.add_theme_color_override("font_disabled_color", TITLE_BTN_INK_OFF)
+	btn.add_theme_font_override("font", font_bold() if primary else font())
+	btn.add_theme_font_size_override("font_size", 24 if primary else 21)
 	UiPressFx.attach(btn)
 
 

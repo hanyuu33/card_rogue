@@ -1689,9 +1689,9 @@ func _check_r546_win_panel(scene: Variant) -> void:
 	if str(btn.text) != "查看奖励":
 		_smoke_fail("R546：主按钮文案应为「查看奖励」，实际「%s」" % str(btn.text))
 		return
-	# R548/R549：标题必须是**金字+缎带的图片素材**（TextureRect + 贴图），不是运行时画的字。
-	# 位置是量出来的：字 bbox 设计稿 (555,152)-(983,237) 扩边 8px → (547,144)，按缎带
-	# 宽度比 1.0137 映射到底板、再乘 1254→580 的 0.4625 → (187.8, 108.2)。
+	# R548/R549：标题必须是**金字图片素材**（TextureRect + 贴图），不是运行时画的字。
+	# 2026-12-17 水彩补绘版：底板改成顶部扁平绿带 (94,54)-(485,137)、中心 (289.5,95.5)，
+	# 缎带素材改成透明底纯金字 417×95（半宽 104.25 / 半高 23.75）→ 位置 (185.25, 71.75)。
 	var rbn: Variant = scene.get("_win_ribbon")
 	if rbn == null or not (rbn is TextureRect):
 		_smoke_fail("R548：胜利标题应为 TextureRect（缎带素材），实际 %s" % str(rbn))
@@ -1699,17 +1699,19 @@ func _check_r546_win_panel(scene: Variant) -> void:
 	if rbn.texture == null:
 		_smoke_fail("R548：缎带素材没加载上（assets/ui/battle_win_ribbon.png 缺导入？）")
 		return
-	if rbn.position.distance_to(Vector2(187.8, 108.2)) > 2.0:
-		_smoke_fail("R548：缎带素材位置 %s 不在 (187.8,108.2) —— 偏了字就不在缎带正中" % str(rbn.position))
+	if rbn.position.distance_to(Vector2(185.25, 71.75)) > 2.0:
+		_smoke_fail("R548：缎带素材位置 %s 不在 (185.25,71.75) —— 偏了字就不在绿带正中" % str(rbn.position))
 		return
 	if absf(rbn.size.x - rbn.texture.get_size().x * 0.5) > 1.0:
 		_smoke_fail("R548：缎带素材宽度 %.1f 与纹理不符（应按 0.5 显示）" % rbn.size.x)
 		return
-	# R549：素材不许有「内部孤立透明洞」——R548 就是抠图把字心挖穿了，贴上去透出底层绿，
-	# 看着像字上长绿斑。判据：不透明像素占整块的 85% 以上（矩形裁块约 90%，挖洞版只有 ~76%）。
+	# R549：素材不许被抠穿 —— R548 就是抠图把字心挖穿了，贴上去透出底层，看着像字上长斑。
+	# 2026-12-17 水彩补绘版起，缎带素材改为**透明底纯金字**（绿带画进底板，见 battle_scene
+	# WIN_RIBBON_POS 注释）：整图不透明占比天然只有 ~48%，旧口径「整块 ≥85%」不再适用。
+	# 改成量 alpha 外接框以内的不透明占比（新稿约 65%；字心挖穿的镂空稿会掉到 30% 上下）。
 	var ratio := _ribbon_opaque_ratio(rbn.texture)
-	if ratio < 0.85:
-		_smoke_fail("R549：缎带素材不透明像素只占 %.1f%%（<85%%）——大概率又被抠出洞，字会透出绿底" % (ratio * 100.0))
+	if ratio < 0.55:
+		_smoke_fail("R549：缎带素材 alpha 框内不透明像素只占 %.1f%%（<55%%）——大概率又被抠穿，字会透底" % (ratio * 100.0))
 		return
 	var rp: Variant = scene.get("_reward_panel")
 	if rp == null:
@@ -3644,6 +3646,8 @@ func _check_r1015_cap_plate(scene: Variant) -> void:
 	if scene.engine == null:
 		_smoke_fail("R1015：战斗场景没建起引擎")
 		return
+	if _src_guard_skip("R1015 锁血读数源码守卫"):
+		return
 	var src := FileAccess.get_file_as_string("res://scripts/battle_scene.gd")
 	if src.is_empty():
 		_smoke_fail("R1015：读不到 battle_scene.gd")
@@ -3708,6 +3712,8 @@ func _check_r1013_hp_fx(scene: Variant) -> void:
 	##    行为侧已用上面两个探针实测过（A 补 / B 不重复 / C 回血不触发 / D 两条线各一）。
 	if scene.engine == null:
 		_smoke_fail("R1013：战斗场景没建起引擎")
+		return
+	if _src_guard_skip("R1013 HP 特效源码守卫"):
 		return
 	var src := FileAccess.get_file_as_string("res://scripts/battle_scene.gd")
 	if src.is_empty():
@@ -6983,23 +6989,23 @@ func _check_r444_affix_index(_scene: Variant) -> void:
 	print("  [smoke] R444 字段浮窗：单字段靠右 / 两字段一左一右不压卡 / bounds 夹回屏内")
 	print("  [smoke] R614 机制词条并入浮窗：传授 = 次元 + 组合")
 
-## R549：统计贴图里不透明像素的占比。Image 读不到时返回 1.0（视为通过，别误报）。
+## R549：统计贴图 alpha 外接框以内的不透明像素占比（透明底素材只看字心有没有被挖穿）。
+## Image 读不到时返回 1.0（视为通过，别误报）。
 func _ribbon_opaque_ratio(tex: Texture2D) -> float:
 	var img: Image = tex.get_image()
 	if img == null:
 		return 1.0
 	if img.is_compressed():
 		img.decompress()
-	var w := img.get_width()
-	var h := img.get_height()
-	if w <= 0 or h <= 0:
-		return 1.0
+	var used := img.get_used_rect()
+	if used.size.x <= 0 or used.size.y <= 0:
+		return 0.0
 	var opaque := 0
-	for y in range(h):
-		for x in range(w):
+	for y in range(used.position.y, used.end.y):
+		for x in range(used.position.x, used.end.x):
 			if img.get_pixel(x, y).a > 0.85:
 				opaque += 1
-	return float(opaque) / float(w * h)
+	return float(opaque) / float(used.size.x * used.size.y)
 
 func _check_r825_map_context(scene: Variant) -> void:
 	## R825：玩家要的「直接按按钮回去」必须落在真实地图上，不是只有 RunState 判据。
@@ -7024,11 +7030,23 @@ func _check_r825_map_context(scene: Variant) -> void:
 	if rr.intersects(sr) or rr.size.x < 154.0 or sr.size.x < 154.0 			or rr.end.y > 62.0 or sr.end.y > 62.0 or rr.end.x > title_left 			or sr.position.x < title_right or sr.end.x > scene._choco_panel_rect().position.x:
 		_smoke_fail("R825 地图按钮：重叠 / 越出顶栏空档 / 压到首领条（%s / %s）" % [str(rr), str(sr)])
 		return
-	for b: Button in [rp._btn, sb]:
-		var style := b.get_theme_stylebox("normal")
-		if not (style is StyleBoxTexture) or (style as StyleBoxTexture).texture == null:
-			_smoke_fail("R825 地图按钮：没有使用已导入的 codex 纹理")
-			return
+	# R1063（店长：橙色版放到左边字不够明显）：**奖励入口**改与「完整卡组」同款的实心深底 chip
+	# （StyleBoxFlat + ADVENTURE_FOREST 底 + ADVENTURE_LIGHT 浅字），不再吃 codex 羊皮纸纹理；
+	# 「返回同一间商店」保持 R825 原判据不变。
+	var rb_style := rp._btn.get_theme_stylebox("normal")
+	if not (rb_style is StyleBoxFlat) or (rb_style as StyleBoxFlat).bg_color != UiTheme.ADVENTURE_FOREST:
+		_smoke_fail("R1063 地图奖励入口：应为实心深底 chip（ADVENTURE_FOREST），实际 %s" % str(rb_style))
+		return
+	if rp._btn.get_theme_color("font_color") != UiTheme.ADVENTURE_LIGHT:
+		_smoke_fail("R1063 地图奖励入口：浅字 ADVENTURE_LIGHT 才压得住地图浅色水彩底")
+		return
+	if int(rp._btn.position.x) != 14 or int(rp._btn.position.y) != 12:
+		_smoke_fail("R1063 地图奖励入口：应在左上信息列 (14,12)，实际 %s" % str(rp._btn.position))
+		return
+	var sb_style := sb.get_theme_stylebox("normal")
+	if not (sb_style is StyleBoxTexture) or (sb_style as StyleBoxTexture).texture == null:
+		_smoke_fail("R825 地图商店按钮：没有使用已导入的 codex 纹理")
+		return
 	if not sb.pressed.is_connected(Callable(scene, "_return_to_shop")):
 		_smoke_fail("R825 商店按钮：pressed 没有接到同店返回函数")
 		return
@@ -7048,7 +7066,7 @@ func _check_r825_map_context(scene: Variant) -> void:
 		if body.is_empty() or body.contains("RunState.advance(") or body.contains("forfeit_pending_rewards"):
 			_smoke_fail("R825 同店返回：不许推进地图或作废待领奖励")
 			return
-	print("SMOKE OK R825 地图：奖励 / 同店双返回按钮、codex 纹理、奖励开关与同店无推进守卫")
+	print("SMOKE OK R825 地图：奖励 / 同店双返回按钮、商店 codex 纹理 + 奖励入口 R1063 实心 chip、奖励开关与同店无推进守卫")
 
 
 func _check_r836_clock_fx(scene) -> void:

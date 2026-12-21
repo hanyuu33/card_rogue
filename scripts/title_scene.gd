@@ -104,17 +104,18 @@ func _ready() -> void:
 	for b: Button in [$Buttons/Row1/StartBtn, $Buttons/Row1/CodexBtn,
 			$Buttons/Row2/QuitBtn, cont_btn, rec_btn, set_btn, credit_btn]:
 		b.pressed.connect(func(): sfx.play("click"))
-		b.custom_minimum_size = Vector2(220, 0)
+		# R1061：标题页按钮改用专用水彩按钮底（250×52，与 title_btn_*.png 原生像素 1:1）。
+		b.custom_minimum_size = Vector2(250, 52)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	# R113 按钮主次：**一屏只有一个主按钮**（开始对战）。规格全部来自 UiTheme.apply_button，
-	# 这里不写任何字号 / 圆角 / 颜色 —— 以后新界面照抄这几行即可。
-	UiTheme.apply_button($Buttons/Row1/StartBtn, true)
-	UiTheme.apply_button($Buttons/Row1/CodexBtn, false)
-	UiTheme.apply_button(cont_btn, false)
-	UiTheme.apply_button($Buttons/Row2/QuitBtn, false)
-	UiTheme.apply_button(rec_btn, false)
-	UiTheme.apply_button(set_btn, false)
-	UiTheme.apply_button(credit_btn, false)
+	# R113 按钮主次：**一屏只有一个主按钮**（开始对战）。规格全部来自 UiTheme，
+	# R1061：标题页走 `apply_title_button`（水彩贴图底）；其它界面仍用 `apply_button`。
+	UiTheme.apply_title_button($Buttons/Row1/StartBtn, true)
+	UiTheme.apply_title_button($Buttons/Row1/CodexBtn, false)
+	UiTheme.apply_title_button(cont_btn, false)
+	UiTheme.apply_title_button($Buttons/Row2/QuitBtn, false)
+	UiTheme.apply_title_button(rec_btn, false)
+	UiTheme.apply_title_button(set_btn, false)
+	UiTheme.apply_title_button(credit_btn, false)
 	# R166：难度档位不再在标题页选 —— 挪到角色选择界面（class_pick_scene）。
 	# R215：设置（音效 / 音乐 / 全屏）按上次保存的值套上；上次启动留下的「没打完的一局」
 	# 在这里补记成「中断」（关窗口 / 崩溃都算）。

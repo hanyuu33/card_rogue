@@ -96,6 +96,7 @@ static func builtin_levels() -> Array:
 	## R174 百眼动员进第二层普通简单（**R935 上调普通困难**）；
 	## R340 永夜鸭群进第一层精英困难；**R356 启示者进第三层**；R451 母舰空袭进第二层精英池；
 	## **R502 执法者的审判进第二层精英简单**；**R506 母舰空袭 ↔ 阿斯克勒庇厄斯的试炼互换档位**）。
+	## R1049：第二层「赫尔墨斯的试炼」（原精英困难）↔「废料场」（原普通困难）互换档位；各档总数不变。
 	## 地图节点从「本层内容池」的对应分级池随机抽关（见 normal_pool / elite_pool / boss_level）。
 	return [_encounter(), _familiars(), _archer_knight(), _blaze_pack(),
 			_frost_line(), _assembly_line(), _mass_anvil(), _argos_mobilize(),
@@ -752,7 +753,7 @@ static func _boss_revelator() -> Dictionary:
 
 
 static func _scrapyard() -> Dictionary:
-	## 第二层·普通敌人-困难（R228「废料场」）：后排两只拾荒者（9151，4/35 程1 速1；R449 各 −15 血）
+	## 第二层·精英敌人-困难（R228「废料场」；R1049 与「赫尔墨斯的试炼」互换档位，由普通困难上调）：后排两只拾荒者（9151，4/35 程1 速1；R449 各 −15 血）
 	## + 前排三只废弃机器人（9152，5/40 程1 速1）。
 	##   * 拾荒者：**己方回合开始时**，各给一个「拾荒者以外」的己方单位一次改造
 	##     （+3 攻 / +5 血，挂 `_scavenger_tick`）；
@@ -766,7 +767,7 @@ static func _scrapyard() -> Dictionary:
 	return {
 		"name": "废料场",
 		"key": "scrapyard",
-		"tier": TIER_NORMAL_HARD,
+		"tier": TIER_ELITE_HARD,
 		"layer": GameLayers.LAYER_TWO,
 		"deck_key": "starter",
 		"intro": "……铁锈味比血还重。",
@@ -1101,8 +1102,8 @@ static func _breath_charge() -> Dictionary:
 
 
 static func _hermes() -> Dictionary:
-	## 第二层·精英敌人-困难（R161；R397 后排加两只量产型赫尔墨斯；**R934 由精英敌人-简单上调，
-	## 同轮赫尔墨斯力量 9 → 7**）：1 只赫尔墨斯（**7**/80，程 1 速 1）站在**前排中央** (2,1)。
+	## 第二层·普通敌人-困难（R161；R397 后排加两只量产型赫尔墨斯；**R934 由精英敌人-简单上调精英困难，
+	## 同轮赫尔墨斯力量 9 → 7；R1049 与「废料场」互换档位，下调回普通困难**）：1 只赫尔墨斯（**7**/80，程 1 速 1）站在**前排中央** (2,1)。
 	## 自带「行动力成长」——每过 3 个敌方回合，行动次数 +1，越拖越强。
 	## R397（用户口径「后排左方右方新增一个量产型赫尔墨斯」）：(0,0) / (0,2) 各一只
 	## **量产型赫尔墨斯**（9188，装甲运输车 5/55 程1 速1）—— 没有「行动力成长」、
@@ -1110,7 +1111,7 @@ static func _hermes() -> Dictionary:
 	return {
 		"name": "赫尔墨斯的试炼",
 		"key": "hermes",
-		"tier": TIER_ELITE_HARD,
+		"tier": TIER_NORMAL_HARD,
 		"layer": GameLayers.LAYER_TWO,
 		"deck_key": "starter",
 		"player_hp": 20,

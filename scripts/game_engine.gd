@@ -445,7 +445,7 @@ const DUCKLING_ID:= 9251
 const FUSE_TRAIT:= "铸造"           # 只做标记（与「死亡 / 孵化」同套路），回合数在引擎
 const HECATE_ID:= 9133              # 量产型赫卡同克瑞斯（盟友 3/60 程1 速1）
 const HECATE_ARMOR_GAIN:= 10        # R778：每回合给随机一个**其他**友方单位 +10 护甲
-const HERMES_ID:= 9140              # R780：赫尔墨斯（第二层精英·赫尔墨斯的试炼；R934 起该关为精英困难）
+const HERMES_ID:= 9140              # R780：赫尔墨斯（第二层·赫尔墨斯的试炼；R1049 起该关为普通困难，与废料场互换档位）
 const HERMES_DMG_CAP:= 20           # R780：每回合最多受到 20 点伤害
 const HERMES_MASS_ID:= 9188         # R780b：量产型赫尔墨斯（同一条上限）
 const STEEL_FORTRESS_ID:= 9134      # 钢铁要塞（工事 5/100 程2 速0，嘲讽）
@@ -479,7 +479,7 @@ const FORGE_RANGE:= 1             # 每次成长：攻击距离 +1（走 Placeme
 # 非践踏单位保持原规则：只有「被击穿的是对方**后排**单位」时溢出才漏到 HP。
 const TRAMPLE_TRAIT:= "践踏"       # 只做标记（与「锻造 / 铸造」同套路），无数值字段
 
-# ---- R228：「废料场」关卡（第二层 · 普通困难）----
+# ---- R228：「废料场」关卡（第二层 · 精英困难，R1049 与赫尔墨斯的试炼互换档位）----
 # 拾荒者（9151，盟友 4/50 程1 速1）带「拾荒」：**己方回合开始时**，各给一个
 #   「拾荒者以外」的**己方**单位一次改造（+SCAVENGER_ATK 攻 / +SCAVENGER_HP 血）。
 #   目标走引擎 rng（回放同种子可复现）；除了拾荒者自己没别人时跳过、只打日志。
@@ -16069,16 +16069,16 @@ func _buff_other_allies_atk(p: Placement, per: int, tag: String) -> int:
 
 
 func _hound_snapshot(hound: Placement) -> void :
-	## 猎犬 9040（1 费普通盟友）：**使用时**，自己场上每有一个其他盟友 → 力量 +2。
+	## 狗 9040（1 费普通盟友）：**使用时**，自己场上每有一个其他盟友 → 力量 +2。
 	## R570：结算抽到唯一口 `_buff_per_other_ally`（组合动作 `buff_per_ally` 共用）。
-	_buff_per_other_ally(hound, HOUND_ATK_BUFF, "猎犬")
+	_buff_per_other_ally(hound, HOUND_ATK_BUFF, "狗")
 
 
 func _buff_per_other_ally(p: Placement, per: int, tag: String) -> int:
 	## R570：「自己场上每有一个**其他**盟友，力量 +N」的唯一实现口 ——
-	## 猎犬 9040 的入场钩子与组合动作 `buff_per_ally` 共用。返回计到的盟友数。
+	## 狗 9040 的入场钩子与组合动作 `buff_per_ally` 共用。返回计到的盟友数。
 	##
-	## ⚠️ 「其他」= **排除自己**（`q != p`）：猎犬自己不算，否则一只上场就白拿 +N。
+	## ⚠️ 「其他」= **排除自己**（`q != p`）：狗自己不算，否则一只上场就白拿 +N。
 	## ⚠️ 只数**盟友**（`kind == "盟友"`），工事不算 —— 卡面写的就是「其他盟友」，
 	##    这与老虎 9038「其他盟友攻击 +N」是同一套判据。
 	## ⚠️ 遍历用 `p.owner` 而不是写死 SIDE_SELF：组合产物挂在哪一方就跟哪一方数。
@@ -24873,7 +24873,7 @@ func _assemble_apply_fx(p: Placement, cell: Vector2i, fx: Variant) -> void:
 			# R569：随机一张手牌本回合费用 -N（雪豹 8081 同口径，共用 `_discount_random_hand`）。
 			_discount_random_hand(value, "组合")
 		"buff_per_ally":
-			# R570：猎犬 9040「自己场上每有一个其他盟友，获得 +N 力量」
+			# R570：狗 9040「自己场上每有一个其他盟友，获得 +N 力量」
 			# （共用 `_buff_per_other_ally`；「其他」= 排除本卡自己）。
 			_buff_per_other_ally(p, value, "组合")
 		"buff_per_energy":

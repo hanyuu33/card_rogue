@@ -72,6 +72,14 @@ BAN_GLOBS = [
     re.compile(r"(^|/)\.DS_Store$"),
 ]
 
+# R1065（店长：「参考图可以推」）：art_src/ 硬禁的唯一例外 —— 新风格 7 张参考图。
+#   只放行这一个精确目录（与 .gitignore 的 ! 例外、pre-push 的豁免同一条路径），
+#   其余 art_src 过程稿 / 候选图 / 旧图照旧硬禁；不要把它改成宽泛的 `_ref/` 通配，
+#   否则任何批次的参考图都能被带进版本库。
+ART_REF_ALLOW = (
+    "art_src/2026-12-10_森林精魄卡图交付/_ref/",
+)
+
 # 素材类扩展名（只有这些才做 UNUSED 检测）
 ASSET_EXT = (".png", ".jpg", ".jpeg", ".webp", ".ogg", ".wav", ".mp3")
 
@@ -102,6 +110,8 @@ def ban_hits(paths):
     hits = []
     for p in paths:
         p = p.replace("\\", "/")
+        if p.startswith(ART_REF_ALLOW):
+            continue          # R1065：新风格 7 张参考图（店长口径允许入库）
         for pref, reason in BAN_RULES:
             if p == pref.rstrip("/") or p.startswith(pref):
                 hits.append((p, reason))

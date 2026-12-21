@@ -12,13 +12,18 @@ func _layer_image(key: String, rect: Rect2) -> void:
 
 
 func _draw_reward_heading(pr: Rect2) -> void:
-	# The generated plaque includes transparent margins; center against its visible body.
+	# R1063（店长：「卡牌奖励」四个字没有居中）：
+	# 这张题签素材就是**一整块圆角横幅**（量过 alpha：可见区 0.2%..99.8%，左右对称），
+	# 旧写法却按「34%..94% 的可见主体」居中 —— 中心被推到 64% 处，字自然偏右。
+	# 现在直接对整块 rr 居中；浅色水彩底上改用 PAGE_INK 深棕字（与地图「冒险地图」标题同款），
+	# 原来的 f1ddb1 淡奶金在这块浅绿底上对比度太低。
 	var rr := Rect2(pr.position.x - 18, pr.position.y - 54, 340, 104)
 	_layer_image("01", rr)
 	var fs := 30
-	var body := Rect2(rr.position + Vector2(rr.size.x * 0.34, rr.size.y * 0.24), Vector2(rr.size.x * 0.60, rr.size.y * 0.47))
-	var baseline := body.get_center().y + (_font_bold.get_ascent(fs) - _font_bold.get_descent(fs)) * 0.5
-	_root.draw_string(_font_bold, Vector2(body.position.x, baseline), "卡牌奖励", HORIZONTAL_ALIGNMENT_CENTER, body.size.x, fs, Color("f1ddb1"))
+	var text := GameI18n.ui("reward", "REWARD_CARD_HEADING", "卡牌奖励")
+	var baseline := rr.get_center().y + (_font_bold.get_ascent(fs) - _font_bold.get_descent(fs)) * 0.5
+	_root.draw_string(_font_bold, Vector2(rr.position.x, baseline), text,
+			HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, fs, UiTheme.PAGE_INK)
 
 
 func _draw_card_detail(cands: Array) -> void:

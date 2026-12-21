@@ -202,7 +202,7 @@
   },
   "9035": {
    "name": "Ataque Coordenado",
-   "effect_text": "Cause 14 de dano a um alvo. Esta carta tem -1 de Custo por Aliado no seu campo."
+   "effect_text": "Cause 14 de dano a um alvo. Esta carta tem -1 de Custo por cada Aliado no seu campo."
   },
   "9036": {
    "name": "Coração da Fera",
@@ -221,8 +221,8 @@
    "effect_text": "Após jogar, devolva à Mão um Aliado à sua escolha da Pilha de descarte, exceto Corvo."
   },
   "9040": {
-   "name": "Cão de Caça",
-   "effect_text": "Ao jogar, ganhe +2 de Força por outro Aliado no seu campo."
+   "name": "Cão",
+   "effect_text": "Ao jogar, ganhe +2 de Força por cada outro Aliado no seu campo."
   },
   "9041": {
    "name": "Investida Rápida",

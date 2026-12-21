@@ -29,17 +29,18 @@
 
 ## 二、BGM 登记表
 
-> **全部 11 首均为 PeriTune 官方「loop 版」整包里的 `.ogg` 原文件** ——
-> 我们只做了「从 zip 里取出 ogg」这一步，**未裁剪、未变调、未重编码**，
-> 因此「已修改」一律填 **否**（这不免除署名义务：PeriTune 是 CC BY 4.0）。
+> **10 首 PeriTune 曲目**使用官方 loop 包里的 `.ogg` 原文件，按 CC BY 4.0 署名。
+> 这些文件未裁剪、未变调、未重编码，「已修改」填「否」。
+> 第一层地图与商店的两首 CC0 曲目已做淡入淡出循环处理，无需署名，以下保留来源记录。
 
-### 2.1 已接入（2026-10-16 起实装，`scripts/bgm.gd`；R364 起 11 首）
+### 2.1 已接入（2026-10-16 起实装，`scripts/bgm.gd`；2026-12-12 更新至 12 槽位）
 
 | 场景 | 文件名 | 曲名 | 作者 | 来源库 | 授权 | 需署名 | 已修改 | 下载日期 | 来源链接 |
 |---|---|---|---|---|---|---|---|---|---|
 | 标题页 | `title.ogg` | Holy_Place | PeriTune | PeriTune | CC BY 4.0 | 是 | 否 | 2026-10-16 | https://peritune.com/blog/2019/04/05/holy_place/ |
 | 角色选择 | `class_pick.ogg` | Piano_Refreshing | PeriTune | PeriTune | CC BY 4.0 | 是 | 否 | 2026-10-16 | https://peritune.com/blog/2016/07/13/piano_refreshing/ |
-| 第一层地图 | `map.ogg` | Poema | PeriTune | PeriTune | CC BY 4.0 | 是 | 否 | 2026-10-16 | https://peritune.com/blog/2020/01/04/poema/ |
+| 第一层地图 | `map.ogg` | Meadow Thoughts | Écrivain | OpenGameArt | CC0 | 否 | 是 | 2026-12-12 | https://opengameart.org/content/meadow-thoughts |
+| 商店 | `shop.ogg` | Town Theme RPG | cynicmusic | OpenGameArt | CC0 | 否 | 是 | 2026-12-12 | https://opengameart.org/content/town-theme-rpg |
 | 第二层地图 | `map2.ogg` | Strategy4 | PeriTune | PeriTune | CC BY 4.0 | 是 | 否 | 2026-10-16 | https://peritune.com/blog/2017/01/08/strategy4/ |
 | 一般战斗 | `battle.ogg` | Dramatic | PeriTune | PeriTune | CC BY 4.0 | 是 | 否 | 2026-10-16 | https://peritune.com/blog/2015/05/21/dramatic1/ |
 | 精英战斗 | `battle_elite.ogg` | EpicBattle | PeriTune | PeriTune | CC BY 4.0 | 是 | 否 | 2026-10-16 | https://peritune.com/blog/2020/08/28/epicbattle/ |
