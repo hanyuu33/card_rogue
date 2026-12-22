@@ -16385,11 +16385,11 @@ func _init() -> void:
 
 	var relic_repo := RelicRepo.load_json()
 
-	check(relic_repo.initial_ids().size() == 12 and relic_repo.get_relic(6001) != null
+	check(relic_repo.initial_ids().size() == 13 and relic_repo.get_relic(6001) != null
 
 			and relic_repo.get_relic(6004) != null and relic_repo.get_relic(6021) != null,
 
-			"道具库：12 个初始道具全部加载（+ 栅栏修复术 6021 / 行囊 6030 / 勇气徽章 6031 / 陶罐 6032 / R341 惊奇盒子 6047 · 洞窟绳 6048 / R745 工具箱 6068 / R830 首饰盒 6088 / R835 空故事书 6089）")
+			"道具库：13 个初始道具全部加载（+ 栅栏修复术 6021 / 行囊 6030 / 勇气徽章 6031 / 陶罐 6032 / R341 惊奇盒子 6047 · 洞窟绳 6048 / R745 工具箱 6068 / R830 首饰盒 6088 / R835 空故事书 6089 / R1065 颜料盘 6106）")
 
 	RunState.choose_start_relic(6001)
 
@@ -44181,9 +44181,9 @@ func _init() -> void:
 
 	var r244_pack := r244_repo.get_relic(6030)
 
-	check(r244_init.size() == 12 and r244_init.has(6030) and not r244_init.has(6003),
+	check(r244_init.size() == 13 and r244_init.has(6030) and not r244_init.has(6003),
 
-			"R244 初始道具池：移除鸡煲 6003、加入行囊 6030（R835 后共 12 个）")
+			"R244 初始道具池：移除鸡煲 6003、加入行囊 6030（R835 后共 12 个 / R1065 后共 13 个）")
 
 	check(r244_pack != null and r244_pack.source == "初始"
 
@@ -45179,9 +45179,9 @@ func _init() -> void:
 			and ResourceLoader.exists(UiAssets.relic_icon_path(6105)),
 			"R1052 图标已补齐：6105 防御木桩图标入库，全量校验已恢复")
 
-	check(icon577_src_ok and icon577_repo.all_relics().size() == 91,
+	check(icon577_src_ok and icon577_repo.all_relics().size() == 92,
 
-			"R577b 保真锁：90 件道具的 id 都能在 relics.json 源文本里找到（R984 +加速齿轮 6104 / R983 +铆钉三件 6101/6102/6103 / R792 +板甲 6070 / 兵 6071 / 墙砖 6072 / R793 +刺墙 6073 / 应急装甲 6074 / R794 +圣剑 6075 / R796 +兔脚 6076 / 钻头 6077 / R797 +龟壳 6078 / R805 +蜂蜜 6079 / R806 +法术卷轴 6080 / R810 +新月耳饰 6081 / 太阳指环 6082 / 海妖鱼叉 6083 / 缺陷时钟 6084 / R824 +鸭子闹钟 6085 / R826 +音乐盒 6086 / R829 +这是礼帽 6087 / R830 +首饰盒 6088 / R835 +空故事书 6089 / R842 +稀有价值 6090）")
+			"R577b 保真锁：92 件道具的 id 都能在 relics.json 源文本里找到（R984 +加速齿轮 6104 / R983 +铆钉三件 6101/6102/6103 / R792 +板甲 6070 / 兵 6071 / 墙砖 6072 / R793 +刺墙 6073 / 应急装甲 6074 / R794 +圣剑 6075 / R796 +兔脚 6076 / 钻头 6077 / R797 +龟壳 6078 / R805 +蜂蜜 6079 / R806 +法术卷轴 6080 / R810 +新月耳饰 6081 / 太阳指环 6082 / 海妖鱼叉 6083 / 缺陷时钟 6084 / R824 +鸭子闹钟 6085 / R826 +音乐盒 6086 / R829 +这是礼帽 6087 / R830 +首饰盒 6088 / R835 +空故事书 6089 / R842 +稀有价值 6090 / R1065 +颜料盘 6106）")
 	# ② 取图口：首末两件 + 信物回退
 
 	var icon577_t1 := UiAssets.relic_icon(6001)
@@ -45510,7 +45510,7 @@ func _init() -> void:
 
 	var r245_pot := r245_rrepo.get_relic(6032)
 
-	check(r245_init.size() == 12 and r245_init.has(6031) and r245_init.has(6032),
+	check(r245_init.size() == 13 and r245_init.has(6031) and r245_init.has(6032),
 
 			"R245 初始道具池：勇气徽章 6031 / 陶罐 6032 已在池内（%d 个）" % r245_init.size())
 
@@ -75954,6 +75954,8 @@ func _init() -> void:
 	_test_r1063()
 	_test_r1064()
 
+	_test_r1065()
+
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
 	quit(1 if fails > 0 else 0)
@@ -82137,7 +82139,7 @@ func _test_r810() -> void:
 			r810_bad.append("%d 不在奖励池" % r810_id)
 	check(r810_bad.is_empty(), "R810 数据层：四件都在库 · 战斗类 · 奖励来源 · 进奖励池（%s）"
 			% str(r810_bad))
-	check(r810_repo.all_relics().size() == 91, "R824 数据层：道具总数 91 件（R1052 +防御木桩 6105 / R987 +记账本 6094 / R984 +加速齿轮 6104 / +鸭子闹钟 6085 / R826 音乐盒 6086 / R829 这是礼帽 6087 / R830 首饰盒 6088 / R835 空故事书 6089 / R842 稀有价值 6090 / R983 铆钉三件 6101-6103）")
+	check(r810_repo.all_relics().size() == 92, "R824 数据层：道具总数 92 件（R1065 +颜料盘 6106 / R1052 +防御木桩 6105 / R987 +记账本 6094 / R984 +加速齿轮 6104 / +鸭子闹钟 6085 / R826 音乐盒 6086 / R829 这是礼帽 6087 / R830 首饰盒 6088 / R835 空故事书 6089 / R842 稀有价值 6090 / R983 铆钉三件 6101-6103）")
 	check(r810_repo.normal_reward_ids().size() == 31
 			and r810_repo.legendary_reward_ids().size() == 6,
 			"R810/R813 数据层：奖励池 31 一般 + 6 传奇 = 37")
@@ -83348,8 +83350,8 @@ func _test_r829() -> void:
 	check(r834_demo_duck.has(6087) and r834_demo_start2.has(6087),
 			"R829 试玩版：demo 下鸭绅士池（%d 件）与二层起点池都含礼帽 6087"
 			% r834_demo_duck.size())
-	check(r834_demo_all == 91,
-			"R829 试玩版：demo 下 all_relics 仍是 90（道具档「全部登陆」）")
+	check(r834_demo_all == 92,
+			"R829 试玩版：demo 下 all_relics 仍是 92（道具档「全部登陆」）")
 
 	# ── ③ 引擎：礼帽 —— 己方盟友死亡 → 洗回抽牌库 + 本局 -2 费 + 次元 ──
 	var r828_e := _new_engine([], 40, 40, -1, false)
@@ -83792,8 +83794,8 @@ func _test_r835() -> void:
 	var r835_demo_start1: Array[int] = rrepo.start_ids_for_layer(1)
 	var r835_demo_all: int = rrepo.all_relics().size()
 	GameBuild.set_test_demo(-1)
-	check(r835_demo_init.has(6089) and r835_demo_start1.has(6089) and r835_demo_all == 91,
-			"R835 试玩版：demo 下初始池（%d 件）与第一层起点池都含 6089，all_relics 仍 90"
+	check(r835_demo_init.has(6089) and r835_demo_start1.has(6089) and r835_demo_all == 92,
+			"R835 试玩版：demo 下初始池（%d 件）与第一层起点池都含 6089，all_relics 仍 92"
 			% r835_demo_init.size())
 
 	# ── ③ 计数：没这道具时走过的事件不补记 ──
@@ -88333,3 +88335,156 @@ func _test_r1064() -> void:
 	var tex1064 := UiAssets.get_tex("shop_title_sign")
 	check(tex1064 != null and tex1064.get_width() == 900 and tex1064.get_height() == 200,
 			"R1064 shop_title_sign.png 已导入且为 900×200")
+
+
+func _test_r1065() -> void:
+	## R1065（店长口径）：新增一层初始道具「颜料盘」6106 ——
+	## 将一张随机本职业奖励卡加入你的卡组，为其添加随机附魔（附魔必须合法，备注不进描述）。
+	var r1065_repo := CardRepo.load_json()
+	var r1065_rrepo := RelicRepo.load_json()
+	var r1065_rel := r1065_rrepo.get_relic(6106)
+	check(r1065_rel != null and r1065_rel.relic_name == "颜料盘"
+			and r1065_rel.kind == "即时" and r1065_rel.source == "初始" and r1065_rel.tier == "一般",
+			"R1065 数据：6106 颜料盘（即时 · 初始 · 一般）")
+	var r1065_desc: String = r1065_rel.desc if r1065_rel != null else ""
+	check(r1065_desc == "将一张随机本职业奖励卡加入你的卡组，为其添加随机附魔。",
+			"R1065 文案：与店长口径逐字一致")
+	check(not r1065_desc.contains("（") and not r1065_desc.contains("）")
+			and not r1065_desc.contains("合法") and not r1065_desc.contains("codex"),
+			"R1065 文案：括号内备注不写进描述")
+	check(r1065_rrepo.initial_ids().has(6106), "R1065 池：颜料盘在一层初始池")
+	check(not r1065_rrepo.reward_ids().has(6106) and not r1065_rrepo.event_ids().has(6106)
+			and not r1065_rrepo.layer2_ids().has(6106),
+			"R1065 池：不进奖励 / 事件 / 二层起始池")
+	check(DemoScope.allows_relic(6106), "R1065 试玩版：6106 在 demo_scope 基线里")
+	check(ResourceLoader.exists(UiAssets.relic_icon_path(6106)),
+			"R1065 素材：relic_icon_6106.png 已入库")
+	for r1065_code: String in ["en", "es", "ja", "pt", "ru", "zh_canonical", "zh_hant"]:
+		var r1065_nc := FileAccess.get_file_as_string("res://i18n/noncard_%s.json" % r1065_code)
+		check_src(r1065_nc.contains('"6106"'), "R1065 文案：noncard_%s 有 6106" % r1065_code)
+	var r1065_canon: Variant = JSON.parse_string(
+			FileAccess.get_file_as_string("res://i18n/noncard_zh_canonical.json"))
+	var r1065_cdesc := ""
+	if r1065_canon is Dictionary:
+		var r1065_crelics: Dictionary = (r1065_canon as Dictionary).get("relics", {})
+		var r1065_cent: Variant = r1065_crelics.get("6106", {})
+		if r1065_cent is Dictionary:
+			r1065_cdesc = str((r1065_cent as Dictionary).get("desc", ""))
+	check(r1065_cdesc == r1065_desc, "R1065 文案：zh_canonical 6106 与 relics.json 逐字一致")
+
+	# ── 单次获得：多 1 张本职业奖励卡 + 该卡带 1 个合法随机附魔 ──
+	var r1065_sv_relics: Array = RunState.relics.duplicate()
+	var r1065_sv_spent: Array = RunState.spent_relics.duplicate()
+	var r1065_sv_deck: Array = RunState.deck_ids.duplicate()
+	var r1065_sv_mods: Array = RunState.deck_mods.duplicate()
+	var r1065_sv_cls: String = RunState.player_class
+	var r1065_sv_rng := RunState.run_rng
+
+	RunState.relics = []
+	RunState.spent_relics = []
+	RunState.deck_ids = [8001, 8002]
+	RunState.deck_mods = []
+	RunState.ensure_deck_mods()
+	RunState.player_class = "森林精魄"
+	RunState.run_rng = RandomNumberGenerator.new()
+	RunState.run_rng.seed = 20261222
+	RunState.gain_relic(6106)
+	var r1065_cid: int = int(RunState.deck_ids[RunState.deck_ids.size() - 1])
+	var r1065_card := r1065_repo.get_card(r1065_cid)
+	var r1065_mod: Dictionary = RunState.deck_mods[RunState.deck_mods.size() - 1]
+	var r1065_eid: String = str(r1065_mod.get("id", ""))
+	check(RunState.relics.has(6106) and RunState.deck_ids.size() == 3
+			and RunState.deck_mods.size() == 3,
+			"R1065 获得：道具入栏 + 卡组与附魔槽各恰好多 1 项（%d / %d）"
+			% [RunState.deck_ids.size(), RunState.deck_mods.size()])
+	var r1065_in_pool := false
+	for r1065_pc: CardData in r1065_repo.reward_pool_for("森林精魄"):
+		if r1065_pc.id == r1065_cid:
+			r1065_in_pool = true
+			break
+	check(r1065_card != null and r1065_in_pool,
+			"R1065 本职业：新卡 %d「%s」在本职业奖励池里"
+			% [r1065_cid, r1065_card.card_name if r1065_card != null else "?"])
+	check(r1065_eid != "" and CardData.random_enchant_ids().has(r1065_eid)
+			and r1065_mod == RunState.enchant_mod(r1065_eid),
+			"R1065 附魔：取随机附魔池里的 %s，且 mod 与 enchant_mod 一致" % r1065_eid)
+	check(r1065_card != null and r1065_eid != ""
+			and RunState.enchant_ok(r1065_eid, r1065_card, 99999),
+			"R1065 合法：enchant_ok(%s, %s) = true（唯一判据）"
+			% [r1065_eid, r1065_card.card_name if r1065_card != null else "?"])
+	var r1065_built: Array[CardData] = RunState.build_deck(r1065_repo)
+	var r1065_last: CardData = r1065_built[r1065_built.size() - 1] if not r1065_built.is_empty() else null
+	check(r1065_last != null and r1065_last.id == r1065_cid
+			and r1065_last.enchant == r1065_eid and r1065_last.has_enchant(),
+			"R1065 入组：build_deck 末张带附魔标记（%s / %s）"
+			% [r1065_last.card_name if r1065_last != null else "?", r1065_eid])
+
+	# ── 同种子复现：同一个 run_rng 种子 → 同一张卡 + 同一个附魔 ──
+	RunState.relics = []
+	RunState.spent_relics = []
+	RunState.deck_ids = [8001, 8002]
+	RunState.deck_mods = []
+	RunState.ensure_deck_mods()
+	RunState.run_rng.seed = 20261222
+	RunState.gain_relic(6106)
+	var r1065_cid2: int = int(RunState.deck_ids[RunState.deck_ids.size() - 1])
+	var r1065_eid2: String = str(RunState.deck_mods[RunState.deck_mods.size() - 1].get("id", ""))
+	check(r1065_cid2 == r1065_cid and r1065_eid2 == r1065_eid,
+			"R1065 确定性：同种子复现同一张卡 + 同一个附魔（%d / %s）" % [r1065_cid2, r1065_eid2])
+
+	# ── 多种子 × 三职业：全部只出本职业奖励池 + 附魔全部合法，且不是写死一对 ──
+	var r1065_bad_cls := 0
+	var r1065_bad_ench: Array[String] = []
+	var r1065_seen_cards := {}
+	var r1065_seen_ench := {}
+	var r1065_classes: Array[String] = ["森林精魄", "暗影刺客", "机械之心"]
+	for r1065_ci in r1065_classes.size():
+		var r1065_cls: String = r1065_classes[r1065_ci]
+		var r1065_pool_ids := {}
+		for r1065_pc2: CardData in r1065_repo.reward_pool_for(r1065_cls):
+			r1065_pool_ids[r1065_pc2.id] = true
+		RunState.player_class = r1065_cls
+		for r1065_si in 30:
+			RunState.relics = []
+			RunState.spent_relics = []
+			RunState.deck_ids = [8001]
+			RunState.deck_mods = []
+			RunState.ensure_deck_mods()
+			RunState.run_rng = RandomNumberGenerator.new()
+			RunState.run_rng.seed = 1065000 + r1065_ci * 10000 + r1065_si * 37
+			RunState.gain_relic(6106)
+			var r1065_xid: int = int(RunState.deck_ids[RunState.deck_ids.size() - 1])
+			var r1065_xc := r1065_repo.get_card(r1065_xid)
+			var r1065_xe: String = str(RunState.deck_mods[RunState.deck_mods.size() - 1].get("id", ""))
+			if not r1065_pool_ids.has(r1065_xid) or r1065_xc == null:
+				r1065_bad_cls += 1
+			if r1065_xc == null or r1065_xe == "" \
+					or not CardData.random_enchant_ids().has(r1065_xe) \
+					or not RunState.enchant_ok(r1065_xe, r1065_xc, 99999):
+				r1065_bad_ench.append("%s/%d/%s" % [r1065_cls, r1065_xid, r1065_xe])
+			r1065_seen_cards[r1065_xid] = true
+			r1065_seen_ench[r1065_xe] = true
+	check(r1065_bad_cls == 0,
+			"R1065 本职业：3 职业 × 30 种子，全部卡都来自对应本职业奖励池（越界 %d）" % r1065_bad_cls)
+	check(r1065_bad_ench.is_empty(),
+			"R1065 合法：90 次随机全部拿到合法附魔（非法 %d：%s）"
+			% [r1065_bad_ench.size(), ", ".join(r1065_bad_ench.slice(0, 4))])
+	check(r1065_seen_cards.size() >= 2 and r1065_seen_ench.size() >= 2,
+			"R1065 随机性：覆盖 %d 张不同卡 / %d 种不同附魔"
+			% [r1065_seen_cards.size(), r1065_seen_ench.size()])
+
+	var r1065_src := FileAccess.get_file_as_string("res://scripts/run_state.gd")
+	check_src(r1065_src.contains("const PALETTE_RELIC_ID := 6106")
+			and r1065_src.contains("_grant_palette_reward()")
+			and r1065_src.contains("CardReward.roll(repo, \"normal\", 1, run_rng)")
+			and r1065_src.contains("CardData.random_enchant_ids()")
+			and r1065_src.contains("enchant_ok(eid, c, idx)"),
+			"R1065 源码锁：本职业奖励卡 + 随机附魔池 + enchant_ok 合法性唯一口")
+
+	# 还原现场
+	RunState.relics = r1065_sv_relics
+	RunState.spent_relics = r1065_sv_spent
+	RunState.deck_ids = r1065_sv_deck
+	RunState.deck_mods = r1065_sv_mods
+	RunState.player_class = r1065_sv_cls
+	RunState.run_rng = r1065_sv_rng

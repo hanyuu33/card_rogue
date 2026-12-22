@@ -366,6 +366,10 @@
     "6105": {
       "name": "Poste Defensivo",
       "desc": "Sua Cerca de Madeira tem +4 de Vida (persistente; não acumula)."
+    },
+    "6106": {
+      "name": "Paleta",
+      "desc": "Adicione uma carta de recompensa aleatória da sua classe ao seu baralho e conceda a ela um encantamento aleatório."
     }
  },
  "classes": {

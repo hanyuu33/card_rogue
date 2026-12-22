@@ -655,6 +655,10 @@ const CAVE_ROPE_RELIC_ID := 6048
 # R830 新道具：首饰盒（6088，初始池）—— 获得时随机一张**史诗卡**加入卡组。
 # 与湖中仙女·诚实共用同一条抽卡口（LAKE_EPIC_RARITY = 2 = 史诗）；随机源走 run_rng。
 const JEWELRY_BOX_RELIC_ID := 6088
+# R1065 新道具：颜料盘（6106，一层初始池）—— 获得时随机一张**本职业奖励卡**加入卡组，
+# 并为它附上一个**合法**的随机附魔（随机池 = `CardData.random_enchant_ids()`，
+# 合法性唯一口 = `enchant_ok()`）。卡与附魔都走 run_rng → 同种子一致。
+const PALETTE_RELIC_ID := 6106
 # R835 空故事书（6089，第一层初始池）：战斗开始时对**全体敌人**造成 story_book_pages 点伤害；
 # 每经过一个事件房 / 打赢一个首领 → +1 页（页数就是伤害值）。
 # ⚠️ 只累计「**持有期间**的经历」—— 没这道具时走过的事件 / 首领不补记，否则捡到就是一大叠页数。
@@ -2246,6 +2250,8 @@ static func gain_relic(id: int) -> void:
 			pending_relic = relic.id
 		JEWELRY_BOX_RELIC_ID:   # 首饰盒（R830）：随机一张史诗卡加入卡组
 			_grant_random_epic()
+		PALETTE_RELIC_ID:   # 颜料盘（R1065）：随机本职业奖励卡 + 一个合法随机附魔
+			_grant_palette_reward()
 
 
 static func _grant_linked_card(rel: RelicData, fallback := -1) -> void:
@@ -2272,6 +2278,33 @@ static func _grant_random_epic() -> void:
 		return
 	var c: CardData = rolled[0]
 	add_card(c.id)
+
+
+static func _grant_palette_reward() -> Dictionary:
+	## 颜料盘（6106，R1065）：一张随机**本职业奖励卡**加入卡组，并给它一个**合法**随机附魔。
+	## 卡：走 `CardReward.roll(repo, "normal", 1, run_rng)` —— 默认按本局职业过滤；
+	##     持有兼修 6033 时与普通奖励同口径放开全职业（`all_class_rewards()`）。
+	## 附魔：只从 `CardData.random_enchant_ids()`（排除事件 / 献祭专属）里挑，
+	##     合法性唯一口 = `enchant_ok()`；每张卡只会拿到自己吃得到的附魔。
+	## 随机源统一走 run_rng → 同种子必然同一张卡 + 同一个附魔。返回 {ok, idx, card_id, card, ench}。
+	var repo := CardRepo.load_json()
+	var rolled := CardReward.roll(repo, "normal", 1, run_rng)
+	if rolled.is_empty():
+		return {"ok": false}
+	var c: CardData = rolled[0]
+	add_card(c.id)
+	var idx: int = deck_ids.size() - 1
+	var legal: Array[String] = []
+	for eid: String in CardData.random_enchant_ids():
+		if enchant_ok(eid, c, idx):
+			legal.append(eid)
+	var out := {"ok": true, "idx": idx, "card_id": c.id, "card": c.card_name, "ench": ""}
+	if legal.is_empty():
+		return out
+	var eid2: String = legal[run_rng.randi() % legal.size()]
+	if enchant_deck_card(idx, enchant_mod(eid2)):
+		out["ench"] = eid2
+	return out
 
 
 static func _apply_pot(rel: RelicData = null) -> void:
