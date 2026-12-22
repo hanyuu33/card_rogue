@@ -6421,7 +6421,7 @@ func _init() -> void:
 
 	check(dm_egg.effect_text.contains("我方回合开始时") and not dm_egg.effect_text.contains("回合结束"),
 
-			"R692 鸭蛋：文案改为「我方回合开始时若存活」（不再写由生蛋鸭放置 / 次元说明）")
+			"R692 鸭蛋：文案改为「我方回合开始时若存活」（不再写来源说明 / 次元说明）")
 
 	check(dm_egg.has_affix("次元") and not dm_egg.effect_text.contains("次元"),
 
@@ -13312,7 +13312,7 @@ func _init() -> void:
 
 			and not repo.reward_pool().has(nc_egg),
 
-			"鸭蛋：0 攻 1 血工事（生蛋鸭召唤物，不在奖励池）")
+			"鸭蛋：0 攻 1 血工事（鸭窝 9069 产出，不在奖励池）")
 
 	check(lvw in GameLevels.normal_pool(GameLayers.LAYER_DEFAULT),
 
@@ -17400,9 +17400,9 @@ func _init() -> void:
 
 	var l2ids := l2repo.layer2_ids()
 
-	check(l2ids.size() == 17 and l2ids.has(6014) and l2ids.has(6015)
+	check(l2ids.size() == 16 and l2ids.has(6014) and l2ids.has(6015)
 
-			and l2ids.has(6016) and l2ids.has(6017) and l2ids.has(6018)
+			and l2ids.has(6016) and l2ids.has(6017)
 
 			and l2ids.has(6033) and l2ids.has(6049) and l2ids.has(6010)
 
@@ -17410,7 +17410,7 @@ func _init() -> void:
 
 			and l2ids.has(6101) and l2ids.has(6102) and l2ids.has(6103),
 
-			"第二层起始道具池 17 件（黄桃罐头/鸭语耳环/冰淇淋与汽水/重鸭/生蛋鸭 + R246 兼修 6033 + R341 鹿首标本 6049 + R514 鸭之低语 6010 + R509 记忆药水 6067 + R824 鸭子闹钟 6085 + R826 音乐盒 6086 + R829 这是礼帽 6087 + R987 记账本 6094 + R983 铆钉三件 6101/6102/6103 + R984 加速齿轮 6104）")
+			"第二层起始道具池 16 件（R1068 删生蛋鸭 6018；黄桃罐头/鸭语耳环/冰淇淋与汽水/重鸭 + R246 兼修 6033 + R341 鹿首标本 6049 + R514 鸭之低语 6010 + R509 记忆药水 6067 + R824 鸭子闹钟 6085 + R826 音乐盒 6086 + R829 这是礼帽 6087 + R987 记账本 6094 + R983 铆钉三件 6101/6102/6103 + R984 加速齿轮 6104）")
 
 	# R375（用户口径）：附魔大师 6034 移出二层起始池 —— 数据还在（旧存档 / 图鉴照样能读），
 
@@ -18425,40 +18425,20 @@ func _init() -> void:
 
 
 
-	# ---- 生蛋鸭（6018 / R930）：我方第一个回合开始时放蛋；第一回合蛋不会直接变 ----
-
+	# ---- 鸭蛋（9022）：0 攻 1 血工事（鸭窝 9069 产出）不能移动 / 被击破不进弃牌区 ----
 	var eng_egg := _new_engine(ice_deck, 20, 20, -1, false)
-
-	eng_egg.self_relics = [6018]
-
-	eng_egg.apply_battle_start_relics(repo)
-
-	check(eng_egg.state.unit_at(Vector2i(FieldState.OPPONENT_ROWS, FieldState.BOARD_COLS / 2)) == null,
-
-			"R930 生蛋鸭：战斗开始时不再放蛋（推迟到我方第一个回合开始）")
-
 	eng_egg.start_game(0)
-
 	var egg_home := Vector2i(FieldState.OPPONENT_ROWS, FieldState.BOARD_COLS / 2)
-
+	eng_egg.state.place(CardData.from_dict(repo.get_card(9022).to_dict()), egg_home, GameEngine.SIDE_SELF)
 	var egg_p := eng_egg.state.unit_at(egg_home)
-
 	check(egg_p != null and egg_p.card.id == 9022 and egg_p.card.is_fort()
-
 			and egg_p.card.power == 0 and egg_p.health == 1,
-
-			"R930 生蛋鸭：我方第一个回合开始时，前排中央出现 0 攻 1 血工事「鸭蛋」（未孵化）")
-
+			"鸭蛋：0 攻 1 血工事（鸭窝 9069 产出的手牌，不在奖励池）")
 	check(eng_egg._reachable(egg_home, GameEngine.SIDE_SELF).is_empty(),
-
 			"鸭蛋：工事不能移动")
-
 	var egg_discard := eng_egg.state.discard.size()
-
 	eng_egg._destroy(egg_home)
-
 	check(eng_egg.state.discard.size() == egg_discard,
-
 			"鸭蛋：被击破不进弃牌区（战斗内召唤物，不会污染牌库）")
 
 
@@ -45179,9 +45159,9 @@ func _init() -> void:
 			and ResourceLoader.exists(UiAssets.relic_icon_path(6105)),
 			"R1052 图标已补齐：6105 防御木桩图标入库，全量校验已恢复")
 
-	check(icon577_src_ok and icon577_repo.all_relics().size() == 92,
+	check(icon577_src_ok and icon577_repo.all_relics().size() == 91,
 
-			"R577b 保真锁：92 件道具的 id 都能在 relics.json 源文本里找到（R984 +加速齿轮 6104 / R983 +铆钉三件 6101/6102/6103 / R792 +板甲 6070 / 兵 6071 / 墙砖 6072 / R793 +刺墙 6073 / 应急装甲 6074 / R794 +圣剑 6075 / R796 +兔脚 6076 / 钻头 6077 / R797 +龟壳 6078 / R805 +蜂蜜 6079 / R806 +法术卷轴 6080 / R810 +新月耳饰 6081 / 太阳指环 6082 / 海妖鱼叉 6083 / 缺陷时钟 6084 / R824 +鸭子闹钟 6085 / R826 +音乐盒 6086 / R829 +这是礼帽 6087 / R830 +首饰盒 6088 / R835 +空故事书 6089 / R842 +稀有价值 6090 / R1065 +颜料盘 6106）")
+			"R577b 保真锁：91 件道具的 id 都能在 relics.json 源文本里找到（R1068 −生蛋鸭 6018 / R984 +加速齿轮 6104 / R983 +铆钉三件 6101/6102/6103 / R792 +板甲 6070 / 兵 6071 / 墙砖 6072 / R793 +刺墙 6073 / 应急装甲 6074 / R794 +圣剑 6075 / R796 +兔脚 6076 / 钻头 6077 / R797 +龟壳 6078 / R805 +蜂蜜 6079 / R806 +法术卷轴 6080 / R810 +新月耳饰 6081 / 太阳指环 6082 / 海妖鱼叉 6083 / 缺陷时钟 6084 / R824 +鸭子闹钟 6085 / R826 +音乐盒 6086 / R829 +这是礼帽 6087 / R830 +首饰盒 6088 / R835 +空故事书 6089 / R842 +稀有价值 6090 / R1065 +颜料盘 6106）")
 	# ② 取图口：首末两件 + 信物回退
 
 	var icon577_t1 := UiAssets.relic_icon(6001)
@@ -46105,7 +46085,7 @@ func _init() -> void:
 
 	# R375 起附魔大师 6034 被移出（`not r246_l2.has(6034)`）—— 道具数据本身不动。
 
-	check(r246_l2.size() == 17 and r246_l2.has(6033) and not r246_l2.has(6034)
+	check(r246_l2.size() == 16 and r246_l2.has(6033) and not r246_l2.has(6034)
 
 			and r246_l2.has(6104),
 
@@ -56205,7 +56185,7 @@ func _init() -> void:
 
 
 
-	# ==== R340：陶罐留手召唤敌人 / 生蛋鸭孵宠物鸭 / 永夜 / 冰淇淋下调 / 类固醇 +10 ====
+	# ==== R340：陶罐留手召唤敌人 / 鸭蛋孵宠物鸭 / 永夜 / 冰淇淋下调 / 类固醇 +10 ====
 
 	var r336_repo := CardRepo.load_json()
 
@@ -56233,11 +56213,9 @@ func _init() -> void:
 
 	check(r336_rrepo.get_relic(6001).desc.contains("+10")
 
-			and r336_rrepo.get_relic(6016).desc.contains("2 点费用")
+			and r336_rrepo.get_relic(6016).desc.contains("2 点费用"),
 
-			and r336_rrepo.get_relic(6018).desc.contains("宠物鸭"),
-
-			"R340 道具文案：类固醇 +10 最大生命 / 冰淇淋 2 点费用 / 生蛋鸭写明宠物鸭")
+			"R340 道具文案：类固醇 +10 最大生命 / 冰淇淋 2 点费用")
 
 	# ① 类固醇：最大生命 +10（当前生命同 +10）
 
@@ -56259,7 +56237,7 @@ func _init() -> void:
 
 	RunState.end_run()
 
-	# ② 生蛋鸭：鸭蛋存活到回合结束 → 原地变宠物鸭（不触发死亡 / 不加消耗区）
+	# ② 鸭蛋（9022，鸭窝 9069 产出）：存活到下一个我方回合开始 → 原地变宠物鸭（不触发死亡 / 不加消耗区）
 
 	var r336_deck: Array[CardData] = []
 
@@ -56269,11 +56247,11 @@ func _init() -> void:
 
 	var r336_e := _new_engine(r336_deck, 20, 20, -1, false)
 
-	r336_e.self_relics = [6018]
-
-	r336_e.apply_battle_start_relics(r336_repo)
+	r336_e.start_game(0)
 
 	var r336_cell := Vector2i(FieldState.OPPONENT_ROWS, FieldState.BOARD_COLS / 2)
+
+	r336_e.state.place(CardData.from_dict(r336_repo.get_card(9022).to_dict()), r336_cell, GameEngine.SIDE_SELF)
 
 	var r336_void0: int = r336_e.state.void_count
 
@@ -56285,18 +56263,15 @@ func _init() -> void:
 
 				r336_hatched.append(d.get("cell")))
 
-	# R930：第一个我方回合开始只**放**蛋（不孵化）→ 到第二个我方回合开始才变宠物鸭
-	r336_e.start_game(0)
-
 	var r336_egg0: Placement = r336_e.state.unit_at(r336_cell)
 
 	check(r336_egg0 != null and r336_egg0.card.id == 9022 and r336_hatched.is_empty(),
 
-			"R930 生蛋鸭：第一个我方回合开始时只放蛋，鸭蛋不会当场孵化")
+			"R340 鸭蛋：放上场的当回合只是鸭蛋，不会立刻孵化")
 
 	r336_e.end_turn()   # 我方 → 敌方回合开始
 
-	r336_e.end_turn()   # 敌方 → 我方（第二个回合开始 → 孵化）
+	r336_e.end_turn()   # 敌方 → 我方（下一个回合开始 → 孵化）
 
 	var r336_duck: Placement = r336_e.state.unit_at(r336_cell)
 
@@ -56304,11 +56279,11 @@ func _init() -> void:
 
 			and r336_duck.card.kind == "盟友" and r336_hatched.has(r336_cell),
 
-			"R930 / R692 生蛋鸭：下一个我方回合开始时鸭蛋 → 原地变宠物鸭（3/15 盟友）")
+			"R930 / R692 鸭蛋：下一个我方回合开始时鸭蛋 → 原地变宠物鸭（3/15 盟友）")
 
 	check(r336_e.state.void_count == r336_void0,
 
-			"R340 生蛋鸭：孵化不算「死亡 / 离场消失」（消耗区 %d → %d）"
+			"R340 鸭蛋孵化不算「死亡 / 离场消失」（消耗区 %d → %d）"
 
 			% [r336_void0, r336_e.state.void_count])
 
@@ -82141,7 +82116,7 @@ func _test_r810() -> void:
 			r810_bad.append("%d 不在奖励池" % r810_id)
 	check(r810_bad.is_empty(), "R810 数据层：四件都在库 · 战斗类 · 奖励来源 · 进奖励池（%s）"
 			% str(r810_bad))
-	check(r810_repo.all_relics().size() == 92, "R824 数据层：道具总数 92 件（R1065 +颜料盘 6106 / R1052 +防御木桩 6105 / R987 +记账本 6094 / R984 +加速齿轮 6104 / +鸭子闹钟 6085 / R826 音乐盒 6086 / R829 这是礼帽 6087 / R830 首饰盒 6088 / R835 空故事书 6089 / R842 稀有价值 6090 / R983 铆钉三件 6101-6103）")
+	check(r810_repo.all_relics().size() == 91, "R824 数据层：道具总数 91 件（R1068 −生蛋鸭 6018 / R1065 +颜料盘 6106 / R1052 +防御木桩 6105 / R987 +记账本 6094 / R984 +加速齿轮 6104 / +鸭子闹钟 6085 / R826 音乐盒 6086 / R829 这是礼帽 6087 / R830 首饰盒 6088 / R835 空故事书 6089 / R842 稀有价值 6090 / R983 铆钉三件 6101-6103）")
 	check(r810_repo.normal_reward_ids().size() == 31
 			and r810_repo.legendary_reward_ids().size() == 6,
 			"R810/R813 数据层：奖励池 31 一般 + 6 传奇 = 37")
@@ -82838,21 +82813,21 @@ func _test_r822() -> void:
 			"R822 宿主：三种结果都能出现（卷卷 %d / 鸭绅士 %d / 铆钉 %d）"
 			% [int(r822_cnt[0]), int(r822_cnt[1]), int(r822_cnt[2])])
 
-	# ── ⑤ 池子分流：12 = 6 + 6，互不重叠（R824 鸭子闹钟 6085 / R829 这是礼帽 6087 归鸭绅士，R826 音乐盒 6086 归卷卷）──
+	# ── ⑤ 池子分流：R1068 删生蛋鸭后 16 = 6 + 5 + 5，互不重叠（R824 鸭子闹钟 6085 / R829 这是礼帽 6087 归鸭绅士，R826 音乐盒 6086 归卷卷）──
 	var r822_all := r822_relics.layer2_ids()
 	var r822_duck := r822_relics.duck_host_ids()
 	var r822_bun := r822_relics.layer2_ids_for(RunState.LAYER2_HOST_BUNBUN)
 	var r822_duck_pool := r822_relics.layer2_ids_for(RunState.LAYER2_HOST_DUCK)
-	check(r822_all.size() == 17,
+	check(r822_all.size() == 16,
 
-			"R824 池：二层起始池全量 17 件（R822 的 9 + 鸭子闹钟 6085 + 音乐盒 6086 + 这是礼帽 6087 + R987 记账本 6094 + R983 铆钉三件 6101/6102/6103 + R984 加速齿轮 6104，实际 %d）"
+			"R824 池：二层起始池全量 16 件（R1068 删生蛋鸭 6018；R822 的 9 + 鸭子闹钟 6085 + 音乐盒 6086 + 这是礼帽 6087 + R987 记账本 6094 + R983 铆钉三件 6101/6102/6103 + R984 加速齿轮 6104，实际 %d）"
 
 			% r822_all.size())
-	check(r822_duck.size() == 6,
+	check(r822_duck.size() == 5,
 
-			"R824 池：鸭绅士 6 件（含鸭子闹钟 + 礼帽，实际 %d）" % r822_duck.size())
+			"R824 池：鸭绅士 5 件（R1068 删生蛋鸭，含鸭子闹钟 + 礼帽，实际 %d）" % r822_duck.size())
 	check(r822_bun.size() == 6, "R822 池：卷卷 6 件（实际 %d）" % r822_bun.size())
-	check(r822_duck_pool == r822_duck, "R824 池：遇到鸭绅士时出的就是那 6 件")
+	check(r822_duck_pool == r822_duck, "R824 池：遇到鸭绅士时出的就是那 5 件")
 	var r822_overlap: Array[int] = []
 	for r822_id: int in r822_bun:
 		if r822_duck.has(r822_id):
@@ -82868,8 +82843,8 @@ func _test_r822() -> void:
 	for r822_id5: int in r822_robot_pool:
 		if not r822_union.has(r822_id5):
 			r822_union.append(r822_id5)
-	check(r822_union.size() == 17,
-			"R824/R987 池：6 + 6 + 5 = 17 件，一件没丢（实际 %d）" % r822_union.size())
+	check(r822_union.size() == 16,
+			"R824/R987/R1068 池：6 + 5 + 5 = 16 件，一件没丢（实际 %d）" % r822_union.size())
 
 	# ── ⑥ 归属：名字带「鸭」的道具全部在鸭绅士池，鸭绅士池里也只有带鸭的 ──
 	var r822_missing: Array[String] = []
@@ -82982,11 +82957,11 @@ func _test_r822() -> void:
 
 	check(r822_relics.layer2_ids_for(RunState.LAYER2_HOST_BUNBUN) == r822_bun,
 
-			"R824 试玩版：卷卷池与正式版一致（5 件）")
+			"R824 试玩版：卷卷池与正式版一致（6 件）")
 
 	check(r822_relics.layer2_ids_for(RunState.LAYER2_HOST_DUCK) == r822_duck_pool,
 
-			"R824 试玩版：鸭绅士池与正式版一致（5 件，含鸭子闹钟）")
+			"R824 试玩版：鸭绅士池与正式版一致（5 件，含鸭子闹钟；R1068 删生蛋鸭）")
 
 	GameBuild.set_test_demo(-1)
 
@@ -83352,8 +83327,8 @@ func _test_r829() -> void:
 	check(r834_demo_duck.has(6087) and r834_demo_start2.has(6087),
 			"R829 试玩版：demo 下鸭绅士池（%d 件）与二层起点池都含礼帽 6087"
 			% r834_demo_duck.size())
-	check(r834_demo_all == 92,
-			"R829 试玩版：demo 下 all_relics 仍是 92（道具档「全部登陆」）")
+	check(r834_demo_all == 91,
+			"R829 试玩版：demo 下 all_relics 仍是 91（道具档「全部登陆」）")
 
 	# ── ③ 引擎：礼帽 —— 己方盟友死亡 → 洗回抽牌库 + 本局 -2 费 + 次元 ──
 	var r828_e := _new_engine([], 40, 40, -1, false)
@@ -83796,8 +83771,8 @@ func _test_r835() -> void:
 	var r835_demo_start1: Array[int] = rrepo.start_ids_for_layer(1)
 	var r835_demo_all: int = rrepo.all_relics().size()
 	GameBuild.set_test_demo(-1)
-	check(r835_demo_init.has(6089) and r835_demo_start1.has(6089) and r835_demo_all == 92,
-			"R835 试玩版：demo 下初始池（%d 件）与第一层起点池都含 6089，all_relics 仍 92"
+	check(r835_demo_init.has(6089) and r835_demo_start1.has(6089) and r835_demo_all == 91,
+			"R835 试玩版：demo 下初始池（%d 件）与第一层起点池都含 6089，all_relics 仍 91"
 			% r835_demo_init.size())
 
 	# ── ③ 计数：没这道具时走过的事件不补记 ──

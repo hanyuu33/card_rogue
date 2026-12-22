@@ -285,13 +285,6 @@ var afterimage_morph_seq := 0
 var _afterimage_pre_hand: Dictionary = {}
 var _afterimage_pre_hand_valid := false
 
-## R930 生蛋鸭（6018）：鸭蛋的**待放置**标记。
-## 店长口径「描述从战斗开始改为我方第一个回合开始，第一回合蛋不会直接变」：
-## 放置从 `apply_battle_start_relics()`（战斗开始）挪到 `_begin_turn(SIDE_SELF)`，
-## 且必须排在 `_egg_hatch_tick()` **之后** —— 孵化只认场上已存在的鸭蛋，
-## 所以第一回合刚放下的蛋当回合不会孵化，到**下一个我方回合开始**才变宠物鸭。
-## 这里只挂标记（每场战斗置位一次、放完即清），避免「每个我方回合都补一个蛋」。
-var _egg_relic_pending:= false
 var _wild_totem_atk:= 0   # R745 野性图腾：本场已用出的那份力量加成（0 = 还没用；引擎每场重建 → 自动复位）
 ## R752：**选卡型工具**（万能牌 7009 / 神秘牌 7011）的待选状态。
 ## 与 `wish_pending` 那批并列，但触发口在**工具栏**而不是手牌（`begin_tool_pick`）。
@@ -427,7 +420,7 @@ const CERAMIC_CARD_ID:= 9026
 const KILN_CROWDED_COUNT:= 3
 const EGG_CARD_ID:= 9022
 
-# R340：生蛋鸭 / 鸭蛋（9022）在**我方回合结束**仍存活 → 原地变成「宠物鸭」（9177）。
+# R340：鸭蛋（9022，鸭窝 9069 产出）在我方回合开始仍存活 → 原地变成「宠物鸭」（9177）。
 # 它 3 攻 15 血、程 1 速 1，并**代替我方 HP 承受伤害** —— 判据接进 `absorbs_for_hp()`，
 # 与森林守护 / 铁栅栏 / 大树守卫走同一条通道（战场绿环与伤害结算同源，不会两处漂移）。
 const PET_DUCK_ID:= 9177
@@ -831,7 +824,6 @@ const COMP_COST_RAISE := 1
 const SNOW_LEOPARD_ID := 8081
 const SNOW_LEOPARD_DISCOUNT := 1
 const HEAVY_DUCK_RELIC_ID:= 6017
-const EGG_DUCK_RELIC_ID:= 6018
 # 鸭翼（6007）：第 3 回合的额外费用。R81 由 2 点加强到 3 点。
 # 抽成常量是为了让「数值」只有这一处 —— 卡面文案与回归断言都对着它写。
 const DUCK_WING_RELIC_ID:= 6007
@@ -3108,12 +3100,9 @@ func _begin_turn(side: String) -> void :
 		_curse_doll_return()    # R807 诅咒娃娃：回合开始若在弃牌区 → 回手（先于抽牌）
 		# R692（店长口径「鸭蛋改为（我方）回合开始时若存活」）：孵化从**回合结束**搬到
 		# **我方回合开始**。排在 `state.reset_units()` 之前 → 刚孵出的宠物鸭这一回合就能行动。
+		# R1068：生蛋鸭 6018 已删除；鸭蛋 9022 现在只由鸭窝 9069 递到手里再打出，
+		# 这条孵化 tick 继续为它服务。
 		_egg_hatch_tick()
-		# R930（店长口径「描述从战斗开始改为我方第一个回合开始，第一回合蛋不会直接变」）：
-		# 蛋的**放置**必须排在孵化检查**之后** —— 顺序本身就是语义：
-		# 第一个我方回合开始时放下的蛋不会被同一个 tick 孵掉，要到**下一个**我方回合
-		# 开始才变宠物鸭。之后 pending 已清，这一行空转。
-		_egg_relic_spawn_tick()
 		_spring_tick()          # R307 泉水：后排单位每回合回 4
 		_tick_enemy_growth()
 		# R944（店长口径）：鸭蛋投手「随机改变位置」**只在玩家回合开始**结算。
@@ -4684,12 +4673,6 @@ func apply_battle_start_relics(repo: CardRepo) -> void :
 		_log("冰淇淋与汽水：战斗开始失去 %d 点生命（剩余 %d）" % [lost, state.hp_self])
 		action.emit("relic", {"id": ICECREAM_RELIC_ID, 
 			"text": "冰淇淋与汽水：开场 -%d 生命" % lost})
-	# R930 生蛋鸭（6018）：**不再**在战斗开始时放蛋 —— 店长口径改成「我方第一个回合开始时」。
-	# 这里只挂待放置标记，真正的 `state.place()` 由 `_egg_relic_spawn_tick()` 在我方回合
-	# 开始时、排在 `_egg_hatch_tick()` **之后**执行 → 第一回合放下的蛋当回合不会孵化。
-	if self_relics.has(EGG_DUCK_RELIC_ID):
-		_egg_relic_pending = true
-		_log("生蛋鸭：鸭蛋推迟到我方第一个回合开始时放置")
 	# 机械之心角色道具「机械核心」（6025，R82）：开场手牌 +MECH_CORE_PROTO 张「素体」。
 	# 放这里（而不是回合开始）是因为它是**游戏开始时**的一次性发牌 ——
 	# 早于第 1 回合抽牌，玩家开场就握着一手素体。
@@ -16384,7 +16367,7 @@ func _unit_damage_taken(p: Placement, amount: int, kind := "") -> int:
 	#     * 分流：`kind != "attack"`（卡面写的是「**非攻击**」→ 技能 / 效果 / 陷阱 / 持续伤害
 	#       全算；R972 起技能减伤那条链已改成 `== "spell"`，这里**故意不同**，别顺手统一）。
 	#       普攻照常按真实伤害打 —— 蛋只有 3 血，普攻一刀就碎，这是它唯一的弱点。
-	#     * 判据只认 id：生蛋鸭的鸭蛋 9022 是玩家侧单位，不带这条上限。
+	#     * 判据只认 id：鸭蛋 9022 是玩家侧单位，不带这条上限。
 	if (p != null and p.card != null and p.card.id == GOLDEN_EGG_ID
 			and kind != "attack" and dmg > GOLDEN_EGG_HIT_CAP):
 		var egg_before: int = dmg
@@ -17962,35 +17945,8 @@ func _jar_tick() -> void :
 		_summon_jar_enemy("罐子")
 
 
-func _egg_relic_spawn_tick() -> void :
-	## R930 生蛋鸭（6018）：**我方第一个回合开始时**在我方前排中央放一个 0 攻 1 血工事「鸭蛋」。
-	## 店长口径原文：「描述从战斗开始改为我方第一个回合开始。第一回合蛋不会直接变。」
-	## ⚠️ 与孵化（`_egg_hatch_tick`，同样挂在我方回合开始）的**调用顺序就是语义**：
-	##    本函数排在它**之后** → 第一个回合只放蛋、不孵化；要到下一个我方回合开始才变宠物鸭。
-	##    **别把这两句调换位置**，一换就退回「第一回合直接变鸭」。
-	## ⚠️ 只放一次：`_egg_relic_pending` 由 `apply_battle_start_relics()` 每场战斗置位、
-	##    这里放完即清。否则第二个我方回合开始（蛋已孵走、格子空了）会再补一个蛋。
-	## ⚠️ 卡源走 `CardRepo.load_json()`，与 `_egg_hatch_tick()` 同源 —— 蛋和孵出来的鸭
-	##    必须来自同一份卡库（`apply_battle_start_relics` 收到的 repo 在正式路径上就是它）。
-	if not _egg_relic_pending:
-		return
-	_egg_relic_pending = false
-	var egg: CardData = CardRepo.load_json().get_card(EGG_CARD_ID)
-	if egg == null:
-		_log("生蛋鸭：卡牌库里没有「鸭蛋」（%d），未放置" % EGG_CARD_ID)
-		return
-	var home:= Vector2i(FieldState.OPPONENT_ROWS, FieldState.BOARD_COLS / 2)
-	if state.board.has(home):
-		_log("生蛋鸭：前排中央 %s 已被占用，鸭蛋未放置" % str(home))
-		return
-	state.place(egg, home, SIDE_SELF)
-	_log("生蛋鸭：我方第一个回合开始，在前排中央 %s 放置「%s」（%d 攻 / %d 血）"
-			% [home, egg.card_name, egg.power, egg.health])
-	action.emit("place", {"cell": home, "card": egg, "side": SIDE_SELF})
-
-
 func _egg_hatch_tick() -> void :
-	## 生蛋鸭（6018）/ 鸭蛋（9022，R340；R692 改为**我方回合开始时**）：仍存活的鸭蛋
+	## 鸭蛋（9022，R340；R692 改为**我方回合开始时**；鸭窝 9069 产出的手牌）：仍存活的鸭蛋
 	## → **原地**变成「宠物鸭」（9177，盟友 3/15/程 1 /速 1），替我方 HP 承受伤害。
 	## ⚠️ 用 `state.place()` **覆盖同一格**，不走进 `_destroy`：这是「孵化」不是「死亡」，
 	##    不该触发死亡 / 击杀记功 / 后排溢出伤害；鸭蛋本身也没有死亡，语义上更接近「变幻」。
@@ -18004,7 +17960,7 @@ func _egg_hatch_tick() -> void :
 		return
 	var base: CardData = CardRepo.load_json().get_card(PET_DUCK_ID)
 	if base == null:
-		_log("生蛋鸭：卡牌库里没有「宠物鸭」（%d）" % PET_DUCK_ID)
+		_log("鸭蛋孵化：卡牌库里没有「宠物鸭」（%d）" % PET_DUCK_ID)
 		return
 	for cell: Vector2i in cells:
 		if not state.board.has(cell):

@@ -1720,13 +1720,11 @@ func _ready() -> void:
 		status_text = "传奇「采集刀」名字金橙，普通「火柴」仍是深棕"
 		queue_redraw()
 	if "--layer2" in args and engine != null:
-		# 演示：第二层起始道具（截图验证用）—— 生蛋鸭鸭蛋 + 冰淇淋与汽水开场 -3 生命
-		engine.self_relics = [6016, 6018]
+		# 演示：第二层起始道具（截图验证用）—— 冰淇淋与汽水开场 -3 生命
+		# R1068：生蛋鸭 6018 已删除，这里只演示 6016。
+		engine.self_relics = [6016]
 		engine.apply_battle_start_relics(repo)
-		# R930：放蛋改成「我方第一个回合开始时」，出图时开局那一回合已经走完 →
-		# 手动补一次放置 tick（与真实路径同一个函数，不是另写一份逻辑）。
-		engine._egg_relic_spawn_tick()
-		status_text = "第二层起始道具：生蛋鸭（首回合放蛋）+ 冰淇淋与汽水（开场 -3 生命）"
+		status_text = "第二层起始道具：冰淇淋与汽水（开场 -3 生命）"
 		queue_redraw()
 	if "--p1fx" in args and engine != null:
 		# R151 批 2 演示：把 P1/P2 新动画全部钉在中段（dur 拉长 → 慢帧截图也截得到）。
@@ -5042,7 +5040,7 @@ func load_level(lvl: Dictionary) -> void:
 	# 它的飘字/状态必须在 clear 之前进入 —— 否则会被下面这批 clear 抹掉）
 	_whisper_txt = ""
 	_floaters.clear()
-	# 第二层起始道具的开场结算（冰淇淋与汽水 -3 生命 / 生蛋鸭放鸭蛋）：
+	# 第二层起始道具的开场结算（冰淇淋与汽水 -3 生命）：
 	# 必须在 start_game 之前 —— 这样开局血量与场上单位的初始状态就是结算后的。
 	engine.apply_battle_start_relics(repo)
 	engine.start_game(int(lvl["starting_hand"]))

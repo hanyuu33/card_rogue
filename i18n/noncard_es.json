@@ -63,10 +63,6 @@
       "name": "Pato pesado",
       "desc": "Al recoger: obtén +6 de Vida máxima; tu Vida actual también aumenta en 6. Mientras la tengas, cualquier distancia de movimiento de una unidad enemiga superior a 1 se considera 1."
     },
-    "6018": {
-      "name": "Pata ponedora",
-      "desc": "Al comienzo de tu primer turno, coloca una Estructura «Huevo de Pato» con 0 de Poder y 1 de Vida en el centro de tu primera fila. Después, al comienzo de cada uno de tus turnos, si el Huevo de Pato sigue con vida, se convierte en un Pato mascota con 3 de Poder y 15 de Vida que recibe el daño a la Vida en tu lugar."
-    },
     "6019": {
       "name": "Pera de pato",
       "desc": "Cada vez que tu Vida reciba daño, obtén +1 de Vida máxima (solo aumenta el límite y no recupera Vida)."

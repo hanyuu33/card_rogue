@@ -1423,7 +1423,7 @@ static func scaled_enemy_card(card: CardData) -> CardData:
 		return null
 	# R856 金鸭蛋（9285）：卡面写明**任何难度血量恒定为 3** → 整卡原样放行，
 	# 连副本都不做（蛋只有血 3 这一个数值，加成就没有意义；攻击 +1 也轮不到 0 攻工事）。
-	# ⚠️ 判据只认 id：别改成 `card.traits.has("鸭蛋")` —— 生蛋鸭的鸭蛋 9022 也带那个 trait，
+	# ⚠️ 判据只认 id：别改成 `card.traits.has("鸭蛋")` —— 鸭蛋 9022 也带那个 trait，
 	#    它是玩家侧单位、按普通规则走。
 	if card.id == GameEngine.GOLDEN_EGG_ID:
 		return card
@@ -1965,7 +1965,7 @@ static func _pick_from_boss_pool(layer: int) -> Dictionary:
 
 static func _roll_relic_choice() -> Array[int]:
 	## 从「本层起始道具池」随机抽 3 个不重复的（池小于 3 时全给）：
-	## 第一层 = 初始道具池（6001~6004）；第二层 = 二层专属起始道具池（6014~6018）。
+	## 第一层 = 初始道具池（6001~6004）；第二层 = 二层专属起始道具池（6014~6104）。
 	## R822：第二层按「这一局遇到谁」分流 —— 鸭绅士在场时池子里是带鸭道具，
 	## 卷卷在场时是剩下的 5 件。R824 起试玩版也出鸭绅士，两边同一条分流。
 	var host: int = layer2_host() if current_layer == GameLayers.LAYER_TWO else LAYER2_HOST_BUNBUN

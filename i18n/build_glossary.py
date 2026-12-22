@@ -271,7 +271,6 @@ g["relics"] = named([
     ("鸭语耳环", "Duckspeak Earrings", "アヒル語の耳飾り", {"id": 6015}),
     ("冰淇淋与汽水", "Ice Cream & Soda", "アイスクリームとソーダ", {"id": 6016}),
     ("重鸭", "Heavy Duck", "ヘビーアヒル", {"id": 6017}),
-    ("生蛋鸭", "Egg-Laying Duck", "産卵アヒル", {"id": 6018, "note": "复用既有卡名"}),
     ("鸭梨", "Duck Pear", "アヒル梨", {"id": 6019, "note": "鸭梨／压力谐音"}),
     ("奥秘护符", "Arcane Charm", "秘術の護符", {"id": 6020}),
     ("栅栏修复术", "Fence Mending", "柵修復術", {"id": 6021}),

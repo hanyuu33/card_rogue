@@ -63,10 +63,6 @@
    "name": "Pato pesado",
    "desc": "Ao obter esta relíquia, ganhe +6 de Vida máxima e +6 de Vida atual. Enquanto tiver esta relíquia, qualquer distância de movimento inimiga superior a 1 fica limitada a 1 casa."
   },
-  "6018": {
-   "name": "Pata poedeira",
-   "desc": "No início do seu primeiro turno, coloque a Estrutura “Ovo de Pato”, com 0 de Força e 1 de Vida, no centro da sua linha de frente. No início de cada turno seu a partir de então, se o ovo ainda estiver em campo, ele se transforma em um Pato de estimação com 3 de Força e 15 de Vida, que sofre o dano à Vida no seu lugar."
-  },
   "6019": {
    "name": "Pera de pressão",
    "desc": "Sempre que você sofrer dano à Vida, ganhe +1 de Vida máxima. Isso aumenta o limite sem recuperar Vida."

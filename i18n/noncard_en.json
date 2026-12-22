@@ -63,10 +63,6 @@
       "name": "Heavy Duck",
       "desc": "On pickup: Gain +6 Max Health; your current Health also increases by 6. While held, any enemy unit movement distance greater than 1 is treated as 1."
     },
-    "6018": {
-      "name": "Egg-Laying Duck",
-      "desc": "At the start of your first turn, place a Duck Egg Structure with 0 Power and 1 Health in the center of your front row. At the start of each of your later turns, if Duck Egg is still alive, it becomes a Pet Duck with 3 Power and 15 Health that takes Health damage in your place."
-    },
     "6019": {
       "name": "Duck Pear",
       "desc": "After your Health takes damage, gain +1 Max Health (this only raises the cap and does not restore Health)."
