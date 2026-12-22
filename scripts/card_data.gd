@@ -966,6 +966,21 @@ static func enchant_title(c: CardData) -> String:
 ##    都不该摇到它（摇到就等于把事件奖励漏进了随机池）。
 const ENCHANT_RANDOM_EXCLUDE := ["core", "brawn"]
 
+## R1067（店长口径）：**商店里真正在卖**的附魔品种（顺序同 `shop_scene.ENCHANTS`）。
+## 颜料盘 6106 的随机附魔只从这份名单里出 —— 事件专属（`brawn`）/ 献祭（`core`）
+## 本来就不在店里；将来若新增非卖品，也不会漏进颜料盘。
+## ⚠️ 与 `shop_scene.ENCHANTS` 的 id 集合 / 顺序必须一致（engine 测试有守卫）。
+const SHOP_ENCHANT_IDS := ["costdown", "damage", "dimension", "save", "opening", "draw"]
+
+
+static func shop_enchant_ids() -> Array[String]:
+	## R1067：商店在售附魔 id（`SHOP_ENCHANT_IDS` 的防御副本：只返回 `ENCHANT_DEFS` 里真有的）。
+	var out: Array[String] = []
+	for eid: String in SHOP_ENCHANT_IDS:
+		if ENCHANT_DEFS.has(eid):
+			out.append(eid)
+	return out
+
 
 static func random_enchant_ids() -> Array[String]:
 	var out: Array[String] = []

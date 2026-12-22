@@ -75956,6 +75956,7 @@ func _init() -> void:
 
 	_test_r1065()
 	_test_r1066()
+	_test_r1067()
 
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
@@ -88406,9 +88407,9 @@ func _test_r1065() -> void:
 	check(r1065_card != null and r1065_in_pool,
 			"R1065 本职业：新卡 %d「%s」在本职业奖励池里"
 			% [r1065_cid, r1065_card.card_name if r1065_card != null else "?"])
-	check(r1065_eid != "" and CardData.random_enchant_ids().has(r1065_eid)
+	check(r1065_eid != "" and CardData.shop_enchant_ids().has(r1065_eid)
 			and r1065_mod == RunState.enchant_mod(r1065_eid),
-			"R1065 附魔：取随机附魔池里的 %s，且 mod 与 enchant_mod 一致" % r1065_eid)
+			"R1065 附魔：取商店在售附魔池里的 %s，且 mod 与 enchant_mod 一致" % r1065_eid)
 	check(r1065_card != null and r1065_eid != ""
 			and RunState.enchant_ok(r1065_eid, r1065_card, 99999),
 			"R1065 合法：enchant_ok(%s, %s) = true（唯一判据）"
@@ -88460,7 +88461,7 @@ func _test_r1065() -> void:
 			if not r1065_pool_ids.has(r1065_xid) or r1065_xc == null:
 				r1065_bad_cls += 1
 			if r1065_xc == null or r1065_xe == "" \
-					or not CardData.random_enchant_ids().has(r1065_xe) \
+					or not CardData.shop_enchant_ids().has(r1065_xe) \
 					or not RunState.enchant_ok(r1065_xe, r1065_xc, 99999):
 				r1065_bad_ench.append("%s/%d/%s" % [r1065_cls, r1065_xid, r1065_xe])
 			r1065_seen_cards[r1065_xid] = true
@@ -88478,9 +88479,9 @@ func _test_r1065() -> void:
 	check_src(r1065_src.contains("const PALETTE_RELIC_ID := 6106")
 			and r1065_src.contains("_grant_palette_reward()")
 			and r1065_src.contains("CardReward.roll(repo, \"normal\", 1, run_rng)")
-			and r1065_src.contains("CardData.random_enchant_ids()")
+			and r1065_src.contains("CardData.shop_enchant_ids()")
 			and r1065_src.contains("enchant_ok(eid, c, idx)"),
-			"R1065 源码锁：本职业奖励卡 + 随机附魔池 + enchant_ok 合法性唯一口")
+			"R1065 源码锁：本职业奖励卡 + 商店在售附魔池 + enchant_ok 合法性唯一口")
 
 	# 还原现场
 	RunState.relics = r1065_sv_relics
@@ -88594,3 +88595,78 @@ func _test_r1066() -> void:
 	# ── 还原 ──
 	RunState.deck_ids = r1066_sv_deck
 	RunState.deck_mods = r1066_sv_mods
+
+
+func _test_r1067() -> void:
+	## R1067（店长口径）：颜料盘 6106 能够产生的附魔 —— **只有商店里出售的品种**。
+	##   唯一来源 = `CardData.shop_enchant_ids()`（与 `shop_scene.ENCHANTS` 的 id 逐项同序），
+	##   不再借「全附魔表减事件专属」的 `random_enchant_ids()` 碰巧同池。
+	var r1067_shop_map: Dictionary = (load("res://scripts/shop_scene.gd") as Script).get_script_constant_map()
+	var r1067_shop_ids: Array[String] = []
+	for r1067_e: Variant in (r1067_shop_map.get("ENCHANTS", []) as Array):
+		if r1067_e is Dictionary:
+			r1067_shop_ids.append(str((r1067_e as Dictionary).get("id", "")))
+	var r1067_ids := CardData.shop_enchant_ids()
+	check(r1067_ids == r1067_shop_ids and not r1067_ids.is_empty(),
+			"R1067 商店池：CardData.shop_enchant_ids() 与 shop_scene.ENCHANTS 逐项同序（%s）" % str(r1067_ids))
+	check(not r1067_ids.has("core") and not r1067_ids.has("brawn") and not r1067_ids.has(""),
+			"R1067 商店池：事件 / 献祭专属（brawn / core）不在商店在售池里")
+	var r1067_all_defs := true
+	for r1067_id: String in r1067_ids:
+		if not CardData.ENCHANT_DEFS.has(r1067_id):
+			r1067_all_defs = false
+	check(r1067_all_defs, "R1067 商店池：每个在售 id 都在 CardData.ENCHANT_DEFS 里有定义")
+
+	var r1067_src := FileAccess.get_file_as_string("res://scripts/run_state.gd")
+	var r1067_a := r1067_src.find("static func _grant_palette_reward()")
+	var r1067_b := r1067_src.find("\nstatic func ", r1067_a + 1)
+	var r1067_body: String = r1067_src.substr(r1067_a, (r1067_b - r1067_a) if r1067_b > r1067_a else -1)
+	check_src(r1067_a >= 0 and r1067_body.contains("CardData.shop_enchant_ids()")
+			and not r1067_body.contains("random_enchant_ids()"),
+			"R1067 源码锁：_grant_palette_reward 只读 shop_enchant_ids()，不再读 random_enchant_ids()")
+
+	# ── 实跑：多次获得颜料盘，附魔必须全部落在商店在售池 ──
+	var r1067_repo := CardRepo.load_json()
+	var r1067_sv_relics: Array = RunState.relics.duplicate()
+	var r1067_sv_spent: Array = RunState.spent_relics.duplicate()
+	var r1067_sv_deck: Array = RunState.deck_ids.duplicate()
+	var r1067_sv_mods: Array = RunState.deck_mods.duplicate()
+	var r1067_sv_cls: String = RunState.player_class
+	var r1067_sv_rng := RunState.run_rng
+	var r1067_bad: Array[String] = []
+	var r1067_seen := {}
+	for r1067_cls: String in ["森林精魄", "暗影刺客", "机械之心"]:
+		RunState.player_class = r1067_cls
+		for r1067_si in 20:
+			RunState.relics = []
+			RunState.spent_relics = []
+			RunState.deck_ids = [8001]
+			RunState.deck_mods = []
+			RunState.ensure_deck_mods()
+			RunState.run_rng = RandomNumberGenerator.new()
+			RunState.run_rng.seed = 1067000 + r1067_si * 53 + r1067_cls.length()
+			RunState.gain_relic(6106)
+			var r1067_eid: String = str(RunState.deck_mods[RunState.deck_mods.size() - 1].get("id", ""))
+			var r1067_card := r1067_repo.get_card(RunState.deck_ids[RunState.deck_ids.size() - 1])
+			var r1067_ok_shop := false
+			for r1067_id2: String in r1067_shop_ids:
+				if r1067_id2 == r1067_eid:
+					r1067_ok_shop = true
+					break
+			if r1067_eid == "" or not r1067_ok_shop \
+					or r1067_card == null or not RunState.enchant_ok(r1067_eid, r1067_card, 99999):
+				r1067_bad.append("%s/%s" % [r1067_cls, r1067_eid])
+			r1067_seen[r1067_eid] = true
+	check(r1067_bad.is_empty(),
+			"R1067 实跑：3 职业 × 20 次颜料盘，附魔全部是商店在售品种且合法（越界 %d：%s）"
+			% [r1067_bad.size(), ", ".join(r1067_bad.slice(0, 6))])
+	check(r1067_seen.size() >= 2 and not r1067_seen.has(""),
+			"R1067 随机：覆盖 %d 种商店在售附魔（%s）" % [r1067_seen.size(), str(r1067_seen.keys())])
+
+	# ── 还原 ──
+	RunState.relics = r1067_sv_relics
+	RunState.spent_relics = r1067_sv_spent
+	RunState.deck_ids = r1067_sv_deck
+	RunState.deck_mods = r1067_sv_mods
+	RunState.player_class = r1067_sv_cls
+	RunState.run_rng = r1067_sv_rng
