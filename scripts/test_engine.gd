@@ -75934,6 +75934,8 @@ func _init() -> void:
 	_test_r1067()
 	_test_r1069()
 
+	_test_r1072()
+
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
 	quit(1 if fails > 0 else 0)
@@ -88723,3 +88725,32 @@ func _test_r1069() -> void:
 			and r1069_ts.find("UiAssets.title_char(") >= 0
 			and r1069_ts.find("_draw_title_cast(bleed)") >= 0,
 			"R1069 源码：title_scene 按解锁情况叠画角色立绘")
+
+
+func _test_r1072() -> void:
+	# ---- R1072 标题主视觉改夜间（中文 嘎嘎乱杀 / 英文 Quackill，构图与标题字不变） ----
+	for r1072_name: String in ["title_art", "title_art_en"]:
+		var r1072_tex: Texture2D = UiAssets.get_tex(r1072_name)
+		var r1072_ok: bool = r1072_tex != null and r1072_tex.get_width() == 1672 \
+				and r1072_tex.get_height() == 941
+		var r1072_lum: float = 1.0
+		if r1072_ok:
+			var r1072_img: Image = r1072_tex.get_image()
+			if r1072_img != null and not r1072_img.is_empty():
+				# 顶部天空带（y 0~6%、x 25~55%）平均亮度：白天原图 ≈0.92，夜间应明显偏暗（<0.40）
+				var r1072_sum: float = 0.0
+				var r1072_n: int = 0
+				var r1072_y1: int = int(r1072_img.get_height() * 0.06)
+				var r1072_x0: int = int(r1072_img.get_width() * 0.25)
+				var r1072_x1: int = int(r1072_img.get_width() * 0.55)
+				for r1072_y in range(0, r1072_y1):
+					for r1072_x in range(r1072_x0, r1072_x1, 3):
+						var r1072_p: Color = r1072_img.get_pixel(r1072_x, r1072_y)
+						r1072_sum += r1072_p.r * 0.299 + r1072_p.g * 0.587 + r1072_p.b * 0.114
+						r1072_n += 1
+				r1072_lum = r1072_sum / float(maxi(1, r1072_n))
+		check(r1072_ok and r1072_lum < 0.40,
+				"R1072 标题夜景：%s 1672×941 且天空带亮度 %.2f < 0.40（昼→夜）" % [r1072_name, r1072_lum])
+	# 白罩随夜景压轻（原 0.30 会把深蓝夜空洗成淡紫灰）
+	check(UiTheme.OVERLAY_TITLE.a > 0.0 and UiTheme.OVERLAY_TITLE.a <= 0.15,
+			"R1072 标题白罩：OVERLAY_TITLE.a=%.2f ≤ 0.15（夜景不洗白）" % UiTheme.OVERLAY_TITLE.a)

@@ -396,7 +396,7 @@ const COST_BG := Color("2255aa")     ## 费用圆底色
 const SELECT_RING := Color("c1121f") ## 选中描边色（批 2 会改成「外发光」，令牌保留）
 
 # ── 标题页背景 ──
-const OVERLAY_TITLE := Color(1, 1, 1, 0.30)  ## 标题页白罩（原 0.55）
+const OVERLAY_TITLE := Color(1, 1, 1, 0.12)  ## 标题页白罩（原 0.55）
 
 ## 标题页的「幽灵卡」母題（R113）：不用 cardback.png 贴图。
 ## 原因：卡背是**深海军蓝**，而标题页底色是**浅米黄** —— 任何低透明度都会把深蓝
