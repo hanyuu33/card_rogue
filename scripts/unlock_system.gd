@@ -27,6 +27,36 @@ const DEMO_MAX_DIFFICULTY := 1
 
 # ------------------------------------------------------------ 查询（唯一闸门口）
 
+## R1069 标题画面角色立绘的展示顺序（左→右）：森林精魄 → 暗影刺客 → 机械之心 → 吟游诗人。
+## 前三个与解锁链同序（默认只解锁森林精魄）；吟游诗人是隐藏职业，只在特殊版本开关
+## 打开时出现在最右。
+const TITLE_CAST_ORDER: Array[String] = [PlayerClass.DRUID, PlayerClass.ROGUE,
+		PlayerClass.MECH, PlayerClass.BARD]
+
+
+static func title_cast(unlocked: Array) -> Array[String]:
+	## R1069 把「已解锁的职业集合」排成标题画面立绘的固定顺序：
+	## 只认 TITLE_CAST_ORDER 里的先后（森林精魄 → 暗影刺客 → 机械之心 → 吟游诗人），
+	## 集合里的其它元素一律忽略；缺谁就跳过谁，剩下的保持相对顺序。
+	var out: Array[String] = []
+	for cid: String in TITLE_CAST_ORDER:
+		if unlocked.has(cid):
+			out.append(cid)
+	return out
+
+
+static func title_cast_unlocked() -> Array[String]:
+	## R1069 标题画面此刻该摆出来的角色（唯一口径）：
+	## `PlayerClass.playable_ids()`（可见三职业 + 开关打开时的吟游诗人）逐个过
+	## `is_class_unlocked()`，再排成固定顺序。发布版默认只有森林精魄；见到一层 Boss
+	## 依次多出暗影刺客 / 机械之心；测试版全解锁。
+	var unlocked: Array = []
+	for cid: String in PlayerClass.playable_ids():
+		if is_class_unlocked(cid):
+			unlocked.append(cid)
+	return title_cast(unlocked)
+
+
 static func is_class_unlocked(cid: String) -> bool:
 	## 该职业当前是否可选。
 	## R761：隐藏职业（吟游诗人）**不参与解锁体系** —— 它没有故事条件、也不该写进

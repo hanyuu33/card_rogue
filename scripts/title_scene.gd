@@ -24,6 +24,17 @@ var _toast_t := 0.0
 var _title_fs := GameBrand.TITLE_FONT_SIZE   # R578：大标题实际字号（名字长时自动缩）
 var _has_art := false            # R604：主视觉已含标题字（true 时隐藏文字标题与金线）
 
+## R1069 标题画面角色立绘（透明底水彩立绘，按解锁情况叠在主视觉上）：
+##   · 人选 / 顺序唯一口 = UnlockSystem.title_cast_unlocked()
+##     （森林精魄 → 暗影刺客 → 机械之心 → 吟游诗人，只取已解锁者）；
+##   · 整组以 CHAR_CENTER_FX 为水平中心、按 CHAR_GAP_FRAC 等距横排（1 人时单独居中于该点）；
+##   · 高度 = 主视觉高度 × CHAR_H_FRAC，脚底落在 CHAR_BOTTOM_FRAC；全部用 bleed 比例，
+##     窗口不是 16:9 时也跟着背景一起缩放，不会和背景脱节。
+const CHAR_H_FRAC := 0.46
+const CHAR_GAP_FRAC := 0.102
+const CHAR_CENTER_FX := 0.565
+const CHAR_BOTTOM_FRAC := 0.985
+
 
 
 func _ready() -> void:
@@ -209,6 +220,8 @@ func _draw() -> void:
 		draw_rect(bleed, UiTheme.OVERLAY_TITLE)
 	else:
 		draw_rect(bleed, UiTheme.BOARD_BG)
+	# R1069：角色立绘叠在主视觉白罩**之后**（保持水彩饱满，不被罩层洗淡）、花瓣之前。
+	_draw_title_cast(bleed)
 	# R154：飘落花瓣（两瓣错开的扁椭圆）+ 光尘（四点小星、明灭）。低透明度，可全屏飘。
 	for f: Dictionary in _petals:
 		var pos := Vector2(float(f.x) + sin(_t * 0.8 + float(f.ph)) * 16.0, float(f.y))
@@ -267,6 +280,26 @@ func _draw() -> void:
 				UiTheme.FS_LABEL).x
 		draw_string(_font, Vector2((size.x - tw) * 0.5, size.y - 52), _toast,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.FS_LABEL, Color("b03a3a"))
+
+
+func _draw_title_cast(bleed: Rect2) -> void:
+	## R1069 按解锁情况把角色立绘摆进主视觉：顺序 / 人选走
+	## `UnlockSystem.title_cast_unlocked()`（森林精魄 → 暗影刺客 → 机械之心 → 吟游诗人）。
+	## 缺图（素材没导入 / 被删）时跳过该角色，不报错也不留空位。
+	var cast: Array[String] = UnlockSystem.title_cast_unlocked()
+	if cast.is_empty():
+		return
+	var n := cast.size()
+	for i in n:
+		var tex: Texture2D = UiAssets.title_char(cast[i])
+		if tex == null or tex.get_height() <= 0:
+			continue
+		var h: float = bleed.size.y * CHAR_H_FRAC
+		var w: float = h * float(tex.get_width()) / float(tex.get_height())
+		var cx: float = bleed.position.x + bleed.size.x * (CHAR_CENTER_FX \
+				+ (float(i) - float(n - 1) * 0.5) * CHAR_GAP_FRAC)
+		var by: float = bleed.position.y + bleed.size.y * CHAR_BOTTOM_FRAC
+		draw_texture_rect(tex, Rect2(cx - w * 0.5, by - h, w, h), false)
 
 
 const PETAL_COLORS: Array[Color] = [

@@ -466,6 +466,23 @@ static func title_art_en() -> Texture2D:
 	return get_tex("title_art_en")
 
 
+static func title_char(cid: String) -> Texture2D:
+	## R1069 标题画面角色立绘（透明底水彩立绘，委托 codex gpt-6.3 出图）：
+	## cid = PlayerClass 的四个可操作职业；素材名 title_char_<key>.png，统一 400×560 画布
+	## （人物脚底贴底、水平居中，标题页按同一高度叠加）。缺图返回 null → 标题页跳过该角色，
+	## 其余角色照常排。
+	match cid:
+		PlayerClass.DRUID:
+			return get_tex("title_char_forest")
+		PlayerClass.ROGUE:
+			return get_tex("title_char_rogue")
+		PlayerClass.MECH:
+			return get_tex("title_char_mech")
+		PlayerClass.BARD:
+			return get_tex("title_char_bard")
+	return null
+
+
 static func title_btn_primary() -> Texture2D:
 	## R1061 标题页专用主按钮底（委托 codex 按水彩主视觉出图，原生 250×50，透明圆角）：
 	## 蜂蜜金水彩底 + 暖棕手绘描边。缺图返回 null → `UiTheme.apply_title_button` 回退旧按钮样式。

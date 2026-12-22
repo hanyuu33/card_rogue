@@ -75932,6 +75932,7 @@ func _init() -> void:
 	_test_r1065()
 	_test_r1066()
 	_test_r1067()
+	_test_r1069()
 
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
@@ -88645,3 +88646,80 @@ func _test_r1067() -> void:
 	RunState.deck_mods = r1067_sv_mods
 	RunState.player_class = r1067_sv_cls
 	RunState.run_rng = r1067_sv_rng
+
+func _test_r1069() -> void:
+	# ---- R1069 起点事件三主持人带人物新图 + 标题画面四角色立绘（按解锁顺序） ----
+	# ① 三张起点事件背景：文件在、1600×900、三主持人各走各的图
+	for r1069_bg: Array in [["bg_curtain", "卷卷"], ["bg_curtain_duck", "鸭绅士"],
+			["bg_curtain_robot", "铆钉"]]:
+		var r1069_tex: Texture2D = UiAssets.get_tex(str(r1069_bg[0]))
+		check(r1069_tex != null and r1069_tex.get_width() == 1600 and r1069_tex.get_height() == 900,
+				"R1069 起点事件图：%s（%s）1600×900 在包里" % [str(r1069_bg[0]), str(r1069_bg[1])])
+	check(CurtainLines.backdrop_name(CurtainLines.HOST_BUNBUN) == "bg_curtain"
+			and CurtainLines.backdrop_name(CurtainLines.HOST_DUCK) == "bg_curtain_duck"
+			and CurtainLines.backdrop_name(CurtainLines.HOST_ROBOT) == "bg_curtain_robot",
+			"R1069 起点事件图：三主持人仍各走 bg_curtain / bg_curtain_duck / bg_curtain_robot")
+	# ② 标题四角色立绘：400×560 透明底、中心有人（四张全部在包里）
+	for r1069_c: Array in [[PlayerClass.DRUID, "title_char_forest"], [PlayerClass.ROGUE, "title_char_rogue"],
+			[PlayerClass.MECH, "title_char_mech"], [PlayerClass.BARD, "title_char_bard"]]:
+		var r1069_ctex: Texture2D = UiAssets.title_char(str(r1069_c[0]))
+		var r1069_ok: bool = r1069_ctex != null and r1069_ctex.get_width() == 400 \
+				and r1069_ctex.get_height() == 560
+		var r1069_a0: float = 1.0
+		var r1069_mid: float = 0.0
+		if r1069_ok:
+			var r1069_img: Image = r1069_ctex.get_image()
+			if r1069_img != null and not r1069_img.is_empty():
+				r1069_a0 = r1069_img.get_pixel(0, 0).a
+				# 人物脚底对齐、水平居中：沿画布中线统计不透明占比（> 25% 说明中线真有人）
+				var r1069_iw: int = r1069_img.get_width()
+				var r1069_irow: int = r1069_img.get_height() / 2
+				var r1069_hit: int = 0
+				for r1069_x in r1069_iw:
+					if r1069_img.get_pixel(r1069_x, r1069_irow).a > 0.5:
+						r1069_hit += 1
+				r1069_mid = float(r1069_hit) / float(maxi(1, r1069_iw))
+		check(r1069_ok and r1069_a0 == 0.0 and r1069_mid > 0.25,
+				"R1069 标题立绘：%s（%s）400×560 透明底且中线有人（角 a=%.2f 中线不透明 %.0f%%）"
+				% [str(r1069_c[1]), str(r1069_c[0]), r1069_a0, r1069_mid * 100.0])
+	check(UiAssets.title_char("不存在") == null, "R1069 标题立绘：未知职业返回 null")
+	# ③ 顺序：森林精魄 → 暗影刺客 → 机械之心 → 吟游诗人（与解锁链同序）
+	check(",".join(UnlockSystem.TITLE_CAST_ORDER) == "森林精魄,暗影刺客,机械之心,吟游诗人",
+			"R1069 标题顺序：TITLE_CAST_ORDER = 森林精魄 → 暗影刺客 → 机械之心 → 吟游诗人")
+	check(",".join(UnlockSystem.title_cast([PlayerClass.MECH, PlayerClass.DRUID,
+			PlayerClass.BARD, PlayerClass.ROGUE])) == "森林精魄,暗影刺客,机械之心,吟游诗人",
+			"R1069 标题顺序：乱序输入仍按固定顺序排")
+	check(",".join(UnlockSystem.title_cast([PlayerClass.ROGUE])) == "暗影刺客"
+			and UnlockSystem.title_cast([]).is_empty(),
+			"R1069 标题顺序：只保留已解锁者（空集合为空）")
+	# ④ 发布版解锁进度 → 立绘人数（默认只森林精魄；见到 1 次 Boss +暗影刺客；2 次 +机械之心）
+	var r1069_sv_rel: int = GameBuild._test_release
+	var r1069_sv_demo: int = GameBuild._test_demo
+	GameBuild.set_test_demo(0)
+	GameBuild.set_test_release(1)
+	ProfileData.reset_all()
+	check(",".join(UnlockSystem.title_cast_unlocked()) == "森林精魄",
+			"R1069 发布版默认：标题只摆森林精魄")
+	UnlockSystem.note_boss_seen(GameLayers.LAYER_DEFAULT)
+	check(",".join(UnlockSystem.title_cast_unlocked()) == "森林精魄,暗影刺客",
+			"R1069 见到一层 Boss：标题多出暗影刺客（森林精魄 → 暗影刺客）")
+	UnlockSystem.note_boss_seen(GameLayers.LAYER_DEFAULT)
+	check(",".join(UnlockSystem.title_cast_unlocked()) == "森林精魄,暗影刺客,机械之心",
+			"R1069 第二次见到一层 Boss：标题多出机械之心（… → 机械之心）")
+	ProfileData.reset_all()
+	GameBuild.set_test_release(r1069_sv_rel)
+	GameBuild.set_test_demo(r1069_sv_demo)
+	# 测试版：三职业全解锁（隐藏职业吟游诗人看开关）
+	check(",".join(UnlockSystem.title_cast_unlocked()) == "森林精魄,暗影刺客,机械之心",
+			"R1069 测试版（未开吟游诗人）：标题摆三职业")
+	var r1069_sv_bard: int = PlayerClass._bard_forced
+	PlayerClass.set_bard_enabled(true)
+	check(",".join(UnlockSystem.title_cast_unlocked()) == "森林精魄,暗影刺客,机械之心,吟游诗人",
+			"R1069 开吟游诗人：标题摆四人（吟游诗人排最右）")
+	PlayerClass._bard_forced = r1069_sv_bard
+	# ⑤ 源码守卫：标题页真的按解锁情况画立绘（不是只加了素材）
+	var r1069_ts := FileAccess.get_file_as_string("res://scripts/title_scene.gd")
+	check(r1069_ts.find("UnlockSystem.title_cast_unlocked()") >= 0
+			and r1069_ts.find("UiAssets.title_char(") >= 0
+			and r1069_ts.find("_draw_title_cast(bleed)") >= 0,
+			"R1069 源码：title_scene 按解锁情况叠画角色立绘")
