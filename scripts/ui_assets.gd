@@ -466,6 +466,28 @@ static func title_art_en() -> Texture2D:
 	return get_tex("title_art_en")
 
 
+static func title_art_night() -> Texture2D:
+	## R1073 中文夜间主视觉（R1072 夜景重绘）：只给试玩版（森林精魄＋暗影刺客）用；
+	## 正式版 / 测试版仍走日间 `title_art`。
+	return get_tex("title_art_night")
+
+
+static func title_art_night_en() -> Texture2D:
+	## R1073 英文夜间主视觉（对应 `title_art_night`）。
+	return get_tex("title_art_night_en")
+
+
+static func title_art_for(lang: String, demo: bool) -> Texture2D:
+	## R1073 标题页主视觉的唯一选择口：试玩版（`GameBuild.is_demo()`，固定两职业切片）
+	## 优先用夜间版，缺图回退日间；其余构建一律日间版（中文 / 英文按语言取）。
+	var tex: Texture2D = null
+	if demo:
+		tex = title_art_night() if lang == "zh" else title_art_night_en()
+	if tex == null:
+		tex = title_art() if lang == "zh" else title_art_en()
+	return tex
+
+
 static func title_char(cid: String) -> Texture2D:
 	## R1069 标题画面角色立绘（透明底水彩立绘，委托 codex gpt-6.3 出图）：
 	## cid = PlayerClass 的四个可操作职业；素材名 title_char_<key>.png，统一 400×560 画布

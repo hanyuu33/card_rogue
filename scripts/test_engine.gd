@@ -75935,6 +75935,7 @@ func _init() -> void:
 	_test_r1069()
 
 	_test_r1072()
+	_test_r1073()
 
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
@@ -88727,30 +88728,66 @@ func _test_r1069() -> void:
 			"R1069 源码：title_scene 按解锁情况叠画角色立绘")
 
 
+func _r1073_sky_lum(tex: Texture2D) -> float:
+	## R1073 顶部天空带（y 0~6%、x 25~55%）平均亮度：昼 ≈0.92，夜 ≈0.14~0.17。缺图返回 -1。
+	if tex == null:
+		return -1.0
+	var img: Image = tex.get_image()
+	if img == null or img.is_empty():
+		return -1.0
+	var sum: float = 0.0
+	var n: int = 0
+	var y1: int = int(img.get_height() * 0.06)
+	var x0: int = int(img.get_width() * 0.25)
+	var x1: int = int(img.get_width() * 0.55)
+	for y in range(0, y1):
+		for x in range(x0, x1, 3):
+			var c: Color = img.get_pixel(x, y)
+			sum += c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+			n += 1
+	return sum / float(maxi(1, n))
+
+
 func _test_r1072() -> void:
-	# ---- R1072 标题主视觉改夜间（中文 嘎嘎乱杀 / 英文 Quackill，构图与标题字不变） ----
-	for r1072_name: String in ["title_art", "title_art_en"]:
+	# ---- R1072 标题主视觉夜景版（中文 嘎嘎乱杀 / 英文 Quackill，构图与标题字不变） ----
+	# R1073 起夜景另存为 title_art_night / title_art_night_en（只给试玩版用），日间版回 title_art*。
+	for r1072_name: String in ["title_art", "title_art_en", "title_art_night", "title_art_night_en"]:
 		var r1072_tex: Texture2D = UiAssets.get_tex(r1072_name)
-		var r1072_ok: bool = r1072_tex != null and r1072_tex.get_width() == 1672 \
-				and r1072_tex.get_height() == 941
-		var r1072_lum: float = 1.0
-		if r1072_ok:
-			var r1072_img: Image = r1072_tex.get_image()
-			if r1072_img != null and not r1072_img.is_empty():
-				# 顶部天空带（y 0~6%、x 25~55%）平均亮度：白天原图 ≈0.92，夜间应明显偏暗（<0.40）
-				var r1072_sum: float = 0.0
-				var r1072_n: int = 0
-				var r1072_y1: int = int(r1072_img.get_height() * 0.06)
-				var r1072_x0: int = int(r1072_img.get_width() * 0.25)
-				var r1072_x1: int = int(r1072_img.get_width() * 0.55)
-				for r1072_y in range(0, r1072_y1):
-					for r1072_x in range(r1072_x0, r1072_x1, 3):
-						var r1072_p: Color = r1072_img.get_pixel(r1072_x, r1072_y)
-						r1072_sum += r1072_p.r * 0.299 + r1072_p.g * 0.587 + r1072_p.b * 0.114
-						r1072_n += 1
-				r1072_lum = r1072_sum / float(maxi(1, r1072_n))
-		check(r1072_ok and r1072_lum < 0.40,
-				"R1072 标题夜景：%s 1672×941 且天空带亮度 %.2f < 0.40（昼→夜）" % [r1072_name, r1072_lum])
+		check(r1072_tex != null and r1072_tex.get_width() == 1672 and r1072_tex.get_height() == 941,
+				"R1072 标题主视觉：%s 1672×941" % r1072_name)
+	for r1072_nn: String in ["title_art_night", "title_art_night_en"]:
+		var r1072_lum_n: float = _r1073_sky_lum(UiAssets.get_tex(r1072_nn))
+		check(r1072_lum_n >= 0.0 and r1072_lum_n < 0.40,
+				"R1072 标题夜景：%s 天空带亮度 %.2f < 0.40" % [r1072_nn, r1072_lum_n])
+	for r1072_dd: String in ["title_art", "title_art_en"]:
+		var r1072_lum_d: float = _r1073_sky_lum(UiAssets.get_tex(r1072_dd))
+		check(r1072_lum_d > 0.70,
+				"R1072 标题日景：%s 天空带亮度 %.2f > 0.70" % [r1072_dd, r1072_lum_d])
 	# 白罩随夜景压轻（原 0.30 会把深蓝夜空洗成淡紫灰）
 	check(UiTheme.OVERLAY_TITLE.a > 0.0 and UiTheme.OVERLAY_TITLE.a <= 0.15,
 			"R1072 标题白罩：OVERLAY_TITLE.a=%.2f ≤ 0.15（夜景不洗白）" % UiTheme.OVERLAY_TITLE.a)
+
+
+func _test_r1073() -> void:
+	# ---- R1073 夜间主视觉只给试玩版（森林精魄＋暗影刺客）；其余构建仍日间 ----
+	check(UiAssets.title_art_for("zh", true) == UiAssets.get_tex("title_art_night"),
+			"R1073 试玩版中文主视觉 = title_art_night（夜景）")
+	check(UiAssets.title_art_for("zh", false) == UiAssets.get_tex("title_art"),
+			"R1073 非试玩中文主视觉 = title_art（日景）")
+	check(UiAssets.title_art_for("en", true) == UiAssets.get_tex("title_art_night_en"),
+			"R1073 试玩版英文主视觉 = title_art_night_en（夜景）")
+	check(UiAssets.title_art_for("en", false) == UiAssets.get_tex("title_art_en"),
+			"R1073 非试玩英文主视觉 = title_art_en（日景）")
+	# 试玩版固定两职业（森林精魄＋暗影刺客）—— 夜景只配这一张
+	GameBuild.set_test_demo(1)
+	var r1073_cast: Array[String] = UnlockSystem.title_cast_unlocked()
+	check(r1073_cast.size() == 2 and r1073_cast[0] == PlayerClass.DRUID
+			and r1073_cast[1] == PlayerClass.ROGUE,
+			"R1073 试玩版标题角色 = 森林精魄＋暗影刺客（2 人）")
+	GameBuild.set_test_demo(-1)
+	check(UnlockSystem.title_cast_unlocked().size() == 3,
+			"R1073 测试版标题角色 = 3 人（恢复非试玩）")
+	# 源码守卫：标题页按 demo 选主视觉，不再无条件用日间
+	var r1073_ts := FileAccess.get_file_as_string("res://scripts/title_scene.gd")
+	check(r1073_ts.find("UiAssets.title_art_for(lang, GameBuild.is_demo())") >= 0,
+			"R1073 源码：title_scene 按 GameBuild.is_demo() 选主视觉")

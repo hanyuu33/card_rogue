@@ -50,8 +50,10 @@ func _ready() -> void:
 	# 语言切换看起来像没生效。
 	# R854：非中文改走**英文版主视觉**（QUACKILL 已烘焙，与中文版同一套奶油立体字）。
 	# 仍然是**一行**主标题 —— R607「全游戏不设副标题」不变，图里没有第二行小字。
+	# R1073：主视觉按构建选 —— 试玩版（森林精魄＋暗影刺客）用夜景版，其余仍日间版；
+	# 选择与缺图回退统一在 `UiAssets.title_art_for()`。
 	var lang := L10n.current()
-	_bg_tex = UiAssets.title_art() if lang == "zh" else UiAssets.title_art_en()
+	_bg_tex = UiAssets.title_art_for(lang, GameBuild.is_demo())
 	_has_art = _bg_tex != null
 	if _bg_tex == null:
 		_bg_tex = UiAssets.title_bg()
