@@ -4697,8 +4697,9 @@ static func enchant_mod(ench_id: String) -> Dictionary:
 		"costdown": m = {"cost": -1}
 		"damage": m = {"power": 8, "note": "伤害 +8"}
 		# R842：事件独有附魔 —— 与「伤害 +8」同样烤进 `power`，只是限定盟友 / 工事。
-		# 标注写「力量 +8」而不是「伤害 +8」：卡面数值框加的是力量，文案得对得上。
-		"brawn": m = {"power": 8, "note": "力量 +8"}
+		# 标注写「力量 +5」而不是「伤害 +8」：卡面数值框加的是力量，文案得对得上。
+		# R1066（店长口径）：龙石板「强力的龙」力量增加 8 → 5。
+		"brawn": m = {"power": 5, "note": "力量 +5"}
 		"dimension": m = {"affix": "次元", "power": 2, "health": 10}
 		"save": m = {"affix": "保存"}
 		# R229「起手」：**不改任何数值**，只记 id —— 抽牌时引擎按 `card.enchant` 认它。

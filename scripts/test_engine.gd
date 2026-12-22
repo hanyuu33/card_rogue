@@ -39875,7 +39875,7 @@ func _init() -> void:
 	# ---- R229「起手」附魔：必定第 1 回合抽到 + 一张卡只能一个附魔 ----
 
 	# R458：附魔表 6 → 7（+契约核心 core）
-	# R842：附魔表 7 → 8（+力量 +8 brawn；事件「龙石板」独有，不进随机池）
+	# R842：附魔表 7 → 8（+力量 +5 brawn，R1066 由 +8 下调；事件「龙石板」独有，不进随机池）
 
 	check(CardData.ENCHANT_DEFS.size() == 8
 
@@ -75955,6 +75955,7 @@ func _init() -> void:
 	_test_r1064()
 
 	_test_r1065()
+	_test_r1066()
 
 	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
 
@@ -83590,7 +83591,7 @@ func _test_r833() -> void:
 
 func _test_r842() -> void:
 	## R842（店长口径）：新增一层事件「龙石板」——
-	##   选项 1「强力的龙」= 卡组一张盟友 / 工事吃附魔「力量 +8」
+	##   选项 1「强力的龙」= 卡组一张盟友 / 工事吃附魔「力量 +5」（R1066 由 +8 下调）
 	##     （`brawn`，事件独有：沿用「伤害 +8」的标记外观，不进商店 / 随机池）；
 	##   选项 2「尊贵的龙」= 道具「稀有价值」6090：同名卡最多留 3 张，多出来的随机撕掉，
 	##     **每因此效果删除一张卡**失去 5 点生命；会当场致死时不能选。
@@ -83607,10 +83608,10 @@ func _test_r842() -> void:
 
 	# ── ① 附魔数据层：brawn 定义齐，且**只有盟友 / 工事**能吃 ──
 	check(CardData.ENCHANT_DEFS.has("brawn")
-			and CardData.enchant_name("brawn") == "力量 +8"
+			and CardData.enchant_name("brawn") == "力量 +5"
 			and CardData.enchant_icon_name("brawn") == "shop_icon_damage"
 			and CardData.enchant_color("brawn").is_equal_approx(Color("f08a5a")),
-			"R842 附魔：brawn = 力量 +8 / 沿用「伤害 +8」的图标与环色")
+			"R842 附魔：brawn = 力量 +5 / 沿用「伤害 +8」的图标与环色")
 	check(CardData.ENCHANT_DEFS.size() == 8 and not CardData.random_enchant_ids().has("brawn"),
 			"R842 附魔：附魔表 7 → 8，且事件专属不进随机池（实际 %d 种：%s）"
 			% [CardData.ENCHANT_DEFS.size(), str(CardData.random_enchant_ids())])
@@ -83628,9 +83629,9 @@ func _test_r842() -> void:
 	check(RunState.enchant_deck_card(0, RunState.enchant_mod("brawn")),
 			"R842 附魔：enchant_deck_card 接受 brawn")
 	var r842_c := RunState.card_with_mod(repo, 0)
-	check(r842_c != null and r842_c.power == r842_p0 + 8 and r842_c.enchant == "brawn"
-			and r842_c.has_enchant() and r842_c.effect_text.contains("【附魔】力量 +8"),
-			"R842 附魔：+8 烤进 power（%d → %d）、记下附魔 id、卡面补标注"
+	check(r842_c != null and r842_c.power == r842_p0 + 5 and r842_c.enchant == "brawn"
+			and r842_c.has_enchant() and r842_c.effect_text.contains("【附魔】力量 +5"),
+			"R842 附魔：+5 烤进 power（%d → %d）、记下附魔 id、卡面补标注"
 			% [r842_p0, r842_c.power if r842_c != null else -1])
 	var r842_c2 := RunState.card_with_mod(repo, 1)
 	check(r842_c2 != null and r842_c2.power == r842_p0 and r842_c2.enchant == "",
@@ -83753,8 +83754,8 @@ func _test_r842() -> void:
 		check_src(r842_ui.contains("NOBLE_GAINED") and r842_ui.contains("LETHAL_DISABLED"),
 				"R842 文案：event_ui_%s 有选项 / 结果 key" % r842_code)
 	var r842_ui_en := FileAccess.get_file_as_string("res://i18n/event_ui_en.json")
-	check_src(r842_ui_en.contains("Power +8") and r842_ui_en.contains("Rare Value"),
-			"R842 文案：英文复用属术语「Power +8」与道具名「Rare Value」")
+	check_src(r842_ui_en.contains("Power +5") and r842_ui_en.contains("Rare Value"),
+			"R842 文案：英文复用属术语「Power +5」与道具名「Rare Value」")
 
 	# ── 还原 ──
 	RunState.deck_ids = r842_sv_deck
@@ -88488,3 +88489,108 @@ func _test_r1065() -> void:
 	RunState.deck_mods = r1065_sv_mods
 	RunState.player_class = r1065_sv_cls
 	RunState.run_rng = r1065_sv_rng
+
+
+func _test_r1066() -> void:
+	## R1066（店长口径）：龙石板事件「强力的龙」选项 —— 力量增加 +8 → +5。
+	##   数值唯一口 = `RunState.enchant_mod("brawn")`，显示名唯一口 = `CardData.ENCHANT_DEFS`，
+	##   事件文案 / 7 语译文 / 术语表必须同步；brawn 仍是事件专属、不进随机池。
+	var r1066_repo := CardRepo.load_json()
+	var r1066_sv_deck: Array[int] = RunState.deck_ids.duplicate()
+	var r1066_sv_mods: Array = RunState.deck_mods.duplicate()
+
+	# ① 数据层：label / desc / power / note 全是 5
+	var r1066_mod := RunState.enchant_mod("brawn")
+	check(CardData.enchant_name("brawn") == "力量 +5"
+			and CardData.enchant_desc("brawn") == "这张盟友或工事的力量 +5。",
+			"R1066 附魔：brawn 显示名 / 描述为 力量 +5")
+	check(int(r1066_mod.get("power", -1)) == 5 and str(r1066_mod.get("note", "")) == "力量 +5"
+			and str(r1066_mod.get("id", "")) == "brawn",
+			"R1066 附魔：enchant_mod brawn = power 5 / note 力量 +5（实际 %s）" % str(r1066_mod))
+	check(not CardData.random_enchant_ids().has("brawn"),
+			"R1066 附魔：brawn 仍不进随机池（事件「龙石板」专属）")
+
+	# ② 落地：盟友 / 工事各吃 +5，卡面标注同步
+	RunState.deck_ids = [8003, 8001]
+	RunState.deck_mods = [{}, {}]
+	var r1066_ally0 := r1066_repo.get_card(8003).power
+	var r1066_fort0 := r1066_repo.get_card(8001).power
+	check(RunState.enchant_deck_card(0, RunState.enchant_mod("brawn"))
+			and RunState.enchant_deck_card(1, RunState.enchant_mod("brawn")),
+			"R1066 附魔：盟友 8003 与工事 8001 都能吃 brawn")
+	var r1066_a := RunState.card_with_mod(r1066_repo, 0)
+	var r1066_f := RunState.card_with_mod(r1066_repo, 1)
+	check(r1066_a != null and r1066_a.power == r1066_ally0 + 5
+			and r1066_a.effect_text.contains("【附魔】力量 +5")
+			and not r1066_a.effect_text.contains("力量 +8"),
+			"R1066 附魔：盟友力量 +5 烤进 power（%d → %d）且标注同步"
+			% [r1066_ally0, r1066_a.power if r1066_a != null else -1])
+	check(r1066_f != null and r1066_f.power == r1066_fort0 + 5
+			and r1066_f.effect_text.contains("【附魔】力量 +5"),
+			"R1066 附魔：工事力量 +5 烤进 power（%d → %d）"
+			% [r1066_fort0, r1066_f.power if r1066_f != null else -1])
+
+	# ③ 事件页源码：按钮 / 长文 / 确认 / 结果 / 兜底常数全是 5，且没有 brawn 的旧 +8
+	var r1066_es := FileAccess.get_file_as_string("res://scripts/event_scene.gd")
+	check_src(r1066_es.contains('rest_btn.text = "「强力的龙」：为一张盟友或工事附魔力量 +5"')
+			and r1066_es.contains('"confirm_label": "附上「力量 +5」"')
+			and r1066_es.contains('"附魔「力量 +5」已烤进你选的那张卡（力量 %d → %d）"')
+			and r1066_es.contains("old_power + 5")
+			and r1066_es.contains("「强力的龙」：为一张盟友或工事附魔力量 +5；"),
+			"R1066 事件：按钮 / 长文 / 确认 / 结果 / 兜底全是 +5")
+	check_src(not r1066_es.contains("力量 +8") and not r1066_es.contains("old_power + 8"),
+			"R1066 事件：event_scene.gd 不残留 brawn 的 +8 口径")
+
+	# ④ 七语事件 UI：MIGHT / confirm_label / MIGHT_GAINED 都写 +5
+	var r1066_ui := {
+		"zh_canonical": ["力量 +5", "力量 +5", "力量 +5"],
+		"zh_hant": ["力量 +5", "力量 +5", "力量 +5"],
+		"en": ["+5 Power", "Power +5", "Power +5"],
+		"es": ["+5 de Poder", "Poder +5", "Poder +5"],
+		"ja": ["力+5", "パワー+5", "パワー+5"],
+		"pt": ["Força +5", "Força +5", "Força +5"],
+		"ru": ["Сила +5", "Сила +5", "Сила +5"],
+	}
+	for r1066_code in r1066_ui:
+		var r1066_parsed: Variant = JSON.parse_string(
+				FileAccess.get_file_as_string("res://i18n/event_ui_%s.json" % r1066_code))
+		var r1066_ok: bool = r1066_parsed is Dictionary
+		if r1066_ok:
+			var r1066_exp: Array = r1066_ui[r1066_code]
+			var r1066_m := str(r1066_parsed.get("options", {}).get("dragon_slab", {}).get("MIGHT", ""))
+			var r1066_c := str(r1066_parsed.get("pickers", {}).get("dragon_slab", {}).get("confirm_label", ""))
+			var r1066_g := str(r1066_parsed.get("results", {}).get("dragon_slab", {}).get("MIGHT_GAINED", ""))
+			r1066_ok = r1066_m.contains(str(r1066_exp[0])) and r1066_c.contains(str(r1066_exp[1])) \
+					and r1066_g.contains(str(r1066_exp[2])) \
+					and not r1066_m.contains("+8") and not r1066_c.contains("+8") \
+					and not r1066_g.contains("+8")
+		check(r1066_ok, "R1066 文案：event_ui_%s 龙石板三处文案为 +5 且无旧 +8" % r1066_code)
+
+	# ⑤ 七语长事件文案
+	var r1066_nar := {
+		"zh_canonical": "力量 +5", "zh_hant": "力量 +5", "en": "+5 Power",
+		"es": "+5 de Poder", "ja": "力+5", "pt": "Força +5", "ru": "сила +5",
+	}
+	for r1066_code in r1066_nar:
+		var r1066_np: Variant = JSON.parse_string(
+				FileAccess.get_file_as_string("res://i18n/narrative_%s.json" % r1066_code))
+		var r1066_txt := ""
+		if r1066_np is Dictionary:
+			r1066_txt = str(r1066_np.get("events", {}).get("dragon_slab", {}).get("texts", {}).get("DRAGON_SLAB_DESC", ""))
+		check(r1066_txt.contains(str(r1066_nar[r1066_code])) and not r1066_txt.contains("+8"),
+				"R1066 文案：narrative_%s 龙石板长文为 +5" % r1066_code)
+
+	# ⑥ 术语表：键与译名都改到 +5（键 = 中文源文，必须跟界面一字不差）
+	for r1066_gp in ["i18n/glossary.json", "i18n/glossary_pt.json", "i18n/glossary_ru.json",
+			"i18n/glossary_zh_hant.json"]:
+		var r1066_gs := FileAccess.get_file_as_string("res://%s" % r1066_gp)
+		check_src(r1066_gs.contains('"力量 +5"') and not r1066_gs.contains('"力量 +8"'),
+				"R1066 术语：%s 已由 力量 +8 改为 力量 +5" % r1066_gp)
+	var r1066_g0 := FileAccess.get_file_as_string("res://i18n/glossary.json")
+	check_src(r1066_g0.contains('"Power +5"') and r1066_g0.contains('"パワー+5"')
+			and not r1066_g0.contains('"Power +8"') and not r1066_g0.contains('"パワー+8"'),
+			"R1066 术语：glossary.json en / ja 译名同步为 Power +5 / パワー+5")
+
+	# ── 还原 ──
+	RunState.deck_ids = r1066_sv_deck
+	RunState.deck_mods = r1066_sv_mods

@@ -336,7 +336,7 @@
   "次元之力": "Poder dimensional",
   "抽牌 +1": "Compra +1",
   "契约核心": "Núcleo contratual",
-  "力量 +8": "Força +8",
+  "力量 +5": "Força +5",
   "完整卡组": "Baralho completo",
   "卡组": "Baralho",
   "抽牌库": "Pilha de compra",
@@ -990,7 +990,7 @@
    "起手": "Mão inicial",
    "抽牌 +1": "Compra +1",
    "契约核心": "Núcleo contratual",
-   "力量 +8": "Força +8"
+   "力量 +5": "Força +5"
   },
   "zones": {
    "完整卡组": "Baralho completo",

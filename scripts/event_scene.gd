@@ -20,7 +20,7 @@ extends Control
 ##   * event + sword    林中的剑（R793，第一层专属）：拔剑 -13 最大生命 → 道具「圣剑」，
 ##                      或转身离开；
 ##   * event + dragon_slab 龙石板（R842，第一层专属）：认为它是「强力的龙」→ 一张盟友 /
-##                      工事附魔力量 +8；认为它是「尊贵的龙」→ 道具「稀有价值」（同名卡
+##                      工事附魔力量 +5；认为它是「尊贵的龙」→ 道具「稀有价值」（同名卡
 ##                      削到 3 张，每因此效果删一张失 5 点生命，会致死时不可选）；
 ##   * event + arcane   奥秘之泉（第一层专属）：获得道具「奥秘护符」（每回合第一张效果牌费用 -1），
 ##                      或「喝下泉水」从随机 3 张效果 / 技能牌中选 1 张加入卡组（也可什么都不拿）；
@@ -202,8 +202,8 @@ const SWORD_TAKEN_DESC := """石头从中间裂开。剑离地的那一刻轻得
 握柄贴上掌心，林子静了一瞬——「圣剑」已收进行囊。"""
 
 # R842 龙石板（第一层专属）：「雕着龙的土黄石板」——两个选项都是「你认为它是哪种龙」：
-#   · 「强力的龙」→ 卡组里一张**盟友 / 工事**吃附魔「力量 +8」（`brawn`，事件独有：
-#     视觉沿用商店「伤害 +8」那枚标记，但不进商店、不进随机池）；
+#   · 「强力的龙」→ 卡组里一张**盟友 / 工事**吃附魔「力量 +5」（`brawn`，事件独有：
+#     R1066 店长口径由 +8 下调为 +5；视觉沿用商店「伤害 +8」那枚标记，但不进商店、不进随机池）；
 #   · 「尊贵的龙」→ 道具「稀有价值」6090：同名卡削到 3 张，**每因此效果删除一张卡**
 #     失去 5 点生命；会当场致死时这个选项不可选（按钮置灰 + 结算口再拦一次）。
 const DRAGON_SLAB_RELIC_ID := 6090
@@ -214,7 +214,7 @@ const DRAGON_SLAB_DESC := """溪边的青苔上斜着一块土黄色的石板，
 唯独龙眼那一小窝金漆没被冲掉——太阳一照，像还醒着。
 你伸手按上去，石头底下传来一声极轻的呼吸。
 它没有开口，像是在等你先说出：它是一条什么样的龙。
-「强力的龙」：为一张盟友或工事附魔力量 +8；
+「强力的龙」：为一张盟友或工事附魔力量 +5；
 「尊贵的龙」：获得道具「稀有价值」——卡组里同名卡最多留 3 张，
 多出来的会被随机撕下，每因此效果删除一张卡，失去 5 点生命。
 也可以收回手，让这块石板继续站在这里。"""
@@ -2126,7 +2126,7 @@ func _ready() -> void:
 				rest_btn.text = "卡组里没有可附魔的盟友或工事"
 				rest_btn.disabled = true
 			else:
-				rest_btn.text = "「强力的龙」：为一张盟友或工事附魔力量 +8"
+				rest_btn.text = "「强力的龙」：为一张盟友或工事附魔力量 +5"
 				rest_btn.disabled = false
 			# R842 选项 2：会当场倒下就置灰（店长口径「如果选此选项会立即死亡则不能选」）。
 			alt_btn.visible = true
@@ -3296,7 +3296,7 @@ func _dragon_targets() -> Array:
 
 
 func _dragon_take_might() -> void:
-	## 选项 1「强力的龙」：开选卡页挑一张盟友 / 工事 → 附魔「力量 +8」。
+	## 选项 1「强力的龙」：开选卡页挑一张盟友 / 工事 → 附魔「力量 +5」（R1066：+8 → +5）。
 	## ⚠️ 走 `PickOverlay` 而不是跳卡组编辑场景：这里只要**一张**、
 	##    且候选已经按 `enchant_ok()` 筛过，没必要把整套编辑 UI 搬过来（运送委托同款用法）。
 	if _dragon_pick != "":
@@ -3322,7 +3322,7 @@ func _dragon_take_might() -> void:
 		"counts": [],
 		"max_sel": 1,
 		"min_sel": 1,
-		"confirm_label": "附上「力量 +8」",
+		"confirm_label": "附上「力量 +5」",
 		"cancel_label": "再想想（收起）",
 		"short": "龙石板",
 	})
@@ -3352,13 +3352,13 @@ func _on_dragon_confirmed(selected: Array) -> void:
 	if _dragon_overlay != null:
 		_dragon_overlay.close()
 	var after := RunState.card_with_mod(repo, idx)
-	var new_power: int = (after.power if after != null else old_power + 8)
+	var new_power: int = (after.power if after != null else old_power + 5)
 	_dragon_pick = "might"
 	_claim_reward(rest_btn)   # R147：一次访问只领一份
 	_collapse_to_leave()
 	desc.text = DRAGON_SLAB_MIGHT_DESC
 	# R807：结果行**不插卡名**（动态中文会让 en / ja / es 永远回落中文）—— 只写数值。
-	_dragon_result = "附魔「力量 +8」已烤进你选的那张卡（力量 %d → %d）" % [old_power, new_power]
+	_dragon_result = "附魔「力量 +5」已烤进你选的那张卡（力量 %d → %d）" % [old_power, new_power]
 	result_label.text = _dragon_result
 	result_label.add_theme_color_override("font_color", Color("c8a86a"))
 	_redraw()

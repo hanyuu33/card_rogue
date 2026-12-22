@@ -142,7 +142,7 @@
    "LEAVE_THE_SWORD": "Sair"
   },
   "dragon_slab": {
-   "MIGHT": "Força +8",
+   "MIGHT": "Força +5",
    "NOBLE": "Dragão nobre",
    "NO_ALLY_DISABLED": "Sem alvo",
    "LETHAL_DISABLED": "Seria fatal",
@@ -269,7 +269,7 @@
    "SWORD_GAINED": "Você perdeu %d de vida máxima (agora %d / %d) e guardou a Espada sagrada na mochila de viagem."
   },
   "dragon_slab": {
-   "MIGHT_GAINED": "O encantamento “Força +8” ficou gravado a fogo na carta escolhida (Força %d → %d).",
+   "MIGHT_GAINED": "O encantamento “Força +5” ficou gravado a fogo na carta escolhida (Força %d → %d).",
    "NOBLE_GAINED": "“Valor raro” entrou para suas relíquias. Você rasgou %d cartas de mesmo nome e perdeu %d de vida (agora %d / %d).",
    "NOBLE_NONE": "“Valor raro” entrou para suas relíquias. Nenhuma carta tinha mais de 3 cópias, então você não rasgou nenhuma."
   },
@@ -317,7 +317,7 @@
   "dragon_slab": {
    "title": "Laje do dragão · Escolha um aliado ou uma estrutura",
    "note": "Escolha um aliado ou uma estrutura que ainda não tenha encantamento. Cada carta só tem espaço para um encantamento.",
-   "confirm_label": "Encantar com “Força +8”",
+   "confirm_label": "Encantar com “Força +5”",
    "cancel_label": "Pensar melhor",
    "short": "Laje do dragão"
   }
