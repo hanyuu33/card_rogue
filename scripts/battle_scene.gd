@@ -959,7 +959,7 @@ var _cam_from := 0.0
 var _cam_to := 0.0
 var _cam_t0 := 0
 var _cam_ms := 0                # >0 = 镜头正在补间（玩家一操作就取消）
-var _fx_claimed: Dictionary = {}   # Vector2i -> ms：这一格已有专属命中表现，通用演出让路
+var _fx_claimed: Dictionary = {}   # 护盾转发先于 fx_impact，只认领同帧同来源的下一笔
 var _wake_rings: Array = []     # {pos, start, dur, col}                       沉睡单位苏醒的挣脱环（R72）
 var _shake_until := 0           # 屏幕震动截止时刻
 var _shake_mag := 0.0           # 屏幕震动幅度（像素）
@@ -12119,21 +12119,6 @@ func _absorb_cue_at() -> int:
 	return maxi(at, mv)
 
 
-func _freeze_hp_exclusive(p: Placement, dmg: int) -> void:
-	## R465：代受一笔伤害时，**先把这一格还挂着的待扣清空**，再冻这一笔。
-	## 为什么不能直接 `_freeze_hp`：`_hit_unit()` 会先发 `fx_impact`，那一笔在
-	## 命中 `fi_hold`（正在滑行 / 舰炮光柱盖着）时**已经冻结过一次**；
-	## 代受再冻一次就有两笔待扣，而 `absorb_fx` 到点只 `_drop_hp` 一笔 →
-	## 卡面数字永远停在扣血前（比多飘一个字难查得多，属于「静默错」）。
-	## 认领（`_fx_claim`）只卸得掉排队的那条 `fx_hit`，卸不掉已经记下的待扣，所以在这里清。
-	if p == null:
-		return
-	while _hp_pending.has(p):
-		_drop_hp(p)
-	_hp_pending.erase(p)
-	_freeze_hp(p, dmg)
-
-
 func _freeze_hp(key: Variant, dmg: int) -> void:
 	## 记录一笔「尚未在命中演出中体现」的伤害：卡面 / HP 横幅数字冻结在扣血前，
 	## 等对应的 hit / hp_hit 定时特效触发才移除这一笔，数字才往下掉。
@@ -12618,11 +12603,10 @@ func _fx_claim(cell: Vector2i) -> void:
 	# 等 `attack` 到了再认领已经来不及 —— 同一次攻击于是飘出**两个**伤害数字
 	# （用户报「攻击会弹出两次伤害显示」，就是这条时序）。
 	# 认领处顺手撤销是唯一可靠的时机：谁声明「这一下我有专属演出」，谁负责清场。
-	_fx_claimed[cell] = _now()
 	_fx_unqueue_hit(cell)
 
 
-func _fx_unqueue_hit(cell: Vector2i) -> void:
+func _fx_unqueue_hit(cell: Vector2i, source := "") -> void:
 	## 专属落点表现（meteor 这类）到了 → 撤掉**同一格**还排着的通用 `fx_hit`，
 	## 否则那一格会「紫色爆点 + -N」连演两遍。cue 的脉冲 / 光带**不撤**
 	## —— 那是「谁打谁」的因果连线，跟爆点是两件事。
@@ -12631,7 +12615,8 @@ func _fx_unqueue_hit(cell: Vector2i) -> void:
 		if str(ev.get("kind", "")) != "fx_hit":
 			continue
 		var d: Dictionary = ev.get("data", {})
-		if d.get("cell") == cell:
+		if d.get("cell") == cell and d.get("issued") == _now() \
+				and (source == "" or d.get("source") == source):
 			# R763b：撤掉这条演出的同时，**必须把它冻的那笔待扣一起放掉**。
 			# `_freeze_hp()` 是「一冻一掉」配对：这条 fx_hit 的 `_drop_hp` 就在
 			# `_apply_delayed("fx_hit")` 里，事件被删掉 = 配对断掉，于是卡面数字
@@ -12643,6 +12628,7 @@ func _fx_unqueue_hit(cell: Vector2i) -> void:
 			if bool(d.get("hold", false)) and rp != null and is_instance_valid(rp):
 				_drop_hp(rp, int(d.get("dmg", 0)))
 			_delayed.remove_at(i)
+			return
 
 
 func _fx_retime_hit(cell: Vector2i, at_ms: int, col: Variant = null) -> void:
@@ -12653,11 +12639,12 @@ func _fx_retime_hit(cell: Vector2i, at_ms: int, col: Variant = null) -> void:
 	## 弹跳飞刀必须走后者：fx_hit 里存着 `_freeze_hp` 捕获的 Placement 和 `hold` 标记，
 	## 删掉就等于「血条数字永远停在扣血前」。
 	## `col` 给了就顺手换掉爆点色（刀是冷白火花，不是技能的紫）。
-	for ev: Dictionary in _delayed:
+	for i in range(_delayed.size() - 1, -1, -1):
+		var ev: Dictionary = _delayed[i]
 		if str(ev.get("kind", "")) != "fx_hit":
 			continue
 		var d: Dictionary = ev.get("data", {})
-		if d.get("cell") != cell:
+		if d.get("cell") != cell or d.get("issued") != _now():
 			continue
 		ev["at"] = maxi(int(ev.get("at", 0)), at_ms)
 		if col != null:
@@ -12669,6 +12656,7 @@ func _fx_retime_hit(cell: Vector2i, at_ms: int, col: Variant = null) -> void:
 				and (pl as Placement).health > 0 and int(d.get("dmg", 0)) > 0:
 			_freeze_hp(pl, int(d.get("dmg", 0)))
 			d["hold"] = true
+		return
 
 
 func _impact_floor(n: int) -> int:
@@ -12853,11 +12841,6 @@ func _tick_cues(_delta: float) -> bool:
 		busy = true
 		if t >= 1.0:
 			_cam_ms = 0
-	# 认领表只留最近 3 秒（别让字典无限长）
-	if not _fx_claimed.is_empty():
-		for k in _fx_claimed.keys():
-			if n - int(_fx_claimed[k]) > 3000:
-				_fx_claimed.erase(k)
 	if _cue_t0 == 0:
 		if _cues.is_empty():
 			return busy
@@ -12956,6 +12939,18 @@ func _tick_anims() -> bool:
 	for evd: Dictionary in _delayed:
 		if int(evd.get("at", 0)) < 0:
 			evd["at"] = _absorb_cue_at()
+			# 代受可能早于攻击动画入队，连同致死时的两只闹钟一起定时。
+			var victim = evd.data.get("pl")
+			if victim != null:
+				var hide := int(evd.at) + DESTROY_HOLD_MS
+				for dying: Dictionary in _dying:
+					if dying.p == victim:
+						dying.hide_at = maxi(dying.hide_at, hide)
+				for timer: Dictionary in _delayed:
+					if timer.data.get("victim") == victim:
+						var settle := DEATH_SETTLE_DELAY_MS if timer.kind == "death_effects" else 0
+						timer.at = maxi(timer.at, hide + settle)
+	_fx_claimed.clear()
 	# 延时特效：到点触发（命中 / 击破）
 	while true:
 		var due := -1
@@ -13213,7 +13208,8 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 			var th_cell: Vector2i = data["cell"]
 			# R325：践踏这一格同样要认领 —— 它的 `_hit_unit` 也先发过 `fx_impact`，
 			# 不认领就会和上面那条一样「紫爆点 + 橙爆点」各飘一次。
-			_fx_claim(th_cell)
+			if int(data.get("amount", 0)) > 0:
+				_fx_claim(th_cell)
 			var th_pl := engine.state.unit_at(th_cell)
 			var th_dmg := int(data.get("amount", 0))
 			var th_at := n
@@ -13226,9 +13222,9 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 				_freeze_hp(th_pl, th_dmg)   # 卡面生命也等命中演出到点才掉
 			_delayed.append({"at": maxi(th_at, n), "kind": "hit",
 					"data": {"pos": _cell_center(th_cell), "sc": _grid_scroll,
-							"dmg": th_dmg, "def": th_pl}})
-			_say("⚡ 践踏！溢出伤害沿同列传给 %s（-%d）" % [
-					data.get("name", "?"), th_dmg])
+							"dmg": th_dmg, "def": th_pl,
+							"say": "⚡ 践踏！溢出伤害沿同列传给 %s（-%d）" % [
+									data.get("name", "?"), th_dmg]}})
 			# R1013：补一条**格间穿透线** —— 原来只有落点爆点，看不出「从上一具尸体穿过来」。
 			# 起点取 `from`（被击破的上一格），终点本格；线随命中那一下一起亮。
 			var th_from = data.get("from")
@@ -13830,7 +13826,7 @@ func _act_attack(data: Dictionary, n: int) -> void:
 	if def_pl != null and armor_lost > 0:
 		_pending_armor[def_pl] = int(_pending_armor.get(def_pl, 0)) + armor_lost
 	# 卡面生命冻结：伤害已在引擎里扣掉，但数字等到「命中」演出才往下掉
-	if data.get("dst") is Vector2i:
+	if data.get("dst") is Vector2i and int(data["damage"]) > 0:
 		_fx_claim(data["dst"])
 	if def_pl != null:
 		_freeze_hp(def_pl, int(data["damage"]))
@@ -14046,10 +14042,19 @@ func _act_trample(data: Dictionary, n: int) -> void:
 	if tr_atk != null and _attacks.has(tr_atk):
 		var la: Dictionary = _attacks[tr_atk]
 		tr_at = int(la.start) + int(ATK_IMPACT_T * int(la.dur)) + 140
+	elif tr_atk != null and tr_atk.card.traits.has(GameEngine.LASER_TRAIT) and data.get("dst") is Vector2i:
+		var land := int(_laser_lands.get(data["dst"].y, 0))
+		if land > n:
+			tr_at = land + 140
 	if tr_amt > 0:
+		var tr_side_cn := "我方" if tr_side == GameEngine.SIDE_SELF else "敌方"
+		var msg := "💥 溢出伤害：%d 点越过 %s 直击%s HP！" % [tr_amt, data.get("def_name", "?"), tr_side_cn]
+		if data.has("atk_name"):
+			msg = "⚔ %s 打穿 %s，溢出 %d 点直击%s HP！" % [data["atk_name"],
+					data.get("def_name", "?"), tr_amt, tr_side_cn]
 		_delayed.append({"at": maxi(tr_at, n), "kind": "hp_hit",
 				"data": {"pos": Vector2(GRID_X + GRID_W + 46, tr_y),
-				"dmg": tr_amt,
+				"dmg": tr_amt, "say": msg,
 				"label": "溢出 -%d" % tr_amt,
 				"hpkey": tr_key}})
 		# R1013：溢出到 HP 补一条冲进横幅的冲击线（原来只有爆点 + 播报，
@@ -14057,13 +14062,6 @@ func _act_trample(data: Dictionary, n: int) -> void:
 		_hp_surge_push(Vector2(GRID_X + GRID_W + 352.0, tr_y),
 				Vector2(GRID_X + GRID_W + 160.0, tr_y), maxi(tr_at, n),
 				Color("ff7043"))
-		var tr_side_cn := "我方" if tr_side == GameEngine.SIDE_SELF else "敌方"
-		if data.has("atk_name"):
-			_say("⚔ %s 打穿 %s，溢出 %d 点直击%s HP！" % [data["atk_name"],
-					data.get("def_name", "?"), tr_amt, tr_side_cn])
-		else:
-			_say("💥 溢出伤害：%d 点越过 %s 直击%s HP！" % [tr_amt,
-					data.get("def_name", "?"), tr_side_cn])
 
 
 func _act_card_pulse(data: Dictionary, n: int) -> void:
@@ -14128,19 +14126,16 @@ func _act_battlecry(data: Dictionary, n: int) -> void:
 
 
 func _act_fx_impact(data: Dictionary, n: int) -> void:
-	# R288：通用受击（引擎 `_hit_unit` 唯一口发出）。只有**没有专属表现**的
-	# 伤害才演（普通攻击 / 践踏已经在同帧认领了那一格）。
+	# 先排通用受击，后到的专属表现只替换本次命中。
 	var fi_cell = data.get("cell")
 	if fi_cell is Vector2i:
 		var fc: Vector2i = fi_cell
-		# R645：多段（`seg >= 0`）**不许**被这条「同格 700ms 只演一次」吞掉 ——
-		# 龙息 5 段打同一格，原来后 4 段全被吞，屏幕上只剩一个数字。
-		# 普通受击（seg = -1，含攻击动画的同帧 fx_impact）判据不变。
+		# 普通伤害各自排队。只有护盾生成器先认领再收到实际伤害。
 		var fi_seg := int(data.get("seg", -1))
-		var fi_owned := _fx_claimed.has(fc) and n - int(_fx_claimed[fc]) < 700
+		var fi_owned: bool = _fx_claimed.has(fc) and _fx_claimed[fc] == data.get("source") and fi_seg < 0
+		if fi_owned:
+			_fx_claimed.erase(fc)
 		if not fi_owned or fi_seg >= 0:
-			if fi_seg <= 0:
-				_fx_claim(fc)   # 只由第 0 段认领，后续段跟着它演
 			# R361：画面里还有一击没落地（`_attacks` 里撞击时刻在未来）→ 这笔受击
 			# 跟着它一起落地。否则「攻击 HP 顺带的余波 / 溢出」会在 160ms 就炸，
 			# 而主体攻击动画还要 930ms 才撞到 —— 读起来就是特效早于动画。
@@ -14204,7 +14199,7 @@ func _act_fx_impact(data: Dictionary, n: int) -> void:
 			if fi_lone:
 				fi_col = Color("9b5cf0")
 			_delayed.append({"at": fi_at, "kind": "fx_hit",
-					"data": {"cell": fc, "dmg": fi_dmg, "seg": fi_seg,
+					"data": {"cell": fc, "dmg": fi_dmg, "seg": fi_seg, "issued": n,
 					"source": str(data.get("source", "")),
 					"pl": fi_pl, "hold": fi_hold,
 					"col": fi_col,
@@ -14656,11 +14651,10 @@ func _act_shield_redirect(data: Dictionary) -> void:
 	var sr_n: int = int(data.get("amount", 0))
 	var sr_gen := engine.state.unit_at(sr_dst) if sr_dst.x >= 0 else null
 	if sr_gen != null:
-		_freeze_hp_exclusive(sr_gen, sr_n)   # R465：同上；数字等撞击那一刻再掉
-	if sr_dst.x >= 0:
-		_fx_claim(sr_dst)             # R465：同上，卸掉抢跑的通用受击
+		_freeze_hp(sr_gen, sr_n)
+		_fx_claimed[sr_dst] = data.get("source")
 	_delayed.append({"at": -1, "kind": "absorb_fx",
-			"data": {"src": sr_src, "dst": sr_dst, "amount": sr_n,
+			"data": {"src": sr_src, "dst": sr_dst, "amount": sr_n, "pl": sr_gen,
 			"say": "◈ %s 受到的 %d 点伤害被护盾生成器接下（溢出不再结算）"
 					% [str((data.get("card", null) as CardData).card_name), sr_n]}})
 
@@ -15180,16 +15174,12 @@ func _act_guard_absorb(data: Dictionary) -> void:
 	#    特效于是比滑行（它连滑行都没看）和挥拳都早。
 	#    先挂 `at = -1` 排队，由 `_tick_anims()` 在下一帧（这批事件到齐后）定时。
 	var ga_pl := engine.state.unit_at(ga_cell) if ga_cell.x >= 0 else null
-	if ga_pl != null:
-		_freeze_hp_exclusive(ga_pl, ga_n)   # R465：独占，避免同一笔冻两次
-	# R465：这一格的「-N / 爆点」由下面那条 absorb_fx 统一负责 ——
-	# `_hit_unit()` 先发过 `fx_impact`，160ms 就会在**承受格**上炸一次，
-	# 于是同一笔伤害飘两次、而且那一次抢在移动 / 挥拳之前。
-	# 认领 = 卸掉还排着的通用受击（`_fx_unqueue_hit` 的唯一调用口）。
-	if ga_cell.x >= 0:
+	# 先撤掉同笔通用受击，再冻结代受。不可清空其它尚未落地的伤害。
+	if ga_pl != null and ga_n > 0:
 		_fx_claim(ga_cell)
+		_freeze_hp(ga_pl, ga_n)
 	_delayed.append({"at": -1, "kind": "absorb_fx",
-			"data": {"src": Vector2i(-1, -1), "dst": ga_cell, "amount": ga_n,
+			"data": {"src": Vector2i(-1, -1), "dst": ga_cell, "amount": ga_n, "pl": ga_pl,
 			"say": "%s：%s 替我方 HP 承受 %d 点伤害" % [
 					str(data.get("how", "守护")), ga_name, ga_n]}})
 
@@ -15581,12 +15571,12 @@ func _act_destroy(data: Dictionary, n: int) -> void:
 			"p": data.get("placement"), "hide_at": hide_at})
 	_delayed.append({"at": hide_at, "kind": "destroy_fx",
 			"data": {"center": center, "sc": _grid_scroll,
-					"card": data["card"], "cell": cell}})
+					"card": data["card"], "cell": cell, "victim": dd_pl}})
 	# R360：死亡（辅助刃回手 / 生命循环 / 送葬抽牌…）等**自己那张卡**的击破演出
 	# 过去再结算 —— 卡抹掉 + 白闪 + 大爆点之后 `DEATH_SETTLE_DELAY_MS`。
 	# 这里只给闹钟，结不结算由引擎的队列说了算（联机不开队列 → 空操作）。
 	_delayed.append({"at": hide_at + DEATH_SETTLE_DELAY_MS,
-			"kind": "death_effects", "data": {"cell": cell}})
+			"kind": "death_effects", "data": {"cell": cell, "victim": dd_pl}})
 
 
 func _act_funeral(data: Dictionary, n: int) -> void:
@@ -15822,7 +15812,7 @@ func _act_meteor(data: Dictionary, n: int) -> void:
 	# 所以节奏只能在这里排：按 idx 依次错开落地时刻，飞行段先画出来，
 	# 爆点 / 飘字 / 掉血一律等到**这颗落地那一帧**（见 `_apply_delayed` 的 meteor_land）。
 	var m_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-	_fx_unqueue_hit(m_cell)   # R288b：本格已有专属落点爆点 → 撤掉通用那一次
+	_fx_unqueue_hit(m_cell, "流星雨")
 	var m_dmg := int(data.get("dmg", 0))
 	var m_idx := maxi(0, int(data.get("idx", 0)))
 	var m_total := maxi(1, int(data.get("total", 1)))
@@ -15892,15 +15882,27 @@ func _act_fire_wall(data: Dictionary, n: int) -> void:
 
 
 func _act_fire_wall_hit(data: Dictionary, n: int) -> void:
-	# 火墙开场那一炸：橙色爆点 + 伤害飘字
-	# R670：B 档「只有文字/爆点」→ 补一张火焰素材图。
-	_fx_push_cell(FxArt.SKILL_FIRE, data.get("cell", Vector2i(-1, -1)), n, 520, 134.0)
-	var fh_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-	_bursts.append({"pos": fh_pos, "sc": _grid_scroll, "start": n, "dur": 560,
-			"col": Color("ff6a00"), "big": false})
-	_floaters.append({"pos": fh_pos + Vector2(0, -12), "sc": _grid_scroll,
-			"text": "-%d" % int(data.get("dmg", 0)),
-			"col": Color("d84a12"), "start": n, "dur": 1200})
+	# 正伤害已排 fx_hit，火焰素材、飘字和扣血共用落点。
+	var cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var at := _fire_wall_impact(cell, data, n)
+	_fx_push_cell(FxArt.SKILL_FIRE, cell, at, 520, 134.0)
+
+
+func _fire_wall_impact(cell: Vector2i, data: Dictionary, fallback: int) -> int:
+	var dmg := int(data.get("dmg", 0))
+	for i in range(_delayed.size() - 1, -1, -1):
+		var ev: Dictionary = _delayed[i]
+		if ev.kind == "fx_hit" and ev.data.cell == cell and ev.data.source == "火墙" \
+				and ev.data.issued == _now() and ev.data.dmg == dmg:
+			ev.data.col = Color("ff6a00")
+			ev.data.label = "火墙 -%d" % dmg
+			return int(ev.at)
+	# 全额格挡或只有独立提示时，没有 fx_impact，保留原演出。
+	_bursts.append({"pos": _cell_center(cell), "sc": _grid_scroll, "start": fallback,
+			"dur": 560, "col": Color("ff8a3d"), "big": false})
+	_floaters.append({"pos": _cell_center(cell) + Vector2(0, -12), "sc": _grid_scroll,
+			"text": "火墙 -%d" % dmg, "col": Color("d84a12"), "start": fallback, "dur": 1300, "size": 18})
+	return fallback
 
 
 func _act_fire_wall_pass(data: Dictionary) -> void:
@@ -15908,13 +15910,7 @@ func _act_fire_wall_pass(data: Dictionary) -> void:
 	# R466：这一下只在**走过**火墙时才发（`_fire_wall_pass(path)`，cell = 路径终点）
 	# → 等那几步滑完才冒火，否则「人还在半路，火先烧在原位」。
 	var fwp_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-	var fwp_at := _hit_cue_at(fwp_cell)
-	var fp_pos := _cell_center(fwp_cell)
-	_bursts.append({"pos": fp_pos, "sc": _grid_scroll, "start": fwp_at, "dur": 560,
-			"col": Color("ff8a3d"), "big": false})
-	_floaters.append({"pos": fp_pos + Vector2(0, -12), "sc": _grid_scroll,
-			"text": "火墙 -%d" % int(data.get("dmg", 0)),
-			"col": Color("d84a12"), "start": fwp_at, "dur": 1300, "size": 18})
+	_fire_wall_impact(fwp_cell, data, _hit_cue_at(fwp_cell))
 
 
 func _act_lone_walk(data: Dictionary, n: int) -> void:
@@ -16795,10 +16791,12 @@ func _act_naval_gun(data: Dictionary, n: int) -> void:
 	_shake(2.0, 150)
 	if ng_col < 0:
 		# HP 直击：横幅数字也等光柱落地才掉（否则「血先掉、光才下来」）
-		_freeze_hp("hp_opp" if str(data.get("side", "")) == GameEngine.SIDE_SELF else "hp_self", ng_d)
+		# naval_gun 的 side 是受击方，与 meteor 相反。
+		var hp_key := "hp_self" if str(data.get("side", "")) == GameEngine.SIDE_SELF else "hp_opp"
+		_freeze_hp(hp_key, ng_d)
 		_delayed.append({"at": ng_land, "kind": "naval_land",
 				"data": {"col": ng_lane, "bot_row": ng_bot_row, "to_hp": true,
-						"side": str(data.get("side", "")), "dmg": ng_d}})
+						"hpkey": hp_key, "dmg": ng_d}})
 		_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 32.0),
 				"text": "舰炮 · 无目标 → 直击 HP -%d" % ng_d,
 				"col": METEOR_C_MID, "size": 16, "start": ng_land, "dur": 1700})
@@ -18439,9 +18437,7 @@ func _apply_delayed(kind: String, d: Dictionary) -> void:
 				engine.flush_death_effects(d.get("cell", Vector2i(-1, -1)) as Vector2i)
 				queue_redraw()
 		"destroy_fx":
-			if d.has("cell"):
-				var c: Vector2i = d["cell"]
-				_dying = _dying.filter(func(x): return x.cell != c)
+			_dying = _dying.filter(func(x): return x.p != d.get("victim") or x.cell != d.cell)
 			# R171：center 烘焙于 destroy 事件时 → 先补正到当前滚动再演
 			# （_play_destroy_fx 内部的特效以当前滚动重新打标）。
 			_play_destroy_fx((d.center as Vector2) + _scroll_dy(float(d.get("sc", _grid_scroll))),
@@ -18524,7 +18520,7 @@ func _apply_delayed(kind: String, d: Dictionary) -> void:
 			_bursts.append({"pos": Vector2(nl_cx, nl_bot), "start": n + 60, "dur": 440,
 				"col": Color("ffd95e"), "big": false})
 			if bool(d.get("to_hp", false)):
-				_drop_hp("hp_opp" if str(d.get("side", "")) == GameEngine.SIDE_SELF else "hp_self")
+				_drop_hp(d.hpkey, int(d.dmg))
 		"meteor_land":
 			# R430：一颗流星**落地**那一帧 —— 爆点 / 飘字 / 闪红 / 掉血全在这一刻，
 			# 和「飞下来的那颗」严丝合缝。这就是「伤害提示与动画相符」的唯一落点。
@@ -18564,10 +18560,13 @@ func _apply_delayed(kind: String, d: Dictionary) -> void:
 						"sc": _grid_scroll, "text": "接下 %d" % ab_n,
 						"col": COL_FIELD_PERSIST, "start": n, "dur": 1600, "size": 16})
 			if ab_dst.x >= 0:
-				var ab_pl := engine.state.unit_at(ab_dst) if engine != null else null
+				var ab_pl: Placement = d.get("pl")
 				if ab_pl != null:
 					_flashes[ab_pl] = {"col": Color(0.9, 0.15, 0.1), "start": n, "dur": 420}
-					_drop_hp(ab_pl)      # 血条数字此刻才往下掉
+					if ab_n > 0 and _hp_pending.get(ab_pl, []).size() == 1:
+						_drop_hp(ab_pl)
+					elif ab_n > 0:
+						_drop_hp(ab_pl, ab_n)
 				_bursts.append({"pos": _cell_center(ab_dst), "sc": _grid_scroll,
 						"start": n, "dur": 520, "col": COL_FIELD_PERSIST, "big": true})
 				_floaters.append({"pos": _cell_center(ab_dst) + Vector2(0, -14),
