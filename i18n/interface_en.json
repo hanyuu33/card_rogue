@@ -73,7 +73,20 @@
       "SHOP_MENU_BACK": "Keep Shopping",
       "SHOP_MENU_SUBTITLE": "Mysterious Shop",
       "SHOP_MENU_VIEW_DECK": "View Deck",
-      "SHOP_MENU_BACK_TITLE": "Back to Title"
+      "SHOP_MENU_BACK_TITLE": "Back to Title",
+      "SHOP_TAG_ENCHANT": "附魔",
+      "SHOP_TAG_TOOL": "工具",
+      "SHOP_SERVICE_DAGGER_NAME": "屠戮匕首",
+      "SHOP_SERVICE_CHOCOLATE_NAME": "巧克力",
+      "SHOP_BLOCK_SLOTS_FULL": "栏位已满",
+      "SHOP_BLOCK_DARK_POWER": "暗动力",
+      "SHOP_TOOL_DISCARD_ASK": "丢弃？",
+      "SHOP_TOOL_DISCARDED": "已丢弃「%s」，栏位空出来了",
+      "SHOP_TOOL_DISCARD_CONFIRM": "再点一次就丢弃「%s」（不可撤销）",
+      "SHOP_TOOL_BAR_FULL": "工具栏已满（%d/%d），点右上角工具格丢弃一个",
+      "SHOP_TOOL_OBTAINED": "获得工具「%s」· %s",
+      "SHOP_ENCHANT_INELIGIBLE_KIND": "这张卡不能吃「%s」（已附魔或类型不符）",
+      "SHOP_PICK_CARD_DECK_INDEX": "%s（卡组第 %d 张）"
     },
     "reward": {
       "REWARD_TYPE_NORMAL": "Normal Victory Reward",

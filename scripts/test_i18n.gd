@@ -205,5 +205,60 @@ func _initialize() -> void:
 	_check("日文同形修正不改变英文译名", GameI18n.source("魔法塔") == "Magic Tower",
 			GameI18n.source("魔法塔"))
 
+	# ── R1075：9301 六语言可取（修复前译文落在 cards 对象外层）/ 俄葡职业名 ──
+	var want_9301 := {"en": "Rolling Ball", "ja": "ローリングボール", "es": "Bola Rodante",
+		"ru": "Катящийся шар", "pt": "Bola Rolante", "zh_hant": "滾球"}
+	var miss_9301 := ""
+	for code in want_9301.keys():
+		GameSettings.language = code
+		GameI18n.reset_cache()
+		var got_name := GameI18n.card_name(9301, "")
+		var got_eff := GameI18n.card_effect(9301, "")
+		if got_name != str(want_9301[code]) or got_eff == "":
+			miss_9301 += "%s=%s " % [code, got_name]
+	_check("9301 六语言卡名/效果可取（R1075）", miss_9301 == "", miss_9301.strip_edges())
+	for pair in [["ru", "暗影刺客", "Теневой убийца"], ["pt", "森林精魄", "Espírito da Floresta"],
+			["es", "机械之心", "Corazón mecánico"]]:
+		GameSettings.language = str(pair[0])
+		GameI18n.reset_cache()
+		var cname := GameI18n.class_name_of(str(pair[1]))
+		_check("职业名本地化 %s/%s（R1075）" % [pair[0], pair[1]], cname == str(pair[2]), cname)
+
+	# ── R1076：商店种类名 / 分组标签 / 提示文案走翻译桥 ──
+	GameSettings.language = "ru"
+	GameI18n.reset_cache()
+	var ru_iface: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://i18n/interface_ru.json"))["scopes"]
+	_check("商店种类名用卡面种类译文", GameI18n.card_kind("技能") == ru_iface["map"]["GALLERY_KIND_SKILL"]
+			and GameI18n.card_kind("盟友") == ru_iface["map"]["GALLERY_KIND_ALLY"], GameI18n.card_kind("技能"))
+	_check("商店分组标签有译文", GameI18n.ui("shop", "SHOP_TAG_ENCHANT", "附魔") == ru_iface["shop"]["SHOP_TAG_ENCHANT"]
+			and GameI18n.ui("shop", "SHOP_TAG_TOOL", "工具") == ru_iface["shop"]["SHOP_TAG_TOOL"])
+	_check("商店金币不足提示有译文", GameI18n.ui("shop", "SHOP_INSUFFICIENT_GOLD", "金币不足（需要 %d）") % 50
+			== ru_iface["shop"]["SHOP_INSUFFICIENT_GOLD"] % 50)
+	var ru_fmt_hint := GameI18n.source("金币不足（需要 50）")
+	_check("商店已格式化提示反查（source 模板）", not GameI18n._has_cjk(ru_fmt_hint), ru_fmt_hint)
+	var ru_discard_hint := GameI18n.source("已丢弃「炼金炸弹」，栏位空出来了")
+	_check("商店新提示键反查（丢弃提示）", not GameI18n._has_cjk(ru_discard_hint), ru_discard_hint)
+
+	# ── R1077：TextWrap 识别西里尔 / 重音拉丁，不在词中断开 ──
+	_check("西里尔/重音字符按词字符处理", TextWrap._is_word_char("ц") and TextWrap._is_word_char("é")
+			and TextWrap._is_word_char("ã") and TextWrap._is_word_char("1")
+			and not TextWrap._is_word_char("「") and not TextWrap._is_word_char("必"))
+	var wf: Font = ThemeDB.fallback_font
+	var ru_s := "Нанесите 14 урона первому врагу в столбце, после чего шар падает на клетку перед ним."
+	var ru_bad := 0
+	for w in [90.0, 130.0, 190.0]:
+		var lines: Array[String] = TextWrap.wrap_plain(wf, ru_s, w, 12)
+		for li in range(1, lines.size()):
+			var prev_line := str(lines[li - 1])
+			var cur_line := str(lines[li])
+			if prev_line != "" and cur_line != "" \
+					and ru_s.contains(prev_line.substr(prev_line.length() - 1) + cur_line.substr(0, 1)):
+				ru_bad += 1
+		if " ".join(lines) != ru_s:
+			ru_bad += 100
+	_check("俄语折行不在词中断开（R1077）", ru_bad == 0, "断词 %d 处" % ru_bad)
+	GameSettings.language = "en"
+	GameI18n.reset_cache()
+
 	print("I18N === 结束：%d 通过 / %d 失败 ===" % [_ok, _bad])
 	quit(0 if _bad == 0 else 1)

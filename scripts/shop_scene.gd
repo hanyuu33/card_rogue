@@ -550,7 +550,7 @@ func _row3_template(for_restore := false) -> Array:
 	# ⚠️ 绘制 / 命中 / 恢复货架全都按 `_row3.size()` 自适应，少一项不会留空位
 	#    （`_row3[0]` 仍是「删除一张卡」，没有硬编码下标会错位）。
 	if RunState.current_layer != GameLayers.LAYER_THREE:
-		out.append({"key": "choco", "name": "巧克力", "desc": GameI18n.ui("shop", "SHOP_SERVICE_CHOCOLATE_DESC", "获得一块巧克力（行动力 +1）"),
+		out.append({"key": "choco", "name": GameI18n.ui("shop", "SHOP_SERVICE_CHOCOLATE_NAME", "巧克力"), "desc": GameI18n.ui("shop", "SHOP_SERVICE_CHOCOLATE_DESC", "获得一块巧克力（行动力 +1）"),
 			"price": PRICE_CHOCO, "icon": "chocolate", "sold": false})
 	# R543（用户口径「商店第三排额外售卖屠戮匕首，3 格变 4 格」）：
 	# 难度 ≥10 且玩家不持有屠戮匕首（6063）时，第三排追加一个「屠戮匕首」商品。
@@ -558,7 +558,7 @@ func _row3_template(for_restore := false) -> Array:
 	# R825：for_restore 只供读档反查。已持有不代表存档里的已售罄货位可以消失；
 	# 若这里仍按「持有就删定义」，_restore_shop 会整店回退重摇，把其他成交位也抹掉。
 	if RunState.third_layer_locked() and (for_restore or not RunState.has_key(RunState.DAGGER_RELIC_ID)):
-		out.append({"key": "dagger", "name": "屠戮匕首",
+		out.append({"key": "dagger", "name": GameI18n.ui("shop", "SHOP_SERVICE_DAGGER_NAME", "屠戮匕首"),
 			"desc": RunState.key_relic_desc(RunState.DAGGER_RELIC_ID),
 			"price": PRICE_DAGGER, "icon": "shop_icon_dagger", "sold": false})
 	return out
@@ -1117,7 +1117,7 @@ func _draw_row2() -> void:
 				"trap" if is_trap else "enchant", trap_id)
 		# R663：栏位满了就把陷阱商品置灰（与「已售罄」两套文案，点了给解释）。
 		if is_trap and not sold and RunState.trap_free_slots() <= 0:
-			_draw_block_mask(rr, "栏位已满")
+			_draw_block_mask(rr, GameI18n.ui("shop", "SHOP_BLOCK_SLOTS_FULL", "栏位已满"))
 		elif sold:
 			_draw_sold_mask(rr)
 	_draw_row2_group_labels()
@@ -1147,13 +1147,15 @@ func _draw_row2_group_labels() -> void:
 		return
 	var l := _row23_item_rect(1, 0)
 	var r := _row23_item_rect(1, TRAP_GROUP_LEFT)
-	var lt := _group_tag_rect(l.position.x, l.position.y - 1.0, "附魔")
-	var rt := _group_tag_rect(r.position.x, r.position.y - 1.0, "工具")
+	var tag_enchant := GameI18n.ui("shop", "SHOP_TAG_ENCHANT", "附魔")
+	var tag_tool := GameI18n.ui("shop", "SHOP_TAG_TOOL", "工具")
+	var lt := _group_tag_rect(l.position.x, l.position.y - 1.0, tag_enchant)
+	var rt := _group_tag_rect(r.position.x, r.position.y - 1.0, tag_tool)
 	# R663：题签底图垫在文字下面（缺图时只剩金字，分组仍读得出来）。
 	TrapArt.draw_group_tag(self, lt)
 	TrapArt.draw_group_tag(self, rt)
-	_draw_tag_text(lt, "附魔")
-	_draw_tag_text(rt, "工具")
+	_draw_tag_text(lt, tag_enchant)
+	_draw_tag_text(rt, tag_tool)
 	var left_last := _row23_item_rect(1, TRAP_GROUP_LEFT - 1)
 	var right_first := _row23_item_rect(1, TRAP_GROUP_LEFT)
 	var gx := left_last.end.x + (right_first.position.x - left_last.end.x) * 0.5
@@ -1173,7 +1175,7 @@ func _draw_row3() -> void:
 				_shelf_price(int(e["price"]), str(e["key"]) == "dagger"), sold,
 				(_sel_goods if _is_touch() else _hover) == _row3_base + i, false, "service")
 		if blocked:
-			_draw_block_mask(rr, "暗动力")
+			_draw_block_mask(rr, GameI18n.ui("shop", "SHOP_BLOCK_DARK_POWER", "暗动力"))
 		elif sold:
 			_draw_sold_mask(rr)
 
@@ -1391,7 +1393,9 @@ func _draw_hint() -> void:
 
 
 func _set_hint(text: String) -> void:
-	_hint = text
+	# R1076：统一过翻译桥 —— 现存字面量中文提示（"金币不足（需要 50）" 等）按
+	# 规范中文底本反查译文；已由 GameI18n.ui() 译好的串查不到会原样返回。
+	_hint = GameI18n.source(text)
 	_hint_t = 2.4
 	_ask_redraw()
 
@@ -1443,16 +1447,16 @@ func _try_discard_tool(slot: int) -> void:
 	if id <= 0:
 		return
 	var td: TrapData = TrapRepo.load_json().get_trap(id)
-	var nm := td.trap_name if td != null else "工具"
+	var nm := td.trap_name if td != null else GameI18n.ui("shop", "SHOP_TAG_TOOL", "工具")
 	if _trap_armed() == slot:
 		RunState.discard_trap(slot)
 		_trap_arm = -1
 		_trap_arm_until = 0
-		_set_hint("已丢弃「%s」，栏位空出来了" % nm)
+		_set_hint(GameI18n.ui("shop", "SHOP_TOOL_DISCARDED", "已丢弃「%s」，栏位空出来了") % nm)
 		return
 	_trap_arm = slot
 	_trap_arm_until = Time.get_ticks_msec() + TRAP_DISCARD_MS
-	_set_hint("再点一次就丢弃「%s」（不可撤销）" % nm)
+	_set_hint(GameI18n.ui("shop", "SHOP_TOOL_DISCARD_CONFIRM", "再点一次就丢弃「%s」（不可撤销）") % nm)
 
 
 func _clear_trap_arm() -> void:
@@ -1471,7 +1475,7 @@ func _draw_trap_bar() -> void:
 		return
 	var head := _trap_head_rect()
 	draw_string(_font, Vector2(head.position.x, head.position.y + 12),
-			"工具", HORIZONTAL_ALIGNMENT_CENTER, head.size.x, 13, Color("e4bd62"))
+			GameI18n.ui("shop", "SHOP_TAG_TOOL", "工具"), HORIZONTAL_ALIGNMENT_CENTER, head.size.x, 13, Color("e4bd62"))
 	var repo := TrapRepo.shared()   # R746：循环外取一次，别每槽解析一遍
 	var armed := _trap_armed()
 	for i in RunState.TRAP_SLOTS:
@@ -1492,7 +1496,7 @@ func _draw_trap_bar() -> void:
 			draw_rect(r.grow(-1.0), Color(0.88, 0.35, 0.29, 0.34), true)
 			draw_rect(r, Color("e05a4a"), false, 2.0)
 			draw_string(_font_bold, Vector2(r.position.x, r.get_center().y + 4.0),
-					"丢弃？", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 11, Color("fff1e6"))
+					GameI18n.ui("shop", "SHOP_TOOL_DISCARD_ASK", "丢弃？"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 11, Color("fff1e6"))
 		else:
 			draw_rect(r, col, false, 2.0)
 			if _trap_hover == i:
@@ -1607,9 +1611,9 @@ func _draw_desc_plate() -> void:
 				str(lines[room - 1]) + "…", width - 32.0, 18)
 	_draw_plate(rr, false, true)
 	var affix: String = card.affix_line()
-	var meta: String = card.kind + ((" · " + affix) if affix != "" else "")
+	var meta: String = GameI18n.card_kind(card.kind) + ((" · " + affix) if affix != "" else "")
 	draw_string(_font_bold, rr.position + Vector2(16, 26),
-			"%s   %s" % [card.card_name, meta],
+			"%s   %s" % [GameI18n.card_name(card.id, card.card_name), meta],
 			HORIZONTAL_ALIGNMENT_LEFT, rr.size.x - 32.0, 18, UiTheme.PAGE_INK)
 	# R1008：数值行排在标题下、正文上（正文整体下移一格，高度已在几何口里加过）。
 	var body_y: float = 52.0
@@ -1928,7 +1932,7 @@ func _pay(price: int) -> bool:
 func _paid_tag(price: int) -> String:
 	## 购买提示的付费后缀（**唯一口**）：盆抵账 or 具体金币数。
 	## 五处购买点共用，免得某处改成盆、另一处还在说「-50 金币」。
-	return GameI18n.ui("shop", "SHOP_PAID_BY_BASIN", "不锈钢盆抵账") if _paid_by_basin else "%d 金币" % price
+	return GameI18n.ui("shop", "SHOP_PAID_BY_BASIN", "不锈钢盆抵账") if _paid_by_basin else GameI18n.ui("shop", "SHOP_PRICE_GOLD", "%d 金币") % price
 
 
 func _buy_card(i: int) -> void:
@@ -1943,7 +1947,7 @@ func _buy_card(i: int) -> void:
 	Telemetry.note_shop("card", card.id, price, true)
 	_sync_shop_state()                                    # R390：重进要看到「已售罄」
 	_start_fly(card, _row1_rect(i))                       # R390：卡飞进卡组
-	_set_hint(GameI18n.ui("shop", "SHOP_CARD_PURCHASED", "购买「%s」（%s）") % [card.card_name, _paid_tag(price)])
+	_set_hint(GameI18n.ui("shop", "SHOP_CARD_PURCHASED", "购买「%s」（%s）") % [GameI18n.card_name(card.id, card.card_name), _paid_tag(price)])
 
 
 func _start_enchant(i: int) -> void:
@@ -2000,7 +2004,7 @@ func _buy_trap(i: int) -> void:
 	if RunState.trap_free_slots() <= 0:
 		# R1019：以前这里只写「先去对战里用掉一个」—— 商店自己就有丢弃入口了（右上角
 		# 工具栏），提示应当指最近的那条路，而不是把玩家赶去打一局。
-		_set_hint("工具栏已满（%d/%d），点右上角工具格丢弃一个" % [
+		_set_hint(GameI18n.ui("shop", "SHOP_TOOL_BAR_FULL", "工具栏已满（%d/%d），点右上角工具格丢弃一个") % [
 				RunState.TRAP_SLOTS, RunState.TRAP_SLOTS])
 		return
 	if not _pay(price):
@@ -2010,7 +2014,7 @@ func _buy_trap(i: int) -> void:
 	RunState.gain_trap(int(t.id))
 	_sync_shop_state()      # R390 / R825：商品与售罄位一起进存档
 	Telemetry.note_shop("trap", int(t.id), price, true)
-	_set_hint("获得工具「%s」· %s" % [t.trap_name, _paid_tag(price)])
+	_set_hint(GameI18n.ui("shop", "SHOP_TOOL_OBTAINED", "获得工具「%s」· %s") % [t.trap_name, _paid_tag(price)])
 
 
 func _buy_row3(i: int) -> void:
@@ -2081,7 +2085,7 @@ func _on_pick_click(pos: Vector2) -> void:
 			return
 		if any_i >= 0 and not _deleting:
 			# 点到「不符合这张附魔条件」的灰卡 → 明确说一句，别让玩家以为死机
-			_set_hint("这张卡不能吃「%s」（已附魔或类型不符）"
+			_set_hint(GameI18n.ui("shop", "SHOP_ENCHANT_INELIGIBLE_KIND", "这张卡不能吃「%s」（已附魔或类型不符）")
 					% _ench_name(_row2[_enchanting]["ench"]))
 			return
 		if _sel_pick >= 0:            # 点空白 → 取消「选中查看」
@@ -2122,7 +2126,7 @@ func _commit_pick(ci: int) -> bool:
 		var del_card: CardData = null
 		if idx < RunState.deck_ids.size():
 			del_card = _repo.get_card(RunState.deck_ids[idx])
-		var del_name: String = del_card.card_name if del_card != null else str(idx)
+		var del_name: String = GameI18n.card_name(del_card.id, del_card.card_name) if del_card != null else str(idx)
 		# R472：带锁的卡在这里就拦下，别等到「先删卡、再扣钱」那一步才报一个笼统的失败。
 		var del_block := RunState.remove_block_reason(idx)
 		if del_block != "":
@@ -2163,7 +2167,7 @@ func _commit_pick(ci: int) -> bool:
 	_row2[_enchanting]["sold"] = true
 	_sync_shop_state()      # R390
 	var c := _repo.get_card(RunState.deck_ids[idx])
-	_set_hint(GameI18n.ui("shop", "SHOP_ENCHANT_GRANTED", "「%s」获得附魔「%s」（%s）") % [c.card_name if c != null else str(idx),
+	_set_hint(GameI18n.ui("shop", "SHOP_ENCHANT_GRANTED", "「%s」获得附魔「%s」（%s）") % [GameI18n.card_name(c.id, c.card_name) if c != null else str(idx),
 			_ench_name(ench), _paid_tag(price)])
 	_enchanting = -1
 	_hover_enchant_card = -1
@@ -2209,7 +2213,7 @@ func pick_targets(ench_id := "", deleting := false) -> Array:
 			"hp": int(c.health), "ckind": str(c.kind), "rng": int(c.attack_range),
 			"rarity": int(c.rarity), "mod": c.enchant != "",
 			"ench": eid, "deleting": del,
-			"label": "%s（卡组第 %d 张）" % [c.card_name, i + 1],
+			"label": GameI18n.ui("shop", "SHOP_PICK_CARD_DECK_INDEX", "%s（卡组第 %d 张）") % [GameI18n.card_name(c.id, c.card_name), i + 1],
 		})
 	return out
 

@@ -118,7 +118,20 @@
       "SHOP_MENU_BACK": "繼續購物",
       "SHOP_MENU_SUBTITLE": "神秘商店",
       "SHOP_MENU_VIEW_DECK": "檢視卡組",
-      "SHOP_MENU_BACK_TITLE": "回到標題"
+      "SHOP_MENU_BACK_TITLE": "回到標題",
+      "SHOP_TAG_ENCHANT": "Encantamento",
+      "SHOP_TAG_TOOL": "Ferramenta",
+      "SHOP_SERVICE_DAGGER_NAME": "Adaga da Carnificina",
+      "SHOP_SERVICE_CHOCOLATE_NAME": "Chocolate",
+      "SHOP_BLOCK_SLOTS_FULL": "Espaços cheios",
+      "SHOP_BLOCK_DARK_POWER": "Propulsor sombrio",
+      "SHOP_TOOL_DISCARD_ASK": "Descartar?",
+      "SHOP_TOOL_DISCARDED": "Você descartou “%s”; o espaço ficou livre",
+      "SHOP_TOOL_DISCARD_CONFIRM": "Toque de novo para descartar “%s” (não dá para desfazer)",
+      "SHOP_TOOL_BAR_FULL": "A barra de ferramentas está cheia (%d/%d). Toque num espaço de ferramenta no canto superior direito para descartar um.",
+      "SHOP_TOOL_OBTAINED": "Você obteve a ferramenta “%s” · %s",
+      "SHOP_ENCHANT_INELIGIBLE_KIND": "Esta carta não aceita “%s” (já encantada ou tipo incompatível)",
+      "SHOP_PICK_CARD_DECK_INDEX": "%s (carta %d do deck)"
     },
     "reward": {
       "REWARD_TYPE_NORMAL": "普通通關獎勵",

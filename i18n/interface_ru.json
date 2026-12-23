@@ -118,7 +118,20 @@
    "SHOP_MENU_BACK": "К покупкам",
    "SHOP_MENU_SUBTITLE": "Таинственный магазин",
    "SHOP_MENU_VIEW_DECK": "Посмотреть колоду",
-   "SHOP_MENU_BACK_TITLE": "В главное меню"
+   "SHOP_MENU_BACK_TITLE": "В главное меню",
+   "SHOP_TAG_ENCHANT": "Encantamiento",
+   "SHOP_TAG_TOOL": "Herramienta",
+   "SHOP_SERVICE_DAGGER_NAME": "Daga de la matanza",
+   "SHOP_SERVICE_CHOCOLATE_NAME": "Chocolate",
+   "SHOP_BLOCK_SLOTS_FULL": "Ranuras llenas",
+   "SHOP_BLOCK_DARK_POWER": "Poder oscuro",
+   "SHOP_TOOL_DISCARD_ASK": "¿Descartar?",
+   "SHOP_TOOL_DISCARDED": "Has descartado «%s»; la ranura queda libre",
+   "SHOP_TOOL_DISCARD_CONFIRM": "Pulsa otra vez para descartar «%s» (no se puede deshacer)",
+   "SHOP_TOOL_BAR_FULL": "Barra de herramientas llena (%d/%d). Pulsa una ranura de la parte superior derecha para descartar una.",
+   "SHOP_TOOL_OBTAINED": "Obtienes la herramienta «%s» · %s",
+   "SHOP_ENCHANT_INELIGIBLE_KIND": "Esta carta no admite «%s» (ya está encantada o el tipo no coincide)",
+   "SHOP_PICK_CARD_DECK_INDEX": "%s (carta %d del mazo)"
   },
   "reward": {
    "REWARD_TYPE_NORMAL": "Обычная награда за победу",

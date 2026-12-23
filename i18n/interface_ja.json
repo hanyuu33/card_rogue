@@ -73,7 +73,20 @@
       "SHOP_MENU_BACK": "買い物を続ける",
       "SHOP_MENU_SUBTITLE": "謎の商店",
       "SHOP_MENU_VIEW_DECK": "デッキを見る",
-      "SHOP_MENU_BACK_TITLE": "タイトルへ戻る"
+      "SHOP_MENU_BACK_TITLE": "タイトルへ戻る",
+      "SHOP_TAG_ENCHANT": "Enchant",
+      "SHOP_TAG_TOOL": "Tool",
+      "SHOP_SERVICE_DAGGER_NAME": "Slaughter Dagger",
+      "SHOP_SERVICE_CHOCOLATE_NAME": "Chocolate",
+      "SHOP_BLOCK_SLOTS_FULL": "Slots full",
+      "SHOP_BLOCK_DARK_POWER": "Dark Drive",
+      "SHOP_TOOL_DISCARD_ASK": "Discard?",
+      "SHOP_TOOL_DISCARDED": "Discarded \"%s\" — the slot is now free",
+      "SHOP_TOOL_DISCARD_CONFIRM": "Tap again to discard \"%s\" (cannot be undone)",
+      "SHOP_TOOL_BAR_FULL": "Tool bar is full (%d/%d). Tap a tool slot at the top right to discard one.",
+      "SHOP_TOOL_OBTAINED": "Obtained the tool \"%s\" · %s",
+      "SHOP_ENCHANT_INELIGIBLE_KIND": "This card cannot take \"%s\" (already enchanted or wrong type)",
+      "SHOP_PICK_CARD_DECK_INDEX": "%s (card %d in deck)"
     },
     "reward": {
       "REWARD_TYPE_NORMAL": "通常クリア報酬",

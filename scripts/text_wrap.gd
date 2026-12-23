@@ -66,6 +66,8 @@ static func _measure(font: Font, s: String, size: int) -> float:
 
 static func _is_word_char(ch: String) -> bool:
 	## 「西文/数字成词」的字符集：字母、数字，以及贴在数字上的符号（+2 / 1/2 / 25% / 3.5）。
+	## R1077：按 Unicode 区段识别拉丁扩展 / 组合重音 / 希腊 / 西里尔 —— 旧版只认 ASCII，
+	## 俄语、葡语、西语单词会被当成逐字单元拦腰截断（实测 `ц` 与 `ели` 被拆到两行）。
 	if ch == "":
 		return false
 	var cp := ch.unicode_at(0)
@@ -74,6 +76,18 @@ static func _is_word_char(ch: String) -> bool:
 	if cp >= 65 and cp <= 90:      # A-Z
 		return true
 	if cp >= 97 and cp <= 122:     # a-z
+		return true
+	if cp >= 0x00C0 and cp <= 0x024F:   # 拉丁扩展（é ñ ü ł ș ț ā …），排除 × ÷
+		return cp != 0x00D7 and cp != 0x00F7
+	if cp >= 0x0300 and cp <= 0x036F:   # 组合重音（分解式 é = e + U+0301）
+		return true
+	if cp >= 0x0370 and cp <= 0x03FF:   # 希腊字母
+		return true
+	if cp >= 0x0400 and cp <= 0x052F:   # 西里尔字母（含补充区）
+		return true
+	if cp == 0x27 or cp == 0x2019:      # 词内撇号：don't / l’eau 不从中间断
+		return true
+	if cp == 0x24 or cp == 0xA3 or cp == 0xA5 or cp == 0x20AC or cp == 0x20BD:  # $ £ ¥ € ₽
 		return true
 	return ch == "+" or ch == "-" or ch == "." or ch == "/" or ch == "%"
 

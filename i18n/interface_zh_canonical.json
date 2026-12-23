@@ -705,6 +705,58 @@
       "SHOP_MENU_BACK_TITLE": {
         "source": "scripts/shop_scene.gd:426",
         "zh": "回到标题"
+      },
+      "SHOP_TAG_ENCHANT": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "附魔"
+      },
+      "SHOP_TAG_TOOL": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "工具"
+      },
+      "SHOP_SERVICE_DAGGER_NAME": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "屠戮匕首"
+      },
+      "SHOP_SERVICE_CHOCOLATE_NAME": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "巧克力"
+      },
+      "SHOP_BLOCK_SLOTS_FULL": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "栏位已满"
+      },
+      "SHOP_BLOCK_DARK_POWER": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "暗动力"
+      },
+      "SHOP_TOOL_DISCARD_ASK": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "丢弃？"
+      },
+      "SHOP_TOOL_DISCARDED": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "已丢弃「%s」，栏位空出来了"
+      },
+      "SHOP_TOOL_DISCARD_CONFIRM": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "再点一次就丢弃「%s」（不可撤销）"
+      },
+      "SHOP_TOOL_BAR_FULL": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "工具栏已满（%d/%d），点右上角工具格丢弃一个"
+      },
+      "SHOP_TOOL_OBTAINED": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "获得工具「%s」· %s"
+      },
+      "SHOP_ENCHANT_INELIGIBLE_KIND": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "这张卡不能吃「%s」（已附魔或类型不符）"
+      },
+      "SHOP_PICK_CARD_DECK_INDEX": {
+        "source": "scripts/shop_scene.gd",
+        "zh": "%s（卡组第 %d 张）"
       }
     },
     "reward": {
@@ -3822,8 +3874,7 @@
     }
     }
   },
-  "expected_counts": {
-    "shop": 72,
+  "expected_counts": {"shop": 85,
     "reward": 125,
     "map": 245,
     "battle": 80,

@@ -118,7 +118,20 @@
    "SHOP_MENU_BACK": "Voltar à loja",
    "SHOP_MENU_SUBTITLE": "Loja misteriosa",
    "SHOP_MENU_VIEW_DECK": "Ver baralho",
-   "SHOP_MENU_BACK_TITLE": "Voltar ao menu"
+   "SHOP_MENU_BACK_TITLE": "Voltar ao menu",
+   "SHOP_TAG_ENCHANT": "Зачарование",
+   "SHOP_TAG_TOOL": "Инструмент",
+   "SHOP_SERVICE_DAGGER_NAME": "Кинжал резни",
+   "SHOP_SERVICE_CHOCOLATE_NAME": "Шоколад",
+   "SHOP_BLOCK_SLOTS_FULL": "Ячейки заняты",
+   "SHOP_BLOCK_DARK_POWER": "Тёмный привод",
+   "SHOP_TOOL_DISCARD_ASK": "Выбросить?",
+   "SHOP_TOOL_DISCARDED": "«%s» выброшен — ячейка свободна",
+   "SHOP_TOOL_DISCARD_CONFIRM": "Нажмите ещё раз, чтобы выбросить «%s» (необратимо)",
+   "SHOP_TOOL_BAR_FULL": "Панель инструментов заполнена (%d/%d). Нажмите на ячейку справа вверху, чтобы выбросить инструмент.",
+   "SHOP_TOOL_OBTAINED": "Получен инструмент «%s» · %s",
+   "SHOP_ENCHANT_INELIGIBLE_KIND": "Эта карта не может получить «%s» (уже зачарована или неподходящий тип)",
+   "SHOP_PICK_CARD_DECK_INDEX": "%s (карта %d в колоде)"
   },
   "reward": {
    "REWARD_TYPE_NORMAL": "Recompensa de vitória comum",

@@ -103,6 +103,25 @@ static func card_effect(id: int, fallback: String) -> String:
 	return _field("cards", "cards", id, "effect_text", fallback)
 
 
+static func card_kind(kind: String) -> String:
+	## R1076：卡牌种类显示名的唯一口（复用 map 域 `GALLERY_KIND_*` 译文，六语言 + zh_hant 已有）。
+	## 商店悬浮标题等处原先直接拼 `card.kind`（中文），俄语商店里会出现「卡名 EN + 技能」混排。
+	match kind:
+		"盟友":
+			return ui("map", "GALLERY_KIND_ALLY", "盟友")
+		"技能":
+			return ui("map", "GALLERY_KIND_SKILL", "技能")
+		"效果":
+			return ui("map", "GALLERY_KIND_EFFECT", "效果")
+		"工事":
+			return ui("map", "GALLERY_KIND_STRUCTURE", "工事")
+		"场地":
+			return ui("map", "GALLERY_KIND_FIELD", "场地")
+		"诅咒":
+			return ui("map", "GALLERY_KIND_CURSE", "诅咒")
+	return kind
+
+
 static func relic_name(id: int, fallback: String) -> String:
 	return _field("noncard", "relics", id, "name", fallback)
 

@@ -73,7 +73,20 @@
       "SHOP_MENU_BACK": "Seguir comprando",
       "SHOP_MENU_SUBTITLE": "Tienda misteriosa",
       "SHOP_MENU_VIEW_DECK": "Ver mazo",
-      "SHOP_MENU_BACK_TITLE": "Volver al título"
+      "SHOP_MENU_BACK_TITLE": "Volver al título",
+      "SHOP_TAG_ENCHANT": "付呪",
+      "SHOP_TAG_TOOL": "ツール",
+      "SHOP_SERVICE_DAGGER_NAME": "殺戮の短剣",
+      "SHOP_SERVICE_CHOCOLATE_NAME": "チョコレート",
+      "SHOP_BLOCK_SLOTS_FULL": "枠がいっぱい",
+      "SHOP_BLOCK_DARK_POWER": "暗黒動力",
+      "SHOP_TOOL_DISCARD_ASK": "捨てる？",
+      "SHOP_TOOL_DISCARDED": "「%s」を捨てました。枠が空きました",
+      "SHOP_TOOL_DISCARD_CONFIRM": "もう一度押すと「%s」を捨てます（取り消し不可）",
+      "SHOP_TOOL_BAR_FULL": "ツールバーが満杯です（%d/%d）。右上のツール枠を押して1つ捨ててください",
+      "SHOP_TOOL_OBTAINED": "ツール「%s」を入手 · %s",
+      "SHOP_ENCHANT_INELIGIBLE_KIND": "このカードには「%s」を付けられません（付呪済み、または種類が合わない）",
+      "SHOP_PICK_CARD_DECK_INDEX": "%s（デッキ %d 枚目）"
     },
     "reward": {
       "REWARD_TYPE_NORMAL": "Recompensa de victoria normal",
