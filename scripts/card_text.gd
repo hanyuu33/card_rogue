@@ -609,7 +609,7 @@ static func draw_wrapped_hits(canvas: CanvasItem, font: Font, font_bold: Font, s
 	var bold_col := base_col.darkened(0.28)
 	var mcol := Mention.text_color(base_col)
 	if bg_col.a > 0.0:
-		mcol = Mention.text_color_on(bg_col)   # R206：有真实底色就按底色挑（浅底琥珀棕）
+		mcol = Mention.text_color_on(bg_col)   # R206：有真实底色就按底色挑（浅底金黄，R1089）
 	var lines := wrap_segments(font, font_bold, segs, max_w, size)
 	var hits: Array = []
 	var drawn := 0
@@ -647,6 +647,13 @@ static func draw_wrapped_hits(canvas: CanvasItem, font: Font, font_bold: Font, s
 				# 约 0.3 个字号 → 高亮块和文字视觉错位（用户口径「贴纸没对准」）。
 				canvas.draw_rect(Rect2(cx - 2.0, y - size * 0.96, w + 4.0, size * 1.20),
 						Color(mcol.r, mcol.g, mcol.b, 0.20), true)
+				# R1089：浅底（羊皮纸 / 卡面）上的关联提及改成**金黄**后，单靠亮金在奶油纸上
+				# 对比不够（#d4a017 对 #f1e9d5 仅 ~1.9:1）→ 先垫一圈深褐细描边保住可读性，
+				# 暗底上的亮金 #f2c14e 本来就读得清，不加描边免得发脏。
+				if mcol == UiTheme.MENTION_ON_LIGHT:
+					canvas.draw_string_outline(f, Vector2(cx, y), t,
+							HORIZONTAL_ALIGNMENT_LEFT, -1, size,
+							maxi(1, int(round(size / 8.0))), Color(0.36, 0.24, 0.04, 0.62))
 			canvas.draw_string(f, Vector2(cx, y), t,
 					HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 			if not men.is_empty():

@@ -24431,9 +24431,13 @@ func _part_034_r122(ctx: _TestContext) -> void:
 
 	var r168_dk: Color = Mention.text_color(Color("222630"))
 
-	check(r168_lt != r168_dk and r168_lt.get_luminance() < 0.5 and r168_dk.get_luminance() > 0.5,
+	# R1089：浅底那枚从暗琥珀改成金黄（#d4a017），不再用「亮度 < 0.5」判定，改看「偏金」
+	# 且与暗底亮金仍是两个不同色值（浅底另靠 CardText 深褐描边兜底可读性）。
+	check(r168_lt == UiTheme.MENTION_ON_LIGHT and r168_dk == UiTheme.MENTION_ON_DARK
+			and r168_lt != r168_dk and r168_lt.r > 0.7 and r168_lt.g > 0.5
+			and r168_lt.g < r168_lt.r and r168_lt.b < 0.25 and r168_dk.get_luminance() > 0.5,
 
-			"R168 提及色按底色切换（浅底深金 / 暗底亮金）：两种底色上都读得清")
+			"R168/R1089 提及色按底色切换（浅底金黄 / 暗底亮金）：两种底色上都读得清")
 
 	var r168_sm: Array = Mention.summary_lines(r168_font, {"kind": "card", "id": 9072}, 300.0, 2)
 

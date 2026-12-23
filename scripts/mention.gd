@@ -297,13 +297,14 @@ static func _bare_at(text: String, i: int) -> Dictionary:
 
 
 static func text_color(base: Color) -> Color:
-	## 提及名在**当前底色**上的强调色：浅底用琥珀棕、暗底用亮金 ——
+	## 提及名在**当前底色**上的强调色：浅底 / 暗底都是金黄 ——
+	## R1089 店长口径：可关联到卡和道具的文本统一改成金黄色（浅底 #d4a017 配深褐描边保可读）。
 	## 保证「提到名字」永远比正文醒目、而且两种底色上都读得清。
 	return UiTheme.MENTION_ON_LIGHT if base.get_luminance() > 0.45 else UiTheme.MENTION_ON_DARK
 
 
 static func text_color_on(bg: Color) -> Color:
-	## R206：按**真实底色**挑提及强调色（浅底琥珀棕 / 暗底亮金）。
+	## R206：按**真实底色**挑提及强调色（浅底金黄 / 暗底亮金；R1089 起浅底也走金黄）。
 	## ⚠️ `text_color()` 的判据看的是**正文色**亮度 —— 只在「正文色与底色明暗相反」时才对。
 	## 羊皮纸面板上正文用深蓝 `#2a5a8a`，会被误判成暗底 → 亮金 `#f2c14e` 画在奶油色上
 	## 只剩 1.6:1：「这条文案里提到的」那行与提及名几乎看不见（R206 用户反馈）。

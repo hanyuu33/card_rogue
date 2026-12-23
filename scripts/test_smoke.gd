@@ -3045,9 +3045,14 @@ func _check_card_detail_block(_scene: Variant) -> void:
 			return
 	else:
 		print("  · [跳过] R206 详情条 / reward_panel 源码守卫 —— 打包环境读不到源文本")
-	# ② 强调色按真实底色挑（浅底 → 琥珀棕；暗底 → 亮金）
+	# ② 强调色按真实底色挑（浅底 → 金黄；暗底 → 亮金）
 	if Mention.text_color_on(UiTheme.PANEL_PAPER_BG) != UiTheme.MENTION_ON_LIGHT:
-		_smoke_fail("R206 详情条：羊皮纸浅底上提及名应取 MENTION_ON_LIGHT（琥珀棕）")
+		_smoke_fail("R206 详情条：羊皮纸浅底上提及名应取 MENTION_ON_LIGHT（金黄）")
+		return
+	# R1089：店长口径「可关联到卡和道具的文本改成金黄色」—— 浅底这枚必须是金黄而非暗琥珀棕
+	var mc := UiTheme.MENTION_ON_LIGHT
+	if not (mc.r > 0.7 and mc.g > 0.5 and mc.g < mc.r and mc.b < 0.25):
+		_smoke_fail("R1089 关联文本：浅底提及色应为金黄色（实际 #%s）" % mc.to_html(false))
 		return
 	if Mention.text_color_on(Color("1a1c22")) != UiTheme.MENTION_ON_DARK:
 		_smoke_fail("R206 详情条：暗底上提及名应取 MENTION_ON_DARK（亮金）")
@@ -3089,7 +3094,7 @@ func _check_card_detail_block(_scene: Variant) -> void:
 		_smoke_fail("R206 详情条：block_height 预算（%.1f）与行距公式（%.1f）不一致 —— "
 				+ "自适应高度会算歪" % [got, want])
 		return
-	print("SMOKE OK R206 详情条：提及块在右栏 / 浅底琥珀棕 / 预算高度 %.0f == 公式（%d 个提及）"
+	print("SMOKE OK R206 详情条：提及块在右栏 / 浅底金黄 / 预算高度 %.0f == 公式（%d 个提及）"
 			% [got, refs.size()])
 
 
