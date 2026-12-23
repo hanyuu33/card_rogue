@@ -260,5 +260,29 @@ func _initialize() -> void:
 	GameSettings.language = "en"
 	GameI18n.reset_cache()
 
+	# ── R1080：source() 段落级模板（休息处正文模板 + \n\n 追加提示不再中英混杂）──
+	var rest_zh: Dictionary = JSON.parse_string(
+			FileAccess.get_file_as_string("res://i18n/narrative_zh_canonical.json"))["events"]["rest"]["texts"]
+	var rest_val := str(rest_zh["REST_DESC"]) % 40
+	var pipe_zh := str(rest_zh["REST_PIPE_RESULT_DESC"])
+	var mixed := GameI18n.source(rest_val + "\n\n" + pipe_zh)
+	_check("休息处整段模板命中（含 %d%%）", mixed.begins_with("More battles await you"),
+			mixed.substr(0, 40))
+	_check("追加提示段一并翻译（空行分段）", mixed.contains("Smoking Pipe")
+			and not GameI18n._has_cjk(mixed), mixed.substr(mixed.length() - 40))
+	var plain_rest := GameI18n.source(rest_val)
+	_check("纯休息处正文（无追加）仍整体翻译", plain_rest.begins_with("More battles await you")
+			and not GameI18n._has_cjk(plain_rest), plain_rest.substr(0, 40))
+	# class_pick 种子标题 / 错误标题改走界面键（原硬编码中文「随机种子」）
+	_check("角色选择种子标题走界面键", GameI18n.ui("shell", "CLASS_PICK_SEED_TITLE", "随机种子") == "Random Seed"
+			and GameI18n.ui("shell", "CLASS_PICK_SEED_INVALID", "种子格式错误")
+			== "Seed must be 10 characters: uppercase letters / digits",
+			GameI18n.ui("shell", "CLASS_PICK_SEED_TITLE", "随机种子"))
+	var cps_src := FileAccess.get_file_as_string("res://scripts/class_pick_scene.gd")
+	_check("class_pick 不再硬编码种子标题", cps_src.contains('"CLASS_PICK_SEED_TITLE"')
+			and cps_src.contains('"CLASS_PICK_SEED_INVALID"')
+			and not cps_src.contains('label.text = "种子格式错误"'),
+			"源码守卫")
+
 	print("I18N === 结束：%d 通过 / %d 失败 ===" % [_ok, _bad])
 	quit(0 if _bad == 0 else 1)

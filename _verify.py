@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""十三套回归一键跑（2026-10-01 重建；R663 增补 assemble / mana / traps；R667 增补 trapinput；R789 增补 content；R816 增补 mod；R870 增补 fortauto；R871 增补 rngsplit；R953b 增补 assets）。
+"""十四套回归一键跑（2026-10-01 重建；R663 增补 assemble / mana / traps；R667 增补 trapinput；R789 增补 content；R816 增补 mod；R870 增补 fortauto；R871 增补 rngsplit；R953b 增补 assets；R1080 增补 uibase）。
 
 用法：python _verify.py
 先跑三道纯 Python 闸门（assets 素材卫生 / i18n 翻译结构 / pack 导出预设排除规则），再逐套跑
-assemble / mana / engine / reward / bgm / traps / trapinput / content / mod / fortauto / rngsplit / l10n / smoke，
+assemble / mana / engine / reward / bgm / traps / trapinput / content / mod / fortauto / rngsplit / l10n / uibase / smoke，
 统计 ✓/✗，任一失败则进程退出码 1。输出落盘 _*.txt 便于事后检查。
 
 assets 套件不是 Godot 脚本：它调 tools/check_staged.py 查**已跟踪文件**里
@@ -82,6 +82,10 @@ SUITES = [
     ("rngsplit", ["--headless", "--path", ROOT, "--script", "res://scripts/test_rng_split.gd"], "_rngsplit.txt"),
     # R1075：运行时翻译桥（卡名/工具/界面/剧情/卡面缓存语言隔离/职业名），补上 cards 结构闸门测不到的一面。
     ("l10n", ["--headless", "--path", ROOT, "--script", "res://scripts/test_i18n.gd"], "_l10n.txt"),
+    # R1080：UI 基线 —— 7 语言 × 两档视口（1280x720 / 1920x1080）× 13 个真实场景的
+    # 文本溢出 / 控件越界 / 非中文语言残留中文 三项计数，与 tools/ui_baseline_expect.json 比较；
+    # 任一计数高于基线即红（低于 = 可更新基线提示）。真实像素级两分辨率截图见 tools/run_ui_shots.py。
+    ("uibase", ["--headless", "--path", ROOT, "--script", "res://scripts/test_ui_baseline.gd"], "_uibase.txt"),
     ("smoke", ["--headless", "--path", ROOT, "--script", "res://scripts/test_smoke.gd"], "_s.txt"),
 ]
 

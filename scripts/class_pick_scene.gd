@@ -333,7 +333,9 @@ func _draw_seed_panel() -> void:
 		if _seed_bad:
 			_seed_edit.tooltip_text = "种子需 10 位：大写字母 / 数字"
 	var label := $TopBar/TitleLabel as Label
-	label.text = "种子格式错误" if _seed_bad else "随机种子"
+	# R1080：标题走界面键（原来硬编码「随机种子」/「种子格式错误」，en/es/ru/pt 下漏译）
+	label.text = (GameI18n.ui("shell", "CLASS_PICK_SEED_INVALID", "种子格式错误") if _seed_bad
+			else GameI18n.ui("shell", "CLASS_PICK_SEED_TITLE", "随机种子"))
 	label.add_theme_color_override("font_color", Color("ffb39d") if _seed_bad else UiTheme.ADVENTURE_LIGHT)
 
 # ──────────────────────────────────────────────────────────────

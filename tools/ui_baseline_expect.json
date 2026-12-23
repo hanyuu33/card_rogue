@@ -1,0 +1,2298 @@
+{
+  "cases": {
+    "en|1280x720|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "en|1280x720|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "en|1280x720|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "en|1280x720|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 4,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]",
+          "EventName [P: (632.6, -92.5), S: (602, 96)]",
+          "AltBtn [P: (632.6, 682.5), S: (602, 58)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "en|1280x720|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "en|1280x720|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "en|1280x720|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "en|1280x720|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "en|1280x720|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "en|1280x720|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "en|1280x720|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "en|1280x720|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "en|1280x720|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "en|1920x1080|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "en|1920x1080|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "en|1920x1080|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "en|1920x1080|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1920, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "en|1920x1080|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "en|1920x1080|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "en|1920x1080|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "en|1920x1080|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "en|1920x1080|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "en|1920x1080|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "en|1920x1080|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "en|1920x1080|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "en|1920x1080|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "es|1280x720|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "es|1280x720|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "es|1280x720|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "es|1280x720|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 7,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]",
+          "EventName [P: (498.6, -67), S: (870, 96)]",
+          "Desc [P: (498.6, 43), S: (870, 456)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "es|1280x720|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "es|1280x720|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "es|1280x720|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "es|1280x720|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "es|1280x720|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "es|1280x720|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "es|1280x720|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "es|1280x720|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "es|1280x720|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "es|1920x1080|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "es|1920x1080|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "es|1920x1080|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "es|1920x1080|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1920, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "es|1920x1080|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "es|1920x1080|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "es|1920x1080|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "es|1920x1080|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "es|1920x1080|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "es|1920x1080|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "es|1920x1080|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "es|1920x1080|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "es|1920x1080|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "ja|1280x720|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "ja|1280x720|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "ja|1280x720|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ja|1280x720|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 3,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]",
+          "EventName [P: (603.1, -41.5), S: (661, 96)]",
+          "LeaveBtn [P: (603.1, 703.5), S: (661, 58)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "ja|1280x720|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "ja|1280x720|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ja|1280x720|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "ja|1280x720|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "ja|1280x720|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ja|1280x720|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ja|1280x720|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ja|1280x720|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ja|1280x720|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "ja|1920x1080|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "ja|1920x1080|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "ja|1920x1080|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ja|1920x1080|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1920, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "ja|1920x1080|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "ja|1920x1080|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ja|1920x1080|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "ja|1920x1080|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "ja|1920x1080|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ja|1920x1080|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ja|1920x1080|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ja|1920x1080|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ja|1920x1080|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "pt|1280x720|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "pt|1280x720|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "pt|1280x720|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "pt|1280x720|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 3,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]",
+          "EventName [P: (639.2, -67), S: (588, 96)]",
+          "LeaveBtn [P: (639.2, 729), S: (588, 58)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "pt|1280x720|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "pt|1280x720|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "pt|1280x720|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "pt|1280x720|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "pt|1280x720|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "pt|1280x720|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "pt|1280x720|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "pt|1280x720|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "pt|1280x720|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "pt|1920x1080|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "pt|1920x1080|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "pt|1920x1080|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "pt|1920x1080|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1920, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "pt|1920x1080|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "pt|1920x1080|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "pt|1920x1080|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "pt|1920x1080|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "pt|1920x1080|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "pt|1920x1080|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "pt|1920x1080|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "pt|1920x1080|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "pt|1920x1080|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "ru|1280x720|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "ru|1280x720|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "ru|1280x720|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ru|1280x720|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 4,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]",
+          "EventName [P: (639.2, -92.5), S: (588, 96)]",
+          "AltBtn [P: (639.2, 682.5), S: (588, 58)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "ru|1280x720|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "BackBtn [P: (1130, 6), S: (152, 38)]"
+        ],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "ru|1280x720|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ru|1280x720|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "ru|1280x720|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "ru|1280x720|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ru|1280x720|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ru|1280x720|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ru|1280x720|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ru|1280x720|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "ru|1920x1080|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "ru|1920x1080|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "ru|1920x1080|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ru|1920x1080|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1920, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "ru|1920x1080|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "BackBtn [P: (1770, 186), S: (152, 38)]"
+        ],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "ru|1920x1080|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ru|1920x1080|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "ru|1920x1080|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "ru|1920x1080|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ru|1920x1080|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ru|1920x1080|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "ru|1920x1080|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "ru|1920x1080|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "zh_hant|1280x720|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "zh_hant|1280x720|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "zh_hant|1280x720|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh_hant|1280x720|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 3,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]",
+          "EventName [P: (665, -16), S: (563, 96)]",
+          "LeaveBtn [P: (665, 678), S: (563, 58)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "zh_hant|1280x720|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "zh_hant|1280x720|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh_hant|1280x720|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "zh_hant|1280x720|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "zh_hant|1280x720|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh_hant|1280x720|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh_hant|1280x720|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh_hant|1280x720|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh_hant|1280x720|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "zh_hant|1920x1080|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "zh_hant|1920x1080|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "zh_hant|1920x1080|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh_hant|1920x1080|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1920, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "zh_hant|1920x1080|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "zh_hant|1920x1080|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh_hant|1920x1080|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "zh_hant|1920x1080|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "zh_hant|1920x1080|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh_hant|1920x1080|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh_hant|1920x1080|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh_hant|1920x1080|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh_hant|1920x1080|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "zh|1280x720|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "zh|1280x720|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "zh|1280x720|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh|1280x720|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 3,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]",
+          "EventName [P: (665, -16), S: (563, 96)]",
+          "LeaveBtn [P: (665, 678), S: (563, 58)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "zh|1280x720|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "zh|1280x720|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh|1280x720|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "zh|1280x720|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "zh|1280x720|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1280, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh|1280x720|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh|1280x720|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh|1280x720|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh|1280x720|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    },
+    "zh|1920x1080|battle": {
+      "cjk": 0,
+      "controls": 12,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 8
+    },
+    "zh|1920x1080|class_pick": {
+      "cjk": 0,
+      "controls": 6,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "zh|1920x1080|deck_edit": {
+      "cjk": 0,
+      "controls": 8,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh|1920x1080|event_rest": {
+      "cjk": 0,
+      "controls": 16,
+      "oob": 1,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [
+          "TitleLabel [P: (0, -8), S: (1920, 60)]"
+        ],
+        "overflow": []
+      },
+      "texts": 9
+    },
+    "zh|1920x1080|gallery": {
+      "cjk": 0,
+      "controls": 25,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 18
+    },
+    "zh|1920x1080|language_pick": {
+      "cjk": 0,
+      "controls": 2,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh|1920x1080|map": {
+      "cjk": 0,
+      "controls": 3,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 2
+    },
+    "zh|1920x1080|mode_select": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 4
+    },
+    "zh|1920x1080|relic_pick": {
+      "cjk": 0,
+      "controls": 5,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh|1920x1080|run_summary": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh|1920x1080|settings": {
+      "cjk": 0,
+      "controls": 1,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 0
+    },
+    "zh|1920x1080|shop": {
+      "cjk": 0,
+      "controls": 4,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 3
+    },
+    "zh|1920x1080|title": {
+      "cjk": 0,
+      "controls": 11,
+      "oob": 0,
+      "overflow": 0,
+      "samples": {
+        "cjk": [],
+        "oob": [],
+        "overflow": []
+      },
+      "texts": 6
+    }
+  },
+  "langs": [
+    "zh",
+    "zh_hant",
+    "en",
+    "ja",
+    "es",
+    "ru",
+    "pt"
+  ],
+  "note": "R1080 UI 基线（scripts/test_ui_baseline.gd 生成；字段 overflow/oob/cjk 为计数，samples 仅供人看）",
+  "scenes": [
+    "title",
+    "language_pick",
+    "mode_select",
+    "class_pick",
+    "map",
+    "battle",
+    "shop",
+    "event_rest",
+    "settings",
+    "gallery",
+    "deck_edit",
+    "relic_pick",
+    "run_summary"
+  ],
+  "version": 1,
+  "viewports": [
+    [
+      1280,
+      720
+    ],
+    [
+      1920,
+      1080
+    ]
+  ]
+}

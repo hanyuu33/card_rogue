@@ -493,25 +493,51 @@ static func _from_template(text: String, lang: String) -> String:
 
 
 static func source(text: String) -> String:
-	## 旧 Label / 自绘文本的兜底桥：先全串，再逐行，最后匹配已格式化模板。
+	## 旧 Label / 自绘文本的兜底桥：先全串，再整串模板，再按段落（空行分段），最后逐行。
+	## R1080：旧顺序是「有换行就先逐行」——「多行模板正文 + \n\n 追加提示」（休息处正文
+	## 走 REST_DESC 的 %d 模板，末尾再拼一段烟斗/止血绷带/圣餐提示）里，追加那一句被
+	## 单行精确命中就把 changed 置真直接 return，前几行的模板正文永远轮不到整串/整段模板
+	## 匹配 → 英/西/俄/葡的游戏里出现「中文正文 + 英文追加句」的混合文本。现在先整串、
+	## 再整段、都不中才逐行。
 	var lang := language()
 	if lang == "zh" or text == "":
 		return text
 	var hit := _exact(text, lang)
 	if hit != "":
 		return hit
-	if text.contains("\n"):
-		var lines := text.split("\n")
-		var changed := false
-		for i in lines.size():
-			var line := str(lines[i])
-			var translated := _exact(line, lang)
-			if translated == "":
-				translated = _from_template(line, lang)
-			if translated != "":
-				lines[i] = translated
-				changed = true
-		if changed:
-			return "\n".join(lines)
 	var templated := _from_template(text, lang)
-	return templated if templated != "" else text
+	if templated != "":
+		return templated
+	if not text.contains("\n"):
+		return text
+	var segs := text.split("\n\n")
+	if segs.size() > 1:
+		var seg_changed := false
+		for i in segs.size():
+			var seg := str(segs[i])
+			var t := _exact(seg, lang)
+			if t == "":
+				t = _from_template(seg, lang)
+			if t == "":
+				t = _translate_lines(seg, lang)
+			if t != seg:
+				segs[i] = t
+				seg_changed = true
+		if seg_changed:
+			return "\n\n".join(segs)
+	return _translate_lines(text, lang)
+
+
+static func _translate_lines(text: String, lang: String) -> String:
+	## 逐行：exact 或模板；没有任何一行命中时返回原串（调用方据此判断「没翻动」）。
+	var lines := text.split("\n")
+	var changed := false
+	for i in lines.size():
+		var line := str(lines[i])
+		var translated := _exact(line, lang)
+		if translated == "":
+			translated = _from_template(line, lang)
+		if translated != "":
+			lines[i] = translated
+			changed = true
+	return "\n".join(lines) if changed else text
