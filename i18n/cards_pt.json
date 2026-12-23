@@ -118,7 +118,7 @@
   },
   "9013": {
    "name": "Força dos Patos",
-   "effect_text": "No início do combate, todas as unidades aliadas ganham +1 de Força. Depois, a cada 2 turnos, elas ganham +1 de Força no início do turno, até um total de +4 por unidade."
+   "effect_text": "A cada 2 turnos, todas as unidades aliadas ganham +1 de Força no início do turno, até um total de +4 por unidade."
   },
   "9014": {
    "name": "Dragão ancestral de ossos ocos",

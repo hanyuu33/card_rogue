@@ -407,7 +407,7 @@
   },
   "9013": {
    "name": "Poder del Pato",
-   "effect_text": "Al iniciar el combate, todas las unidades aliadas obtienen +1 de Poder; después, al comienzo de cada 2 turnos, todas las unidades aliadas obtienen +1 de Poder (hasta +4 por unidad)."
+   "effect_text": "Al comienzo de cada 2 turnos, todas las unidades aliadas obtienen +1 de Poder (hasta +4 por unidad)."
   },
   "9014": {
    "name": "Dragón de Huesos Huecos Ancestral",

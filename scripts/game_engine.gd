@@ -3466,11 +3466,12 @@ func enable_enemy_effects(cards: Array[CardData]) -> void :
 	_log("对方开局启用效果卡：%s（持续生效中）" % "、".join(names))
 
 
-	# R952：带成长周期的效果卡（鸭子之力 / 齿轮升腾）**开战额外 +1 力量** ——
+	# R952：带成长周期的效果卡（齿轮升腾 9049）**开战额外 +1 力量** ——
 	#   成长频率减半后的补偿；之后每 `growth_period` 回合再 +value（见 `_apply_growth`）。
+	# R1086：鸭子之力 9013 置 growth_open_bonus=false，不再给这份开场 +1。
 	var has_slow_growth:= false
 	for c: CardData in state.enemy_effects:
-		if c.growth_period > 1:
+		if c.growth_period > 1 and c.growth_open_bonus:
 			has_slow_growth = true
 			break
 	if has_slow_growth:
@@ -3527,7 +3528,7 @@ func _apply_growth(side: String) -> void :
 	if inc <= 0:
 		return
 	# R952：周期成长（鸭子之力 9013）—— 只在第 2 / 4 / 6 … 回合触发；
-	#   第 1 回合的补偿由 `enable_enemy_effects` 的开场 +1 给，这里不重复。
+	#   R1086：9013 已取消第 1 回合开场 +1（9049 仍由 `enable_enemy_effects` 开场 +1）。
 	if period > 1:
 		var tick:= turn_number if side == SIDE_SELF else opp_turns
 		if tick <= 0 or tick % period != 0:

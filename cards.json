@@ -631,10 +631,11 @@
       "traits": [
         "成长"
       ],
-      "effect_text": "开战时所有友方力量 +1；之后每 2 个回合开始时，所有友方单位力量 +1（每个单位最多累计 +4）。",
+      "effect_text": "每 2 个回合开始时，所有友方单位力量 +1（每个单位最多累计 +4）。",
       "target_mode": "none",
       "value": 1,
       "growth_period": 2,
+      "growth_open_bonus": false,
       "color": "物理",
       "image": ""
     },

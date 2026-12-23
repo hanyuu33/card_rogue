@@ -407,7 +407,7 @@
   },
   "9013": {
    "name": "Duck Power",
-   "effect_text": "At the start of battle, all friendly units gain +1 Power; then, at the start of every 2 turns, all friendly units gain +1 Power (up to +4 per unit)."
+   "effect_text": "At the start of every 2 turns, all friendly units gain +1 Power (up to +4 per unit)."
   },
   "9014": {
    "name": "Ancient Hollowbone Dragon",

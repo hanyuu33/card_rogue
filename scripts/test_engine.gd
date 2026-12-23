@@ -76438,17 +76438,21 @@ func _part_107_r584(ctx: _TestContext) -> void:
 	_test_r930()
 	_test_r932()
 	_test_r950()
-	# R952：卡库 9013 带 growth_period = 2 —— 开战先给 +1（补偿），之后只在偶数回合 +1。
+	# R952/R1086：卡库 9013 带 growth_period = 2、growth_open_bonus = false —— 开战不 +1，只在偶数回合 +1。
 	var eng_g2 := _new_engine([], 20, 40)
 	var g2_knight: Placement = eng_g2.state.place(_card(9001, "鸭子骑士", "盟友", 5, 5, 30, 1, 2),
 			Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
 	eng_g2.enable_enemy_effects([repo.get_card(9013)])
-	check(repo.get_card(9013).growth_period == 2 and g2_knight.atk_buff == 1,
-			"R952 鸭子之力：growth_period=2，开战即 +1（成长减半的补偿）")
+	check(repo.get_card(9013).growth_period == 2 and not repo.get_card(9013).growth_open_bonus and g2_knight.atk_buff == 0,
+			"R1086 鸭子之力：growth_period=2，开战不再 +1（实际 atk_buff %d）" % g2_knight.atk_buff)
 	eng_g2._begin_turn(GameEngine.SIDE_OPPONENT)
-	check(g2_knight.atk_buff == 1, "R952 鸭子之力：第 1 回合不涨（周期 2）")
+	check(g2_knight.atk_buff == 0, "R1086 鸭子之力：第 1 回合不涨（周期 2）")
 	eng_g2._begin_turn(GameEngine.SIDE_OPPONENT)
-	check(g2_knight.atk_buff == 2, "R952 鸭子之力：第 2 回合 +1")
+	check(g2_knight.atk_buff == 1, "R1086 鸭子之力：第 2 回合 +1")
+	eng_g2._begin_turn(GameEngine.SIDE_OPPONENT)
+	check(g2_knight.atk_buff == 1, "R1086 鸭子之力：第 3 回合不涨（周期 2）")
+	eng_g2._begin_turn(GameEngine.SIDE_OPPONENT)
+	check(g2_knight.atk_buff == 2, "R1086 鸭子之力：第 4 回合再 +1")
 
 	_test_r953()
 
