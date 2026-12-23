@@ -22629,9 +22629,80 @@ func _ai_unblocks_ally_now(cell: Vector2i, p: Placement) -> bool:
 	return true
 
 
+func _ai_kill_reward(p: Placement) -> bool:
+	var c:= p.card
+	return p.forge_period > 0 or c.traits.has(MASS_FORGE_TRAIT) or c.traits.has(KNIGHT_TRAIT) \
+			or c.id == SOUL_REAPER_ID or ((c.first_kill_power > 0 or c.first_kill_health > 0) \
+			and not _first_kill_growth_done.has(str(c.id)))
+
+
+func _ai_can_press_hp(cell: Vector2i, p: Placement) -> bool:
+	# 先用距离下界剪枝，再检查可达格与嘲讽。
+	var gap:= back_row(SIDE_SELF) - cell.x - p.effective_range()
+	if gap > p.effective_speed() or taunt_in_range(cell, SIDE_OPPONENT, p.card):
+		return false
+	if gap <= 0 and not hp_targets(cell, SIDE_OPPONENT).is_empty():
+		return true
+	if p.moved or p.card.is_fort():
+		return false
+	for dst in _reachable(cell, SIDE_OPPONENT):
+		if not hp_targets(dst, SIDE_OPPONENT, p.card).is_empty() and not taunt_in_range(dst, SIDE_OPPONENT, p.card):
+			return true
+	return false
+
+
+func _ai_finisher_target(cell: Vector2i, p: Placement) -> Variant:
+	# 只为本轮可兑现的击杀让刀，能直接打脸时保留输出。
+	if not _ai_kill_reward(p) or p.tapped:
+		return null
+	var kills: Array[Vector2i] = []
+	for t in legal_attack_targets(cell, SIDE_OPPONENT, p.card):
+		var q:= state.unit_at(t)
+		if q.health > 0 and not q.card.has_affix(AFFIX_OVERLOAD) \
+				and preview_attack_damage(cell, t, SIDE_OPPONENT).dmg >= q.health:
+			kills.append(t)
+	if kills.is_empty() or _ai_can_press_hp(cell, p):
+		return null
+	return _ai_pick_card_target(kills, p)
+
+
+func _ai_setup_target(cell: Vector2i, p: Placement) -> Variant:
+	# 只看一名后手。攻击落地后重算，不保留可能过期的预约。
+	# 队列阶段不把可能整次替换行动的单位当作普通垫刀者。
+	if p.card.id == WIZARD_DUCK_ID or p.card.id == EGG_PITCHER_ID or is_leaper(p) \
+			or _assassin_passive(p) or p.card.traits.has(LASER_TRAIT) or p.card.traits.has(SURVEYOR_TRAIT):
+		return null
+	var targets: Array[Vector2i] = []
+	var best: Variant = null
+	var best_key: Array = []
+	for other: Vector2i in state.board:
+		var ally:= state.unit_at(other)
+		if ally == p or ally.owner != SIDE_OPPONENT or ally.tapped or not _ai_kill_reward(ally):
+			continue
+		if targets.is_empty():
+			targets = legal_attack_targets(cell, SIDE_OPPONENT, p.card)
+			if targets.is_empty() or _ai_can_press_hp(cell, p):
+				return null
+		for t in legal_attack_targets(other, SIDE_OPPONENT, ally.card):
+			if not targets.has(t):
+				continue
+			var q:= state.unit_at(t)
+			if q.health <= 0 or q.card.has_affix(AFFIX_OVERLOAD):
+				continue
+			var last: int = preview_attack_damage(other, t, SIDE_OPPONENT).dmg
+			var hit: int = preview_attack_damage(cell, t, SIDE_OPPONENT).dmg
+			if hit <= 0 or hit >= q.health or last >= q.health or hit + last < q.health \
+					or _ai_can_press_hp(other, ally):
+				continue
+			var key:= [-q.effective_power(), q.health - hit, t]
+			if best == null or key < best_key:
+				best = t
+				best_key = key
+	return best
+
+
 func _ai_action_queue_optimized() -> Array[Vector2i]:
-	## R160：优化版行动顺序。
-	## 优先级：开路射击 > 角色（突进/输出优先，坦克/辅助殿后） > 能让位者先 > 多动优先 > 靠前优先 > 两翼优先。
+	# 每拍每个单位算一次排序键，格序打破平局。
 	var cells: Array[Vector2i] = []
 	if over or current_side != SIDE_OPPONENT:
 		return cells
@@ -22639,35 +22710,26 @@ func _ai_action_queue_optimized() -> Array[Vector2i]:
 		var p: Placement = state.board[cell]
 		if p.owner == SIDE_OPPONENT and not p.tapped:
 			cells.append(cell)
-
-	cells.sort_custom( func(a: Vector2i, b: Vector2i) -> bool:
-		var pa: Placement = state.board[a]
-		var pb: Placement = state.board[b]
-		# 1) 开路射击绝对优先（保持 R61 逻辑）
-		var a_clear := _clear_shot_target(a, pa) != null
-		var b_clear := _clear_shot_target(b, pb) != null
-		if a_clear != b_clear:
-			return a_clear
-		# 2) 位置：越靠前越先动（R61 大原则不变）
-		if a.x != b.x:
-			return a.x > b.x
-		# 3) 同位置/同行：角色优先级（突进/输出优先，坦克/辅助殿后）
-		var a_pri := _ai_role_priority(pa.card)
-		var b_pri := _ai_role_priority(pb.card)
-		if a_pri != b_pri:
-			return a_pri < b_pri
-		# 4) 同角色：能让位者先动，避免挡队友路
-		var a_unblock := _ai_unblocks_ally_now(a, pa)
-		var b_unblock := _ai_unblocks_ally_now(b, pb)
-		if a_unblock != b_unblock:
-			return a_unblock
-		# 5) 同角色同位置：多动单位优先，保证行动轮数用完
-		if pa.acts_left != pb.acts_left:
-			return pa.acts_left > pb.acts_left
-		# 6) 同行：两翼（y=0,2）先于中间（y=1），减少互相阻挡
-		var ay := 0 if a.y != 1 else 2
-		var by := 0 if b.y != 1 else 2
-		return ay < by)
+	if cells.size() < 2:
+		return cells
+	var keys:= {}
+	for cell in cells:
+		var p:= state.unit_at(cell)
+		var priority:= 4
+		if _ai_finisher_target(cell, p) != null:
+			priority = 0
+		elif _clear_shot_target(cell, p) != null:
+			priority = 1
+		elif _ai_setup_target(cell, p) != null:
+			priority = 2
+		elif _ai_unblocks_ally_now(cell, p):
+			priority = 3
+		elif p.card.traits.has(SURVEYOR_TRAIT):
+			# 队友先削薄挡枪单位，增加溢出并避免自晕。
+			priority = 5
+		keys[cell] = [priority, -cell.x, _ai_role_priority(p.card), -p.acts_left,
+				1 if cell.y == 1 else 0, cell.y]
+	cells.sort_custom(func(a, b): return keys[a] < keys[b])
 	return cells
 
 
@@ -22747,27 +22809,24 @@ func _ai_pick_card_target(targets: Array[Vector2i], p: Placement = null) -> Vect
 	##   1) 能穿透（打死敌方后排、溢出漏到 HP）的目标最优先 —— 那相当于在打 HP；
 	##   2) 能一击击杀的目标优先（不浪费行动）；
 	##   3) 按角色威胁分优先击杀 support/growth/sniper 等；
-	##   4) 同分则挑血少 / 力高 / 更靠前的目标。
+	##   4) 同分优先高输出，再减少溢出浪费。
 	if p != null:
 		var ov = _overflow_pick(targets, p)
 		if ov != null:
 			return ov
 	var best: Vector2i = targets[0]
-	var atk:= 0
-	if p != null:
-		atk = p.effective_power() + _turn_dmg_bonus(SIDE_OPPONENT) + _ally_dmg_bonus(p.card, SIDE_OPPONENT)
-	var best_key:= [1, 99, 999, 0, 99, 99]
+	var best_key: Array = []
+	var src:= _cell_of(p) if p != null else Vector2i(-1, -1)
 	for t in targets:
 		var q:= state.unit_at(t)
 		if q == null:
 			continue
-		var can_kill:= 0 if atk > 0 and q.health <= atk else 1
-		var threat:= _ai_role_threat(_ai_role(q.card))
-		var key:= [can_kill, threat,
-				q.health if q.health > 0 else 999,
-				- (q.effective_power()),
-				- t.x, t.y]
-		if [key[0], key[1], key[2], key[3], key[4], key[5]] < [best_key[0], best_key[1], best_key[2], best_key[3], best_key[4], best_key[5]]:
+		var dmg: int = preview_attack_damage(src, t, SIDE_OPPONENT).dmg if p != null else 0
+		var kill:= q.health > 0 and dmg >= q.health and not q.card.has_affix(AFFIX_OVERLOAD)
+		var risk:= (kill and _death_adds_cards(q)) or (not kill and q.card.traits.has(REVENGE_TRAIT))
+		var key:= [0 if kill else 1, int(risk), _ai_role_threat(_ai_role(q.card)),
+				-q.effective_power(), abs(q.health - dmg), -t.x, t.y]
+		if best_key.is_empty() or key < best_key:
 			best = t
 			best_key = key
 	return best
@@ -22776,16 +22835,17 @@ func _ai_pick_card_target(targets: Array[Vector2i], p: Placement = null) -> Vect
 func _overflow_pick(targets: Array[Vector2i], p: Placement) -> Variant:
 	## 穿透（溢出伤害）：攻击**敌方后排**单位时，打死它多出来的伤害会漏到玩家 HP。
 	## 在 targets 里找「这一击能打死、且溢出最多」的后排目标；没有返回 null。
-	var atk:= p.effective_power() + _turn_dmg_bonus(SIDE_OPPONENT)\
-	+ _ally_dmg_bonus(p.card, SIDE_OPPONENT)
+	var src:= _cell_of(p)
 	var best = null
 	var best_over:= 0
 	for t in targets:
 		var q:= state.unit_at(t)
 		if q == null or t.x != back_row(q.owner):
 			continue
-		var over:= atk - maxi(q.health, 0)
-		if over > best_over:
+		if q.card.has_affix(AFFIX_OVERLOAD):
+			continue
+		var over: int = preview_attack_damage(src, t, SIDE_OPPONENT).dmg - maxi(q.health, 0)
+		if over > best_over or (over == best_over and best != null and t < best):
 			best_over = over
 			best = t
 	return best
@@ -22846,16 +22906,16 @@ func legal_attack_targets(cell: Vector2i, side:= "", card: CardData = null) -> A
 
 
 func _ai_target_choice(cell: Vector2i, p: Placement) -> Variant:
-
-
-
-
-
-
-
-
-
-
+	var hp_cells:= hp_targets(cell, SIDE_OPPONENT)
+	if not hp_cells.is_empty() and p.effective_power() >= state.hp_self \
+			and not taunt_in_range(cell, SIDE_OPPONENT, p.card):
+		return ["hp", _pick_nearest(cell, hp_cells)]
+	var finish = _ai_finisher_target(cell, p)
+	if finish != null:
+		return ["card", finish]
+	var setup = _ai_setup_target(cell, p)
+	if setup != null:
+		return ["card", setup]
 	var taunts:= _taunt_targets(cell, SIDE_OPPONENT, p.card)
 	if not taunts.is_empty():
 		return ["card", _ai_pick_card_target(taunts, p)]
@@ -22864,7 +22924,6 @@ func _ai_target_choice(cell: Vector2i, p: Placement) -> Variant:
 	var clear_t: Variant = _clear_shot_target(cell, p)
 	if clear_t != null:
 		return ["card", clear_t]
-	var hp_cells:= hp_targets(cell, SIDE_OPPONENT)
 	if not hp_cells.is_empty():
 		return ["hp", _pick_nearest(cell, hp_cells)]
 	var card_targets:= attack_targets(cell, SIDE_OPPONENT, p.card)
@@ -22889,7 +22948,7 @@ func _ai_target_choice(cell: Vector2i, p: Placement) -> Variant:
 		var pick:= _ai_pick_card_target(card_targets, p)
 		var q:= state.unit_at(pick)
 		if q != null:
-			var atk:= p.effective_power() + _turn_dmg_bonus(SIDE_OPPONENT) + _ally_dmg_bonus(p.card, SIDE_OPPONENT)
+			var atk: int = preview_attack_damage(cell, pick, SIDE_OPPONENT).dmg
 			if atk > 0 and q.health <= atk:
 				return ["card", pick]
 	return null
@@ -23067,14 +23126,12 @@ func _clear_shot_target(cell: Vector2i, p: Placement) -> Variant:
 	var targets:= legal_attack_targets(cell, SIDE_OPPONENT, p.card)
 	if targets.is_empty():
 		return null
-	var atk:= p.effective_power() + _turn_dmg_bonus(SIDE_OPPONENT) \
-			+ _ally_dmg_bonus(p.card, SIDE_OPPONENT)
 	var killable: Array[Vector2i] = []
 	for t in targets:
 		var q:= state.unit_at(t)
-		if q == null or q.health > atk:
+		if q == null or q.health <= 0 or q.card.has_affix(AFFIX_OVERLOAD):
 			continue
-		if _blocks_front_ally(t, cell):
+		if _blocks_front_ally(t, cell) and preview_attack_damage(cell, t, SIDE_OPPONENT).dmg >= q.health:
 			killable.append(t)
 	if killable.is_empty():
 		return null
@@ -23261,22 +23318,44 @@ func _step_score(src: Vector2i, dst: Vector2i, p: Placement) -> Array:
 
 
 
-	var can_hit:= 0 if not hp_targets(dst, SIDE_OPPONENT, p.card).is_empty() else 1
+	var can_hit:= 0 if not hp_targets(dst, SIDE_OPPONENT, p.card).is_empty() \
+			and not taunt_in_range(dst, SIDE_OPPONENT, p.card) else 1
 	var wall:= _wall_depth(dst, p, [dst])
-	# 目标距离 = 打到 HP 的距离 与 贴到最近敌人的距离 取小 —— 打不到 HP 就朝敌人推进破局
-	var near:= mini(_hp_pos_distance(dst, p), _engage_distance(dst, p))
+	# 远程优先缩短开火距离，近战或无路时贴身破局。
+	var face:= _hp_pos_distance(dst, p)
+	var near:= face if face < AI_NO_ROUTE and p.effective_range() >= 2 else mini(face, _engage_distance(dst, p))
 	# 同级距离里偏好向前（敌方 +x 方向），避免原地踏步：距离差 1 档 = 10 分，
 	# 棋盘只有 6 行，前进 1 格最多 -5，永远压不过距离档，但同档内必然击败原地不动。
 	var advance:= - dst.x
 	# R159：移动后不要挡在队友正前方；侧翼 / 空列更优。
 	var block_penalty:= _ai_blocks_ally_path(dst, p)
-	return [can_hit, wall, near * 10 + advance + block_penalty, manhattan(src, dst), - dst.y]
+	# 同档优先绕开沿途陷阱，或落在能顺手攻击的位置。
+	var cost:= near * 10 + advance + block_penalty
+	if not state.trap_fields.is_empty() and src != dst:
+		for step in move_path(src, dst, SIDE_OPPONENT):
+			if step != src and state.trap_fields.has(step):
+				cost += 8
+	# 有同伴可从另一翼施压才值得堵在原位换血。双人单列优先让路。
+	var tied_up:= false
+	if dst == src and block_penalty > 0:
+		var flank:= false
+		var mobile:= 0
+		for c: Vector2i in state.board:
+			var ally:= state.unit_at(c)
+			if ally.owner == p.owner and not ally.card.is_fort() and ally.effective_speed() > 0:
+				mobile += 1
+				flank = flank or c.y != dst.y
+		tied_up = not flank or mobile > FieldState.BOARD_COLS
+	if can_hit != 0 and not tied_up and not attack_targets(dst, SIDE_OPPONENT, p.card).is_empty():
+		cost -= 5
+	# 远程同分沿用 _ai_ranged_step 的左侧优先，保持侧移与后续开火一致。
+	return [can_hit, wall, cost, manhattan(src, dst), dst.y if dst.x == src.x and p.effective_range() >= 2 else -dst.y]
 
 
 func _ai_attack_if_any(cell: Vector2i, p: Placement) -> bool:
 	# R74：场地卡不是单位 → 永远不会出现在 attack_targets 里，所以原来那个
 	# 「skip_traps（避开陷阱目标）」的过滤分支连同参数一起删掉了（已无调用方传入）。
-	var targets:= attack_targets(cell, SIDE_OPPONENT, p.card)
+	var targets:= legal_attack_targets(cell, SIDE_OPPONENT, p.card)
 	if targets.is_empty():
 		return false
 	attack(cell, _ai_pick_card_target(targets, p), SIDE_OPPONENT)
@@ -23438,7 +23517,7 @@ func _egg_pitcher_act(cell: Vector2i, p: Placement) -> bool:
 		if not hp_cells.is_empty():
 			attack_hp(cell, _pick_nearest(cell, hp_cells), SIDE_OPPONENT)
 			return true
-		var atk_targets := attack_targets(cell, SIDE_OPPONENT, p.card)
+		var atk_targets := legal_attack_targets(cell, SIDE_OPPONENT, p.card)
 		if not atk_targets.is_empty():
 			attack(cell, _ai_pick_card_target(atk_targets, p), SIDE_OPPONENT)
 			return true
@@ -23854,7 +23933,7 @@ func _surveyor_act(cell: Vector2i, p: Placement) -> void :
 
 func _owlbear_key(src: Vector2i, dst: Vector2i, p: Placement) -> Array:
 	## 落点排序键（字典序，越小越好）：① 砸不到人 → 差（1 优于 0）；
-	## ② 能砸死几只（多者优先）；③ 总伤害（高者优先）；④ 末位按格位定序（确定性）。
+	## ② 能砸死几只（多者优先）；③ 有效伤害（不计过杀）；④ 末位按格位定序（确定性）。
 	## 跳跃是全场任意格，所以**不按距离给分** —— 挪得近不积累任何优势（与暗杀者同一条理由）。
 	var power:= p.effective_power() + _turn_dmg_bonus(p.owner) + _ally_dmg_bonus(p.card, p.owner)
 	var cells:= _slam_cells(dst, p.owner)
@@ -23869,7 +23948,7 @@ func _owlbear_key(src: Vector2i, dst: Vector2i, p: Placement) -> Array:
 			d = power
 		if d >= q.health:
 			kills += 1
-		total += d
+		total += mini(d, maxi(q.health, 0))
 	return [0 if not cells.is_empty() else 1, -kills, -total, dst.x, dst.y]
 
 
@@ -24078,7 +24157,7 @@ func _assassin_cell_key(src: Vector2i, dst: Vector2i, p: Placement) -> Array:
 	##   于是「一个落点都打不到」时所有候选在 ①②上完全平手 → ③ 原地胜出 →
 	##   `_assassin_step` 返回 null → 这回合按兵不动，把局面交给能打到的同伴
 	##   （鸭子骑士 / 鸭之暗面）处理。
-	var targets:= attack_targets(dst, SIDE_OPPONENT, p.card)
+	var targets:= legal_attack_targets(dst, SIDE_OPPONENT, p.card)
 	var can_hit:= 1 if targets.is_empty() else 0
 	var t_hp:= 999
 	var t_pow:= 0

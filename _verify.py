@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""十四套回归一键跑（2026-10-01 重建；R663 增补 assemble / mana / traps；R667 增补 trapinput；R789 增补 content；R816 增补 mod；R870 增补 fortauto；R871 增补 rngsplit；R953b 增补 assets；R1080 增补 uibase）。
+"""十五套回归一键跑（2026-10-01 重建；R663 增补 assemble / mana / traps；R667 增补 trapinput；R789 增补 content；R816 增补 mod；R870 增补 fortauto；R871 增补 rngsplit；R953b 增补 assets；R1080 增补 uibase；R1082 增补 aicoord）。
 
 用法：python _verify.py
 先跑三道纯 Python 闸门（assets 素材卫生 / i18n 翻译结构 / pack 导出预设排除规则），再逐套跑
-assemble / mana / engine / reward / bgm / traps / trapinput / content / mod / fortauto / rngsplit / l10n / uibase / smoke，
+assemble / mana / engine / reward / bgm / traps / trapinput / content / mod / fortauto / rngsplit / l10n / uibase / aicoord / smoke，
 统计 ✓/✗，任一失败则进程退出码 1。输出落盘 _*.txt 便于事后检查。
 
 assets 套件不是 Godot 脚本：它调 tools/check_staged.py 查**已跟踪文件**里
@@ -86,6 +86,9 @@ SUITES = [
     # 文本溢出 / 控件越界 / 非中文语言残留中文 三项计数，与 tools/ui_baseline_expect.json 比较；
     # 任一计数高于基线即红（低于 = 可更新基线提示）。真实像素级两分辨率截图见 tools/run_ui_shots.py。
     ("uibase", ["--headless", "--path", ROOT, "--script", "res://scripts/test_ui_baseline.gd"], "_uibase.txt"),
+    # R1082：敌方 AI 协调（第 11 项 AI 优化转正的专项）—— 击杀收益持有者让刀、非持有者垫到 1 血、
+    # 已横置不留守、护甲不误判致死。用真实卡 + 引擎结算跑微局面。
+    ("aicoord", ["--headless", "--path", ROOT, "--script", "res://scripts/test_ai_coordination.gd"], "_aicoord.txt"),
     ("smoke", ["--headless", "--path", ROOT, "--script", "res://scripts/test_smoke.gd"], "_s.txt"),
 ]
 
