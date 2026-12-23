@@ -1086,107 +1086,13 @@ var info_clip: Control
 
 
 func _ready() -> void:
-	# R519：宽屏适配 —— 内容固定 1280×720 舞台居中，两侧交给背景铺满（bleed）。
-	# 不做这步的话，`stretch/aspect = expand` 会把逻辑视口拉成 1920×720，而坐标还写死在
-	# 0..1280，于是整块 UI 贴左、右侧空一大片（顶栏右侧按钮最明显）。
-	UiTheme.attach_stage(self)
-	UiTheme.stretch_topbar($Toolbar)   # R519b：顶栏通屏宽，右侧按钮组贴窗口右缘
-	# R417：左栏明细的可滚动裁剪视口子节点。clip_contents=true 负责像素级裁掉越界块／文本；
-	# mouse_filter=IGNORE 让它不拦截父节点的左栏命中判定（仍走 _info_panel_rect().has_point）。
-	var _ic := Control.new()
-	_ic.name = "InfoClip"
-	_ic.set_script(load("res://scripts/info_clip.gd"))
-	_ic.clip_contents = true
-	_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_ic)
-	info_clip = _ic
-	# R754：工具按钮栏画在**独立的高层 CanvasItem** 上。它要盖住右侧那些面板
-	# （敌方生命 / 回合结束 / 消耗 / 弃牌），而它们是子节点、绘制顺序在 `self._draw()`
-	# **之后** —— 直接在本体里画会被整块盖掉（R754 实测：截图里只有槽、没有按钮）。
-	# mouse_filter = IGNORE：它只负责画，命中判定仍走 `_gui_input` 的矩形判断。
-	# ⚠️ 必须是 **CanvasLayer**，不能只是高 z_index 的 Control：右侧那排资源面板
-	#    属于同一棵子树的兄弟，z_index 在这种「一边是整棵子树」的场合判不过它
-	#    （R754 实测：DBG 显示每帧都在画，画面上却一点都看不到）。
-	var cl := CanvasLayer.new()
-	cl.name = "ToolBarLayer"
-	cl.layer = 20
-	add_child(cl)
-	var tbl := Control.new()
-	tbl.name = "ToolBarCanvas"
-	tbl.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tbl.draw.connect(func(): _paint_tool_bar(tbl))
-	cl.add_child(tbl)
-	_tool_bar_layer = tbl
+	_setup_battle_layers()
 	# R388：演出时钟先从真实毫秒起步（`_now()` 唯一来源）；倍速读玩家上次的选择。
 	_clock_ms = float(Time.get_ticks_msec())
 	GameSettings.ensure_loaded()
 	_foe_speed = GameSettings.foe_speed
-	# 顶栏的 HpLabel / StatusLabel 在 battle.tscn 里声明了溢出策略：
-	# clip_text + text_overrun_behavior=3（省略号）。状态行会串进战斗日志，长度不可控，
-	# 固定 310px 会把后半句静默切掉（R113 修的）。⚠️ .tscn 里不能写 # 注释，说明只能挂在这里。
-	# 战斗背景（R133）：默认按**当层**取（关卡专属图在 load_level 里换）。
-	_bg_tex = UiAssets.battle_bg("", RunState.current_layer)
-	# R154：卡背换新素材（assets/ui/card_back.png，清单 §2.4）—— 右下「卡组」牌堆
-	# 与抽牌动画共用 `_draw_card_back` / `_draw_card_back_fade`，换这里一处全跟着变。
-	_back_tex = UiAssets.card_back()
-	if _back_tex == null:
-		_back_tex = DataPaths.load_texture("res://assets/cardback.png")
-	_frame_tex = DataPaths.load_texture("res://assets/ui/grid_frame.png")
-	_fx_meteor_tex = DataPaths.load_texture("res://assets/fx/fx_meteor.png")
-	_fx_beam_tex = DataPaths.load_texture("res://assets/fx/fx_beam.png")
-	_fx_shine_tex = DataPaths.load_texture("res://assets/fx/fx_shine.png")
-	_fx_knife_tex = DataPaths.load_texture("res://assets/fx/fx_knife.png")
-	_fx_glow_tex = DataPaths.load_texture("res://assets/fx/fx_glow.png")
-	_fx_laser_tex = DataPaths.load_texture("res://assets/fx/fx_laser.png")
-	_fx_hit_burst_tex = DataPaths.load_texture("res://assets/fx/fx_hit_burst.png")
-	# R645：龙息吐息（codex 出图 → 黑底亮度转 alpha，见 art_src/2026-11-13_龙息特效_R645）
-	_fx_breath_tex = DataPaths.load_texture("res://assets/fx/fx_breath_cone.png")
-	_fx_breath_impact_tex = DataPaths.load_texture("res://assets/fx/fx_breath_impact.png")
-	_fx_flame_tex = DataPaths.load_texture("res://assets/fx/fx_flame.png")
-	_fx_ember_tex = DataPaths.load_texture("res://assets/fx/fx_ember.png")
-	_fx_shield_tex = DataPaths.load_texture("res://assets/fx/fx_shield.png")
-	_fx_arc_tex = DataPaths.load_texture("res://assets/fx/fx_arc.png")
-	_fx_wave_tex = DataPaths.load_texture("res://assets/fx/fx_shockwave.png")
-	_fx_arc_elec_tex = DataPaths.load_texture("res://assets/fx/fx_arc_elec.png")
-	_fx_lone_col_tex = DataPaths.load_texture("res://assets/fx/fx_lone_column.png")
-	_fx_lone_maw_tex = DataPaths.load_texture("res://assets/fx/fx_lone_maw.png")
-	_fx_lone_ring_tex = DataPaths.load_texture("res://assets/fx/fx_lone_ring.png")
-	# R785：免伤力场素材（三版里挑 CAP_AURA_VARIANT 那一张）
-	var _cap_aura_path := "res://assets/fx/fx_cap_aura_%02d_card.png" % CAP_AURA_VARIANT
-	if ResourceLoader.exists(_cap_aura_path):
-		_cap_aura_tex = load(_cap_aura_path)
-
-	_discard_tex = DataPaths.load_texture("res://assets/ui/discard_icon.png")
-	_void_tex = DataPaths.load_texture("res://assets/ui/void_icon.png")
-	_hp_icon = DataPaths.load_texture("res://assets/ui/icon_health.png")
-	_font = UiTheme.font()
-	_font_bold = UiTheme.font_bold()
-	sfx = Sfx.new()
-	add_child(sfx)
-	end_turn_btn.pressed.connect(_on_end_turn)
-	menu_btn.pressed.connect(_open_menu)
-	flee_btn.pressed.connect(_on_flee)
-	speed_btn.pressed.connect(_on_speed_pressed)   # R388
-	# R155：顶栏操作按钮 —— 记录（偏左）/ 卡组·地图（右侧）。不再只藏在 Esc 菜单里。
-	log_btn.pressed.connect(_toggle_log)
-	deck_btn.pressed.connect(_toggle_deck_panel)
-	log_btn.text = GameI18n.ui("battle", "BATTLE_LOG", "记录")
-	deck_btn.text = GameI18n.ui("battle", "BATTLE_FULL_DECK", "完整卡组")
-	deck_btn.tooltip_text = GameI18n.ui("battle", "BATTLE_FULL_DECK_HINT", "查看本局完整卡组（包括已抽到、弃牌和消耗的构筑卡）")
-	map_btn.text = GameI18n.ui("battle", "BATTLE_MAP", "地图")
-	end_turn_btn.text = GameI18n.ui("battle", "BATTLE_END_TURN", "回合结束")
-	flee_btn.text = GameI18n.ui("battle", "BATTLE_FLEE", "逃跑")
-	map_btn.pressed.connect(_toggle_map)
-	hp_strip.draw.connect(_draw_hp_strip)
-	# 齿轮图标**自绘**（字体里的 ⚙ 不保证有，缺字会变成一个方框）—— 见 UiTheme.draw_gear
-	menu_btn.draw.connect(_draw_menu_gear)
-	for b: Button in [log_btn, deck_btn, map_btn, end_turn_btn, menu_btn, flee_btn, speed_btn]:
-		b.pressed.connect(func(): sfx.play("click"))
-	_ai_timer = Timer.new()
-	_ai_timer.wait_time = _ai_step_sec()   # R388：按当前倍速折算（1× = 1.6s）
-	_ai_timer.timeout.connect(_ai_step)
-	add_child(_ai_timer)
+	_setup_battle_textures()
+	_setup_battle_controls()
 	_build_tut_bar()
 	_build_level_menu()
 	_build_over_panel()
@@ -1241,6 +1147,131 @@ func _ready() -> void:
 		_demo_frame = 0
 		_shot_frame = 45 if "--spellshot" in args else 150  # 45 = 法术飘字进行中
 	# `--deckjson` 已在 _ready 开头解析（必须早于 _load_entry_level），这里不再重复。
+	_setup_demo_options(args)
+	_setup_demo_common_to_relics(args)
+	_setup_demo_effects_and_picks(args)
+	_setup_demo_forts_and_cards(args)
+	_setup_demo_skills_and_probes(args)
+	_setup_demo_units_and_panels(args)
+	if NetSession.active:
+		_setup_net()   # 联机已停用：NetSession.active 恒为 false（大厅已移除）
+	# R148：Esc 主菜单（齿轮按钮 / Esc 键都走它）—— 顶栏原来那排按钮全收进这里。
+	# ⚠️ items 传的是**函数引用**：每次打开菜单重新求值，文案 / 禁用态因此总是最新的
+	#    （比如「查看地图」要看本局有没有地图）。
+	# （`--menu` 演示由 UiMenu 自己识别：它开着菜单出图时会强制不暂停）
+	_menu = UiMenu.attach(self, _menu_items, {
+		"back": "返回战斗",
+		"sub": "战斗中",
+	})
+
+
+func _setup_battle_layers() -> void:
+	# R519：宽屏适配 —— 内容固定 1280×720 舞台居中，两侧交给背景铺满（bleed）。
+	# 不做这步的话，`stretch/aspect = expand` 会把逻辑视口拉成 1920×720，而坐标还写死在
+	# 0..1280，于是整块 UI 贴左、右侧空一大片（顶栏右侧按钮最明显）。
+	UiTheme.attach_stage(self)
+	UiTheme.stretch_topbar($Toolbar)   # R519b：顶栏通屏宽，右侧按钮组贴窗口右缘
+	# R417：左栏明细的可滚动裁剪视口子节点。clip_contents=true 负责像素级裁掉越界块／文本；
+	# mouse_filter=IGNORE 让它不拦截父节点的左栏命中判定（仍走 _info_panel_rect().has_point）。
+	var _ic := Control.new()
+	_ic.name = "InfoClip"
+	_ic.set_script(load("res://scripts/info_clip.gd"))
+	_ic.clip_contents = true
+	_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_ic)
+	info_clip = _ic
+	# R754：工具按钮栏画在**独立的高层 CanvasItem** 上。它要盖住右侧那些面板
+	# （敌方生命 / 回合结束 / 消耗 / 弃牌），而它们是子节点、绘制顺序在 `self._draw()`
+	# **之后** —— 直接在本体里画会被整块盖掉（R754 实测：截图里只有槽、没有按钮）。
+	# mouse_filter = IGNORE：它只负责画，命中判定仍走 `_gui_input` 的矩形判断。
+	# ⚠️ 必须是 **CanvasLayer**，不能只是高 z_index 的 Control：右侧那排资源面板
+	#    属于同一棵子树的兄弟，z_index 在这种「一边是整棵子树」的场合判不过它
+	#    （R754 实测：DBG 显示每帧都在画，画面上却一点都看不到）。
+	var cl := CanvasLayer.new()
+	cl.name = "ToolBarLayer"
+	cl.layer = 20
+	add_child(cl)
+	var tbl := Control.new()
+	tbl.name = "ToolBarCanvas"
+	tbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tbl.draw.connect(func(): _paint_tool_bar(tbl))
+	cl.add_child(tbl)
+	_tool_bar_layer = tbl
+
+
+func _setup_battle_textures() -> void:
+	# 顶栏的 HpLabel / StatusLabel 在 battle.tscn 里声明了溢出策略：
+	# clip_text + text_overrun_behavior=3（省略号）。状态行会串进战斗日志，长度不可控，
+	# 固定 310px 会把后半句静默切掉（R113 修的）。⚠️ .tscn 里不能写 # 注释，说明只能挂在这里。
+	# 战斗背景（R133）：默认按**当层**取（关卡专属图在 load_level 里换）。
+	_bg_tex = UiAssets.battle_bg("", RunState.current_layer)
+	# R154：卡背换新素材（assets/ui/card_back.png，清单 §2.4）—— 右下「卡组」牌堆
+	# 与抽牌动画共用 `_draw_card_back` / `_draw_card_back_fade`，换这里一处全跟着变。
+	_back_tex = UiAssets.card_back()
+	if _back_tex == null:
+		_back_tex = DataPaths.load_texture("res://assets/cardback.png")
+	_frame_tex = DataPaths.load_texture("res://assets/ui/grid_frame.png")
+	_fx_meteor_tex = DataPaths.load_texture("res://assets/fx/fx_meteor.png")
+	_fx_beam_tex = DataPaths.load_texture("res://assets/fx/fx_beam.png")
+	_fx_shine_tex = DataPaths.load_texture("res://assets/fx/fx_shine.png")
+	_fx_knife_tex = DataPaths.load_texture("res://assets/fx/fx_knife.png")
+	_fx_glow_tex = DataPaths.load_texture("res://assets/fx/fx_glow.png")
+	_fx_laser_tex = DataPaths.load_texture("res://assets/fx/fx_laser.png")
+	_fx_hit_burst_tex = DataPaths.load_texture("res://assets/fx/fx_hit_burst.png")
+	# R645：龙息吐息（codex 出图 → 黑底亮度转 alpha，见 art_src/2026-11-13_龙息特效_R645）
+	_fx_breath_tex = DataPaths.load_texture("res://assets/fx/fx_breath_cone.png")
+	_fx_breath_impact_tex = DataPaths.load_texture("res://assets/fx/fx_breath_impact.png")
+	_fx_flame_tex = DataPaths.load_texture("res://assets/fx/fx_flame.png")
+	_fx_ember_tex = DataPaths.load_texture("res://assets/fx/fx_ember.png")
+	_fx_shield_tex = DataPaths.load_texture("res://assets/fx/fx_shield.png")
+	_fx_arc_tex = DataPaths.load_texture("res://assets/fx/fx_arc.png")
+	_fx_wave_tex = DataPaths.load_texture("res://assets/fx/fx_shockwave.png")
+	_fx_arc_elec_tex = DataPaths.load_texture("res://assets/fx/fx_arc_elec.png")
+	_fx_lone_col_tex = DataPaths.load_texture("res://assets/fx/fx_lone_column.png")
+	_fx_lone_maw_tex = DataPaths.load_texture("res://assets/fx/fx_lone_maw.png")
+	_fx_lone_ring_tex = DataPaths.load_texture("res://assets/fx/fx_lone_ring.png")
+	# R785：免伤力场素材（三版里挑 CAP_AURA_VARIANT 那一张）
+	var _cap_aura_path := "res://assets/fx/fx_cap_aura_%02d_card.png" % CAP_AURA_VARIANT
+	if ResourceLoader.exists(_cap_aura_path):
+		_cap_aura_tex = load(_cap_aura_path)
+
+	_discard_tex = DataPaths.load_texture("res://assets/ui/discard_icon.png")
+	_void_tex = DataPaths.load_texture("res://assets/ui/void_icon.png")
+	_hp_icon = DataPaths.load_texture("res://assets/ui/icon_health.png")
+	_font = UiTheme.font()
+	_font_bold = UiTheme.font_bold()
+
+
+func _setup_battle_controls() -> void:
+	sfx = Sfx.new()
+	add_child(sfx)
+	end_turn_btn.pressed.connect(_on_end_turn)
+	menu_btn.pressed.connect(_open_menu)
+	flee_btn.pressed.connect(_on_flee)
+	speed_btn.pressed.connect(_on_speed_pressed)   # R388
+	# R155：顶栏操作按钮 —— 记录（偏左）/ 卡组·地图（右侧）。不再只藏在 Esc 菜单里。
+	log_btn.pressed.connect(_toggle_log)
+	deck_btn.pressed.connect(_toggle_deck_panel)
+	log_btn.text = GameI18n.ui("battle", "BATTLE_LOG", "记录")
+	deck_btn.text = GameI18n.ui("battle", "BATTLE_FULL_DECK", "完整卡组")
+	deck_btn.tooltip_text = GameI18n.ui("battle", "BATTLE_FULL_DECK_HINT", "查看本局完整卡组（包括已抽到、弃牌和消耗的构筑卡）")
+	map_btn.text = GameI18n.ui("battle", "BATTLE_MAP", "地图")
+	end_turn_btn.text = GameI18n.ui("battle", "BATTLE_END_TURN", "回合结束")
+	flee_btn.text = GameI18n.ui("battle", "BATTLE_FLEE", "逃跑")
+	map_btn.pressed.connect(_toggle_map)
+	hp_strip.draw.connect(_draw_hp_strip)
+	# 齿轮图标**自绘**（字体里的 ⚙ 不保证有，缺字会变成一个方框）—— 见 UiTheme.draw_gear
+	menu_btn.draw.connect(_draw_menu_gear)
+	for b: Button in [log_btn, deck_btn, map_btn, end_turn_btn, menu_btn, flee_btn, speed_btn]:
+		b.pressed.connect(func(): sfx.play("click"))
+	_ai_timer = Timer.new()
+	_ai_timer.wait_time = _ai_step_sec()   # R388：按当前倍速折算（1× = 1.6s）
+	_ai_timer.timeout.connect(_ai_step)
+	add_child(_ai_timer)
+
+
+func _setup_demo_options(args: PackedStringArray) -> void:
 	if "--customdeck" in args:
 		pass  # 卡组构筑已移除（肉鸽版固定初始卡组），参数保留兼容旧命令
 	# R325：`--diff N` = 难度档位（出图核验「难度加成仍是白字」用）。
@@ -1335,6 +1366,9 @@ func _ready() -> void:
 			# 「拖向敌方那半场时放大 / 拖回我方时还原大小」）。
 			_grid_intro_t = -1.0
 			_grid_zoom = clampf(float(args[i + 1]), 1.0, 2.0)
+
+
+func _setup_demo_common_to_relics(args: PackedStringArray) -> void:
 	if "--r328common" in args and engine != null:
 		## R328 出图：**公用初始卡**（木栅栏 8001 / 攻击 8002）的卡面颜色 + 卡图跟着当前职业走。
 		## 三张对拍（其余条件完全相同，只有职业不同）：
@@ -1726,6 +1760,9 @@ func _ready() -> void:
 		engine.apply_battle_start_relics(repo)
 		status_text = "第二层起始道具：冰淇淋与汽水（开场 -3 生命）"
 		queue_redraw()
+
+
+func _setup_demo_effects_and_picks(args: PackedStringArray) -> void:
 	if "--p1fx" in args and engine != null:
 		# R151 批 2 演示：把 P1/P2 新动画全部钉在中段（dur 拉长 → 慢帧截图也截得到）。
 		# 出图命令：`-- --screenshot --level 0 --p1fx --shotframe 20`
@@ -2146,6 +2183,9 @@ func _ready() -> void:
 					engine.cost_of(engine.state.hand[0]) if not engine.state.hand.is_empty() else -1]
 		_shot_t0 = _now()
 		queue_redraw()
+
+
+func _setup_demo_forts_and_cards(args: PackedStringArray) -> void:
 	if "--r288fort" in args and engine != null:
 		# 演示（R288）：失控要塞（9161）—— 本次对战中每用过一张「聚能炮击」
 		# → 随机释放一张机械之心技能卡（随机目标 / 落点，不消耗费用）。
@@ -2645,6 +2685,9 @@ func _ready() -> void:
 		status_text = "R262：左栏「现在打出：4 点伤害」= 2 + 本回合已用 2 张"
 		_shot_t0 = _now()
 		queue_redraw()
+
+
+func _setup_demo_skills_and_probes(args: PackedStringArray) -> void:
 	if "--bounce" in args and engine != null:
 		# R263 出图核验：新卡「弹跳飞刀」（9160）—— 手牌一张 + 场上三个敌人。
 		#   左栏应写「#9160 弹跳飞刀 / 技能 · 费用 1 · 普通」，
@@ -3120,6 +3163,9 @@ func _ready() -> void:
 			status_text = "随心组装：本轮没变出盟友卡"
 		_shot_t0 = _now()
 		queue_redraw()
+
+
+func _setup_demo_units_and_panels(args: PackedStringArray) -> void:
 	if "--r276bar" in args and engine != null:
 		# 演示（R276）：能量屏障 8033 —— 从抽牌堆挑一张加护盾，**然后抽 3 张**。
 		RunState.player_class = PlayerClass.MECH
@@ -3696,16 +3742,6 @@ func _ready() -> void:
 		status_text = "从弃牌区选择一张盟友回到手卡（必须选一张）"
 		_shot_t0 = _now()
 		queue_redraw()
-	if NetSession.active:
-		_setup_net()   # 联机已停用：NetSession.active 恒为 false（大厅已移除）
-	# R148：Esc 主菜单（齿轮按钮 / Esc 键都走它）—— 顶栏原来那排按钮全收进这里。
-	# ⚠️ items 传的是**函数引用**：每次打开菜单重新求值，文案 / 禁用态因此总是最新的
-	#    （比如「查看地图」要看本局有没有地图）。
-	# （`--menu` 演示由 UiMenu 自己识别：它开着菜单出图时会强制不暂停）
-	_menu = UiMenu.attach(self, _menu_items, {
-		"back": "返回战斗",
-		"sub": "战斗中",
-	})
 
 
 # R77：鸭语耳环（6015）逐张自动出牌的播放状态。
@@ -13143,476 +13179,33 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 	match kind:
 		# ── R670 P0：三个「引擎发了事件、界面一个 case 都没有」的硬断链 ──
 		# 这三条以前是「伤害数字照掉、画面毫无反应」，玩家读成卡了 / 掉帧。
-		"vortex":
-			# 漩涡场地（8012）每回合的吸入伤害。引擎在 `_hit_unit` **之前**发，
-			# 所以先看见漩涡把人往里卷、再看见数字掉。
-			var vx_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			if vx_cell.x >= 0:
-				var vx_at := maxi(n + 60, _slide_floor_at(vx_cell))
-				_fx_push_cell(FxArt.VORTEX, vx_cell, vx_at, BATTLE_FX_MS, 162.0)
-				sfx.play("spell")
-				_shake(2.0, 180)
-		"poison":
-			# 中毒**施加**的那一下（毒沼 8082 / 毒瓶陷阱 7003 共用 `_apply_poison`）。
-			# 店长定案「毒瓶与毒沼统一口径」→ 这里直接借毒瓶那张毒绿飞溅素材，
-			# 不再单独出一张「毒雾」；每回合的毒伤仍走 `_hit_unit("中毒")` 的通用受击。
-			var pz_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			if pz_cell.x >= 0:
-				_trap_fx.append({"pos": _cell_center(pz_cell), "sc": _grid_scroll,
-						"start": n + 40, "dur": TRAP_FX_MS, "id": 7003})
-				sfx.play("spell")
-		"air_raid_hit":
-			# 空袭（9209）真的砸下来。R451 之前只有一格红色准星，命中那一下画面
-			# 毫无反应。事件带 `cells`（全部标记格）与 `hits`（实际有我方单位的格）
-			# → **只演 hits**：空响不必炸一格给玩家看；逐格错峰与其它多目标同口径。
-			var ar_i := 0
-			for ar_c in (data.get("hits", []) as Array):
-				var ar_cell: Vector2i = ar_c
-				_fx_push_cell(FxArt.AIR_RAID, ar_cell,
-						n + 60 + ar_i * FX_MULTI_HIT_GAP_MS, BATTLE_FX_MS, 178.0)
-				ar_i += 1
-			if ar_i > 0:
-				sfx.play("destroy")
-				_shake(5.0, 280)
-				_say("✈ 空袭：%d 格命中，各 -%d" % [ar_i, int(data.get("damage", 0))])
-			else:
-				_say("✈ 空袭：标记格上没有我方单位 —— 空响")
-		"trap_hit":
-			# R669：陷阱触发的素材图演出。敌人是「走完这一步」才踩爆的 ——
-			# 跟着滑行落地一起演，不能人还没到就先炸；伤害数字仍由 fx_impact 照常落。
-			var th_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var th_victim: Vector2i = data.get("victim", th_cell)
-			var th_id := int(data.get("id", -1))
-			if th_cell.x >= 0 and th_id > 0:
-				var th_at := maxi(n + 160, _impact_floor(n))
-				var th_slide := _slide_floor_at(th_victim)
-				if th_slide > th_at:
-					th_at = th_slide
-				_trap_fx.append({"pos": _cell_center(th_cell), "sc": _grid_scroll,
-						"start": maxi(n + 60, th_at - 100), "dur": TRAP_FX_MS,
-						"id": th_id})
-				_trap_hit_mark = {"cell": th_victim, "at": n, "id": th_id}
-				var th_sfx := "spell"
-				var th_shake := 2.5
-				if th_id == 7001:
-					th_sfx = "destroy"
-					th_shake = 4.5
-				elif th_id == 7004:
-					th_sfx = "attack"
-				sfx.play(th_sfx)
-				_shake(th_shake, 260)
-		"out_of_control_fort_begin":
-			# R869：开场 —— 从现在起到 `out_of_control_fort` 之间的所有事件都进缓冲，
-			# 由 `_tick_fort_show` 按「立一张卡 → 播这张效果」重新排播（见 `_on_engine_action` 开头）。
-			_fort_buffering = true
-			_fort_buffer.clear()
-			_fort_groups.clear()
-			_fort_cur = {}
-			status_text = "失控要塞：本次对战已变化 %d 张牌 → 逐张释放技能" \
-					% int(data.get("changes", 0))
-		"fort_cast_announce":
-			# R869：回放阶段走到这里 —— 卡面已经立起来了，补一行状态栏点名。
-			status_text = "失控要塞：随机释放「%s」（第 %d / %d 张）" % [
-					str(data.get("name", "")), int(data.get("index", 1)),
-					int(data.get("total", 1))]
-		"out_of_control_fort":
-			# R288 失控要塞：入场随机释放职业技能 —— 这里只报总结果；每张技能自己
-			# 已经走过上面的 "spell" 分支（音效 / 飘字都在那儿）。
-			# R869：单机走逐张立卡时，这条由 `_finish_fort_casts()` 在**最后一张结算完**
-			# 才发（同一份 payload），所以这段不用分两套写法。
-			var ocf_names := ""
-			for ocf_n in (data.get("casts", []) as Array):
-				ocf_names = str(ocf_n) if ocf_names == "" \
-						else "%s, %s" % [ocf_names, str(ocf_n)]
-			if int(data.get("changes", 0)) <= 0:
-				status_text = "失控要塞：本次对战还没变化过任何牌，没有技能可释放"
-			else:
-				status_text = "失控要塞：本次对战已变化 %d 张牌 → 随机释放 %d 张技能：%s" % [
-						int(data.get("changes", 0)), (data.get("casts", []) as Array).size(), ocf_names]
-			sfx.play("spell")
-		"paint_bot":
-			# R404 涂装机器人 8080：入场（pending=true）/ 已变成（old / new 都有）。
-			# 变化视觉复用 `_transform_fx` 的「变幻」，只是落点从手牌位换成棋盘格。
-			var pb_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var pb_new = data.get("new", null)
-			# R949：组合产物触发时 `label` 是「涂装」（产物本体不是 8080）。
-			var pb_label := str(data.get("label", "涂装机器人"))
-			if pb_new == null:
-				if bool(data.get("pending", false)):
-					status_text = "%s：选一个友方单位，把它变成随机机械之心单位" % pb_label
-				else:
-					status_text = "%s：场上没有其他友方单位，效果落空" % pb_label
-			else:
-				status_text = "%s：%s → %s" % [pb_label, str(data.get("old_name", "")),
-						(pb_new as CardData).card_name]
-				if pb_cell.x >= 0:
-					_transform_fx.append({"zone": "cell", "cell": pb_cell, "start": n, "dur": 520})
-				sfx.play("place")
-		"pronoia_morph":
-			# R541 普罗诺亚之影（9242）：召唤 / 变形构装体。
-			# 召唤那一半另有一条 `place`（带 summon）负责落位动画与「召唤 xxx」播报，
-			# 这里只补「损失了多少生命」；变形那一半走 `_transform_fx`
-			# （与涂装机器人 8080 的「变幻」同一条视觉）。
-			var pm_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var pm_new = data.get("new", null)
-			var pm_name := (pm_new as CardData).card_name if pm_new is CardData else "构装体"
-			if bool(data.get("summon", false)):
-				var pm_src: Vector2i = data.get("src", Vector2i(-1, -1))
-				if pm_src.x >= 0:
-					_floaters.append({"pos": _cell_center(pm_src) + Vector2(0, -30),
-							"sc": _grid_scroll, "text": "生命 -%d" % int(data.get("cost", 0)),
-							"col": Color("c85a5a"), "start": n, "dur": 1500, "size": 17})
-				_say("◈ 普罗诺亚之影：损失 %d 点生命 → 召唤 %s" % [
-						int(data.get("cost", 0)), pm_name])
-			else:
-				if pm_cell.x >= 0:
-					_transform_fx.append({"zone": "cell", "cell": pm_cell, "start": n, "dur": 520})
-					_bursts.append({"pos": _cell_center(pm_cell), "sc": _grid_scroll,
-							"start": n, "dur": 520, "col": Color("a855d8"), "big": false})
-				_say("◈ 普罗诺亚之影：%s → %s（保留已受 %d 点伤害）" % [
-						str(data.get("old_name", "")), pm_name, int(data.get("lost", 0))])
-				sfx.play("place")
-		"place":
-			sfx.play("place")
-			var cell: Vector2i = data["cell"]
-			var pl := engine.state.unit_at(cell)
-			if pl != null:
-				# R151 P0-4：玩家亲手放置 → 从松手/手牌真实位置飞来（缩放回稳），
-				# 不再统一从 −110px 天上掉下来（AI / 效果召唤仍走默认）。
-				var pl_from := _cell_center(cell) + Vector2(0, -110)
-				var pl_dur := 450
-				var pl_sc := 1.0
-				var pl_from_grid := true
-				if not _place_from.is_empty() and data.get("card") is CardData \
-						and str(data.get("side", "")) == GameEngine.SIDE_SELF \
-						and (data["card"] as CardData).id == int(_place_from.get("card_id", -1)) \
-						and n - int(_place_from.get("at", 0)) < 2000:
-					pl_from = _place_from["pos"]
-					pl_dur = 180
-					pl_sc = HAND_CARD_H / BOARD_CARD_H
-					pl_from_grid = false   # 手牌屏位：不随棋盘滚动
-					_place_from = {}
-				_slides[pl] = {"from": pl_from, "to": _cell_center(cell),
-						"start": n, "dur": pl_dur, "sc": _grid_scroll,
-						"from_grid": pl_from_grid}
-				if pl_sc != 1.0:
-					_slides[pl]["from_scale"] = pl_sc
-				# R363：**召唤**（死亡 / 效果）要报出「谁出来了」——
-				# 幼龙死后原地变龙裔，原来只看到一张新卡凭空出现：玩家分不清是
-				# 「这只幼龙死了变龙裔」还是「旁边那只幼龙被换了」。
-				if bool(data.get("summon", false)):
-					var sm_pos := _cell_center(cell)
-					_bursts.append({"pos": sm_pos, "sc": _grid_scroll, "start": n, "dur": 560,
-							"col": Color("7ad6a0"), "big": false})
-					_floaters.append({"pos": sm_pos + Vector2(0, -22), "sc": _grid_scroll,
-							"text": "召唤 %s" % pl.card.card_name,
-							"col": Color("2f6f4f"), "start": n, "dur": 1600, "size": 18})
-					_say("✚ 召唤：%s（%d 攻 / %d 血）@ %s" % [pl.card.card_name,
-							pl.effective_power(), pl.health,
-							"我方" if pl.owner == GameEngine.SIDE_SELF else "敌方"])
-		"fence_merge":
-			# 栅栏修复术（6021）：两张栅栏合并 → 加固爆点 + 「生+N」飘字
-			sfx.play("place")
-			var fm_cell: Vector2i = data["cell"]
-			var fm_name := "栅栏"
-			if data.get("card") is CardData:
-				fm_name = (data["card"] as CardData).card_name
-			_bursts.append({"pos": _cell_center(fm_cell), "sc": _grid_scroll, "start": n, "dur": 520,
-					"col": Color("e08a2e"), "big": false})
-			_floaters.append({"pos": _cell_center(fm_cell) + Vector2(0, -20), "sc": _grid_scroll,
-					"text": "叠栅栏 生+%d" % int(data.get("gained", 0)),
-					"col": Color("e08a2e"), "start": n, "dur": 1500, "size": 18})
-			_say("▣ 栅栏修复术：两张栅栏合并 → %s 生命 %d（回满）" % [fm_name,
-					int(data.get("health", 0))])
-		"void_lord":
-			# 风元素（9082）：本次对战中每用技能牌对敌方造成一次伤害 → 手卡里的本卡费用 -1
-			_say("◈ 风元素：第 %d 次技能对敌造成伤害 → 本卡费用 -%d（现 %d 费）" % [
-					int(data.get("count", 0)), int(data.get("discount", 0)),
-					8 - int(data.get("discount", 0))])   # 8 = 9082 卡面基础费
-		"move":
-			var pl2 := engine.state.unit_at(data["dst"])
-			if pl2 != null:
-				# 多格移动：沿引擎给的逐格路径滑（不能从起点直连终点，那会穿墙/走捷径）
-				var mv_pts: Array[Vector2] = []
-				for mv_c in (data.get("path", []) as Array):
-					mv_pts.append(_cell_center(mv_c as Vector2i))
-				if mv_pts.size() < 2:
-					mv_pts = [_cell_center(data["src"]),
-							_cell_center(data["dst"])]
-				var mv_steps := mv_pts.size() - 1
-				# R467：枭熊跃击画成**抛物线**，而且**不按路程算时长** ——
-				# 全场横跳若按 260ms/格，最远那一跳要 1.7 秒，读起来是慢动作。
-				# 原地起跳（src == dst）同样走这条：上抛再落回原地，一眼能看出它「跳了一下」。
-				# ⚠️ 折线插值是逐段 ease-out（`_display_center`），所以段数给足才圆。
-				if engine.is_leaper(pl2) and mv_pts.size() >= 2:
-					var l0 := mv_pts[0]
-					var l1 := mv_pts[mv_pts.size() - 1]
-					var lift := 58.0 + l0.distance_to(l1) * 0.10
-					var arc: Array[Vector2] = []
-					for k in 7:
-						var tt := float(k) / 6.0
-						arc.append(l0.lerp(l1, tt) + Vector2(0.0, -lift * 4.0 * tt * (1.0 - tt)))
-					mv_pts = arc
-					mv_steps = 1
-				_slides[pl2] = {"from": mv_pts[0], "to": mv_pts[mv_steps],
-						"pts": mv_pts, "sc": _grid_scroll,
-						"start": maxi(n, _anim_end_for(pl2)),
-						"dur": MOVE_SLIDE_BASE_MS + MOVE_SLIDE_PER_STEP_MS * mv_steps}
-		"owlbear_slam":
-			# R467：枭熊落地重击 —— 冲击环 / 播报一律排到**落地那一帧**
-			# （跳跃是滑行动画，`_slide_floor_at` 给的就是它落地的时刻）。
-			var sl_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var sl_at := maxi(n, _slide_floor_at(sl_cell))
-			_delayed.append({"at": sl_at, "kind": "slam_fx",
-					"data": {"pos": _cell_center(sl_cell), "sc": _grid_scroll,
-						"cells": data.get("cells", []),
-						"amount": int(data.get("amount", 0)),
-						"side": str(data.get("side", "opponent")),
-						"name": str(data["card"].card_name) if data.get("card") != null else "枭熊"}})
-		"owlbear_enter":
-			# R467：传说卡「枭熊」落地 —— X 快照那一刻报一句（力量 X / 生命 9X）。
-			var oe_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_bursts.append({"pos": oe_pos, "sc": _grid_scroll, "start": n, "dur": 520,
-					"col": Color("a855d8"), "big": true})
-			_floaters.append({"pos": oe_pos + Vector2(0, -34), "sc": _grid_scroll,
-					"text": "枭熊 X=%d → %d 攻 / %d 血" % [int(data.get("x", 0)),
-						int(data.get("power", 0)), int(data.get("health", 0))],
-					"col": Color("b06fd8"), "start": n, "dur": 1700, "size": 17})
-		"cannon_tower_fire":
-			# R957i 聚能塔 9300：**攻击作为代替** —— 从抽牌库抽出一发「聚能炮击」打向目标。
-			# 三拍：塔身充能一张 → 沿直线逐格推火点（时间差冒充飞行，同 R856 金鸭蛋）→
-			# 命中交给随后 `fx_impact` 的火族爆点（这里不另画，免得同一格炸两次）。
-			# ⚠️ 落点时刻必须登记进 `_cannon_tower_lands`：`fx_impact` 会查它，把伤害数字与
-			#    爆点一起推迟到炮弹真正飞到的时刻。引擎把这条事件排在 `use_spell` **之前**，
-			#    就是为了让登记赶在 `fx_impact` 排队之前 —— 顺序反了就是「血先掉、弹后到」。
-			var ctf_from: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var ctf_to: Vector2i = data.get("dst", Vector2i(-1, -1))
-			var ctf_nm := "聚能炮击"
-			if data.get("card") is CardData:
-				ctf_nm = (data["card"] as CardData).card_name
-			sfx.play("spell")
-			_shake(2.0, 120)
-			if ctf_from.x >= 0:
-				_fx_push_cell(FxArt.SKILL_FIRE, ctf_from, n, 300, 118.0)   # 塔身充能
-			if ctf_from.x >= 0 and ctf_to.x >= 0:
-				var ctf_path := _cannon_tower_line(ctf_from, ctf_to)
-				var ctf_land := n
-				for ctf_i in ctf_path.size():
-					ctf_land = n + (ctf_i + 1) * CANNON_TOWER_FLY_GAP_MS
-					_fx_push_cell(FxArt.SKILL_FIRE, ctf_path[ctf_i], ctf_land, 320, 88.0)
-				_cannon_tower_lands[ctf_to] = ctf_land + CANNON_TOWER_LAND_PAD_MS
-			_say("◈ 聚能塔：抽出「%s」，打向 %s" % [
-					ctf_nm, "目标" if ctf_to.x < 0 else "(%d,%d)" % [ctf_to.x, ctf_to.y]])
-			queue_redraw()
-		"cannon_tower_result":
-			# 失败回执：炮弹被（夜行的）出牌上限之类挡下，牌已退回抽牌库。
-			# 成功不另播 —— 命中演出已经由 `fx_impact` 演完，再说一句只会变成刷屏。
-			if not bool(data.get("ok", false)):
-				sfx.play("click")
-				var ctr_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-				_say("◈ 聚能塔：这一发没能打出去，「聚能炮击」退回抽牌库")
-				if ctr_cell.x >= 0:
-					_floaters.append({"pos": _cell_center(ctr_cell) + Vector2(0, -30),
-							"sc": _grid_scroll, "text": "卡壳 · 退回牌库",
-							"col": Color("b26a00"), "size": 15, "start": n, "dur": 1500})
-				queue_redraw()
-		"cannon_tower_empty":
-			# 抽牌库里一张炮击都没有 → 这一下打空（0 伤），但塔照样横置。
-			# 必须说清楚：玩家看到「攻击了却没伤害」时，唯一的解释就靠这一句。
-			sfx.play("click")
-			var cte_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			_say("◈ 聚能塔：抽牌库里没有「聚能炮击」—— 这一下打空")
-			if cte_cell.x >= 0:
-				_floaters.append({"pos": _cell_center(cte_cell) + Vector2(0, -30),
-						"sc": _grid_scroll, "text": "空仓 · 无炮弹",
-						"col": Color("8a8a8a"), "size": 15, "start": n, "dur": 1500})
-			queue_redraw()
-		"attack":
-			var src_c := _cell_center(data["src"])
-			var dst_c := _cell_center(data["dst"])
-			var adir: Vector2 = (dst_c - src_c).normalized()
-			var atk_pl := engine.state.unit_at(data["src"])
-			var def_pl := engine.state.unit_at(data["dst"])
-			var armor_lost := int(data.get("armor_lost", 0))
-			if def_pl != null and armor_lost > 0:
-				_pending_armor[def_pl] = int(_pending_armor.get(def_pl, 0)) + armor_lost
-			# 卡面生命冻结：伤害已在引擎里扣掉，但数字等到「命中」演出才往下掉
-			if data.get("dst") is Vector2i:
-				_fx_claim(data["dst"])
-			if def_pl != null:
-				_freeze_hp(def_pl, int(data["damage"]))
-			# 攻击演出排在「该单位已排队的动作」之后：AI 一步内常连做「移动 + 攻击」，
-			# 若两段同时起播，滑行会盖住蓄力/后坐，看起来就是「怪物一闪就打完了」。
-			var a_start := n
-			# R722：炮台不打拳。激光巨炮是程 0 的工事，走通用攻击演出会看到一张
-			# 不动的卡「冲过去撞人」—— 它的表现是光柱，这里只排伤害数字、不排动作。
-			var a_laser := atk_pl != null and atk_pl.card.traits.has(GameEngine.LASER_TRAIT)
-			if atk_pl != null and not a_laser:
-				a_start = maxi(n, _anim_end_for(atk_pl))
-				_set_attack_anim(atk_pl, {"kind": "unit", "dir": adir, "src": src_c,
-						"dst": dst_c, "sc": _grid_scroll,
-						# R466：记下「打的是哪一格」—— `dst` 是像素中心，里面烘了入库那一刻的
-						# 滚动量；棋盘滚过之后 `_cell_center()` 算出来的中心就对不上了，
-						# `destroy` 按像素比中心会找不到这一拳 → 卡先炸、数字后到。
-						"dst_cell": data["dst"],
-						"start": a_start, "dur": ATK_DUR_MS, "dmg": int(data["damage"])})
-			# 弹体命中时刻 = ATK_IMPACT_T × 总时长：爆点/闪红/伤害数字那时才出现
-			var a_hit_at := a_start + int(ATK_IMPACT_T * ATK_DUR_MS)
-			# R722：激光巨炮的两列各自错峰落地 —— 数字跟着**这一格**的光柱走，
-			# 不能两列同一刻跳字（那会读成「一次打了两列」）。
-			if a_laser and data.get("dst") is Vector2i:
-				var ab := _cannon_beam_land_for(data["dst"] as Vector2i)
-				if ab > 0:
-					a_hit_at = ab
-			_delayed.append({"at": a_hit_at, "kind": "hit",
-					"data": {"pos": dst_c, "sc": _grid_scroll,
-							"dmg": int(data["damage"]), "def": def_pl, "armor_lost": armor_lost,
-							# R361：播报跟撞击同一刻（原来 t=0 就写「攻击了」，比动画早 930ms）
-							"say": "⚔ %s 攻击 %s！" % [data.get("atk_name", "?"),
-									data.get("def_name", "?")]}})
-		"soul_harvest":
-			# R679 → R845 灵魂收割者 9233：击杀单位后原来是「生命回满」，R845 起改成
-			# 「回复 2 点费用 + 抽 2 张牌」。演出沿用 R679 补的那张暗影图。
-			# ⚠️ 文案必须短：飘字是 `_draw_string_box_center` **居中**画的，
-			# 且 x 方向没有兜底。灵魂收割发生在敌方行，敌方格可能贴着棋盘左沿，
-			# 长句会有一半被画到棋盘外。「+2 费 抽2」七个字宽 ≈ 84px，最左列也落得下。
-			var sh_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			if sh_cell.x >= 0:
-				var sh_pos := _cell_center(sh_cell)
-				_fx_push_cell(FxArt.SKILL_SHADOW, sh_cell, n, BATTLE_FX_MS, 148.0)
-				_floaters.append({"pos": sh_pos + Vector2(0, 6), "sc": _grid_scroll,
-						"text": "+%d 费 抽%d" % [int(data.get("energy", 0)), int(data.get("draw", 0))],
-						"col": Color("c07ad0"), "size": 16, "start": n, "dur": 1500})
-		"hp":
-			# 攻击方 side；被打的是对面 → 飘字/爆点落在对应 HP 横幅。
-			# 直击 HP 也让单位「冲锋撞上去」——否则 AI 单位只闪一行数字、毫无动作。
-			var hp_side := str(data.get("side", ""))
-			var banner_y := GRID_Y + 22.0 if hp_side == GameEngine.SIDE_SELF \
-					else GRID_Y + GRID_H - 20.0
-			# 哪一方 HP 在掉：self 方攻击 → 敌方 HP 掉；opponent 方攻击 → 我方 HP 掉
-			var hp_key: String = "hp_opp" if hp_side == GameEngine.SIDE_SELF \
-					else "hp_self"
-			# R145：`damage` 现在是**实际掉的血**（石肤 / 荒野形态 / 护心 / 挡下之后）。
-			# 被完全挡下（0）时不冻结横幅、不飘字、不震屏 —— 引擎日志已经写了原因。
-			var hp_dmg := int(data.get("damage", 0))
-			if hp_dmg > 0:
-				_freeze_hp(hp_key, int(data.get("hp_lost", hp_dmg)))   # 横幅数字冻结到撞击演出才掉
-			var hp_atk := engine.state.unit_at(data["src"])
-			# R722：炮台不冲锋 —— 激光巨炮「该列无目标 → 直击 HP」也是拉光柱打横幅，
-			# 排冲锋动作会变成「一门不会动的工事冲上去撞 HP 横幅」。
-			var hp_laser := hp_atk != null and hp_atk.card.traits.has(GameEngine.LASER_TRAIT)
-			var h_start := n
-			if hp_atk != null and not hp_laser:
-				h_start = maxi(n, _anim_end_for(hp_atk))
-				var hs := _cell_center(data["src"])
-				var hd := _cell_center(data["dst"])
-				var hdir: Vector2 = (hd - hs).normalized()
-				_set_attack_anim(hp_atk, {"kind": "hp", "dir": hdir, "src": hs, "dst": hd,
-						"sc": _grid_scroll, "dst_cell": data["dst"],
-						"start": h_start, "dur": ATK_DUR_MS, "dmg": hp_dmg})
-			if hp_dmg > 0:
-				# 撞击时刻才出爆点/飘字/震屏，与单位动作对齐
-				var h_hit_at := h_start + int(ATK_IMPACT_T * ATK_DUR_MS)
-				if hp_laser:
-					# 炮台：数字等**这一列**的光柱落到底（引擎在 hp 事件里带了 col）
-					var hl := int(_laser_lands.get(int(data.get("col", -1)), 0))
-					if hl > 0:
-						h_hit_at = hl
-				_delayed.append({"at": h_hit_at,
-						"kind": "hp_hit",
-						"data": {"pos": Vector2(GRID_X + GRID_W + 46, banner_y),
-						"dmg": hp_dmg, "hpkey": hp_key,
-						# R361：播报/数字都等冲锋撞到横幅那一刻
-						"say": "⚔ %s 直击%s HP！-%d" % [data.get("atk_name", "?"),
-								"敌方" if hp_side == GameEngine.SIDE_SELF else "我方",
-								hp_dmg]}})
-		"paralysis_added":
-			# R373：启示者阶段 2 每吃一次技能伤害 → 一张「麻痹」进玩家**弃牌库**。
-			# 一次多段技能可能连塞好几张，所以这里**不排队播卡面**（会卡住出牌节奏），
-			# 只播一句 + 弃牌区闪一下；张数直接报给玩家，免得「怎么突然多了几张牌」。
-			# R436：用户口径「塞入动画后在卡组上播放黄色电流特效」→ 走 `_paralyze_drop`。
-			# ⚠️ 这里**不再按 `_shot_pending` 关掉演出**：R373 那套分支是为了不挡住
-			#    出图画面，但小飞卡 + 620ms 电流并不会糊屏，关掉反而没法验收。
-			var pa_n := int(data.get("discard", 0))
-			_paralyze_drop(data, n)
-			if _shot_pending:
-				_say("⚡ 麻痹：一张「麻痹」进了弃牌区（共 %d 张）" % pa_n)
-			else:
-				_say("⚡ 电磁屏障：一张「麻痹」进入你的弃牌区（%d 张）" % pa_n)
-		"paralysis_gone":
-			# R373：回合结束仍在手卡 → 消失（引擎侧已经进消耗区，这里只播报）。
-			var pg_n := int(data.get("count", 0))
-			if pg_n > 0:
-				_say("麻痹：%d 张「麻痹」随回合结束消散" % pg_n)
-		"curse_added":
-			# R231 破绽：俄倪厄往卡组塞诅咒 —— 牌库张数会自己跳，玩家不一定看得出来。
-			# R362（用户口径「展示诅咒，然后那张卡进入卡组，一个动画完了才能结算另外一个」）：
-			# 原来是一张**卡背**从棋盘右侧掠进牌库（360ms、无正文）—— 三只厄倪俄同回合
-			# 三张一起飞，玩家只看见一坨紫色闪过去。现在改成队列：**卡面**放大居中展示，
-			# 让玩家看清「这张是破绽、几费」，再收进卡组；播完一张才开下一张。
-			# ⚠️ 排队只发生在界面：引擎侧那几张早已同时入账（见 `_curse_queue` 的定义处）。
-			# ⚠️ 出图模式（`_shot_pending`）不排队 —— 否则截图会被一段 1 秒的暗幕糊住；
-			#    那时只留播报，与 R231 的老行为一致。
-			var ca_from := ""
-			if data.get("from") is CardData:
-				ca_from = (data["from"] as CardData).card_name
-			if data.get("card") is CardData:
-				var ca_card := data["card"] as CardData
-				if _shot_pending:
-					_say("⚡ 破绽：%s 把「%s」（%d 费诅咒）塞进了卡组" % [
-							ca_from, ca_card.card_name, ca_card.cost])
-				else:
-					_curse_queue.append({"card": ca_card, "from": ca_from})
-		"transform":
-			# R283：随机变化卡进手卡 -> 不再走「从抽牌堆飞入」的抽牌动画；
-			#   改为「变幻」特效（光环 + 火花），并跳过该卡的抽 / 弃飞行动画。
-			var tr_new: CardData = data.get("new")
-			var tr_old: CardData = data.get("old")
-			if tr_old is CardData:
-				_flyout_skip.append(tr_old.id)
-			if tr_new is CardData:
-				_flyin_skip.append(tr_new.id)
-				if str(data.get("side", "")) == GameEngine.SIDE_SELF and not _shot_pending:
-					_transform_fx.append({"zone": str(data.get("zone", "hand")),
-						"slot": int(data.get("index", -1)),
-						"id": tr_new.id, "start": n, "dur": 460})
-			if data.has("recycle_hp"):
-				# R292：回收 = 「变成」类（走同一条变化口）→ 播报仍写清改造后的数值，
-				# 落点同系统升级 = 整排手牌的中点（目标在手牌里，不在棋盘上）。
-				if tr_new is CardData:
-					var rc_n: CardData = tr_new as CardData
-					_say("◆ 回收：%s → 素体 %d 攻 / %d 血（改造 +%d，本场战斗永久）" % [
-							str(data.get("recycled", "?")), rc_n.power, rc_n.health,
-							int(data.get("recycle_hp", 0))])
-					_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-						"text": "%s → 素体 %d/%d" % [str(data.get("recycled", "?")),
-							rc_n.power, rc_n.health],
-						"col": Color("8ad4f0"), "start": n, "dur": 2000})
-			else:
-				_say("✶ %s：%s -> %s" % [str(data.get("source", "")),
-					(tr_old.card_name if tr_old is CardData else "?"),
-					(tr_new.card_name if tr_new is CardData else "?")])
-		"deck_transform":
-			# R370 库存整理（9184）：**卡组里**两张卡被原位换成别的卡。
-			# 卡组不在视野内 —— 不播报的话玩家只看到「卡打出去了、什么也没发生」，
-			# 会误以为是废牌。所以这里给出「A → B、C → D」的明确播报 + 卡组区变幻特效。
-			var dt_names: Array[String] = []
-			for dt_p: Dictionary in (data.get("pairs", []) as Array):
-				var dt_o: CardData = dt_p.get("old")
-				var dt_n: CardData = dt_p.get("new")
-				if dt_o != null and dt_n != null:
-					dt_names.append("%s → %s" % [dt_o.card_name, dt_n.card_name])
-			if not dt_names.is_empty():
-				# R968：播报名前缀由引擎给（库存整理 9184 / 能量物质 9299 共用这条事件），
-				# 别再写死「库存整理」—— 能量物质会顶着别人的名字播报。
-				_say("✶ %s：%s" % [str(data.get("label", "库存整理")), "、".join(dt_names)])
-				if not _shot_pending:
-					_transform_fx.append({"zone": "deck", "start": n, "dur": 460})
-		"deck_added":
-			# R283：卡入牌库（镜面反射 / 生产订单）-> 卡背飞入卡组区（普通调，无紫）。
-			# R697：抽成函数 —— ①只认我方（敌方牌库是抽象计数）；
-			#       ②同一次效果塞多张时逐张错开。两条都在 `_on_deck_added` 里判。
-			_on_deck_added(data, n)
+		"vortex": _act_vortex(data, n)
+		"poison": _act_poison(data, n)
+		"air_raid_hit": _act_air_raid_hit(data, n)
+		"trap_hit": _act_trap_hit(data, n)
+		"out_of_control_fort_begin": _act_out_of_control_fort_begin(data)
+		"fort_cast_announce": _act_fort_cast_announce(data)
+		"out_of_control_fort": _act_out_of_control_fort(data)
+		"paint_bot": _act_paint_bot(data, n)
+		"pronoia_morph": _act_pronoia_morph(data, n)
+		"place": _act_place(data, n)
+		"fence_merge": _act_fence_merge(data, n)
+		"void_lord": _act_void_lord(data)
+		"move": _act_move(data, n)
+		"owlbear_slam": _act_owlbear_slam(data, n)
+		"owlbear_enter": _act_owlbear_enter(data, n)
+		"cannon_tower_fire": _act_cannon_tower_fire(data, n)
+		"cannon_tower_result": _act_cannon_tower_result(data, n)
+		"cannon_tower_empty": _act_cannon_tower_empty(data, n)
+		"attack": _act_attack(data, n)
+		"soul_harvest": _act_soul_harvest(data, n)
+		"hp": _act_hp(data, n)
+		"paralysis_added": _act_paralysis_added(data, n)
+		"paralysis_gone": _act_paralysis_gone(data)
+		"curse_added": _act_curse_added(data)
+		"transform": _act_transform(data, n)
+		"deck_transform": _act_deck_transform(data, n)
+		"deck_added": _act_deck_added(data, n)
 		"trample_hit":
 			# R225 践踏：击杀的溢出伤害沿**同一列**击穿下一个单位 —— 在**那个格子**
 			# 补一次命中演出（不重播攻击者的攻击动作），排在这次攻击「命中」之后再播，
@@ -13642,2250 +13235,180 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 			if th_from is Vector2i and (th_from as Vector2i).x >= 0:
 				_pierce_push(_cell_center(th_from), _cell_center(th_cell),
 						maxi(th_at, n), Color("ff8a3c"))
-		"trample":
-			# 打穿挡在 HP 前面的单位 → 多出来的伤害漏到玩家 HP。
-			# 排在这次攻击「命中」之后再播：弹体命中 → 击破 → 漏伤。
-			var tr_side := str(data.get("side", ""))
-			# R1013：`tr_side` 是**承受方**（`_destroy_dead` 里传的是被击破者那一侧）——
-			# 我方挨漏伤 → 横幅在下方。原来写反，溢出的爆点/飘字全画到敌方血条那边。
-			var tr_y := GRID_Y + GRID_H - 20.0 if tr_side == GameEngine.SIDE_SELF \
-					else GRID_Y + 22.0
-			var tr_key: String = "hp_self" if tr_side == GameEngine.SIDE_SELF \
-					else "hp_opp"
-			# R145：`amount` 现在是**实际掉的血**（溢出也可能被石肤 / 护心压掉、或被全挡）。
-			var tr_amt := int(data.get("amount", 0))
-			if tr_amt > 0:
-				_freeze_hp(tr_key, tr_amt)   # 溢出也冻结到溢出演出才掉
-			var tr_at := n
-			# 溢出可能来自攻击（带 src，等弹体命中后再漏），也可能来自爆炎鸭炸击 /
-			# 范围伤害的批量击杀收尾（没有 src）→ 那种就当场播。
-			var tr_src = data.get("src")
-			var tr_atk = engine.state.unit_at(tr_src) if tr_src is Vector2i else null
-			if tr_atk != null and _attacks.has(tr_atk):
-				var la: Dictionary = _attacks[tr_atk]
-				tr_at = int(la.start) + int(ATK_IMPACT_T * int(la.dur)) + 140
-			if tr_amt > 0:
-				_delayed.append({"at": maxi(tr_at, n), "kind": "hp_hit",
-						"data": {"pos": Vector2(GRID_X + GRID_W + 46, tr_y),
-						"dmg": tr_amt,
-						"label": "溢出 -%d" % tr_amt,
-						"hpkey": tr_key}})
-				# R1013：溢出到 HP 补一条冲进横幅的冲击线（原来只有爆点 + 播报，
-				# 「从场上漏过来的」这层因果读不出来）。屏幕空间，压在横幅之上。
-				_hp_surge_push(Vector2(GRID_X + GRID_W + 352.0, tr_y),
-						Vector2(GRID_X + GRID_W + 160.0, tr_y), maxi(tr_at, n),
-						Color("ff7043"))
-				var tr_side_cn := "我方" if tr_side == GameEngine.SIDE_SELF else "敌方"
-				if data.has("atk_name"):
-					_say("⚔ %s 打穿 %s，溢出 %d 点直击%s HP！" % [data["atk_name"],
-							data.get("def_name", "?"), tr_amt, tr_side_cn])
-				else:
-					_say("💥 溢出伤害：%d 点越过 %s 直击%s HP！" % [tr_amt,
-							data.get("def_name", "?"), tr_side_cn])
-		"card_pulse":
-			# R288：卡效果发动（引擎 `_fx_pulse` 唯一口）→ 通用演出：脉冲 + 卡名 + 镜头。
-			# 目标不在这里给：随后的 `fx_impact` 会再推一条「受影者」cue，
-			# 于是「谁发动 → 谁中招」被**依次**演出来，两边不同屏也不会漏看。
-			var cp_cell = data.get("cell")
-			if cp_cell is Vector2i:
-				var cp_col := UiTheme.KIND_SKILL
-				if data.get("card") is CardData:
-					var cp_card: CardData = data["card"]
-					if cp_card.is_effect():
-						cp_col = UiTheme.KIND_EFFECT
-					elif cp_card.is_fort():
-						cp_col = UiTheme.KIND_FORT
-					elif cp_card.kind == "盟友":
-						cp_col = UiTheme.KIND_ALLY
-				# R321：这是**唯一**有发动者的来路 → 只有它会画脉冲 / 光带 / 拉镜头。
-				_push_cue([cp_cell], str(data.get("label", "")), cp_col, cp_cell)
-				# R645：龙息要有「从龙口喷出去」的方向 —— 先把发动者记下来，
-				# 紧接着同帧到达的 fx_impact(seg=0) 才知道这道火该从哪儿出发。
-				if str(data.get("label", "")) == "龙息":
-					_breath_src = {"cell": cp_cell, "at": n}
-		"battlecry":
-			# R363：战吼的**发动者**演出。引擎这侧原来完全没接线（只有一行 `_log`）——
-			# 灰烬龙对我方全场打 4 时，玩家看到的只是自己整排单位同时掉血，
-			# 既没有「谁在发动」，也没有播报（用户口径：没有任何动画特效、很诡异）。
-			# 事件在伤害**之前**发出 → 先演发动者、再逐格落地（`fx_impact` 排队）。
-			if str(data.get("kind", "")) == "ash":
-				var bc_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-				var bc_card = data.get("card")
-				var bc_name := (bc_card as CardData).card_name if bc_card is CardData else "灰烬龙"
-				if bc_cell.x >= 0:
-					var bc_pos := _cell_center(bc_cell)
-					sfx.play("destroy")
-					# R434：用户口径「灰烬龙造成效果伤害要用火焰特效」，且要与流星 / 舰炮
-					# 同一套贴图口径 —— 原来这里是两个 `draw_circle` 硬边爆点。
-					# 现在：龙身上一团主火（火球 + 3 条火舌），周围四团小火错开起燃，
-					# 读作「整条龙烧起来了」；再往外才是那圈橙红冲击环，负责「波及全场」。
-					# 主火压在**卡的上沿**、而不是卡心：龙得看得见（第一版 size 136 居中，
-					# 整张卡被一团橙子糊住，出图才发现「谁在放战吼」反而认不出来）。
-					_flames.append({"pos": bc_pos + Vector2(0, -20), "sc": _grid_scroll,
-							"start": n, "dur": 1000, "size": 88, "seed": 1})
-					for fi in 4:
-						var fa: float = TAU * float(fi) / 4.0 + 0.6
-						_flames.append({"pos": bc_pos + Vector2(cos(fa), sin(fa) * 0.55) * 44.0
-								+ Vector2(0, 8), "sc": _grid_scroll,
-								"start": n + 70 + fi * 55,
-								"dur": 780 - fi * 40, "size": 46 + fi * 5, "seed": 10 + fi})
-					_bursts.append({"pos": bc_pos, "sc": _grid_scroll, "start": n, "dur": 700,
-							"col": Color("ff6a2b"), "big": true})
-					_floaters.append({"pos": bc_pos + Vector2(0, -62), "sc": _grid_scroll,
-							"text": "战吼 · 全场 -%d" % int(data.get("amount", 0)),
-							"col": Color("d84a12"), "start": n, "dur": 1600, "size": 20})
-					_shake(7.5, 380)
-				_say("🔥 %s 战吼：%d 个单位各 -%d" % [bc_name,
-						int(data.get("hits", 0)), int(data.get("amount", 0))]
-						if int(data.get("hits", 0)) > 0
-						else "🔥 %s 战吼：场上没有目标" % bc_name)
-		"fx_impact":
-			# R288：通用受击（引擎 `_hit_unit` 唯一口发出）。只有**没有专属表现**的
-			# 伤害才演（普通攻击 / 践踏已经在同帧认领了那一格）。
-			var fi_cell = data.get("cell")
-			if fi_cell is Vector2i:
-				var fc: Vector2i = fi_cell
-				# R645：多段（`seg >= 0`）**不许**被这条「同格 700ms 只演一次」吞掉 ——
-				# 龙息 5 段打同一格，原来后 4 段全被吞，屏幕上只剩一个数字。
-				# 普通受击（seg = -1，含攻击动画的同帧 fx_impact）判据不变。
-				var fi_seg := int(data.get("seg", -1))
-				var fi_owned := _fx_claimed.has(fc) and n - int(_fx_claimed[fc]) < 700
-				if not fi_owned or fi_seg >= 0:
-					if fi_seg <= 0:
-						_fx_claim(fc)   # 只由第 0 段认领，后续段跟着它演
-					# R361：画面里还有一击没落地（`_attacks` 里撞击时刻在未来）→ 这笔受击
-					# 跟着它一起落地。否则「攻击 HP 顺带的余波 / 溢出」会在 160ms 就炸，
-					# 而主体攻击动画还要 930ms 才撞到 —— 读起来就是特效早于动画。
-					var fi_at := maxi(n + 160, _impact_floor(n))
-					# R625 独行：「吞卡」还没演完 → 这一下的数字等它演完再落。
-					# 否则玩家先看见 -15、后看见手上的卡被吸走，因果是反的。
-					# 时间窗兜住「同一格后续又挨了别的伤害」—— 过了窗口就不再算独行那一下
-					var fi_lone := (fc == _lone_hit_cell and _lone_hit_at > 0
-							and n <= _lone_hit_at + 600)
-					if fi_lone:
-						fi_at = maxi(fi_at, _lone_hit_at)
-					# R363：带 `seq` = 一次效果打多个目标 → 按序号逐格错开落地。
-					var fi_seq := int(data.get("seq", -1))
-					if fi_seq >= 0:
-						fi_at += fi_seq * FX_MULTI_HIT_GAP_MS
-					# R645：同一目标的第 N 段 —— 排在前面那段之后 150ms 落地
-					if fi_seg > 0:
-						fi_at += fi_seg * FX_SEG_HIT_GAP_MS
-					# 卡面生命也跟着冻结：数字等**这一格**的爆点落地才往下掉
-					# （与普通攻击同一条口径）。原来 AOE 的卡面血量在事件到达时就变了，
-					# 玩家看到的是「血先掉、然后才冒紫点」——用户说的「没有动画特效」。
-					# ⚠️ 只冻**还活着**的：被这一下打死的卡由击破演出接管（卡面显示 0）。
-					var fi_pl := engine.state.unit_at(fc)
-					var fi_dmg := int(data.get("amount", 0))
-					# R431：舰炮（9201）的激光还没落到这一列 → 这笔受击跟着光柱一起落地。
-					# 否则「数字先冒出来、光柱后下来」，又是上一轮流星那个毛病。
-					var fi_beam := _naval_beam_land_for(fc)
-					if fi_beam > fi_at:
-						fi_at = fi_beam
-					# R957i 聚能塔：这一发是「炮弹还没飞到」的技能伤害 → 数字/爆点跟着炮弹落地。
-					# 与舰炮光柱同一条口径（都是「等弹体到了再演」）。
-					var fi_ct := _cannon_tower_land_for(fc)
-					if fi_ct > fi_at:
-						fi_at = fi_ct
-					# R460：这一格正在滑行（移动触发的效果伤害）→ 跟着那几步一起落地
-					var fi_mv := _slide_floor_at(fc)
-					if fi_mv > fi_at:
-						fi_at = fi_mv
-					# R467 枭熊跃击：这笔伤害是「落地那一刻」砸出来的 —— 受击格自己没在滑，
-					# 等的是**落地点**的滑行（引擎在 `fx_impact` 里带了 `land`）。
-					var fi_land := 0
-					if data.get("land") is Vector2i:
-						fi_land = _slide_floor_at(data["land"] as Vector2i)
-						if fi_land > fi_at:
-							fi_at = fi_land
-					# R645：多段也逐段冻 / 逐段掉 —— 血条跟着 5 个数字一节一节往下走，
-					# 比「憋到最后一次性跳完」清楚得多（`_hp_pending` 是队列，一冻一掉正好配对）。
-					var fi_hold := fi_pl != null and fi_dmg > 0
-					if fi_hold:
-						_freeze_hp(fi_pl, fi_dmg)
-					# R625：独行那一下的颜色 / 文案 / 字号都在这里分叉（普通受击不变）
-					var fi_src := str(data.get("source", ""))
-					var fi_col: Color = METEOR_C_MID if fi_beam > 0 else Color("8f5ad0")
-					# R679：中毒的伤害数字跟着毒绿走（原来混在一堆紫色里，看不出是毒）
-					if fi_src == "中毒":
-						fi_col = FxArt.color_of(FxArt.POISON)
-					# R669：陷阱那一格改用陷阱本色，别在橙 / 冰蓝 / 毒绿的素材图上
-					# 再压一坨紫色爆点；伤害数字与掉血时序完全不变。
-					if fc == _trap_hit_mark.cell and n - int(_trap_hit_mark.at) < 120 and int(_trap_hit_mark.id) > 0:
-						fi_col = TrapArt.color_of(int(_trap_hit_mark.id))
-					if fi_lone:
-						fi_col = Color("9b5cf0")
-					_delayed.append({"at": fi_at, "kind": "fx_hit",
-							"data": {"cell": fc, "dmg": fi_dmg, "seg": fi_seg,
-							"source": str(data.get("source", "")),
-							"pl": fi_pl, "hold": fi_hold,
-							"col": fi_col,
-							"label": "独行 -%d" % fi_dmg if fi_lone else "",
-							"size": 26 if fi_lone else 0}})
-					if fi_src != "战斗":
-						_push_cue([fc], "", fi_col)
-					# R670：技能卡（source 写「技能」的那条口）按**卡的元素族**选一张
-					# 通用施法图。29 张伤害技能在此之前只有一坨紫色爆点，玩家看不出
-					# 用的是哪张牌、什么属性。⚠️ 只演首段：多段技能逐段各贴一张会糊成
-					# 一团；带专属演出的（龙息 / 独行 / 陷阱 / 流星 / 舰炮…）各有自己的
-					# 图，这里不掺和（`_fx_claimed` 与 source 判定已经隔开）。
-					# R738：取族走 `FxArt.family_of()` —— 卡自己写了元素就用它，写空则按
-					# 职业兜底（森林打「攻击」不该喷冰，见 fx_art.gd 头注）。
-					var fi_is_skill := fi_seg <= 0 and not FX_OWN_SOURCES.has(fi_src)
-					if fi_is_skill and data.get("card") is CardData:
-						var fi_scard: CardData = data["card"]
-						_fx_push_cell(FxArt.skill_name_for(fi_scard), fc, fi_at,
-								BATTLE_FX_MS, 150.0)
-
-					# R675：机制类伤害连技能卡都不是（source 写的是机制名），卡色分族对它们
-					# 无从下手 —— 按 source 查表直接指名。只演首段：多段机制伤害逐段各贴
-					# 一张会糊成一团（与上面 P1 同一条纪律）。
-					elif fi_seg <= 0:
-						var mf_art := _mech_fx_of(fi_src)
-						if not mf_art.is_empty():
-							_fx_push_cell(str(mf_art[0]), fc, fi_at, BATTLE_FX_MS,
-									float(mf_art[1]))
-					# R645：龙息 —— 首段（seg=0）拉一道锥形喷流到受影者。
-					# 只在首段起，后面 4 段共用同一条火（一口持续的吐息连烧 5 下），
-					# 每段自己的爆点 / 数字仍由常规受击路径出。
-					# 起点分两种：
-					#   ① 有场上发动者（9014 远古虚骨龙的回合吐息）→ 从龙口喷；
-					#   ② 技能卡 9054 **没有站位**（`_fx_pulse` 不会被调）→ 从目标格左上方
-					#      的空中斜着灌下来。没有②的话技能版龙息会「只掉血、不见火」。
-					# 时间窗兜住「发动者那一帧没记上」→ 宁可不画，也不能从十几秒前的
-					# 旧格子上拉一道火过来。
-					if fi_seg == 0 and str(data.get("source", "")) == "龙息":
-						var br_to := _cell_center(fc)
-						var br_from := br_to + Vector2(-CELL_W * 1.85, -CELL * 2.35)
-						if not _breath_src.is_empty() \
-								and n - int(_breath_src.get("at", 0)) < 900:
-							var bs: Vector2i = _breath_src["cell"]
-							if bs != fc:
-								br_from = _cell_center(bs)
-						if br_from.distance_to(br_to) > 8.0:
-							_breaths.append({"from": br_from, "to": br_to,
-									"sc": _grid_scroll, "start": n + 10, "dur": BREATH_MS})
-						# 目标格烧起来：喷流一过，那一格得一直是火的 —— 否则 5 段数字
-						# 冒了 600ms，画面却只剩一根静止的光柱。紫色 tint 与龙息同色。
-						for bi in 3:
-							var bx: float = (float(bi) - 1.0) * 24.0
-							_flames.append({"pos": _cell_center(fc) + Vector2(bx, 16.0),
-									"sc": _grid_scroll, "start": n + 120 + bi * 90,
-									"dur": 620 - bi * 60, "size": 62 + bi * 6, "seed": 31 + bi,
-									"tint": Color(0.66, 0.46, 1.0)})
-						_breath_src = {}
-		"spell":
-			sfx.play("heal" if int(data["card"].id) in [2002, 7202] else "spell")
-			var detail := str(data.get("detail", ""))
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y - 36),
-					"text": detail, "col": UiTheme.KIND_SKILL,
-					"start": n, "dur": 1600})
-		"effect":
-			sfx.play("place")
-			var ecard: CardData = data["card"]
-			_say("✦ 效果卡「%s」启用，持续生效中" % ecard.card_name)
-			_floaters.append({"pos": Vector2(COST_X + (TAP_W + 12) / 2, COST_Y + ENERGY_H + 70),
-					"text": "%s 生效" % ecard.card_name, "col": UiTheme.KIND_EFFECT,
-					"start": n, "dur": 1500})
-		"card_gained":
-			# R396（用户报「聚能炮击的抽卡动画有可能被吞，如果抽到的是另一张聚能炮击」）：
-			# 抽到 / 加入手牌**同一张 id** 的另一张时，手牌 id 序列前后一模一样，
-			# `_hand_sync()` 的 diff 完全看不出来 → 飞入动画被吞。引擎在这里把
-			# **实例**报上来，`_hand_sync()` 用 `_take_drawn_pending()` 补播。
-			if data.get("card") is CardData:
-				_drawn_pending.append(data["card"])
-				# R697：引擎点名「这张是从弃牌区回手」→ 飞入起点改用弃牌堆
-				#（拒绝命运这种「先丢 N 再捞 M」净值为正，靠张数快照判不出来）。
-				if str(data.get("from", "")) == "discard":
-					_gained_from_discard = true
-		"snow_leopard":
-			# R446 雪豹（8081）：攻击时随机一张手牌本回合 -1 费 → 手牌区上沿飘一条。
-			sfx.play("click")
-			var sl_name := str(data.get("name", ""))
-			var sl_amt := int(data.get("amount", 1))
-			_say("✦ 雪豹：手牌「%s」本回合费用 -%d" % [sl_name, sl_amt])
-			_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-					"text": "雪豹 · 「%s」本回合 -%d 费" % [sl_name, sl_amt],
-					"col": Color("7fc8e8"), "size": 17, "start": n, "dur": 2100})
-		"hand_burn":
-			# R299：手牌满时抽到 / 获得的牌 → **直接进弃牌区**。
-			# 复用「飞向弃牌堆」那条动画（mode out_d：缩小 + 末段盖板 = 滑进牌堆），
-			# 只把起点从手牌位换成**牌堆位** —— 玩家看到的是「牌堆里抽出一张，没进手，
-			# 拐去弃牌堆了」，这正是规则本身。
-			# ⚠️ 手牌阵列没变化 → `_hand_sync()` 的 diff 播不到任何东西，本条是唯一来路。
-			sfx.play("click")
-			var bcard: CardData = data.get("card")
-			if bcard != null:
-				var bdelay := 45 * int(data.get("seq", 0))
-				_hand_fly.append({"mode": "out_d", "card": bcard,
-						"from_rect": _zone_rect("deck"),
-						"start": n + bdelay, "dur": 300})
-				_floaters.append({"pos": Vector2(DISCARD_X + ZONE_W / 2.0, DISCARD_Y - 24),
-						"text": "手牌已满 · 进弃牌", "col": Color("b26a00"), "size": 14,
-						"start": n + bdelay, "dur": 1300})
-		"hand_full":
-			# 手牌达上限（FieldState.HAND_LIMIT）。R299：口径从「不再抽牌」改成
-			# 「照抽，但抽到的牌进弃牌区」—— 文案要跟着改，否则界面在骗人。
-			sfx.play("click")
-			var hlim := int(data.get("limit", 0))
-			var hburn := int(data.get("burned", 0))
-			if hburn > 0:
-				_say("手牌已满（%d 张）：%d 张抽到的牌已进弃牌区" % [hlim, hburn])
-				_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-						"text": "手牌已满 %d/%d · %d 张进弃牌" % [
-								int(data.get("hand", 0)), hlim, hburn],
-						"col": Color("b26a00"), "size": 17,
-						"start": n, "dur": 2200})
-			else:
-				_say("手牌已满（%d 张）" % hlim)
-				_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-						"text": "手牌已满 %d/%d" % [int(data.get("hand", 0)), hlim],
-						"col": Color("b26a00"), "size": 17,
-						"start": n, "dur": 2200})
-		"deck_empty":
-			# R299：牌库与弃牌区**都空** → 一张也抽不到。
-			# 用户口径「明显但不影响操作」：居中大号横幅 + 状态栏，不弹窗、不吃输入、
-			# 不暂停回合 —— 玩家照常出牌，只是知道「别指望再抽牌了」。
-			sfx.play("click")
-			var dn_want := int(data.get("want", 0))
-			var dn_got := int(data.get("got", 0))
-			_say("牌库与弃牌区都已空，抽不到卡了")
-			_floaters.append({"pos": Vector2(WINDOW_W / 2.0, WINDOW_H / 2.0 - 120.0),
-					"text": "牌库与弃牌区都已空 · 抽不到卡（要 %d / 抽到 %d）" % [dn_want, dn_got],
-					"col": Color("c0392b"), "size": 19, "start": n, "dur": 3000})
-		"whisper":
-			# 道具「鸭之低语」：每回合开始随机到的强化（费用/伤害/抽牌）
-			_whisper_txt = str(data.get("text", ""))
-			sfx.play("heal")
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y - 12),
-					"text": "鸭之低语 · %s" % _whisper_txt, "col": Color("7b34b8"),
-					"start": n, "dur": 2100})
-		"wisdom":
-			# 智慧喷涌（9059）：回合开始抽 1 张（效果卡还会被减费）
-			sfx.play("draw")
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
-					"text": "智慧喷涌 · 额外抽 %d 张" % int(data.get("count", 0)),
-					"col": Color("3f8fbf"), "start": n, "dur": 2100})
-		"blessing":
-			# 无尽加护（9061）：回合开始随机一张效果卡进手卡
-			sfx.play("draw")
-			_say("✦ 无尽加护：随机一张效果卡加入手卡（%d 张）" % int(data.get("count", 0)))
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
-					"text": "无尽加护 · 效果卡 +%d" % int(data.get("count", 0)),
-					"col": Color("4a9a5a"), "start": n, "dur": 2100})
-		"crow_token":
-			# 使魔之夜（9062）：使用效果牌 → 一张乌鸦进手卡（本回合 0 费）
-			sfx.play("draw")
-			_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-					"text": "使魔之夜 · 乌鸦 +1（本回合 0 费）", "col": Color("6a6a9a"), "size": 17,
-					"start": n, "dur": 2100})
-		"aether":
-			# 风暴屏障（9060）：本回合前 X 次受到的伤害变为 1
-			sfx.play("heal")
-			_say("✦ 风暴屏障：本回合前 %d 次受到的伤害变为 1" % int(data.get("left", 0)))
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
-					"text": "风暴屏障 · 前 %d 次伤害→1" % int(data.get("left", 0)),
-					"col": Color("4a7fd8"), "start": n, "dur": 2100})
-		"aether_hit":
-			# 风暴屏障吸收了一次伤害
-			# R466：这是「这一下打中时才压成 1」→ 飘字跟撞击帧（与石肤同一条口径）
-			sfx.play("heal")
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 66),
-					"text": "风暴屏障 · 伤害 %d → 1（还剩 %d 次）" % [
-							int(data.get("amount", 0)), int(data.get("left", 0))],
-					"col": Color("4a7fd8"), "size": 15, "start": _hit_cue_at(), "dur": 2000})
-		"rice":
-			# 道具「一袋米抗几楼」（R123）：我方 HP 首次受伤 → 抽 1 张卡 + 技能伤害 +1
-			sfx.play("heal")
-			_say("✦ 一袋米抗几楼：我方 HP 受伤 → 抽 1 张卡，本回合技能伤害 +1")
-			# R466：触发点是「我方 HP 首次受伤」→ 等那一下撞到再飘
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
-					"text": "一袋米抗几楼 · 抽 1 张 / 技能 +1", "col": Color("d7a54a"),
-					"start": _hit_cue_at(), "dur": 2100})
-		"revive":
-			# 道具「叠加态的鸭」：HP 归零 → 复活（回复 1 点生命，概率永久 -25%）
-			sfx.play("heal")
-			_say("✚ 叠加态的鸭：复活！回复 1 点生命（下次复活概率 %d%%）"
-					% int(data.get("chance", 0)))
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 26),
-					"text": "叠加态的鸭 · 复活（回复 1 点生命）", "col": Color("c0392b"),
-					"start": n, "dur": 2400})
-		"heal":
-			# 白魔法师（9021）：自己回合开始时治疗生命百分比最低的己方单位
-			sfx.play("heal")
-			var hcell: Variant = data.get("cell")
-			var hpos := Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30)
-			if hcell is Vector2i:
-				hpos = _cell_center(hcell)
-			var hname := str((data.get("card") as CardData).card_name) \
-					if data.get("card") is CardData else "?"
-			# R171：hpos 两个分支都活着（格治疗 / HP 横幅）→ 只给格分支打标
-			var h_flo := {"pos": hpos + Vector2(0, -12),
-					"text": "%s +%d" % [StatusBadge.word_of(StatusBadge.GLYPH_HEAL), int(data.get("amount", 0))],
-					"col": Color("2fa36b"), "start": n, "dur": 1500}
-			if hcell is Vector2i:
-				h_flo["sc"] = _grid_scroll
-			_floaters.append(h_flo)
-			if str(data.get("side", "")) == GameEngine.SIDE_OPPONENT:
-				_say("✚ 白魔法师治疗了 %s（+%d）" % [hname, int(data.get("amount", 0))])
-		"icecream":
-			# 道具「冰淇淋与汽水」（6016）：第 1 回合 +4 费用 / 多抽 3 张 → 飘出台词
-			# （刻意比开场 -3 生命的 relic 飘字高 66px，两条同时出现也不会叠在一起；
-			#   用深一号的蓝 + 18px 字号，浅色棋盘上才读得清）
-			sfx.play("heal")
-			var ice_line := str(data.get("text", ""))
-			_say("✦ 冰淇淋与汽水：+%d 费用 / 多抽 %d 张 ——「%s」"
-					% [int(data.get("energy", 0)), int(data.get("draw", 0)), ice_line])
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 96),
-					"text": ice_line, "col": Color("1f7fc4"), "size": 18, "outline": 6,
-					"start": n, "dur": 2600})
-		"relic":
-			# 第二层起始道具的持续/开场提示（黄桃罐头 / 冰淇淋与汽水 等）
-			sfx.play("heal")
-			var rtext := str(data.get("text", ""))
-			_say("✦ %s" % rtext)
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
-					"text": rtext, "col": Color("3fc7d4"),
-					"start": n, "dur": 1800})
-		"dice_roll":
-			# R311 水晶骰子：「?」房开战掷骰 → 前 X 回合每回合 +1 费。
-			# 落点在棋盘上沿（作用对象是**整场战斗**，不绑某一格）。
-			sfx.play("click")
-			var dr_n := int(data.get("roll", 0))
-			var dr_t := int(data.get("turns", 0))
-			_say("✦ 水晶骰子：掷出 %d 点 —— 前 %d 回合每回合额外 %d 点费用"
-					% [dr_n, dr_t, int(data.get("energy", 1))])
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 34.0),
-					"text": "骰子 %d 点 · 前 %d 回合 +%d 费"
-							% [dr_n, dr_t, int(data.get("energy", 1))],
-					"col": Color("7fd2f0"), "size": 18, "start": n, "dur": 2600})
-		"basin_absorb":
-			# R311 不锈钢盆：代替玩家承受伤害 → 棋盘上沿飘「-N（剩 M）」并同步局状态。
-			# ⚠️ 点数**必须**回写 `RunState`：跨战斗累计，丢一次就等于白送一件消耗品。
-			sfx.play("heal")
-			var ba_take := int(data.get("take", 0))
-			var ba_left := int(data.get("left", 0))
-			RunState.basin_charge = ba_left
-			if engine != null:
-				engine.basin_charge = ba_left
-			_say("✧ 不锈钢盆承受 %d 点伤害（剩余 %d 点）" % [ba_take, ba_left])
-			# R466：盆是「替自己挨下这一下」→ 提示等撞击帧
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 60.0),
-					"text": "不锈钢盆 -%d（剩 %d）" % [ba_take, ba_left],
-					"col": Color("b8c4cc"), "size": 16, "start": _hit_cue_at(), "dur": 1800})
-		"basin_break":
-			# R311 不锈钢盆：计数归零 → **失去此道具**（局状态与引擎两侧都得清）。
-			# `engine.self_relics` 与 `RunState.relics` 是同一个数组，但这里仍显式重挂一次 ——
-			# 将来若改成各持一份副本，这条也不会悄悄失效。
-			sfx.play("click")
-			# R367：**不再从栏里消失** —— 灰掉留在原位，记录页才统计得出「这局用过它」。
-			RunState.spend_relic(RunState.BASIN_RELIC_ID)
-			if engine != null:
-				engine.basin_charge = 0
-				engine.self_relics = RunState.active_relics()
-			_say("✧ 不锈钢盆计数归零 —— 已耗尽")
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 60.0),
-					"text": "不锈钢盆 碎了", "col": Color("8a949c"),
-					"size": 17, "start": _hit_cue_at(), "dur": 2200})
-		"pear":			# 道具「鸭梨」：我方 HP 受伤 → 最大生命 +1（只提高上限，不回复生命）
-			sfx.play("heal")
-			_say("✦ 鸭梨：受到伤害 → 最大生命 +1（当前 %d/%d）"
-					% [int(data.get("hp", 0)), int(data.get("max_hp", 0))])
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
-					"text": "鸭梨 · 最大生命 +1", "col": Color("a9b83c"),
-					"start": n, "dur": 2100})
-		"hero_cost":
-			# 「英雄」（9023）上场的代价：玩家选中的 4 张手牌已弃掉 → 飘一行提示
-			sfx.play("place")
-			var hc_names: Array = data.get("names", [])
-			var hc_txt: String = "英雄的代价：弃 %d 张（%s）" % [
-					int(data.get("count", 0)), "、".join(hc_names)]
-			_say("◆ %s" % hc_txt)
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 66),
-					"text": hc_txt, "col": Color("8a5a1a"), "size": 15,
-					"start": n, "dur": 2200})
-		"self_clone":
-			# 野兔 9032（R82）：使用后手牌增加一张自己的复制 → 飘字告诉玩家多了一张。
-			# 没有提示的话玩家会以为手牌凭空少了一张（打出 -1、复制 +1 净值为 0）。
-			# 音效用现成的 "draw"→ 没有该音色，这里用 click（短促）+ place（落地感）。
-			sfx.play("click")
-			var sc_name := "?"
-			if data.get("card") is CardData:
-				sc_name = (data["card"] as CardData).card_name
-			_say("✦ %s：手牌增加一张复制（回合结束前可以打出）" % sc_name)
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
-					"text": "%s · 复制入手" % sc_name, "col": Color("7fd6a0"),
-					"start": n, "dur": 2000})
-		"barrier_grant":
-			# 能量屏障 8033（R87）：给抽牌堆里一张卡加上「首次受伤免掉」。
-			if bool(data.get("ok", false)) and data.get("card") is CardData:
-				var bg_card: CardData = data["card"]
-				var bg_drw: int = int(data.get("drawn", 0))
-				sfx.play("place")
-				_say("✦ 能量屏障：%s 获得能量屏障（下次上场时第一次挨打完全免掉），抽 %d 张"
-						% [bg_card.card_name, bg_drw])
-				_floaters.append({"pos": Vector2(DECK_X + ZONE_W / 2, DECK_Y - 14),
-						"text": "%s · 获得护盾" % bg_card.card_name,
-						"col": Color("7fd6f0"), "start": n, "dur": 2200, "size": 14})
-			else:
-				_say("能量屏障：抽牌堆里没有「还没有能量屏障」的盟友 / 工事，效果落空（仍抽 %d 张）"
-						% int(data.get("drawn", 0)))
-			if bool(data.get("ok", false)) and data.get("card") is CardData and not _shot_pending:
-				# R697：这两条是「把库里的卡**改了**」（屏障 / 双动），不是「加了 1 张」——
-				#       金环 + 「+1」只认入库（`_on_deck_added`），这里只留紫环（变幻）。
-				_transform_fx.append({"zone": "deck", "start": n, "dur": 460})
-		"damage_capped":
-			# R780b：赫尔墨斯 / 量产型赫尔墨斯本回合的 20 点伤害额度吃掉了多少。
-			# 额度满时引擎把扣血压到 0，`fx_impact` 判的是 `dmg > 0` → 不会发，
-			# 于是敌人一拳打上去**画面一动不动**，看着像卡死了。这条就是补那个反馈。
-			# 文案写「免伤 N」而不是「0 伤」：N 是**被上限吃掉**的量，玩家据此判断
-			# 「这回合还吃不吃得动」；与能量屏障的「护盾 · 0 伤」（护盾碎掉，另一种事）区分开。
-			var dcap_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var dcap_blocked := int(data.get("blocked", 0))
-			if dcap_cell.x >= 0 and dcap_blocked > 0:
-				var dcap_at := _hit_cue_at(dcap_cell)
-				_bursts.append({"pos": _cell_center(dcap_cell), "sc": _grid_scroll,
-						"start": dcap_at, "dur": 460, "col": Color("ffd863"), "big": false})
-				_floaters.append({"pos": _cell_center(dcap_cell) + Vector2(0, -14),
-						"sc": _grid_scroll, "text": "免伤 %d" % dcap_blocked,
-						"col": Color("ffd863"), "start": dcap_at, "dur": 1400, "size": 17})
-		"armor_capped":
-			# R793 应急装甲（6074）：玩家 HP 每回合最多受 20 点伤害 —— 这里报「被上限吃掉」的量。
-			# 玩家 HP 没有格子可画环（赫尔墨斯那套 aura 用不了），引擎又把这一下压成 0 →
-			# 血条一动不动。不补一句播报，玩家只会以为道具根本没生效。
-			var acap_blocked := int(data.get("blocked", 0))
-			var acap_cap := int(data.get("cap", 0))
-			if acap_blocked > 0:
-				_say("🛡 应急装甲：本回合已受满 %d 点，免伤 %d" % [acap_cap, acap_blocked])
-		"barrier":
-			# 护盾**挡下**伤害的瞬间（R87）：这是玩家最需要看到的反馈 —— 护盾消失且不扣血。
-			sfx.play("heal")
-			var ba_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var ba_name := "?"
-			if data.get("card") is CardData:
-				ba_name = (data["card"] as CardData).card_name
-			_say("🛡 %s 的能量屏障挡住了 %d 点伤害（护盾消失）"
-					% [ba_name, int(data.get("blocked", 0))])
-			# R466：护盾是在**挨打那一刻**碎的 —— 与代受同一条口径，
-			# 等这一拳撞到再演（否则「护盾已碎、拳头还在路上」）。
-			if ba_cell.x >= 0:
-				var ba_at := _hit_cue_at(ba_cell)
-				_bursts.append({"pos": _cell_center(ba_cell), "sc": _grid_scroll, "start": ba_at,
-						"dur": 520, "col": Color("7fd6f0"), "big": true})
-				_floaters.append({"pos": _cell_center(ba_cell) + Vector2(0, -14), "sc": _grid_scroll,
-						"text": "护盾 · 0 伤", "col": Color("7fd6f0"),
-						"start": ba_at, "dur": 1600, "size": 17})
-		"self_repair":
-			# 自我修复 8035（R87）：改造一个己方盟友 → +2 最大生命 + 每回合回 4。
-			sfx.play("heal")
-			var sr_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_say("✚ 自我修复：%s 最大生命 +%d、每回合结束回 %d"
-					% [str((data.get("card", null) as CardData).card_name),
-						int(data.get("hp", 0)), int(data.get("regen", 0))])
-			if (data.get("cell", Vector2i(-1, -1)) as Vector2i).x >= 0:
-				# R301：血量增量交给卡面染色；「每回合回 N」是机制值不是数值增减 → 保留
-				_floaters.append({"pos": sr_pos, "sc": _grid_scroll, "text": "自我修复 · 回 %d"
-						% int(data.get("regen", 0)),
-						"col": Color("8ce09a"), "start": n, "dur": 2000, "size": 14})
-		"charge_heal":
-			# 充电装置（8041，R91）：被「接通」的己方单位每回合结束回血 → 该格飘字。
-			# 与「清泉 / 维修间 / 自我修复」共用冷青色系（都是 friendly 回血）。
-			sfx.play("heal")
-			var ch_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_floaters.append({"pos": ch_pos, "sc": _grid_scroll, "text": "+%d" % int(data.get("amount", 0)),
-				"col": COL_FIELD_PERSIST, "start": n, "dur": 1400, "size": 18})
-		"shield_redirect":
-			# 护盾生成器（8042，R92）：接通的我方单位受伤 → 伤害**改由它承受**，溢出不再结算。
-			# 演出分两头：受害格「接下 N」+ 生成器格爆点「-N」，让玩家看清伤害到底去了哪里。
-			# R393：**不许当场播** —— 排队到攻击撞到那一帧（见 `_absorb_cue_at()`）。
-			# R465：这条也有同一个坑 —— `_hit_unit()` 在 `action.emit("attack")` **之前**
-			# 就转发到这里，此刻攻击动画还没入队，当场算只会得到「现在」。
-			# 两条代受路径（护盾生成器 / 守护·栅栏）统一挂 `at = -1` 延后定时。
-			var sr_src := data.get("cell", Vector2i(-1, -1)) as Vector2i
-			var sr_dst := data.get("to", Vector2i(-1, -1)) as Vector2i
-			var sr_n: int = int(data.get("amount", 0))
-			var sr_gen := engine.state.unit_at(sr_dst) if sr_dst.x >= 0 else null
-			if sr_gen != null:
-				_freeze_hp_exclusive(sr_gen, sr_n)   # R465：同上；数字等撞击那一刻再掉
-			if sr_dst.x >= 0:
-				_fx_claim(sr_dst)             # R465：同上，卸掉抢跑的通用受击
-			_delayed.append({"at": -1, "kind": "absorb_fx",
-					"data": {"src": sr_src, "dst": sr_dst, "amount": sr_n,
-					"say": "◈ %s 受到的 %d 点伤害被护盾生成器接下（溢出不再结算）"
-							% [str((data.get("card", null) as CardData).card_name), sr_n]}})
-		"mimic_upgrade":
-			# 模仿者（8043，R92）：接通的我方盟友获得改造 → 它获得**相同改造**。
-			var mu_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
-			var mu_atk: int = int(data.get("atk", 0))
-			var mu_hp: int = int(data.get("hp", 0))
-			sfx.play("heal")
-			_say("✧ 模仿者模仿 %s 的改造：+%d 攻 / +%d 血"
-					% [str(data.get("from", "")), mu_atk, mu_hp])
-			if mu_cell.x >= 0:
-				# R301：数值交给卡面染色，飘字只写「模仿了改造」
-				_floaters.append({"pos": _cell_center(mu_cell), "sc": _grid_scroll,
-					"text": "模仿改造",
-					"col": Color("8ce09a"), "start": n, "dur": 1800, "size": 15})
-		"chimera":
-			# 嵌合暴君（8047，R96）：使用时破坏接通的己方卡并吸收其攻/血。
-			var ch_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
-			var ch_abs: int = int(data.get("absorbed", 0))
-			var ch_atk: int = int(data.get("atk", 0))
-			var ch_hp: int = int(data.get("hp", 0))
-			var ch_refund: int = int(data.get("refund", 0))   # R326：每破坏一个回复 1 费
-			if ch_abs <= 0:
-				_say("嵌合暴君：周围没有己方卡可融合")
-			else:
-				sfx.play("attack")
-				# ⚠️ 状态栏**不写回费**：`StatusLabel` 只有 264px（≈19 全角字），
-				# 加上「、回复 N 费」会被裁成省略号（R326 出图验证过）。回费改用卡上飘字。
-				_say("嵌合暴君融合 %d 张卡：+%d 攻 / +%d 血" % [ch_abs, ch_atk, ch_hp])
-				if ch_cell.x >= 0:
-					_bursts.append({"pos": _cell_center(ch_cell), "sc": _grid_scroll, "start": n,
-							"dur": 420, "col": COL_SPELL, "big": false})
-					# R301：数值交给卡面染色，飘字只写「融合了几张」
-					_floaters.append({"pos": _cell_center(ch_cell), "sc": _grid_scroll,
-							"text": "融合 %d 张" % ch_abs,
-							"col": Color("caa6ff"), "start": n, "dur": 1900, "size": 16})
-					if ch_refund > 0:
-						# R326：每破坏一个回复 1 费 —— 飘在卡下方（与「融合 N 张」错开一行）。
-						_floaters.append({"pos": _cell_center(ch_cell) + Vector2(0, 30),
-								"sc": _grid_scroll, "text": "+%d 费" % ch_refund,
-								"col": TXT_POWER, "start": n + 120, "dur": 1600, "size": 15})
-		"binder_fuse":
-			# 结合者（9221，R494）：吞掉己方单位后吸收其卡面力量与生命。
-			# 数值交给卡面染色（与嵌合暴君 R301 同口径），飘字只写「结合」二字，避免与卡面数字打架。
-			var bf_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
-			var bf_atk: int = int(data.get("atk", 0))
-			var bf_hp: int = int(data.get("hp", 0))
-			if bf_cell.x >= 0:
-				sfx.play("attack")
-				_say("结合者：获得 +%d 攻 / +%d 血（卡面上的初始值）" % [bf_atk, bf_hp])
-				_bursts.append({"pos": _cell_center(bf_cell), "sc": _grid_scroll, "start": n,
-						"dur": 420, "col": COL_SPELL, "big": false})
-				_floaters.append({"pos": _cell_center(bf_cell), "sc": _grid_scroll,
-						"text": "结合", "col": Color("caa6ff"), "start": n, "dur": 1900, "size": 16})
-		"guardian_backfill":
-			# 阵地保卫者（9220，R494）：超负荷盟友回合末死亡 → 从牌堆/手牌/弃牌区拉一张补位。
-			var gb_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
-			var gb_from: String = str(data.get("from", ""))
-			if gb_cell.x >= 0:
-				sfx.play("place")
-				_say("阵地保卫者：从%s补位！" % gb_from)
-				_bursts.append({"pos": _cell_center(gb_cell), "sc": _grid_scroll, "start": n,
-						"dur": 420, "col": Color("7fd2ff"), "big": false})
-				_floaters.append({"pos": _cell_center(gb_cell), "sc": _grid_scroll,
-						"text": "阵地接管", "col": Color("7fd2ff"), "start": n,
-						"dur": 1900, "size": 16})
-		"recycler":
-			# 零件回收者（8046，R96）：接通的己方「素体以外」卡被销毁 → 回收其力量 + 手牌加素体。
-			# ⚠️ R221：被销毁的是「素体」→ 引擎根本不发这条 action（不触发即无动画）。
-			# ⚠️ R208：被销毁的卡力量为 0（工事 / 被削到 0 的单位）时**不飘「+0 攻」** ——
-			# 攻击力一点没变，飘字只会让玩家以为出了 bug（用户实测反馈）。素体照给。
-			var rc_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
-			var rc_pow: int = int(data.get("power", 0))
-			sfx.play("spell")
-			if rc_pow > 0:
-				_say("零件回收者回收 %d 力量，手牌 +1 张「素体」" % rc_pow)
-				if rc_cell.x >= 0:
-					# R301：数值交给卡面染色，飘字只写「回收了什么」
-					_floaters.append({"pos": _cell_center(rc_cell), "sc": _grid_scroll,
-							"text": "回收力量",
-							"col": Color("ffa41f"), "start": n, "dur": 1700, "size": 16})
-			else:
-				_say("零件回收者：被破坏的卡没有力量（攻击力不变），手牌 +1 张「素体」")
-		"prod_order":
-			# 生产订单（8048，R96）：往抽牌堆加两张改造「素体」。
-			var po_cnt: int = int(data.get("count", 0))
-			var po_atk: int = int(data.get("atk", 0))
-			var po_hp: int = int(data.get("hp", 0))
-			sfx.play("place")
-			_say("生产订单：卡组 +%d 张改造「素体」（各 +%d 攻 / +%d 血）" % [po_cnt, po_atk, po_hp])
-		"demolish":
-			# 拆解 8049（R97，机械之心）：破坏己方单位、回 3 费、手牌+素体；被改造则额外+升级。
-			var dm_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
-			var dm_up := bool(data.get("upgraded", false))
-			var dm_refund: int = int(data.get("refund", 0))
-			var dm_proto: int = int(data.get("got_proto", 0))
-			var dm_upg: int = int(data.get("got_upg", 0))
-			sfx.play("attack")
-			if dm_up:
-				_say("拆解：破坏被改造单位，回复 %d 费，手牌 +%d 素体 +%d 升级" % [dm_refund, dm_proto, dm_upg])
-			else:
-				_say("拆解：破坏单位，回复 %d 费，手牌 +%d 素体" % [dm_refund, dm_proto])
-			if dm_cell.x >= 0:
-				_floaters.append({"pos": _cell_center(dm_cell), "sc": _grid_scroll,
-					"text": "+%d 费" % dm_refund,
-					"col": UiTheme.STATE_FROZEN, "start": n, "dur": 1500, "size": 16})
-		"overload_die":
-			# 超负荷（旧式机兵 8050，R98）：己方回合结束、生命仍为负 → 真正死亡。
-			var od_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
-			var od_card = data.get("card", null)
-			var od_name: String = od_card.card_name if od_card != null else "单位"
-			sfx.play("death")
-			_say("超负荷：%s 生命仍为负（%d），回合结束死亡" % [od_name, int(data.get("health", 0))])
-			if od_cell.x >= 0:
-				_floaters.append({"pos": _cell_center(od_cell), "sc": _grid_scroll,
-					"text": "超负荷死亡", "col": Color("ff7a3c"),
-					"start": n, "dur": 1500, "size": 15})
-		"overload_neg":
-			# 超负荷（旧式机兵 8050，R98）：受到伤害后仍以负数血量存活 → 一格提示。
-			var on_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
-			if on_cell.x >= 0:
-				_floaters.append({"pos": _cell_center(on_cell), "sc": _grid_scroll,
-					"text": "负血存活 %d" % int(data.get("health", 0)),
-					"col": Color("ff7a3c"), "start": n, "dur": 1400, "size": 14})
-		"regen":
-			# 自我修复的每回合回血（R87）：在该单位格上飘字。
-			var rg_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_floaters.append({"pos": rg_pos, "sc": _grid_scroll, "text": "+%d" % int(data.get("amount", 0)),
-					"col": Color("8ce09a"), "start": n, "dur": 1400, "size": 16})
-		"night_erosion":
-			# 夜蚀 8062（R103 → R845）：从「按剩余费用回血」改成「对所有敌人造成 X 点伤害」，
-			# 演出对齐黑暗扩散 9113 —— 暗影图落在棋盘正中 + 一行「剩余 N 费 → 全体 -M」，
-			# 逐格伤害数字由 `_hit_unit` 自己那条 `fx_impact` 出，这里不再逐格贴图。
-			var ne_dmg := int(data.get("amount", 0))
-			_fx_push_pos(FxArt.SKILL_SHADOW,
-					Vector2(GRID_X + GRID_W / 2.0, GRID_Y + GRID_H / 2.0), n, 640, 224.0)
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24),
-					"text": "夜蚀 · 剩余 %d 费用 → 全体敌人 -%d"
-						% [int(data.get("left", 0)), ne_dmg],
-					"col": Color("5a2a8a"), "start": n, "dur": 2000})
-			sfx.play("attack")
-		"batch_upgrade":
-			# 集体改造 8031（R86 → R394）：手牌 + 卡组里所有盟友/工事各 +3 生命。
-			var bu_n: int = int(data.get("count", 0))
-			if bu_n <= 0:
-				_say("集体改造：手牌和卡组里没有盟友或工事，效果落空")
-			else:
-				sfx.play("heal")
-				_say("✦ 集体改造：手牌 + 卡组 %d 张盟友/工事各 +3 生命（本场战斗内一直有效）"
-						% bu_n)
-				_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
-						"text": "集体改造 · %d 张" % bu_n,
-						"col": Color("8ad4f0"), "start": n, "dur": 2000})
-		"overload":
-			# 过载 8030（R85，机械之心）：给牌库里一张盟友加上「一回合行动两次」。
-			# 目标是**牌库**里的牌（不在场上），所以飘字落在抽牌堆旁边而不是某个格子。
-			if bool(data.get("ok", false)) and data.get("card") is CardData:
-				var ov_card: CardData = data["card"]
-				sfx.play("place")
-				_say("✦ 过载：%s 现在一回合行动两次（之后每次抽到它都是双动）"
-						% ov_card.card_name)
-				_floaters.append({"pos": Vector2(DECK_X + ZONE_W / 2, DECK_Y - 14),
-						"text": "%s · 行动两次" % ov_card.card_name,
-						"col": Color("b98cf0"), "start": n, "dur": 2200, "size": 14})
-			else:
-				# 落空要说清原因，否则玩家以为白花了 2 费
-				_say("过载：牌库里没有「没有一回合行动两次」的盟友，效果落空")
-			if bool(data.get("ok", false)) and data.get("card") is CardData and not _shot_pending:
-				# R697：这两条是「把库里的卡**改了**」（屏障 / 双动），不是「加了 1 张」——
-				#       金环 + 「+1」只认入库（`_on_deck_added`），这里只留紫环（变幻）。
-				_transform_fx.append({"zone": "deck", "start": n, "dur": 460})
-		"auto_upgrade":
-			# 自主升级 8045（R95，机械之心；R275 改口径）：回合开始随机改造**手牌**里一张
-			# 盟友 / 工事。飘字落在手牌区上方 —— 与「过载」（牌库）分开。
-			if bool(data.get("ok", false)) and data.get("card") is CardData:
-				var au_card: CardData = data["card"]
-				sfx.play("spell")
-				_say("✦ 自主升级：手牌里的「%s」被改造（+%d 攻 / +%d 血，本场有效）" % [
-						au_card.card_name,
-						GameEngine.AUTO_UPGRADE_ATK, GameEngine.AUTO_UPGRADE_HP])
-				# R301：卡面染色已表达涨跌 → 飘字只报卡名与被改造，不再写「+N 攻 +N 血」
-				_floaters.append({"pos": Vector2(HAND_BASE_X + HAND_BASE_W / 2, HAND_BASE_Y - 10),
-						"text": "%s 改造" % au_card.card_name,
-						"col": Color("ffc94d"), "start": n, "dur": 2200, "size": 14})
-			else:
-				_say("自主升级：手牌里没有盟友 / 工事，本回合落空")
-		"scout_aura":
-			# 「侦察塔」8032 光环易伤（R120）：攻击范围内的敌人受到**任何来源**的伤害 +N。
-			# ⚠️ 飘字落在**受害者那一格** —— 加的是「敌人受到的伤害」，不是塔自己的攻击力
-			# （「改造给塔加攻」的旧口径已废，见 GameEngine._upgrade_atk_gain）。
-			var sa_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var sa_bonus := int(data.get("bonus", 0))
-			if sa_cell.x >= 0 and sa_bonus > 0:
-				_floaters.append({"pos": _cell_center(sa_cell) + Vector2(0, -18), "sc": _grid_scroll,
-						"text": "光环 +%d" % sa_bonus, "col": Color("e08a2e"),
-						"start": n, "dur": 1100})
-		"upgrade":
-			# 「升级」8027（R82）/ 改造工厂 8037（R88）：改造一个盟友 / 工事 → 在**那一格**上飘字。
-			# ⚠️ 「升级」技能与改造工厂**共用这个事件**，所以提示要按 `field` 字段分文案 ——
-			# 不然改造工厂的每回合结算会显示成「◆ 升级：…」，玩家以为自己在打「升级」那张牌。
-			sfx.play("spell")
-			var ug_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var ug_name := "?"
-			if data.get("card") is CardData:
-				ug_name = (data["card"] as CardData).card_name
-			var ug_atk := int(data.get("atk", 0))
-			var ug_hp := int(data.get("hp", 0))
-			var ug_affix := str(data.get("affix", ""))
-			# R269：纯挂字段的改造（共享护盾）不该飘「+0攻 +0血」—— 数值没动，飘了等于骗人。
-			var ug_txt := "%s 获得「%s」" % [ug_name, ug_affix] if ug_atk == 0 and ug_hp == 0 \
-					and ug_affix != "" else "%s +%d攻 +%d血" % [ug_name, ug_atk, ug_hp]
-			var ug_from := str(data.get("field", ""))
-			if ug_from != "":
-				_say("◆ %s：%s（每回合结算，可叠加）" % [ug_from, ug_txt])
-			else:
-				_say("◆ 升级：%s" % ug_txt)
-			if ug_cell.x >= 0:
-				# R301（用户口径）：**卡面不再写「+2攻 +10血」这种字** —— 四项数值的涨跌
-				# 已由徽章**颜色**表达（高 = 绿 / 低 = 红），完整数值在详情栏（左栏 / 悬停面板）
-				# 里。飘字只留「发生了什么」，不重复数字。
-				var ug_float: String = ug_txt
-				if ug_atk != 0 or ug_hp != 0:
-					ug_float = "%s 改造" % ug_name
-				_floaters.append({"pos": _cell_center(ug_cell), "sc": _grid_scroll,
-						"text": ug_float, "col": Color("8ad4f0"),
-						"start": n, "dur": 2200})
-		"sys_upgrade":
-			# 系统升级 8039（R90）：手牌里一张牌被改造（+1费/+3力/+6血）→ 手牌区飘字。
-			# 目标在**手牌**里（不是棋盘），所以落点用整排手牌的中点。
-			var su_c = data.get("card", null)
-			if su_c is CardData:
-				var su_d: CardData = su_c as CardData
-				sfx.play("spell")
-				_say("◆ 系统升级：%s → %d 费 / %d 攻 / %d 血（本场战斗永久）" % [
-					su_d.card_name, su_d.cost, su_d.power, su_d.health])
-				# R301：同上 —— 费用与四项数值都由卡面染色 / 数字表达，飘字不重复
-				_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-					"text": "%s 改造" % su_d.card_name,
-					"col": Color("8ad4f0"), "start": n, "dur": 2000})
-			else:
-				_say("系统升级：手牌里没有可选的盟友或工事")
-			if su_c is CardData and not _shot_pending:
-				_transform_fx.append({"slot": int(data.get("hand_index", -1)),
-					"zone": "hand", "start": n, "dur": 460})
-		"lighten":
-			# R269 轻量化（8068）：手牌里一张盟友被改造（-1 费 / +1 移速）→ 手牌区飘字。
-			# 目标在**手牌**里（不是棋盘），落点同系统升级 = 整排手牌的中点。
-			var li_c = data.get("card", null)
-			if li_c is CardData:
-				var li_d: CardData = li_c as CardData
-				sfx.play("spell")
-				_say("◆ 轻量化：%s → %d 费 / 移速 %d（本场战斗永久）" % [
-					li_d.card_name, li_d.cost, li_d.move_speed])
-				_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-					"text": "%s -1费 +1移速" % li_d.card_name,
-					"col": Color("8ad4f0"), "start": n, "dur": 2000})
-			else:
-				_say("轻量化：手牌里没有可改造的盟友")
-			if li_c is CardData and not _shot_pending:
-				_transform_fx.append({"slot": int(data.get("hand_index", -1)),
-					"zone": "hand", "start": n, "dur": 460})
-		"batch_transfer":
-			# 批量传输 8040（R90）：手牌全体改造 + 抽 1 张。
-			var bt_n := int(data.get("count", 0))
-			var bt_drw := int(data.get("draw", 0))
-			sfx.play("spell")
-			if bt_n > 0:
-				_say("◆ 批量传输：%d 张手牌 +1 攻 / +4 血（不加费），抽 %d 张卡" % [bt_n, bt_drw])
-			else:
-				_say("批量传输：手牌里没有盟友或工事（未改造），仍抽 %d 张卡" % bt_drw)
-			_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-				# R394：8031 改名「集体改造」后，这里再写「批量改造」会被读成那张卡
-				"text": "改造 %d 张 · 抽 %d" % [bt_n, bt_drw],
-				"col": Color("8ad4f0"), "start": n, "dur": 2000})
-		"inf_armor":
-			# 无限装甲（8038，R89）：被改造时供一张 0 费改造牌到手 —— 飘字落在**手牌区上方**，
-			# 因为目标在手里、不在场上（与 `fetch_skill` 同一落点）。
-			# ⚠️ 这是引擎内部结算（改造 → 供能），不经过任何「玩家动作」入口 ——
-			# 界面只管飘字，别在这里再记一次动作。
-			var ia_card = data.get("card", null)
-			if ia_card is CardData:
-				var ia_name: String = (ia_card as CardData).card_name
-				sfx.play("draw")
-				_say("◆ 无限装甲供能：「%s」入手（在手牌里 %d 费）"
-					% [ia_name, GameEngine.INF_ARMOR_FEED_COST])
-				_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-					"text": "%s · 0 费入手" % ia_name, "col": Color("8ad4f0"),
-					"start": n, "dur": 2000})
-			else:
-				_say("◆ 无限装甲：本次供能落空（手牌已满）")
-		"crow_recall":
-			sfx.play("place")
-			var cr_name := "?"
-			if data.get("card") is CardData:
-				cr_name = (data["card"] as CardData).card_name
-			_say("乌鸦：%s 从弃牌堆回到手牌" % cr_name)
-		"regret_pick":
-			sfx.play("place")
-			var rp_name := "?"
-			if data.get("card") is CardData:
-				rp_name = (data["card"] as CardData).card_name
-			_say("懊悔：弃牌区的「%s」消失" % rp_name)
-		"whale_pick":
-			sfx.play("place")
-			var wp_name := "?"
-			if data.get("card") is CardData:
-				wp_name = (data["card"] as CardData).card_name
-			_say("鲸鱼之怒：%s 从弃牌堆回到手牌" % wp_name)
-		"endless_pick":
-			# 无尽黑暗 9114（R70）：玩家选定弃牌 → 弃牌飘字 + 拿到费用的提示
-			sfx.play("destroy")
-			var en_name := "?"
-			if data.get("card") is CardData:
-				en_name = (data["card"] as CardData).card_name
-			var en_gain: int = int(data.get("energy", GameEngine.ENDLESS_DARK_ENERGY))
-			_say("无尽黑暗：弃掉 %s → 费用 +%d" % [en_name, en_gain])
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 66),
-					"text": "弃 %s　费用 +%d" % [en_name, en_gain],
-					"col": Color("6a4a9a"), "size": 15, "start": n, "dur": 2000})
-		"rebirth_pick":
-			# 新生 9148（R222）：玩家选定消失 → 消失飘字 + 随机卡入手的播报
-			sfx.play("destroy")
-			var rb_name := "?"
-			if data.get("card") is CardData:
-				rb_name = (data["card"] as CardData).card_name
-			var rb_given := String(data.get("given", ""))
-			if rb_given != "":
-				_say("新生：%s 消失 → 随机一张「%s」加入手牌" % [rb_name, rb_given])
-			else:
-				_say("新生：%s 消失" % rb_name)
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 66),
-					"text": "%s 消失" % rb_name,
-					"col": Color("3f8f5f"), "size": 15, "start": n, "dur": 2000})
-		"revive_recall":
-			sfx.play("place")
-			var rv_name := "?"
-			if data.get("card") is CardData:
-				rv_name = (data["card"] as CardData).card_name
-			_say("复活术：%s 从弃牌区回到手牌" % rv_name)
-		"overhaul_recall":
-			sfx.play("place")
-			var oh_name := "?"
-			if data.get("card") is CardData:
-				oh_name = (data["card"] as CardData).card_name
-			var oh_hp := int(data.get("hp", 0))
-			_say("返修：%s 从弃牌区回到手牌（生命 +%d，本场战斗永久）" % [oh_name, oh_hp])
-			_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-					"text": "%s 生命 +%d" % [oh_name, oh_hp],
-					"col": Color("8ad4f0"), "start": n, "dur": 2000})
-		"shadow_step_recall":
-			sfx.play("place")
-			var ss_name := "?"
-			if data.get("card") is CardData:
-				ss_name = (data["card"] as CardData).card_name
-			_say("暗影步：%s 从弃牌区回到手牌" % ss_name)
-		"golem":
-			sfx.play("place")
-			_say("魔像术：在己方半场召唤一个魔像")
-		"apprentice":
-			var ap_name := "?"
-			if data.get("card") is CardData:
-				ap_name = (data["card"] as CardData).card_name
-			_say("魔法学徒：本回合出牌费用 -1；从卡组取到「%s」" % ap_name)
-		"aether_roar":
-			# 飓风咆哮（9063）：全体敌方 -N
-			sfx.play("spell")
-			var ar_dmg := int(data.get("dmg", 0))
-			var ar_hits := int(data.get("hits", 0))
-			_shake(6.0, 300)
-			# R670：B 档素材化 —— 全体伤害落棋盘中心一张大风刃（事件不带格子，
-			# 逐格贴会变成「随机几格莫名发光」）。
-			_fx_push_pos(FxArt.GALE,
-					Vector2(GRID_X + GRID_W / 2.0, GRID_Y + GRID_H / 2.0), n, 700, 250.0)
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
-					"text": "飓风咆哮 -%d" % ar_dmg,
-					"col": Color("7a3fd0"), "start": n, "dur": 1600, "size": 20})
-			_say("飓风咆哮：%d 个敌人各 -%d" % [ar_hits, ar_dmg] if ar_hits > 0
-					else "飓风咆哮：场上没有敌人 → 直击敌方 HP -%d" % ar_dmg)
-		"space_guard":
-			# 和风守护（9064）：离己方 HP 最近的敌人被推回去
-			sfx.play("spell")
-			var sg_name := "?"
-			if data.get("card") is CardData:
-				sg_name = (data["card"] as CardData).card_name
-			_say("和风守护：%s 后退 %d 格" % [sg_name, int(data.get("steps", 2))])
-		"stoneskin":
-			_say("石肤：己方 HP 接下来 %d 次伤害变为 1（累计剩余 %d 次）" % [
-					int(data.get("add", 0)), int(data.get("left", 0))])
-		"stoneskin_hit":
-			var sk_left := int(data.get("left", 0))
-			# R466：石肤是「这一下打中时才压成 1」→ 飘字跟着撞击帧（否则比拳头早 ≈930ms）
-			_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-					"text": "石肤 → 1", "col": Color("6a6a6a"),
-					"start": _hit_cue_at(), "dur": 1600, "size": 18})
-			_say("石肤：这次伤害变为 1（原本 %d，还剩 %d 次）" % [
-					int(data.get("amount", 0)), sk_left])
-		"fear_projection":
-			# R675：恐惧投射（9229）—— 标记 + 本回合力量 -N；打中已标记才补 8 伤。
-			# 引擎一直有发这个事件，界面却没人接，玩家只看得到一行状态栏文字。
-			var fp_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var fp_debuff := int(data.get("debuff", 0))
-			if fp_cell.x >= 0:
-				_floaters.append({"pos": _cell_center(fp_cell) + Vector2(0, -16),
-						"sc": _grid_scroll, "text": "%s -%d" % [StatusBadge.word_of(StatusBadge.GLYPH_SWORD), fp_debuff],
-						"col": Color("a06ae0"), "start": n, "dur": 1500, "size": 18})
-			_say("恐惧投射：本回合力量 -%d（现 %d）" % [fp_debuff,
-					int(data.get("power", 0))])
-		"fear_incarnate":
-			# R675：恐惧化身（9235）—— 被标记的敌人挨打后力量再降（效果区几张就 -几）。
-			var fi3_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			if fi3_cell.x >= 0:
-				_floaters.append({"pos": _cell_center(fi3_cell) + Vector2(0, -44),
-						"sc": _grid_scroll, "text": "恐惧 -%d" % int(data.get("debuff", 0)),
-						"col": Color("8f4ad8"), "start": n + 120, "dur": 1400, "size": 17})
-		"harvest_hit":
-			# R675：恐惧收割（9234）计数 —— 本回合第 N 次打中被标记目标，第 3 次发牌。
-			var hh_n := int(data.get("count", 0))
-			var hh_need := maxi(int(data.get("need", 3)), 1)
-			_say("恐惧收割：%d / %d" % [hh_n, hh_need])
-		"armor_gain":
-			# R675：阿斯克勒庇厄斯（9141）每回合 +16 甲 —— 原来一点画面都没有。
-			var ag_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			if ag_cell.x >= 0:
-				_fx_push_cell(FxArt.SKILL_ICE, ag_cell, n, 460, 126.0)
-				_floaters.append({"pos": _cell_center(ag_cell) + Vector2(0, -34),
-						"sc": _grid_scroll, "text": "+%d 护甲" % int(data.get("gained", 0)),
-						"col": Color("9fd8f0"), "start": n, "dur": 1200, "size": 16})
-		"guard_absorb":
-			var ga_name := "?"
-			if data.get("card") is CardData:
-				ga_name = (data["card"] as CardData).card_name
-			var ga_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
-			var ga_n: int = int(data.get("amount", 0))
-			# R393：与护盾生成器同一处理 —— 等攻击撞击帧，别抢在动画前面
-			# ⚠️ R465（用户报「铁栅栏代受的演出依然抢在移动 / 攻击之前」）：
-			#    **时刻不能在这里算**。引擎 `attack_hp()` 是「先 `_absorb_by_guard()`
-			#    发 guard_absorb → 再 emit `hp`」，这个事件到达时那一下直击 HP 的
-			#    攻击动画还没入队 → `_pending_impact_ms()` 只能退回「现在」，
-			#    特效于是比滑行（它连滑行都没看）和挥拳都早。
-			#    先挂 `at = -1` 排队，由 `_tick_anims()` 在下一帧（这批事件到齐后）定时。
-			var ga_pl := engine.state.unit_at(ga_cell) if ga_cell.x >= 0 else null
-			if ga_pl != null:
-				_freeze_hp_exclusive(ga_pl, ga_n)   # R465：独占，避免同一笔冻两次
-			# R465：这一格的「-N / 爆点」由下面那条 absorb_fx 统一负责 ——
-			# `_hit_unit()` 先发过 `fx_impact`，160ms 就会在**承受格**上炸一次，
-			# 于是同一笔伤害飘两次、而且那一次抢在移动 / 挥拳之前。
-			# 认领 = 卸掉还排着的通用受击（`_fx_unqueue_hit` 的唯一调用口）。
-			if ga_cell.x >= 0:
-				_fx_claim(ga_cell)
-			_delayed.append({"at": -1, "kind": "absorb_fx",
-					"data": {"src": Vector2i(-1, -1), "dst": ga_cell, "amount": ga_n,
-					"say": "%s：%s 替我方 HP 承受 %d 点伤害" % [
-							str(data.get("how", "守护")), ga_name, ga_n]}})
-		"echo":
-			# 回响（9102）：每个敌人各吃 2 伤 + 力量 -1（紫色飘字压在卡上）
-			sfx.play("spell")
-			var ec_name := "?"
-			if data.get("card") is CardData:
-				ec_name = (data["card"] as CardData).card_name
-			var ec_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_bursts.append({"pos": ec_pos, "sc": _grid_scroll, "start": n, "dur": 420,
-					"col": Color("8e6cc8"), "big": false})
-			_fx_push_cell(FxArt.SKILL_SHADOW, data.get("cell", Vector2i(-1, -1)), n, 480, 140.0)
-			_floaters.append({"pos": ec_pos + Vector2(0, -12), "sc": _grid_scroll,
-					"text": "回响 -%d / 力量 -%d" % [int(data.get("dmg", 0)),
-							int(data.get("amount", 0))],
-					"col": Color("6a4aa0"), "start": n, "dur": 1500, "size": 15})
-			_say("回响：%s -%d，力量 -%d" % [ec_name, int(data.get("dmg", 0)),
-					int(data.get("amount", 0))])
-		"deep_echo":
-			# R1010 幽深回响（9002）：回合开始按效果区张数打 X 下，每下一记独立。
-			# 数字与波纹归 `fx_impact`（那边带 `seg` 逐段错开）；这里只补**施法图 + 音效**，
-			# 让每一下都看得出是这张效果卡打的 —— 不再飘字（会和 `-8` 叠成两行）。
-			var de_raw = data.get("cell", Vector2i(-1, -1))
-			if de_raw is Vector2i and (de_raw as Vector2i).x >= 0:
-				var de_cell: Vector2i = de_raw
-				sfx.play("spell")
-				_fx_push_cell(FxArt.SKILL_SHADOW, de_cell,
-						n + int(data.get("seg", 0)) * FX_SEG_HIT_GAP_MS, 480, 140.0)
-		"dodge":
-			# 闪躲（9103，R846）：敌方单位力量 -X —— 与敲晕 / 威慑同一条降力表现（紫字 + 暗影图）。
-			var dd_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var dd_n := int(data.get("amount", 0))
-			sfx.play("spell")
-			if dd_cell.x >= 0:
-				_floaters.append({"pos": _cell_center(dd_cell) + Vector2(0, -6),
-						"sc": _grid_scroll, "text": "力量 -%d" % dd_n,
-						"col": Color("b06ad0"), "size": 16, "start": n, "dur": 1400})
-			_say("闪躲：敌方力量 -%d（本回合已打出 %d 张）" % [dd_n, dd_n])
-		"finisher":
-			# 收尾（9104）：手卡里仅剩它 → 22 伤（金色大飘字）；平时 6 伤（普通飘字）。
-			var fn_last := bool(data.get("last", false))
-			var fn_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var fn_pos := _cell_center(fn_cell) if fn_cell.x >= 0 \
-					else Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H / 2)
-			_fx_push_cell(FxArt.SKILL_SHADOW, fn_cell, n, 520, 138.0)
-			_floaters.append({"pos": fn_pos + Vector2(0, -12), "sc": _grid_scroll,
-					"text": "收尾 -%d" % int(data.get("dmg", 0)),
-					"col": UiTheme.STAT_POWER if fn_last else Color("6a4aa0"),
-					"outline": 6 if fn_last else 0,
-					"start": n, "dur": 1800 if fn_last else 1400,
-					"size": 21 if fn_last else 15})
-			if fn_last:
-				sfx.play("spell")
-				_say("收尾：这是你手卡里仅剩的一张 → %d 点伤害（平时只有 4 点）"
-						% int(data.get("dmg", 0)))
-		"egg_throw":
-			# R856 鸭蛋投手：蛋沿**同一列**飞出去。
-			# ⚠️ 没有单独画「抛物线」：`path` 是引擎给的真实落点序列，沿它逐格推一张
-			#    `egg_gain`、每格错开 70ms —— 时间差冒充飞行，不必再改 `_draw` 的绘制层。
-			#    最后在真正的落脚点补一张大的，玩家能看清「蛋停在哪里」。
-			var et_path: Array = data.get("path", [])
-			var et_to: Vector2i = data.get("to", Vector2i(-1, -1))
-			var et_hit: Vector2i = data.get("hit", Vector2i(-1, -1))
-			var et_spill := int(data.get("spilled", 0))
-			var et_pierced := str(data.get("pierced", ""))
-			for et_i in et_path.size():
-				var et_c: Vector2i = et_path[et_i]
-				_fx_push_cell(FxArt.EGG_GAIN, et_c, n + et_i * 70, 360, 96.0)
-			if et_to.x >= 0:
-				_fx_push_cell(FxArt.EGG_GAIN, et_to, n + et_path.size() * 70, 520, 140.0)
-			sfx.play("place")
-			_shake(2.0, 150)
-			var et_msg := "🥚 鸭蛋投手：扔出金鸭蛋"
-			if et_hit.x >= 0:
-				et_msg += "，撞上第一个单位"
-			if et_spill > 0:
-				et_msg += "，%d 点穿到 HP" % et_spill
-				if et_pierced != "":
-					et_msg += "（打穿的是 %s）" % et_pierced
-			_say(et_msg)
-			queue_redraw()
-		"egg_fury":
-			# R856 无蛋形态：每个自己回合开始力量 +3。飘字写在投手头顶，
-			# 让「它正在变强」这件事看得见 —— 否则玩家只会觉得莫名其妙越打越疼。
-			var ef_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var ef_amt := int(data.get("amount", 0))
-			if ef_cell.x >= 0:
-				_fx_push_cell(FxArt.EGG_GAIN, ef_cell, n, 600, 124.0)
-				_floaters.append({"pos": _cell_center(ef_cell) + Vector2(0, -34),
-					"sc": _grid_scroll, "text": "力量 +%d" % ef_amt,
-					"col": Color("ffcf4a"), "start": n, "dur": 1500})
-			_say("🥚 鸭蛋投手：没有蛋了 → 力量 +%d（现 %d）" % [ef_amt, int(data.get("power", 0))])
-			queue_redraw()
-		"egg_break":
-			# R856 金鸭蛋被打碎 —— 店长要的那个「重新获得金鸭蛋」特殊演出就在这里。
-			# ⚠️ 光爆落在**投手脚下**（`pitcher`），不是蛋碎的位置：玩家要看懂的是
-			#    「它又拿到蛋了」。
-			# R944：**退回后排不在这里演** —— 换位已改成玩家回合开始才结算
-			#    （`egg_relocate` 事件），这里若还写「并退回后排」就是骗人。
-			var eb_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var eb_pit: Vector2i = data.get("pitcher", Vector2i(-1, -1))
-			var eb_egg: Vector2i = data.get("egg", Vector2i(-1, -1))
-			if eb_cell.x >= 0:
-				_fx_push_cell(FxArt.BLAST, eb_cell, n, 380, 118.0)
-			if eb_pit.x >= 0:
-				_fx_push_cell(FxArt.EGG_GAIN, eb_pit, n + 180, 900, 210.0)
-				_floaters.append({"pos": _cell_center(eb_pit) + Vector2(0, -44),
-					"sc": _grid_scroll, "text": "重新获得金鸭蛋",
-					"col": Color("ffd45e"), "outline": 6, "size": 19,
-					"start": n + 180, "dur": 1900})
-			sfx.play("spell")
-			var eb_msg := "🥚 金鸭蛋破碎"
-			if data.get("card") is CardData:
-				eb_msg += "：你获得一张随机史诗卡「%s」" % (data["card"] as CardData).card_name
-			if eb_pit.x >= 0:
-				eb_msg += "；鸭蛋投手重新获得金鸭蛋"
-				if eb_egg.x >= 0:
-					eb_msg += "（下个我方回合开始才退回后排）"
-			_say(eb_msg)
-			queue_redraw()
-
-		"egg_reset":
-			# R1020：金鸭蛋不在投手正前方 → 这一轮先把蛋摆回炮位，且**不能扔蛋**，
-			# 只能常规攻击。不播「扔出」的抛物线：这里蛋只是被搬回面前，没有任何伤害。
-			var es_to: Vector2i = data.get("to", Vector2i(-1, -1))
-			var es_from: Vector2i = data.get("from", Vector2i(-1, -1))
-			if es_to.x >= 0:
-				_fx_push_cell(FxArt.EGG_GAIN, es_to, n, 520, 122.0)
-			if es_from.x >= 0:
-				_fx_push_cell(FxArt.EGG_GAIN, es_from, n, 300, 74.0)
-			sfx.play("place")
-			_say("🥚 鸭蛋投手：金鸭蛋不在正前方 → 先摆回炮位（本轮只能常规攻击）")
-			queue_redraw()
-
-		"egg_relocate":
-			# R944：蛋碎后的随机换位挪到了**玩家回合开始**，这里单独播一句 ——
-			# 否则玩家只看到敌方投手在原地莫名挪了一列。
-			var er_pit: Vector2i = data.get("pitcher", Vector2i(-1, -1))
-			if bool(data.get("moved", false)) and er_pit.x >= 0:
-				_fx_push_cell(FxArt.EGG_GAIN, er_pit, n, 700, 150.0)
-				_floaters.append({"pos": _cell_center(er_pit) + Vector2(0, -44),
-					"sc": _grid_scroll, "text": "退回后排",
-					"col": Color("ffd45e"), "outline": 6, "size": 17,
-					"start": n, "dur": 1500})
-				_say("🥚 鸭蛋投手：回合开始，带着金鸭蛋重新摆回后排炮位")
-				queue_redraw()
-
-		"egg_token":
-			sfx.play("place")
-			var eg_name := "?"
-			if data.get("card") is CardData:
-				eg_name = (data["card"] as CardData).card_name
-			_say("鸭窝：一张「%s」加入手卡" % eg_name)
-		"aether_guard":
-			_say("大树守卫：效果区 %d 张效果卡 → +%d 力量、+%d 生命" % [
-					int(data.get("n", 0)), int(data.get("n", 0)), 2 * int(data.get("n", 0))])
-		"water_element":
-			var wv_name := "漩涡"
-			if data.get("card") is CardData:
-				wv_name = (data["card"] as CardData).card_name
-			_say("水元素：将一张「%s」加入手卡" % wv_name)
-		"duck_mother":
-			_say("鸭妈妈：两侧共召唤 %d 只「小鸭」" % int(data.get("count", 0)))
-		"duckling":
-			var dk_name := ""
-			if data.get("card") is CardData:
-				dk_name = (data["card"] as CardData).card_name
-			if dk_name == "":
-				_say("小鸭：手卡没有效果卡 → 落空")
-			else:
-				_say("小鸭：手卡「%s」费用 -1" % dk_name)
-		"owl_fetch":
-			var ow_name := "?"
-			if data.get("card") is CardData:
-				ow_name = (data["card"] as CardData).card_name
-			_say("猫头鹰：从卡组取到效果卡「%s」" % ow_name)
-		"iron_fence":
-			var if_name := "铁栅栏"
-			if data.get("card") is CardData:
-				if_name = (data["card"] as CardData).card_name
-			_say("坚固围栏：召唤%s，它替你的 HP 承受伤害" % if_name)
-		"knight_grow":
-			var kg_name := "鸭子骑士"
-			if data.get("card") is CardData:
-				kg_name = (data["card"] as CardData).card_name
-			var kg_center := _cell_center(data["cell"]) if data.has("cell") \
-					else Vector2(HAND_CX, OWN_HAND_Y - 30)
-			# R459：`start` 走 `grow_at`（= 命中 + 破灭留帧 + 呼吸），不再是 `_now()`。
-			# 否则这条「+2 攻」比自己的拳头还早 900 多毫秒冒出来，看起来像先加工再打人。
-			_floaters.append({"pos": kg_center + Vector2(0, -24), "sc": _grid_scroll,
-					"text": "+%d 攻" % int(data.get("amount", 0)),
-					"col": UiTheme.STATE_TAUNT, "start": grow_at, "dur": 1500, "size": 20})
-			_say("%s 击杀敌人 → 攻击力 +%d（当前 %d）" % [
-					kg_name, int(data.get("amount", 0)), int(data.get("power", 0))])
-		"knight_sword":
-			# 骑士剑（6053，R383）：本场第一次击杀 → 己方盟友 +1 力量、技能伤害 +1（R634 起）。
-			# 数值取事件里的 `amount` / `spell`（引擎常量），界面不写死。
-			# 只有这一次机会，玩家必须看见 —— 否则道具生效了屏幕上什么都没有。
-			_say("骑士剑：首次击杀 → 己方盟友 +%d 力量、技能伤害 +%d（本场战斗持续）"
-					% [int(data.get("amount", 0)), int(data.get("spell", 0))])
-		"deterrence":
-			# 威慑（9057）：立即生效 —— 飘字 + 卡面力量当场变化（持续到下个自己回合开始）
-			var dt_center := _cell_center(data["cell"]) if data.has("cell") \
-					else Vector2(WINDOW_W / 2, GRID_Y + 40)
-			var dt_name := "敌人"
-			if data.get("card") is CardData:
-				dt_name = (data["card"] as CardData).card_name
-			_floaters.append({"pos": dt_center + Vector2(0, -24), "sc": _grid_scroll,
-					"text": "威慑 -%d 攻" % int(data.get("amount", 0)),
-					"col": Color("b0392f"), "start": n, "dur": 1600, "size": 20})
-			_say("威慑：%s 力量 -%d，持续到你下个回合开始（当前 %d）" % [
-					dt_name, int(data.get("amount", 0)), int(data.get("power", 0))])
-		"heph_grow":
-			# 锻造（9135，R150）：连续 3 个我方回合没击杀 → 力 +1 / 程 +1。
-			# 此前触发瞬间只有引擎日志与「锻 N/3」徽标 —— 画面是哑的；P2-13 统一进跳动。
-			var hg_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var hg_name := "赫菲斯托斯"
-			if data.get("card") is CardData:
-				hg_name = (data["card"] as CardData).card_name
-			if hg_cell.x >= 0:
-				_floaters.append({"pos": _cell_center(hg_cell) + Vector2(0, -24), "sc": _grid_scroll,
-						"text": "锻造 +1 攻 +1 程", "col": UiTheme.STATE_TAUNT,
-						"start": n, "dur": 1600, "size": 18})
-			_say("%s 锻造：空转 %d 回合 → 力量 +1 / 射程 +1（现 %d 攻 %d 程）" % [
-					hg_name, int(data.get("period", 1)),
-					int(data.get("power", 0)), int(data.get("range", 0))])
-		"night_grow":
-			var ng_center := _cell_center(data["cell"]) if data.has("cell") \
-					else Vector2(WINDOW_W / 2, GRID_Y + 40)
-			var ng_name := "夜鸭"
-			if data.get("card") is CardData:
-				ng_name = (data["card"] as CardData).card_name
-			_floaters.append({"pos": ng_center + Vector2(0, -24), "sc": _grid_scroll,
-					"text": "夜行 +%d 攻" % int(data.get("amount", 0)),
-					"col": UiTheme.STATE_TAUNT, "start": n, "dur": 1500, "size": 18})
-			_say("%s 夜行：回合开始力量 +%d（当前 %d）" % [
-					ng_name, int(data.get("amount", 0)), int(data.get("power", 0))])
-		"mage_grow":
-			# 精进（白魔法师 9021）：每个自己的回合开始力量 +1（永久累计，无前置条件）
-			var mg_center := _cell_center(data["cell"]) if data.has("cell") \
-					else Vector2(WINDOW_W / 2, GRID_Y + 40)
-			var mg_name := "白魔法师"
-			if data.get("card") is CardData:
-				mg_name = (data["card"] as CardData).card_name
-			_floaters.append({"pos": mg_center + Vector2(0, -24), "sc": _grid_scroll,
-					"text": "精进 +%d 攻" % int(data.get("amount", 0)),
-					"col": UiTheme.STATE_TAUNT, "start": n, "dur": 1500, "size": 18})
-			_say("%s 精进：回合开始力量 +%d（当前 %d）" % [
-				mg_name, int(data.get("amount", 0)), int(data.get("power", 0))])
-		"familiar_grow":
-			# 使魔之力（9115，R60）：回合开始带「使魔」trait 的单位力量 +1（永久）
-			var fg_center := _cell_center(data["cell"]) if data.has("cell") \
-					else Vector2(WINDOW_W / 2, GRID_Y + 40)
-			var fg_name := "使魔鸭子"
-			if data.get("card") is CardData:
-				fg_name = (data["card"] as CardData).card_name
-			_floaters.append({"pos": fg_center + Vector2(0, -24), "sc": _grid_scroll,
-					"text": "使魔 +%d 攻" % int(data.get("amount", 0)),
-					"col": Color("b06ad6"), "start": n, "dur": 1500, "size": 18})
-			_say("%s 使魔之力：回合开始力量 +%d（当前 %d）" % [
-				fg_name, int(data.get("amount", 0)), int(data.get("power", 0))])
-		"enemy_growth":
-			_floaters.append({"pos": Vector2(WINDOW_W / 2, GRID_Y - 16),
-					"text": "敌方攻击力 %+d" % int(data.get("stacks", 0)),
-					"col": UiTheme.SIDE_FOE, "start": _now(), "dur": 1800, "size": 20})
-			_say("关卡成长：敌方 %d 个单位攻击力 %+d" % [
-					int(data.get("count", 0)), int(data.get("stacks", 0))])
-		"self_heal":
-			_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
-					"text": "+%d" % int(data.get("healed", 0)),
-					"col": Color("2a9d55"), "start": n, "dur": 1800, "size": 22})
-			var _sh := int(data.get("healed", 0))
-			var _ph := int(data.get("peach", 0))
-			var _src := "自愈 + 黄桃罐头" if _ph > 0 and _sh > _ph\
-				else ("黄桃罐头" if _ph > 0 else "自愈")
-			_say("%s：战斗结束回复 %d 点生命（剩余 %d）" % [
-					_src, _sh, int(data.get("hp", 0))])
-			if int(data.get("max_gain", 0)) > 0:
-				_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 54),
-						"text": "最大生命 +%d" % int(data.get("max_gain", 0)),
-						"col": Color("a9b83c"), "start": n, "dur": 2000, "size": 18})
-				_say("黄桃罐头：最大生命 +%d" % int(data.get("max_gain", 0)))
-		"destroy":
-			var cell: Vector2i = data["cell"]
-			var center := _cell_center(cell)
-			# 若这是一次攻击动画的目标：等弹体命中后再演出击破，
-			# 否则会出现「卡牌先消失、伤害数字后出现」的时序倒错。
-			# R466：优先按**格**匹配（`dst_cell`）—— 像素中心里烘了入库时的滚动量，
-			# 棋盘滚过之后 `(a["dst"] == center)` 永远不成立，等于没有这道保护。
-			var delay_ms := 0
-			for a: Dictionary in _attacks.values():
-				var a_hit := false
-				if a.has("dst_cell"):
-					a_hit = (a["dst_cell"] as Vector2i) == cell
-				else:
-					a_hit = (a["dst"] as Vector2) == center
-				if a_hit:
-					delay_ms = maxi(delay_ms,
-							int(a["start"]) + int(ATK_IMPACT_T * int(a["dur"])) - n)
-			# 无论哪种死法，都让这张卡在原位多留一小会儿：
-			# 命中瞬间先闪红/掉血，稍后卡片才真正消失并播击破。
-			# R430：被流星砸死的单位 —— 等那一颗**落地**再演击破。
-			#（原来只认 `_attacks` 里的弹体，流星走自己的通道 →「星还在天上、卡先炸开」。）
-			var mw := _meteor_land_for(center)
-			if mw > 0:
-				delay_ms = maxi(delay_ms, mw - n)
-			# R431：被舰炮光柱打死的单位同理 —— 等光柱落到这一列再演击破
-			#（它的伤害数字已经被拉到光柱落地那一刻，卡不能提前炸）。
-			var bw := _naval_beam_land_for(cell)
-			if bw > 0:
-				delay_ms = maxi(delay_ms, bw - n)
-			# R449：被充能巨炮点名的单位同理 —— 等激光落到这一格再演击破
-			var cw := _cannon_beam_land_for(cell)
-			if cw > 0:
-				delay_ms = maxi(delay_ms, cw - n)
-			# R433：被飞刀扎死的单位同理 —— 等那一刀落地再演击破
-			var kw := _knife_land_for(center)
-			if kw > 0:
-				delay_ms = maxi(delay_ms, kw - n)
-			# R460：被移动触发的伤害打死（踩场地 / 撞冰面）→ 等那几步滑完再击破。
-			# ⚠️ 这里不能读 `unit_at(cell)`：引擎已经 `board.erase(cell)` 了，
-			#    要拿 emit 里带的 `placement` 才查得到 `_slides`。
-			var dd_pl = data.get("placement")
-			if dd_pl != null and _slides.has(dd_pl):
-				var dd_s: Dictionary = _slides[dd_pl]
-				if int(dd_s.get("dur", 0)) <= 5000:
-					delay_ms = maxi(delay_ms,
-							int(dd_s.start) + int(dd_s.dur) - n)
-			# 多段伤害与连续攻击按目标实例等待，避免击破先于最后一击。
-			if dd_pl != null:
-				for pending: Dictionary in _delayed:
-					var hit_data: Dictionary = pending.data
-					if hit_data.get("def") == dd_pl or hit_data.get("pl") == dd_pl:
-						delay_ms = maxi(delay_ms, int(pending.at) - n)
-			var hide_at := n + delay_ms + DESTROY_HOLD_MS
-			_dying.append({"cell": cell, "card": data["card"],
-					"p": data.get("placement"), "hide_at": hide_at})
-			_delayed.append({"at": hide_at, "kind": "destroy_fx",
-					"data": {"center": center, "sc": _grid_scroll,
-							"card": data["card"], "cell": cell}})
-			# R360：死亡（辅助刃回手 / 生命循环 / 送葬抽牌…）等**自己那张卡**的击破演出
-			# 过去再结算 —— 卡抹掉 + 白闪 + 大爆点之后 `DEATH_SETTLE_DELAY_MS`。
-			# 这里只给闹钟，结不结算由引擎的队列说了算（联机不开队列 → 空操作）。
-			_delayed.append({"at": hide_at + DEATH_SETTLE_DELAY_MS,
-					"kind": "death_effects", "data": {"cell": cell}})
-		"funeral":
-			# R327 送葬（9175）：**任意一方**单位被破坏 → 抽 1 张卡。抽牌本身有手牌动画，
-			# 这里只在手牌上方飘一句「送葬 +N 张」，让玩家知道这张牌是**效果卡**给的。
-			var fn_drawn := int(data.get("drawn", 0))
-			if fn_drawn > 0:
-				_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 62),
-						"text": "送葬 +%d 张" % fn_drawn,
-						"col": UiTheme.KIND_EFFECT, "start": n, "dur": 1600, "size": 20})
-		"blast":
-			# 爆炎鸭死亡 / 爆炸陷阱（R50）：尸体周围四格炸出的火焰（不分敌我）—— 同特效同源。
-			# 起播稍微延后一点，读起来就是「先倒下 → 再爆开」。
-			sfx.play("destroy")
-			# R466：爆炸场地是「走进来」踩响的 —— 火焰等那几步滑完再炸。
-			# 爆炎鸭死亡同样走这里，那时没有滑行 → `maxi` 取回原来的 n + 120。
-			var bwhen := maxi(n + 120, _hit_cue_at(data.get("center", Vector2i(-1, -1)) as Vector2i))
-			for c2 in data.get("cells", []):
-				_bursts.append({"pos": _cell_center(c2 as Vector2i), "sc": _grid_scroll, "start": bwhen,
-						"dur": 620, "col": Color("ff8a3d"), "big": true})
-			# R670：四格爆炸补一张素材图（原来只有 620ms 的程序化橙色爆点）。
-			var b_center: Vector2i = data["center"]
-			_fx_push_cell(FxArt.BLAST, b_center, bwhen, 700, 200.0)
-			var blast_center := _cell_center(data["center"])
-			_floaters.append({"pos": blast_center + Vector2(0, -18), "sc": _grid_scroll,
-					"text": "%s -%d" % [str(data["card"].card_name), int(data.get("amount", 0))],
-					"col": Color("d84a12"), "start": bwhen, "dur": 1400, "size": 20})
-			_shake(8.0, 360)
-			_say("💥 %s 死亡爆炸：周围四格各 -%d" % [
-					str(data["card"].card_name), int(data.get("amount", 0))])
-		"mine_blast":
-			# R493 压感地雷（9219 / 机械之心 · 普通工事）：生命为负时死亡 →
-			# **敌方所有单位**各吃「低于 0 的那部分」伤害。特效与爆炎鸭同源，
-			# 只有文案 / 范围不同（不是「周围四格」）。
-			sfx.play("destroy")
-			var mb_when := maxi(n + 120,
-					_hit_cue_at(data.get("center", Vector2i(-1, -1)) as Vector2i))
-			for mb_c in data.get("cells", []):
-				_bursts.append({"pos": _cell_center(mb_c as Vector2i), "sc": _grid_scroll,
-						"start": mb_when, "dur": 620, "col": Color("ffb03a"), "big": true})
-			# R670：与 blast 同口径 —— 程序化爆点保留，素材图叠在上面。
-			var mb_center: Vector2i = data["center"]
-			_fx_push_cell(FxArt.BLAST, mb_center, mb_when, 700, 200.0)
-			_floaters.append({"pos": _cell_center(data["center"]) + Vector2(0, -18),
-					"sc": _grid_scroll,
-					"text": "%s -%d" % [str(data["card"].card_name), int(data.get("amount", 0))],
-					"col": Color("d84a12"), "start": mb_when, "dur": 1400, "size": 20})
-			_shake(8.0, 360)
-			_say("💥 %s：引爆，敌方所有单位各 -%d" % [
-					str(data["card"].card_name), int(data.get("amount", 0))])
-		"frozen":
-			# 冰封（R68）：寒冰箭 9011 / 冰冻术士战吼 / 冻结陷阱 8013 的**唯一**施加特效。
-			# 判据与常驻光环同源（引擎的 Placement.frozen），这里只演「施加的那一下」。
-			# R460：施加源可能是「走进冰面 / 冰霜陷阱」→ 等滑行落地再冻结
-			#（技能施加时该单位没在滑，`_slide_floor_at` 返回 0，行为不变）。
-			var fz_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var fz_at := maxi(n, _slide_floor_at(fz_cell)) if fz_cell.x >= 0 else n
-			var fz_pos := _cell_center(fz_cell)
-			_bursts.append({"pos": fz_pos, "sc": _grid_scroll, "start": fz_at, "dur": 620,
-					"col": Color("9ad8ff"), "big": false})
-			_bursts.append({"pos": fz_pos, "sc": _grid_scroll, "start": fz_at + 90, "dur": 520,
-					"col": Color("e8f6ff"), "big": false})
-			_floaters.append({"pos": fz_pos + Vector2(0, -14), "sc": _grid_scroll, "text": StatusBadge.word_of(StatusBadge.GLYPH_ICE),
-					"col": Color("2b6fb3"), "start": fz_at, "dur": 1500, "size": 20})
-			_say("❄ %s 被冰封：下回合不能行动" % str(data.get("name", "")))
-		"stun":
-			# R341 惊奇盒子（9179）：攻击者被眩晕 —— 金黄爆点 + 「眩晕」飘字。
-			# 常驻标记见 `_draw_stun_aura()`（R654 补：此前卡面 / 悬停都没有，只有这一下飘字）。
-			# R460：同上 —— 眩晕也可能由「撞上场地」产生，等滑行落地
-			var st_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var st_at := maxi(n, _slide_floor_at(st_cell)) if st_cell.x >= 0 else n
-			var st_pos := _cell_center(st_cell)
-			_bursts.append({"pos": st_pos, "sc": _grid_scroll, "start": st_at, "dur": 560,
-					"col": Color("f0c040"), "big": false})
-			_floaters.append({"pos": st_pos + Vector2(0, -14), "sc": _grid_scroll,
-					"text": StatusBadge.word_of(StatusBadge.GLYPH_STAR), "col": Color("8a6d1f"), "start": st_at, "dur": 1500, "size": 20})
-			_say("💫 %s 被眩晕：下回合不能行动" % str(data.get("name", "")))
-		"field_place":
-			# 场地卡（R74）放置：斜纹格亮一下 + 提示挂在哪一格
-			var fp_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var fp_pos := _cell_center(fp_cell)
-			var fp_persist := GameEngine.is_persistent_field(data.get("card", null) as CardData)
-			# 持续型场地（R83）用冷色 + 「持续生效」字样，别用一次性场地的「场地就位」。
-			var fp_col := COL_FIELD_PERSIST if fp_persist else (
-					COL_FIELD_SELF if str(data.get("side", GameEngine.SIDE_SELF)) == GameEngine.SIDE_SELF
-					else COL_FIELD_FOE)
-			var fp_text := "持续生效" if fp_persist else "场地就位"
-			_floaters.append({"pos": fp_pos + Vector2(0, -6), "sc": _grid_scroll,
-					"text": fp_text,
-					"col": fp_col, "start": n, "dur": 1200, "size": 15})
-			_bursts.append({"pos": fp_pos, "sc": _grid_scroll, "start": n, "dur": 420,
-				"col": fp_col, "big": false})
-			if fp_persist:
-				# 持续型场地（R83 清泉 / R88 维修间·改造工厂）：不会因经过而触发 →
-				# 别说「移动经过时触发」，否则玩家会以为敌人走过去就把它引爆了。
-				# 同样要**按生效对象分文案**：「友」的话明说只治自己人。
-				var fpc := data.get("card", null) as CardData
-				var fp_who := "只对自己的单位生效"
-				if GameEngine.field_aim(fpc) == GameEngine.FIELD_AIM_ALLY:
-					fp_who = "只对自己的单位生效"
-				else:
-					fp_who = "敌我双方都算"
-				var fp_what := "站在这里的单位在自己回合结束时回血"
-				if fpc.traits.has(GameEngine.PERSIST_UPGRADE_TRAIT):
-					fp_what = "每回合获得改造 +1 力 / +1 血（可无限叠）"
-				_say("%s → %s（持续生效：%s，%s）" % [
-					fpc.card_name, fp_cell, fp_what, fp_who])
-			else:
-				_say("%s → %s（敌人移动经过时触发并停止移动）" % [
-					str((data.get("card", null) as CardData).card_name), fp_cell])
-		"fountain":
-			# 持续型场地回血（清泉 8028 / 维修间 8036，R88）：自己回合结束时给站着的单位回血
-			# → 该格飘字。`field` 带场地名（维修间与清泉共用这个事件）。
-			sfx.play("heal")
-			var fo_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_floaters.append({"pos": fo_pos, "sc": _grid_scroll, "text": "+%d" % int(data.get("amount", 0)),
-					"col": COL_FIELD_PERSIST, "start": n, "dur": 1400, "size": 18})
-		"charge":
-			# 蓄力（9085）：攒一层 —— 下一张技能生效 N+1 次（金色提示，压在技能结算飘字上方）
-			sfx.play("spell")
-			var ch_n: int = int(data.get("count", 0))
-			_say("⚡ 蓄力 ×%d：下一张技能生效 %d 次" % [ch_n, ch_n + 1])
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y - 62),
-					"text": "蓄力 ×%d → 下一张技能生效 %d 次" % [ch_n, ch_n + 1],
-					"col": UiTheme.STAT_POWER, "size": 16, "outline": 6,
-					"start": n, "dur": 2200})
-		"bear_heal":
-			# 熊（8004）发动回春：绿色爆点 + 「+N」飘字
-			sfx.play("place")
-			var bh_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_bursts.append({"pos": bh_pos, "sc": _grid_scroll, "start": n, "dur": 520,
-					"col": Color("4caf50"), "big": false})
-			_floaters.append({"pos": bh_pos + Vector2(0, -12), "sc": _grid_scroll,
-					"text": "回春 +%d" % int(data.get("amount", 0)),
-					"col": UiTheme.KIND_EFFECT, "start": n, "dur": 1400, "size": 18})
-			_say("❦ %s 发动回春：回复 %d 点生命，之后横置" % [
-					str(data.get("name", "熊")), int(data.get("amount", 0))])
-		"assemble_active":
-			# R589：组合产物的「主动发动」（上半扳机 = active）。与回春同样式，
-			# 但台词不写具体效果 —— 效果由玩家组合出来的动作决定，可能根本不是回血。
-			sfx.play("place")
-			var aa_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_bursts.append({"pos": aa_pos, "sc": _grid_scroll, "start": n, "dur": 520,
-					"col": Color("4caf50"), "big": false})
-			var aa_amt := int(data.get("amount", 0))
-			if aa_amt != 0:
-				_floaters.append({"pos": aa_pos + Vector2(0, -12), "sc": _grid_scroll,
-						"text": "主动发动 +%d" % aa_amt, "col": UiTheme.KIND_EFFECT,
-						"start": n, "dur": 1400, "size": 18})
-			_say("❦ %s 主动发动，之后横置" % str(data.get("name", "组合产物")))
-		"wild_form_guard":
-			# 荒野形态（6022，R60 重做）：每场第一次我方 HP 被普通攻击打中 →
-			# 这次伤害 -4（最少 1）+ 对攻击者反伤 4。
-			# R466：减伤 / 反伤都是「这一下打中时」才发生的 → 等撞击帧（cell 传的是**攻击者**
-			# 那一格，滑行中的话再叠滑行落地）。
-			var wg_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var wg_at := _hit_cue_at(wg_cell)
-			var wg_pos := _cell_center(wg_cell)
-			_bursts.append({"pos": wg_pos, "sc": _grid_scroll, "start": wg_at, "dur": 560,
-					"col": Color("4caf50"), "big": true})
-			_floaters.append({"pos": wg_pos + Vector2(0, -30), "sc": _grid_scroll,
-					"text": "荒野形态 减伤 %d" % int(data.get("reduced", 0)),
-					"col": Color("7fd18a"), "start": wg_at, "dur": 1500, "size": 17})
-			_floaters.append({"pos": wg_pos + Vector2(0, -8), "sc": _grid_scroll,
-					"text": "反伤 %d" % int(data.get("amount", 0)),
-					"col": Color("e07a6a"), "start": wg_at, "dur": 1500, "size": 19})
-			_say("❦ 荒野形态（每场第一次）：我方伤害 -%d，并对 %s 造成 %d 点伤害" % [
-					int(data.get("reduced", 0)), str(data.get("name", "敌人")),
-					int(data.get("amount", 0))])
-		"phantom_cloak":
-			# 幻影斗篷（6023，暗影刺客角色道具）：R60 起每使用**两张**牌 → 随机敌方单位力量 -1
-			var pc_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_bursts.append({"pos": pc_pos, "sc": _grid_scroll, "start": n, "dur": 420,
-					"col": Color("7e57c2"), "big": false})
-			_floaters.append({"pos": pc_pos + Vector2(0, -12), "sc": _grid_scroll,
-					"text": "幻影斗篷 力量 -%d" % int(data.get("amount", 0)),
-					"col": Color("5e35b1"), "start": n, "dur": 1400, "size": 17})
-			_say("❧ 幻影斗篷：本回合每用一张牌 → %s 力量 -%d（当前 %d）" % [
-					str(data.get("name", "敌人")), int(data.get("amount", 0)),
-					int(data.get("power", 0))])
-		"knife_fly":
-			# R433：弹跳飞刀（9160）—— 主刀 + 每一跳排成一条飞行链。
-			# 引擎同步算完所有伤害，这里只排「飞」的节奏；伤害数字 / 掉血 / 闪红由
-			# `_fx_retime_hit` 把那一格的通用受击**推迟到刀落地那一刻**。
-			# ⚠️ 不能像 `_fx_unqueue_hit` 那样删掉 —— 删了会连已冻结的生命数字
-			#    和捕获的 Placement 一起丢，血条就永远停在旧数字上。
-			var kf_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			if kf_cell.x >= 0:
-				var kf_to := _cell_center(kf_cell)
-				# 第一刀没有「上一个目标」→ 从手牌方向（棋盘下方）甩出去
-				var kf_from := Vector2(GRID_X + GRID_W * 0.5, GRID_Y + GRID_H + 26.0)
-				var kf_prev: Variant = data.get("prev")
-				if kf_prev is Vector2i and (kf_prev as Vector2i).x >= 0:
-					kf_from = _cell_center(kf_prev)
-				var kf_idx := maxi(0, int(data.get("idx", 0)))
-				var kf_land := n + KNIFE_FLY_MS
-				if kf_idx > 0:
-					kf_land = maxi(kf_land, _knife_last_at + KNIFE_GAP_MS)
-				_knife_last_at = kf_land
-				_knives.append({"start": kf_land - KNIFE_FLY_MS, "land": kf_land,
-						"from": kf_from, "to": kf_to, "sc": _grid_scroll, "seed": kf_idx})
-				_fx_retime_hit(kf_cell, kf_land)
-				_delayed.append({"at": kf_land, "kind": "knife_land",
-						"data": {"pos": kf_to, "sc": _grid_scroll, "idx": kf_idx}})
-		"meteor":
-			# R430：流星雨（9083）—— **逐颗落下**。引擎是同步把这 X 颗一次算完的，
-			# 所以节奏只能在这里排：按 idx 依次错开落地时刻，飞行段先画出来，
-			# 爆点 / 飘字 / 掉血一律等到**这颗落地那一帧**（见 `_apply_delayed` 的 meteor_land）。
-			var m_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			_fx_unqueue_hit(m_cell)   # R288b：本格已有专属落点爆点 → 撤掉通用那一次
-			var m_dmg := int(data.get("dmg", 0))
-			var m_idx := maxi(0, int(data.get("idx", 0)))
-			var m_total := maxi(1, int(data.get("total", 1)))
-			var m_to_hp := bool(data.get("to_hp", false))
-			var m_side := str(data.get("side", ""))
-			# 颗间间隔：X 越大排得越紧，一整批压在 METEOR_BATCH_MS 附近
-			var m_gap := METEOR_GAP_MAX
-			if m_total > 1:
-				m_gap = clampi(int(float(METEOR_BATCH_MS) / float(m_total - 1)),
-						METEOR_GAP_MIN, METEOR_GAP_MAX)
-			# 落地时刻：第一颗 = 现在 + 飞行时长；之后 = 上一颗落地 + 间隔
-			#（间隔短于飞行时长时空中会同时有 2~3 颗 —— X 大时正好读成「密集流星雨」）
-			var m_land := n + METEOR_FLY_MS
-			if m_idx > 0:
-				m_land = maxi(m_land, _meteor_land_at + m_gap)
-			_meteor_land_at = m_land
-			# 落点：直击 HP 时贴横幅那一行（引擎给的 cell 只是行中央的占位）
-			var m_to := Vector2(GRID_X + GRID_W / 2, GRID_Y - 36)
-			if m_to_hp:
-				m_to = Vector2(GRID_X + GRID_W / 2,
-						GRID_Y + 22.0 if m_side == GameEngine.SIDE_SELF
-						else GRID_Y + GRID_H - 20.0)
-			elif m_cell.x >= 0:
-				m_to = _cell_center(m_cell)
-			# 起点：画面正上方外（⭐ R430 实测两轮之后的口径）——
-			# 落点在最上排（y≈110），棋盘遮罩会把上方一切裁掉，所以流星**画在遮罩之上**
-			# （见 _draw 里的调用位置），起点也就直接放到屏幕外，整段落下来都看得见。
-			# 按颗序微移，避免一整批叠成同一条线。
-			# ⚠️ 起点别写太远：从 -300px 起算时，屏幕内那 140px 只占飞行的三成，
-			# 加上加速曲线 → 星几乎是在屏幕外走完、最后一瞬才露头（实测两轮都是这毛病）。
-			# 屏幕顶端上方一丁点（-30px）最稳：整段下坠都看得见，又不至于糊住顶栏太久。
-			var m_from := Vector2(maxf(m_to.x - 58.0 - float(m_idx % 3) * 12.0, GRID_X + 10.0),
-					-30.0 - float(m_idx % 2) * 16.0)
-			_meteors.append({"start": m_land - METEOR_FLY_MS, "land": m_land,
-					"from": m_from, "to": m_to, "sc": _grid_scroll, "seed": m_idx})
-			# 卡面 / 横幅数字冻结在这一颗落地之前（否则 X 颗一打出，血条一次掉完）
-			if m_dmg > 0:
-				if m_to_hp:
-					_freeze_hp("hp_opp" if m_side == GameEngine.SIDE_SELF else "hp_self", m_dmg)
-				else:
-					var m_pl: Variant = data.get("unit")
-					if m_pl != null and is_instance_valid(m_pl):
-						_freeze_hp(m_pl, m_dmg)
-			_delayed.append({"at": m_land, "kind": "meteor_land",
-					"data": {"cell": m_cell, "pos": m_to, "sc": _grid_scroll, "dmg": m_dmg,
-							"pl": data.get("unit"), "to_hp": m_to_hp, "side": m_side,
-							"idx": m_idx}})
-		"fire_wall":
-			# 火墙术（9084）：整行燃起 —— 三格同时起火 + 一行提示
-			sfx.play("spell")
-			var fw_row2: int = int(data.get("row", -1))
-			for fw_col in FieldState.BOARD_COLS:
-				_bursts.append({"pos": _cell_center(Vector2i(fw_row2, fw_col)), "sc": _grid_scroll,
-						"start": n, "dur": 620, "col": Color("ff8a3d"), "big": false})
-			_shake(6.0, 300)
-			var fw_name := "火墙术"
-			if data.get("card") is CardData:
-				fw_name = (data["card"] as CardData).card_name
-			# R387：经过灼烧与单位上限都跟着**这张卡的实际伤害**走（附魔 / 鸭之眼 …），
-			# 所以读事件里带出来的值，不再写死在常量上。
-			_say("🔥 %s：第 %d 行燃起火墙（经过者 -%d，同一单位上限 %d）" % [
-					fw_name, fw_row2,
-					int(data.get("pass_dmg", GameEngine.FIRE_WALL_PASS_DMG)),
-					int(data.get("cap", GameEngine.FIRE_WALL_CAP))])
-		"fire_wall_hit":
-			# 火墙开场那一炸：橙色爆点 + 伤害飘字
-			# R670：B 档「只有文字/爆点」→ 补一张火焰素材图。
-			_fx_push_cell(FxArt.SKILL_FIRE, data.get("cell", Vector2i(-1, -1)), n, 520, 134.0)
-			var fh_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_bursts.append({"pos": fh_pos, "sc": _grid_scroll, "start": n, "dur": 560,
-					"col": Color("ff6a00"), "big": false})
-			_floaters.append({"pos": fh_pos + Vector2(0, -12), "sc": _grid_scroll,
-					"text": "-%d" % int(data.get("dmg", 0)),
-					"col": Color("d84a12"), "start": n, "dur": 1200})
-		"fire_wall_pass":
-			# 穿过燃烧横行的单位被灼烧（不分敌我）
-			# R466：这一下只在**走过**火墙时才发（`_fire_wall_pass(path)`，cell = 路径终点）
-			# → 等那几步滑完才冒火，否则「人还在半路，火先烧在原位」。
-			var fwp_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var fwp_at := _hit_cue_at(fwp_cell)
-			var fp_pos := _cell_center(fwp_cell)
-			_bursts.append({"pos": fp_pos, "sc": _grid_scroll, "start": fwp_at, "dur": 560,
-					"col": Color("ff8a3d"), "big": false})
-			_floaters.append({"pos": fp_pos + Vector2(0, -12), "sc": _grid_scroll,
-					"text": "火墙 -%d" % int(data.get("dmg", 0)),
-					"col": Color("d84a12"), "start": fwp_at, "dur": 1300, "size": 18})
-		"lone_walk":
-			# R625 独行（9189）专属：手卡里随机一张盟友 / 工事被**吞掉**，生命 / 力量
-			# 永久并进这张卡（引擎 `lone_walk` 事件，结算在伤害之前）。
-			# 演出见 `_draw_lone_fx()`：R628 起改成纯素材画面（吸取光柱 → 虚空漩涡），
-			# 不再贴「{卡名} 并入 +N」那种文字框。命中数字顺延到吞噬演完（见 fx_impact
-			# 的 `_lone_hit_at`），画面里一个数值都不写死。
-			var lw_nm := str(data.get("name", ""))
-			var lw_cell2: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var lw_hp2 := int(data.get("health", 0))
-			var lw_pw2 := int(data.get("power", 0))
-			var lw_db := int(data.get("dmg_bonus", 0))
-			var lw_sb := int(data.get("str_bonus", 0))
-			if lw_nm == "":
-				# 手卡里没有盟友 / 工事 → 没有可吞的，只报一句（不硬演一次吞卡）
-				_say("独行：手卡里没有盟友或工事 → 这一下只按已累积的数值结算")
-			else:
-				sfx.play("spell")
-				# 起点固定在屏幕下方中央（手牌区上方）—— 引擎事件不带手卡槽位，
-				# 而卡在事件之前就已经离手了，取不到它原来那格。
-				_lone_fx.append({"from": Vector2(HAND_CX, OWN_HAND_Y - 26.0),
-						"pos": _cell_center(lw_cell2), "sc": _grid_scroll, "start": n,
-						"dur": LONE_BITE_MS + LONE_SWALLOW_MS + 120,
-						"hold": LONE_ABSORB_MS})
-				_lone_hit_cell = lw_cell2
-				# 伤害数字压到「嘴张开之后」——比吞噬零点晚 90ms，
-				# 读起来仍是「吞进去 → 打出去」，因果不反（R625 定下的顺序）。
-				_lone_hit_at = n + LONE_BITE_MS + 90
-
-				_say("独行：手卡「%s」被吞掉 → 伤害 +%d、降力 +%d（累计 %d / %d）"
-						% [lw_nm, lw_hp2, lw_pw2, lw_db, lw_sb])
-		"stun_blow":
-			# 敲晕（9088）：目标力量 -3（金色爆点 + 飘字）
-			# R625：文案取事件里的 `label` —— 独行（9189）复用同一条降力通道，
-			# 以前写死「敲晕」，打出独行也会飘「敲晕 力量 -4」，读起来是另一张卡的效果。
-			var sb_lab := str(data.get("label", "敲晕"))
-			var sb_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var sb_pos := _cell_center(sb_cell)
-			# R625：独行的降力跟伤害是同一下打出来的，但「吞卡 → 命中」有先后 ——
-			# 降力也压到吞卡演完，否则数字还没冒出来、横幅先报「力量 -4」。
-			var sb_at := n
-			var sb_off := Vector2(0, -12)
-			if (sb_lab == "独行" and sb_cell == _lone_hit_cell
-					and _lone_hit_at > 0 and n <= _lone_hit_at + 600):
-				sb_at = maxi(n, _lone_hit_at + 90)
-				# 独行的伤害数字占的是卡面正中 → 降力条往下让开一行，两条不叠在一起
-				sb_off = Vector2(0, 26)
-			_bursts.append({"pos": sb_pos, "sc": _grid_scroll, "start": sb_at, "dur": 480,
-					"col": Color("ffd54f"), "big": false})
-			# R670：敲晕补一张眩晕星环素材图（金色爆点留着，素材叠在上面）。
-			_fx_push_cell(FxArt.STUN, sb_cell, sb_at, 560, 148.0)
-			_floaters.append({"pos": sb_pos + sb_off, "sc": _grid_scroll,
-					"text": "%s 力量 -%d" % [sb_lab, int(data.get("amount", 0))],
-					"col": UiTheme.STAT_POWER, "start": sb_at, "dur": 1300, "size": 16})
-		"anthem":
-			# 激励乐章（9267，R776）：本回合全场盟友 +4 力量，其他职业盟友改为 +6。
-			# 飘字写清两个数 —— 同一张卡两种数值，只写一个会被读成「另一个是 bug」。
-			sfx.play("spell")
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y - 12),
-					"text": "激励乐章 · %d 个盟友 +%d 力量（其他职业 +%d）"
-						% [int(data.get("count", 0)), int(data.get("power", 0)),
-							int(data.get("other_power", 0))],
-					"col": Color("4fb0d8"), "start": n, "dur": 1500})
-		"organ":
-			# 管风琴（9268，R776）：每用一张技能卡 → 所有敌人各 3 伤（场上每台各结算一份）。
-			# 飘字**按格逐个挂**（引擎给的是真正命中的格子）：命中几个写几处，
-			# 不做「全体 -N」那种假汇总。
-			sfx.play("hit")
-			for og_c: Vector2i in (data.get("cells", []) as Array):
-				var og_pos := _cell_center(og_c)
-				_fx_push_cell(FxArt.SKILL_SHADOW, og_c, n, 460, 150.0)
-				_floaters.append({"pos": og_pos + Vector2(0, -12), "sc": _grid_scroll,
-						"text": "管风琴 -%d" % int(data.get("dmg", 0)),
-						"col": Color("3d7fb8"), "start": n, "dur": 1200})
-		"gale":
-			# 疾风（9091）：随机敌人吃 2 伤
-			var ga_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_bursts.append({"pos": ga_pos, "sc": _grid_scroll, "start": n, "dur": 420,
-					"col": Color("9bdcff"), "big": false})
-			# R670：疾风补一张风刃素材图。
-			_fx_push_cell(FxArt.GALE, data.get("cell", Vector2i(-1, -1)), n, 460, 170.0)
-			_floaters.append({"pos": ga_pos + Vector2(0, -12), "sc": _grid_scroll,
-					"text": "疾风 -%d" % int(data.get("dmg", 0)),
-					"col": Color("2a7ab8"), "start": n, "dur": 1200})
-		"lurker":
-			# 潜影者（8009）：每用一张牌 +1 力量
-			var lk_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_floaters.append({"pos": lk_pos + Vector2(0, -12), "sc": _grid_scroll,
-					"text": "潜影者 +1 力量",
-					"col": Color("6a4fb8"), "start": n, "dur": 1100, "size": 15})
-		"attack_energy":
-			# 地狱咏唱者 8022 / 黑暗祭坛 8023：攻击时回复费用
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y - 12),
-					"text": "%s · 攻击时费用 +%d" % [str(data.get("name", "")),
-						int(data.get("amount", 0))],
-					"col": Color("2f9e5e"), "start": n, "dur": 1500})
-			sfx.play("heal")
-		"dark_spread":
-			# 黑暗扩散 9113：剩余费用换算的全体敌人伤害
-			var ds_dmg := int(data.get("dmg", 0))
-			# R670：黑暗扩散补一张暗影素材图，落在棋盘正中 —— 事件只带命中数、
-			# 不带格子，逐格贴会变成「随机几格莫名发光」。
-			_fx_push_pos(FxArt.SKILL_SHADOW,
-					Vector2(GRID_X + GRID_W / 2.0, GRID_Y + GRID_H / 2.0), n, 640, 224.0)
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24),
-					"text": "黑暗扩散 · 剩余 %d 费用 → 全体敌人 -%d"
-						% [int(data.get("left", 0)), ds_dmg],
-					"col": Color("5a2a8a"), "start": n, "dur": 2000})
-			sfx.play("attack")
-		"endless_dark":
-			# 无尽黑暗 9114（R70）：不再随机弃牌，改为**开面板让玩家选**。
-			# pending=true → 只提示「请选一张」；pending=false 且费用 0 → 手牌为空、本回合落空。
-			if bool(data.get("pending", false)):
-				_say("∞ 无尽黑暗：请从手牌里选 1 张弃掉（不能不选）→ 之后费用 +%d"
-						% int(data.get("energy", 0)))
-			elif int(data.get("energy", 0)) > 0:
-				_say("∞ 无尽黑暗：费用 +%d" % int(data.get("energy", 0)))
-			else:
-				_say("∞ 无尽黑暗：手牌为空，没有可弃的牌 → 本回合不弃也不给费用")
-		"rebirth":
-			# 新生 9148（R222）：抽牌之后开面板让玩家选一张手牌消失（不能不选）。
-			# pending=true → 只提示「请选一张」；pending=false → 手牌为空，本回合落空。
-			if bool(data.get("pending", false)):
-				var rb_copies := int(data.get("copies", 1))
-				if rb_copies > 1:
-					_say("∞ 新生（%d 张）：请从手牌里选 1 张使其消失（不能不选）→ 之后随机一张本职业奖励卡加入手牌"
-							% rb_copies)
-				else:
-					_say("∞ 新生：请从手牌里选 1 张使其消失（不能不选）→ 之后随机一张本职业奖励卡加入手牌")
-			else:
-				_say("∞ 新生：手牌为空，没有可消失的牌 → 本回合不触发")
-		"dark_lord":
-			# 黑暗领主（8021）：回合结束优先结算 → 费用 +5
-			var dl_energy := int(data.get("amount", 0))
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
-					"text": "黑暗领主 · 回合结束费用 +%d" % dl_energy,
-					"col": Color("8a2be2"), "start": n, "dur": 2000})
-			sfx.play("heal")
-		"dark_blade":
-			# 暗影之刃（9111）：按本回合已花费用对随机敌人造成伤害
-			var db_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			_floaters.append({"pos": _cell_center(db_cell) + Vector2(0, -12), "sc": _grid_scroll,
-					"text": "暗影之刃 -%d" % int(data.get("dmg", 0)),
-					"col": Color("6a4aa0"), "start": n, "dur": 1600, "size": 17})
-			# R679：同族的黑暗扩散 / 噩兆早就用 `skill_shadow` 了，这条还停在纯色紫圈。
-			# 纯色圈留着会和贴图叠成两层，所以直接换掉。
-			_fx_push_cell(FxArt.SKILL_SHADOW, db_cell, n, BATTLE_FX_MS, 140.0)
-			sfx.play("attack")
-		"dark_chain":
-			# 暗影锁链（9112）：击退提示（_knockback 自己会 emit "move" 播移动动画）
-			var dc_times := int(data.get("times", 0))
-			var dc_moved := int(data.get("moved", 0))
-			if dc_times > 0:
-				_say("⛓ 暗影锁链：剩余费用换算 %d 次击退（每次 2 格），实际移动 %d 次"
-						% [dc_times, dc_moved])
-		"surplus":
-			# 回合结束 · 剩余费用（R55）：地狱猫 8019 / 鲜血堡垒 8020 永久成长
-			var sp_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var sp_pos := _cell_center(sp_cell)
-			_floaters.append({"pos": sp_pos + Vector2(0, -12), "sc": _grid_scroll,
-					"text": "+%d 力 +%d 生" % [int(data.get("atk", 0)), int(data.get("hp", 0))],
-					"col": Color("c0392b"), "start": n, "dur": 1500, "size": 16})
-			sfx.play("heal")
-		"vitality":
-			# 活力转移（9110）/ 播种（9289）：上回合结转的额外费用在本回合开始发放（文案中性，来源可能两处）
-			var vt_side := str(data.get("side", GameEngine.SIDE_SELF))
-			var vt_pos := Vector2(GRID_X + GRID_W / 2, GRID_Y - 12) \
-					if vt_side == GameEngine.SIDE_SELF \
-					else Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24)
-			_floaters.append({"pos": vt_pos,
-					"text": "上回合结转 · 本回合费用 +%d" % int(data.get("energy", 0)),
-					"col": Color("2f9e5e"), "start": n, "dur": 2100})
-			sfx.play("heal")
-		"spare_battery":
-			# 备用电池（9288，R873，机械之心 0 费稀有技能）：费用被**重设**为 2。
-			# ⚠️ 一定要飘字：这张卡会把 5 费降成 2，没有提示玩家会当成 bug。
-			# 升（补费）用绿、降（重设）用红，方向一眼能看出来。
-			var sb_side := str(data.get("side", GameEngine.SIDE_SELF))
-			var sb_pos := Vector2(GRID_X + GRID_W / 2, GRID_Y - 12) \
-					if sb_side == GameEngine.SIDE_SELF \
-					else Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24)
-			var sb_d := int(data.get("delta", 0))
-			_floaters.append({"pos": sb_pos,
-					"text": "🔋 备用电池 · 费用 %d → %d" % [int(data.get("before", 0)),
-							int(data.get("after", 0))],
-					"col": Color("2f9e5e") if sb_d > 0 else Color("c0392b"),
-					"start": n, "dur": 2100})
-			sfx.play("heal" if sb_d > 0 else "click")
-		"sow":
-			# 播种（9289，R873，森林精魄 1 费稀有技能）：记下「下回合 +2 费 +1 抽」
-			var sow_side := str(data.get("side", GameEngine.SIDE_SELF))
-			var sow_pos := Vector2(GRID_X + GRID_W / 2, GRID_Y - 12) \
-					if sow_side == GameEngine.SIDE_SELF \
-					else Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24)
-			var sow_draw_n := int(data.get("draw", 0))
-			_floaters.append({"pos": sow_pos,
-					"text": "🌱 播种 · 下回合 +%d 费%s" % [int(data.get("energy", 0)),
-							"、多抽 %d 张" % sow_draw_n if sow_draw_n > 0 else ""],
-					"col": Color("3f8f4f"), "start": n, "dur": 2100})
-			sfx.play("heal")
-		"lighten_set":
-			# 负重减轻（8066，R201）：选卡消失完成 → 提示「下个回合多抽一张」
-			var ls_side := str(data.get("side", GameEngine.SIDE_SELF))
-			var ls_pos := Vector2(GRID_X + GRID_W / 2, GRID_Y - 12) \
-					if ls_side == GameEngine.SIDE_SELF \
-					else Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24)
-			_floaters.append({"pos": ls_pos,
-					"text": "👻 负重减轻 · 下回合多抽 %d 张" % int(data.get("draw", 0)),
-					"col": Color("6a4aa0"), "start": n, "dur": 2100})
-		"lighten_draw":
-			# 负重减轻（8066，R201）/ 播种（9289，R873）/ Do（9277）：回合开始正式发放额外抽牌
-			# ⚠️ 文案写「上回合结转」而不是「负重减轻」：这个 action 由 `state.self_next_draw`
-			#    统一发放，来源可能是负重减轻 / 播种 / Do —— 写死卡名会张冠李戴（R873 修正）。
-			var ld_pos := Vector2(GRID_X + GRID_W / 2, GRID_Y - 12)
-			_floaters.append({"pos": ld_pos,
-					"text": "👻 上回合结转 · 多抽 %d 张" % int(data.get("draw", 0)),
-					"col": Color("6a4aa0"), "start": n, "dur": 2100})
-			sfx.play("heal")
-		"contractor":
-			# 契约签订者（8024，R63）：登场回 4 费 + 本回合手卡全体涨价 4
-			var ct_pos:= _cell_center(data.get("cell", Vector2i(-1, -1)))
-			_floaters.append({"pos": ct_pos + Vector2(0, -18), "sc": _grid_scroll,
-				"text": "契约签订者 +%d 费" % int(data.get("energy", 0)),
-				"col": Color("8a2be2"), "start": n, "dur": 1800, "size": 17})
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 60),
-				"text": "本回合手卡费用 +%d" % int(data.get("raise", 0)),
-				"col": UiTheme.STAT_POWER, "start": n, "dur": 2200, "size": 16})
-			sfx.play("heal")
-		"earring_autoplay_begin":
-			# 鸭语耳环自动出牌开始（R77）：横幅提示 + 复位播放状态。
-			_earring_at = _now()
-			_earring_i = 0
-			_earring_done = false
-			_banner = {"text": "鸭语耳环 · 自动出牌", "col": UiTheme.STATE_SLEEP,
-					"start": _now(), "dur": 1600}
-			status_text = "鸭语耳环：第 1 回合抽牌后开始自动出牌（会一张一张出）"
-			_say("鸭语耳环：自动出牌开始（逐张播放）")
-		"earring_autoplay_step":
-			# 每出一张：飘出「第 N 张 · 卡名」，玩家能看清到底出了什么。
-			var es_name: String = str(data.get("card_name", "?"))
-			var es_i: int = int(data.get("total", 0))
-			_floaters.append({"pos": Vector2(WINDOW_W / 2, GRID_Y + 26),
-					"text": "自动出牌 %d · %s" % [es_i, es_name],
-					"col": Color("c9a0f0"), "start": n, "dur": 1100, "size": 20})
-		"earring_autoplay_end":
-			# 收尾：横幅换成完成提示，解锁玩家操作。
-			_earring_done = true
-			var ee_why: String = str(data.get("why", ""))
-			var ee_played: int = int(data.get("played", 0))
-			_banner = {"text": "鸭语耳环 · 自动出牌 %d 张" % ee_played,
-					"col": UiTheme.STATE_SLEEP, "start": _now(), "dur": 1500}
-			status_text = "鸭语耳环：自动出牌结束（%d 张 · %s），可以行动了" % [ee_played, ee_why]
-			_say("♬ 鸭语耳环：自动出牌 %d 张结束（%s）" % [ee_played, ee_why])
-			# R151 P0-2：连出期间压下的飞出 —— 超过 3 张时合并成一次整体淡出（别一张一张等）
-			if _earring_missed > 3 and not _shot_pending:
-				_hand_fly.append({"mode": "fade", "start": n, "dur": 300})
-			_earring_missed = 0
-		"wake":
-			# 沉睡单位（恶魔鸭 9116 / 激光巨炮 9241 …，R63 / R72 补特效）：沉睡结束 / 被击中提前醒来。
-			# R72：原来只有一圈爆点 + 飘字，「挣脱束缚」的观感不足；补一圈向外扩散的
-			# 紫色冲击环（从卡面中心扩散出去），和常驻的沉睡环在颜色上呼应 ——
-			# 玩家扫一眼就知道「刚才那圈紫的就是这个状态，现在它没了」。
-			var wk_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var wk_pos:= _cell_center(wk_cell)
-			# R820：沉睡不再只属于恶魔鸭 —— 飘字按**卡名**取，谁醒就显示谁。
-			var wk_card := data.get("card", null) as CardData
-			var wk_name := str(wk_card.card_name) if wk_card != null else ""
-			var wk_txt := ("%s 苏醒" % wk_name) if wk_name != "" else "苏醒"
-			var wk_col := Color("9b6bff")
-			if bool(data.get("hurt", false)):
-				wk_txt = ("%s 提前醒来" % wk_name) if wk_name != "" else "提前醒来"
-				wk_col = Color("d84a12")
-			# 挣脱环：2 圈错峰扩散的描边圆（不是实心块，保留卡面可读性）
-			for _wi in 2:
-				_wake_rings.append({"pos": wk_pos, "sc": _grid_scroll, "start": n + _wi * 130,
-					"dur": 620, "col": wk_col})
-			_floaters.append({"pos": wk_pos + Vector2(0, -18), "sc": _grid_scroll, "text": wk_txt,
-				"col": wk_col, "start": n, "dur": 1600, "size": 17})
-			_bursts.append({"pos": wk_pos, "sc": _grid_scroll, "start": n, "dur": 520,
-				"col": wk_col, "big": false})
-			sfx.play("attack")
-		"demon_retaliate":
-			# 恶魔鸭（9116，R953）：醒着受伤 → 对随机一个我方单位（场上没有则我方 HP）反击 2 点。
-			# 与「复仇」9118 刻意区分：这里是**固定 2 点伤害**，不是力量成长。
-			# R466 同口径：被打中才触发 → 飘字等这一拳落地。
-			var dk_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var dk_at := _hit_cue_at(dk_cell)
-			var dk_pos := _cell_center(dk_cell)
-			var dk_hp: bool = bool(data.get("to_hp", false))
-			var dk_to: Vector2i = data.get("to", Vector2i(-1, -1))
-			# R958：专属爪痕必须落在**受伤者**身上。以前只有恶魔鸭源格一圈红爆点，
-			# 玩家看到鸭子发光、旁边某个单位掉 2 血，因果是断的。事件自带 `to`（引擎
-			# `_demon_duck_retaliate` 唯一口），目标单位就用目标格；直击我方 HP 时没有
-			# 格子，落在己方 HP 横幅。源格仍留一圈小脉冲表示「这一下是它还的」。
-			var dk_hit_at := _hit_cue_at(dk_to) if dk_to.x >= 0 else dk_at
-			if dk_to.x >= 0:
-				_fx_push_cell(FxArt.DEMON_RETALIATE, dk_to, dk_hit_at, 760, 188.0)
-			elif dk_hp:
-				_fx_push_pos(FxArt.DEMON_RETALIATE,
-						Vector2(GRID_X + GRID_W * 0.5, GRID_Y + 22.0), dk_at, 760, 176.0)
-			# R958：说明飘字是**胶囊徽标**，比格子宽不少（实测「恶魔鸭 反击 2」≈ 200px
-			# 宽，半宽 100）。恶魔鸭站到最左 / 最右列时，一行字会有一半压到左侧费用栏
-			# 或右侧按钮上（出图实测：鸭子在第 3 列，右半截被「回合结束」吃掉）→ 先把
-			# 中心钳进棋盘内沿。
-			var dk_lbl := dk_pos + Vector2(0, -18)
-			dk_lbl.x = clampf(dk_lbl.x, GRID_X + 100.0, GRID_X + GRID_W - 100.0)
-			_floaters.append({"pos": dk_lbl, "sc": _grid_scroll,
-				"text": "恶魔鸭 反击 %d%s" % [int(data.get("amount", 0)),
-					"（我方 HP）" if dk_hp else ""],
-				"col": Color("c0392b"), "start": dk_at, "dur": 1500, "size": 16})
-			_bursts.append({"pos": dk_pos, "sc": _grid_scroll, "start": dk_at, "dur": 440,
-				"col": Color("b03a2e"), "big": false})
-			sfx.play("attack")
-		"demon_revenge":
-			# 恶魔鸭（复仇）9118：每次受伤 → **本回合**力量 +1（可叠加）。
-			# 与 9116 的 `demon_rage`（永久 +1）刻意区分：这里飘的是**累计值**
-			#（"本回合 +3"），让玩家一眼看到"我打得多，它就疼得多"，
-			# 从而意识到「这一回合得收手了」——这是这只 Boss 的核心决策点。
-			# R466：同暴怒 —— 受伤那一刻的反馈，等这一拳落地
-			var rv_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var rv_at := _hit_cue_at(rv_cell)
-			var rv_pos := _cell_center(rv_cell)
-			_floaters.append({"pos": rv_pos + Vector2(0, -18), "sc": _grid_scroll,
-				"text": "复仇 本回合 +%d（力量 %d）" % [int(data.get("stacked", 0)),
-					int(data.get("power", 0))],
-				"col": Color("ff5722"), "start": rv_at, "dur": 1500, "size": 16})
-			_bursts.append({"pos": rv_pos, "sc": _grid_scroll, "start": rv_at, "dur": 460,
-				"col": Color("ff8a3d"), "big": false})
-			sfx.play("attack")
-		"enforcer_rage":
-			# 执法者（9223，R502）：自己场上的量产型俄倪厄受伤 → 执法者**本回合**力量 +1（可叠加）。
-			# 与「复仇」9118 同口径：飘**累计值**，让玩家一眼看出「我磨它小弟一下、
-			# 它下个回合就更疼一下」—— 这关的正确解法是「一回合打死一只」而不是来回磨血。
-			# R466 同口径：受伤那一刻的反馈，等这一拳落地（`from` = 挨打的俄倪厄那格）。
-			var en_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var en_from: Vector2i = data.get("from", en_cell)
-			var en_at := _hit_cue_at(en_from)
-			var en_pos := _cell_center(en_cell)
-			_floaters.append({"pos": en_pos + Vector2(0, -18), "sc": _grid_scroll,
-				"text": "执法 本回合 +%d（力量 %d）" % [int(data.get("stacked", 0)),
-					int(data.get("power", 0))],
-				"col": Color("1f8ad6"), "start": en_at, "dur": 1500, "size": 16})
-			_bursts.append({"pos": en_pos, "sc": _grid_scroll, "start": en_at, "dur": 440,
-				"col": Color("4fb3e8"), "big": false})
-			sfx.play("attack")
-		"demon_summon":
-			# 恶魔使魔（9117）：每回合开始随机空格召唤使魔鸭子
-			var dm_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			_bursts.append({"pos": _cell_center(dm_cell), "sc": _grid_scroll, "start": n, "dur": 560,
-				"col": Color("9b6bff"), "big": true})
-			_floaters.append({"pos": _cell_center(dm_cell) + Vector2(0, -22), "sc": _grid_scroll,
-				"text": "恶魔使魔 召唤", "col": Color("6a3fb5"),
-				"start": n, "dur": 1700, "size": 16})
-			sfx.play("spell")
-		"whirl_blade":
-			# 回旋斩（9096）：十字命中提示
-			# R670：原来只有一句播报、画面全空 —— 补一张横贯棋盘的大风刃。
-			_fx_push_pos(FxArt.GALE,
-					Vector2(GRID_X + GRID_W / 2.0, GRID_Y + GRID_H / 2.0), n, 520, 240.0)
-			_say("🌀 回旋斩：命中 %d 个敌方单位（各 %d 伤）" % [
-					int(data.get("hits", 0)), int(data.get("dmg", 0))])
-		"infiltrate":
-			# 潜入（9100）：移动 + 本回合力量 +4
-			_say("❧ 潜入：%s 移动 → 本回合力量 +%d（当前 %d）" % [
-					str(data.get("name", "盟友")), int(data.get("amount", 0)),
-					int(data.get("power", 0))])
-		"latent":
-			# 潜伏（9092）：回合开始多抽
-			_say("🌙 潜伏：回合开始多抽 1 张「%s」" % str(data["card"].card_name))
-		"glowgrass":
-			# 幽光（9099）：荧光草塞进手卡
-			_say("🌿 幽光：一张「荧光草」加入手卡")
-		"ghost_fetch":
-			var ghf_c = data.get("card")
-			_say("👻 幽灵消散：%s" % (("「%s」加入手卡" % ghf_c.card_name) if ghf_c != null else "卡组里没有技能卡"))
-		"sleepless":
-			# 不眠（9101）：没手牌时补抽
-			_say("🌙 不眠：手里没牌 → 抽 1 张「%s」" % str(data["card"].card_name))
-		"shadow_cat":
-			# 影子猫（8006，R846）：本回合其他卡满 3 张 → 抽 2 张；不满就落空。
-			var sc_got := int(data.get("draw", 0))
-			if sc_got > 0:
-				_say("🐈 影子猫：本回合已打 %d 张 → 抽 %d 张" % [
-						int(data.get("plays", 0)), sc_got])
-			else:
-				_say("🐈 影子猫：本回合其他卡不足 3 张 → 没有抽牌")
-		"shadow_demon":
-			# 影魔（8007）：技能牌 -1 费 + 0 费技能卡加生命
-			_say("😈 影魔：手卡技能牌本回合 -1 费；0 费技能卡 %d 张 → 生命 +%d（当前 %d）" % [
-					int(data.get("zero", 0)), int(data.get("gained", 0)),
-					int(data.get("health", 0))])
-		"foresight":
-			var fs_c = data.get("card")
-			_say("🔮 预判②：%s" % (("「%s」加入手卡" % fs_c.card_name) if fs_c != null else "卡组里没有非 0 费技能卡"))
-		"foresight_pick":
-			_say("🔮 预判：%s 回到手卡（本卡已消失）" % str(data["card"].card_name))
-		"fate":
-			# 拒绝命运 9098（R292）：丢光手卡 → 弃牌区所有 0/1 费卡按顺序回手（自动结算）。
-			var ft_n := int(data.get("picked", 0))
-			sfx.play("draw")
-			if ft_n > 0:
-				_say("🃏 拒绝命运：丢 %d 张，捞回 %d 张 0/1 费卡" % [
-						int(data.get("discarded", 0)), ft_n])
-			else:
-				_say("🃏 拒绝命运：丢 %d 张，弃牌区没有 0/1 费卡" % int(data.get("discarded", 0)))
-		"inspire":
-			# R300 激发 8077：一张卡被改造 → 敌人掉血（可叠加）。
-			# R362（用户口径「改成对随机两个敌人造成 3 点」+「激发打出时不应该造成伤害」）：
-			#   ① 目标不再固定是全体 → 飘字**绑在真正被命中的单位头上**（原来固定在棋盘
-			#      上沿写「全体 -3」，改随机之后那样写就是假的）；
-			#   ② 飘字写明来源「激发」、用紫色，与风妖精的绿色「风妖精 -4」分开 ——
-			#      原来两条都是「· 全体 -N」压在同一个位置，玩家打出效果卡时若刚好凑满
-			#      风妖精的第 5 张，就会读成「激发这张卡打出就打伤害」（实际是风妖精 4 点）。
-			sfx.play("click")
-			var in_n := int(data.get("count", 0))
-			var in_d := int(data.get("dmg", 0))
-			for ic: Vector2i in (data.get("cells", []) as Array):
-				_fx_push_cell(FxArt.SKILL_SHADOW, ic, n, 520, 132.0)
-				_floaters.append({"pos": _cell_center(ic) + Vector2(0, -24),
-						"sc": _grid_scroll, "text": "激发 -%d" % in_d,
-						"col": Color("b46ae0"), "size": 15, "start": n, "dur": 1400})
-			if in_n > 1:
-				_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 34.0),
-						"text": "激发 ×%d 轮 · 每轮随机 %d 个 -%d" % [
-								in_n, int(data.get("targets", 1)), in_d],
-						"col": Color("a05ad0"), "size": 15, "start": n, "dur": 1600})
-		"refract_shot":
-			# R465 折射炮 9211：主目标之外的那一发流弹。
-			# 伤害数字由 `fx_impact`(seq=1) 的通用受击照常画 —— 这里**绝不再补一个
-			# 「-N」**，否则同一格会飘两次（R325 那条「一次攻击飘两个数字」的老坑）。
-			# 只补一句因果播报：玩家要能看出这一下是「折射出来的」，不是凭空掉血。
-			sfx.play("attack")
-			var rs_amt := int(data.get("amount", 0))
-			_say("⌁ 折射炮：流弹折射向 %s（-%d）" % [str(data.get("name", "?")), rs_amt])
-			# R679：流弹命中的那一格补一张小爆点。伤害数字仍由 `fx_impact(seq=1)` 画，
-			# 这里**绝不补第二个数字**（R325 那条「一次攻击飘两个数字」的老坑）。
-			# 落地时刻与 fx_impact 同源：撞击帧 + 一个多段间隔 —— 主目标先落地、
-			# 流弹晚 90ms，图形和数字才对得上。
-			if data.get("cell") is Vector2i:
-				var rs_cell: Vector2i = data["cell"]
-				var rs_at := maxi(n + 160, _impact_floor(n)) + FX_MULTI_HIT_GAP_MS
-				_fx_push_cell(FxArt.BLAST, rs_cell, rs_at, BATTLE_FX_MS, 124.0)
-		"reflex":
-			# R317 身法 9173：抽 5 张，但本回合不能再用盟友 / 工事卡。
-			_say("◇ 身法：抽 %d 张 —— 本回合不能再使用盟友和工事卡"
-					% int(data.get("drawn", 0)))
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 34.0),
-					"text": "身法 · 本回合禁用盟友/工事",
-					"col": Color("b9a6ff"), "size": 15, "start": n, "dur": 1700})
-		"eliminate_pending":
-			# R317 淘汰 9174：面板由 `_sync_pick` 自动弹（engine.eliminate_pending）。
-			# R966：抽牌挪到选卡之后 —— 这里只能报「选完抽几张」，不能报「抽了几张」。
-			_say("◆ 淘汰：从卡组选一张盟友或工事变成素体 —— 选完抽 %d 张"
-					% int(data.get("draw_after", 0)))
-		"energy_matter_pending":
-			# R957h 能量物质 9299：面板由 `_sync_pick` 自动弹（engine.energy_matter_pending）。
-			_say("◆ 能量物质：从卡组选 %d 张变成聚能炮击 —— 选完抽 %d 张"
-					% [int(data.get("max", GameEngine.ENERGY_MATTER_PICK)),
-					int(data.get("draw_after", 0))])
-		"energy_matter_cancel":
-			_say("◇ 能量物质：已取消变形（卡组不变）")
-		"hidden_energy":
-			# R331 隐藏能源 8078：单位入场 → 改造 +1 层，并获得「死亡」。
-			var he_c: CardData = data.get("card", null)
-			var he_st := int(data.get("stacks", 0))
-			_say("◈ 隐藏能源：%s 改造 +%d 层 +「死亡」" % [
-					he_c.card_name if he_c != null else "单位", he_st])
-		"hidden_energy_death":
-			# R331 隐藏能源 8078：被挂过「死亡」的单位被破坏 → 距离 1 随机一个敌人 8 伤。
-			var hd_a := int(data.get("amount", 0))
-			var hd_c: CardData = data.get("card", null)
-			var hd_t: Vector2i = data.get("target", Vector2i(0, 0))
-			_say("◈ 隐藏能源：距离 1 的敌人 -%d" % hd_a)
-			# R679：原来只有一行紫飘字、连爆点图形都没有 —— 加了素材图才看得出
-			# 是「炸了一下」，而不只是「屏幕上多了个字」。
-			_fx_push_cell(FxArt.SKILL_SHADOW, hd_t, n, BATTLE_FX_MS, 132.0)
-			_floaters.append({"pos": _cell_center(hd_t), "text": "隐藏能源 -%d" % hd_a,
-					"col": Color("c07ad0"), "size": 16, "start": n, "dur": 1600})
-		"surprise":
-			# R331 惊喜运单 8079：回合开始开面板（由 `_sync_pick` 自动弹）。
-			_say("◈ 惊喜运单：从卡组选一张卡 → 变成随机卡并加入手卡")
-		"instinct":
-			# R845 本能 9176（改成 2 费效果卡）：接下来一次 >1 的伤害变 1，然后抽 2 张。
-			# 引擎在 `_damage_player()` 里发，此时 HP 飘字已经由 `hp` 事件自己出，
-			# 这里只补一句因果 + 顶部飘字，别在 HP 横幅上再叠一层数字。
-			_say("◈ 本能：挡下 %d 点伤害 → 变为 %d，抽 %d 张"
-					% [int(data.get("blocked", 0)), int(data.get("capped", 0)),
-					int(data.get("draw", 0))])
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 34.0),
-					"text": "本能 · 挡下 %d 点" % int(data.get("blocked", 0)),
-					"col": Color("b9a6ff"), "size": 15, "start": n, "dur": 1700})
-		"surprise_pick":
-			# R331 惊喜运单 8079：选完一张。
-			var sp_c: CardData = data.get("card", null)
-			if sp_c != null:
-				_say("◈ 惊喜运单：变出「%s」%s" % [sp_c.card_name,
-						"入手" if bool(data.get("landed", false)) else "（手牌已满 → 进弃牌区）"])
-		"rapid":
-			# R316 极速 9171：抽到的 0 费张数 → 本回合所有敌人受到伤害 +N。
-			var rp_zero := int(data.get("zero", 0))
-			var rp_bonus := int(data.get("bonus", 0))
-			_say("◆ 极速：抽 %d 张（0 费 %d 张）→ 本回合敌人受到伤害 +%d"
-					% [int(data.get("drawn", 0)), rp_zero, rp_bonus])
-			if rp_zero > 0:
-				_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 34.0),
-						"text": "极速 · 敌人受伤 +%d" % rp_bonus,
-						"col": Color("8fd8ff"), "size": 16, "start": n, "dur": 1700})
-		"popcorn":
-			# R315 爆米花 6046：本回合没用技能指向敌人 → 下回合多抽 1 张。
-			# 飘字只写「拿到了什么」，有时间维度（start + dur → 位移 + 淡出）。
-			var pc_d := int(data.get("draw", 1))
-			_say("◇ 爆米花：没用技能指向敌人 → 下回合多抽 %d 张" % pc_d)
-			_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30.0),
-					"text": "爆米花 · 下回合 +%d 抽" % pc_d,
-					"col": Color("f0d68a"), "size": 15, "start": n, "dur": 1700})
-		"lucky7":
-			# R314 lucky 7 6045：满 7 回合 → 本轮回免疫 HP 伤害 + 技能 +7。
-			# 只演「生效了」这一下：飘字有时长（start + dur → 位移 + 淡出），不是静态贴图。
-			sfx.play("click")
-			var l7_d := int(data.get("dmg", 7))
-			_say("✦ lucky 7：第 %d 个回合生效 —— 本回合免疫所有 HP 伤害，技能额外 +%d"
-					% [int(data.get("turns", 0)), l7_d])
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 60.0),
-					"text": "lucky 7 · 免疫 HP 伤害 / 技能 +%d" % l7_d,
-					"col": Color("ffd25a"), "size": 17, "start": n, "dur": 2100})
-		"lucky7_immune":
-			# 免疫挡下了一笔 HP 伤害：飘在顶栏血量条下方，和掉血飘字区分开
-			var imm := int(data.get("amount", 0))
-			_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 24.0),
-					"text": "lucky 7 · 免疫 %d" % imm,
-					"col": Color("ffe08a"), "size": 15, "start": n, "dur": 1500})
-		"wind_fairy":
-			# R313 风妖精 6042：一回合打出第五张牌 → 对所有敌人 4 点伤害。
-			# 作用对象是**全体敌人**，落点放棋盘上沿中线（不绑某一格），与激发 8077 同口径。
-			sfx.play("click")
-			var wf_d := int(data.get("dmg", 0))
-			var wf_n := int(data.get("hits", 0))
-			_say("✦ 风妖精：本回合第 5 张牌 → 对所有敌人造成 %d 点伤害（%d 个目标）"
-					% [wf_d, wf_n])
-			# R362：飘字改成绑**被命中的单位** + 写明来源。原来一律压在棋盘上沿写
-			# 「风妖精 · 全体 -4」，玩家打出效果卡（比如激发）刚好凑满第 5 张时，
-			# 会以为是那张卡造成的伤害（实机反馈「激发打出时就掉血」）。
-			for wc: Vector2i in (data.get("cells", []) as Array):
-				_fx_push_cell(FxArt.GALE, wc, n, 520, 140.0)
-				_floaters.append({"pos": _cell_center(wc) + Vector2(0, -24),
-						"sc": _grid_scroll, "text": "风妖精 -%d" % wf_d,
-						"col": Color("7fd2a0"), "size": 15, "start": n, "dur": 1500})
-		"sun_ring":
-			# R810 太阳指环（6082）：对所有敌方单位 3 点伤害。R812 起**每场战斗只放一次**。
-			# 与风妖精同一套「全体 ping」演出，只换色：日轮 = 金 + 象牙白。
-			# 一场就这一下 → 爆点换成 big + 加一次轻抖，让它有分量；
-			# ⚠️ 仍**不弹横幅** —— 回合头本来就有「我方回合 · 第 N 回合」的横幅，
-			#    这里是同一拍触发的，再压一条会被它盖掉（不是「每回合所以不弹」那个理由了）。
-			sfx.play("spell")
-			_shake(4.0, 260)     # R812：一场只这一下，给点分量（幅度小于缺陷时钟的 6.0）
-			var sr_d := int(data.get("dmg", 0))
-			var sr_n := int(data.get("hits", 0))
-			_say("☀ 太阳指环：对所有敌方单位造成 %d 点伤害（%d 个目标）" % [sr_d, sr_n])
-			var sr_i := 0
-			for sc: Vector2i in (data.get("cells", []) as Array):
-				var sr_at := n + sr_i * 60
-				_fx_push_cell(FxArt.SKILL_HOLY, sc, sr_at, 560, 132.0)
-				_bursts.append({"pos": _cell_center(sc), "sc": _grid_scroll,
-						"start": sr_at, "dur": 620, "col": Color("f2c14e"), "big": true})
-				_floaters.append({"pos": _cell_center(sc) + Vector2(0, -24),
-						"sc": _grid_scroll, "text": "太阳指环 -%d" % sr_d,
-						"col": Color("f0c24e"), "size": 15, "start": sr_at, "dur": 1400})
-				sr_i += 1
-		"harpoon":
-			# R810 海妖鱼叉（6083）：同一回合第 3 次命中同一敌人 → 追加 HARPOON_DMG 点
-			# （R812 起为 4 点，且这一笔**不进自身的命中计数**）。
-			# 这一下是**追加伤害**，`fx_impact` 可能被「同格 700ms 只演一次」吞掉，
-			# 所以这里单独给一次更重的爆点 + 自己的飘字，保证「追加的那一下」看得见。
-			sfx.play("hit")
-			var hp_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var hp_d := int(data.get("amount", 0))
-			var hp_n := int(data.get("hits", 0))
-			if hp_cell.x >= 0:
-				# 45ms 往后挪一点：让它压在「第 3 次命中」那一下之后，读作「追加」而不是「同一击」。
-				var hp_at := n + 45
-				_bursts.append({"pos": _cell_center(hp_cell), "sc": _grid_scroll,
-						"start": hp_at, "dur": 620, "col": Color("37b3c8"), "big": true})
-				_floaters.append({"pos": _cell_center(hp_cell) + Vector2(0, -34),
-						"sc": _grid_scroll, "text": "海妖鱼叉 +%d" % hp_d,
-						"col": Color("6fe0ea"), "size": 17, "start": hp_at, "dur": 1500})
-			_say("🔱 海妖鱼叉：本回合第 %d 次命中 → 追加 %d 点伤害" % [hp_n, hp_d])
+		"trample": _act_trample(data, n)
+		"card_pulse": _act_card_pulse(data, n)
+		"battlecry": _act_battlecry(data, n)
+		"fx_impact": _act_fx_impact(data, n)
+		"spell": _act_spell(data, n)
+		"effect": _act_effect(data, n)
+		"card_gained": _act_card_gained(data)
+		"snow_leopard": _act_snow_leopard(data, n)
+		"hand_burn": _act_hand_burn(data, n)
+		"hand_full": _act_hand_full(data, n)
+		"deck_empty": _act_deck_empty(data, n)
+		"whisper": _act_whisper(data, n)
+		"wisdom": _act_wisdom(data, n)
+		"blessing": _act_blessing(data, n)
+		"crow_token": _act_crow_token(n)
+		"aether": _act_aether(data, n)
+		"aether_hit": _act_aether_hit(data)
+		"rice": _act_rice()
+		"revive": _act_revive(data, n)
+		"heal": _act_heal(data, n)
+		"icecream": _act_icecream(data, n)
+		"relic": _act_relic(data, n)
+		"dice_roll": _act_dice_roll(data, n)
+		"basin_absorb": _act_basin_absorb(data)
+		"basin_break": _act_basin_break()
+		"pear": _act_pear(data, n)			# 道具「鸭梨」：我方 HP 受伤 → 最大生命 +1（只提高上限，不回复生命）
+		"hero_cost": _act_hero_cost(data, n)
+		"self_clone": _act_self_clone(data, n)
+		"barrier_grant": _act_barrier_grant(data, n)
+		"damage_capped": _act_damage_capped(data)
+		"armor_capped": _act_armor_capped(data)
+		"barrier": _act_barrier(data)
+		"self_repair": _act_self_repair(data, n)
+		"charge_heal": _act_charge_heal(data, n)
+		"shield_redirect": _act_shield_redirect(data)
+		"mimic_upgrade": _act_mimic_upgrade(data, n)
+		"chimera": _act_chimera(data, n)
+		"binder_fuse": _act_binder_fuse(data, n)
+		"guardian_backfill": _act_guardian_backfill(data, n)
+		"recycler": _act_recycler(data, n)
+		"prod_order": _act_prod_order(data)
+		"demolish": _act_demolish(data, n)
+		"overload_die": _act_overload_die(data, n)
+		"overload_neg": _act_overload_neg(data, n)
+		"regen": _act_regen(data, n)
+		"night_erosion": _act_night_erosion(data, n)
+		"batch_upgrade": _act_batch_upgrade(data, n)
+		"overload": _act_overload(data, n)
+		"auto_upgrade": _act_auto_upgrade(data, n)
+		"scout_aura": _act_scout_aura(data, n)
+		"upgrade": _act_upgrade(data, n)
+		"sys_upgrade": _act_sys_upgrade(data, n)
+		"lighten": _act_lighten(data, n)
+		"batch_transfer": _act_batch_transfer(data, n)
+		"inf_armor": _act_inf_armor(data, n)
+		"crow_recall": _act_crow_recall(data)
+		"regret_pick": _act_regret_pick(data)
+		"whale_pick": _act_whale_pick(data)
+		"endless_pick": _act_endless_pick(data, n)
+		"rebirth_pick": _act_rebirth_pick(data, n)
+		"revive_recall": _act_revive_recall(data)
+		"overhaul_recall": _act_overhaul_recall(data, n)
+		"shadow_step_recall": _act_shadow_step_recall(data)
+		"golem": _act_golem()
+		"apprentice": _act_apprentice(data)
+		"aether_roar": _act_aether_roar(data, n)
+		"space_guard": _act_space_guard(data)
+		"stoneskin": _act_stoneskin(data)
+		"stoneskin_hit": _act_stoneskin_hit(data)
+		"fear_projection": _act_fear_projection(data, n)
+		"fear_incarnate": _act_fear_incarnate(data, n)
+		"harvest_hit": _act_harvest_hit(data)
+		"armor_gain": _act_armor_gain(data, n)
+		"guard_absorb": _act_guard_absorb(data)
+		"echo": _act_echo(data, n)
+		"deep_echo": _act_deep_echo(data, n)
+		"dodge": _act_dodge(data, n)
+		"finisher": _act_finisher(data, n)
+		"egg_throw": _act_egg_throw(data, n)
+		"egg_fury": _act_egg_fury(data, n)
+		"egg_break": _act_egg_break(data, n)
+		"egg_reset": _act_egg_reset(data, n)
+		"egg_relocate": _act_egg_relocate(data, n)
+		"egg_token": _act_egg_token(data)
+		"aether_guard": _act_aether_guard(data)
+		"water_element": _act_water_element(data)
+		"duck_mother": _act_duck_mother(data)
+		"duckling": _act_duckling(data)
+		"owl_fetch": _act_owl_fetch(data)
+		"iron_fence": _act_iron_fence(data)
+		"knight_grow": _act_knight_grow(data, grow_at)
+		"knight_sword": _act_knight_sword(data)
+		"deterrence": _act_deterrence(data, n)
+		"heph_grow": _act_heph_grow(data, n)
+		"night_grow": _act_night_grow(data, n)
+		"mage_grow": _act_mage_grow(data, n)
+		"familiar_grow": _act_familiar_grow(data, n)
+		"enemy_growth": _act_enemy_growth(data)
+		"self_heal": _act_self_heal(data, n)
+		"destroy": _act_destroy(data, n)
+		"funeral": _act_funeral(data, n)
+		"blast": _act_blast(data, n)
+		"mine_blast": _act_mine_blast(data, n)
+		"frozen": _act_frozen(data, n)
+		"stun": _act_stun(data, n)
+		"field_place": _act_field_place(data, n)
+		"fountain": _act_fountain(data, n)
+		"charge": _act_charge(data, n)
+		"bear_heal": _act_bear_heal(data, n)
+		"assemble_active": _act_assemble_active(data, n)
+		"wild_form_guard": _act_wild_form_guard(data)
+		"phantom_cloak": _act_phantom_cloak(data, n)
+		"knife_fly": _act_knife_fly(data, n)
+		"meteor": _act_meteor(data, n)
+		"fire_wall": _act_fire_wall(data, n)
+		"fire_wall_hit": _act_fire_wall_hit(data, n)
+		"fire_wall_pass": _act_fire_wall_pass(data)
+		"lone_walk": _act_lone_walk(data, n)
+		"stun_blow": _act_stun_blow(data, n)
+		"anthem": _act_anthem(data, n)
+		"organ": _act_organ(data, n)
+		"gale": _act_gale(data, n)
+		"lurker": _act_lurker(data, n)
+		"attack_energy": _act_attack_energy(data, n)
+		"dark_spread": _act_dark_spread(data, n)
+		"endless_dark": _act_endless_dark(data)
+		"rebirth": _act_rebirth(data)
+		"dark_lord": _act_dark_lord(data, n)
+		"dark_blade": _act_dark_blade(data, n)
+		"dark_chain": _act_dark_chain(data)
+		"surplus": _act_surplus(data, n)
+		"vitality": _act_vitality(data, n)
+		"spare_battery": _act_spare_battery(data, n)
+		"sow": _act_sow(data, n)
+		"lighten_set": _act_lighten_set(data, n)
+		"lighten_draw": _act_lighten_draw(data, n)
+		"contractor": _act_contractor(data, n)
+		"earring_autoplay_begin": _act_earring_autoplay_begin()
+		"earring_autoplay_step": _act_earring_autoplay_step(data, n)
+		"earring_autoplay_end": _act_earring_autoplay_end(data, n)
+		"wake": _act_wake(data, n)
+		"demon_retaliate": _act_demon_retaliate(data)
+		"demon_revenge": _act_demon_revenge(data)
+		"enforcer_rage": _act_enforcer_rage(data)
+		"demon_summon": _act_demon_summon(data, n)
+		"whirl_blade": _act_whirl_blade(data, n)
+		"infiltrate": _act_infiltrate(data)
+		"latent": _act_latent(data)
+		"glowgrass": _act_glowgrass()
+		"ghost_fetch": _act_ghost_fetch(data)
+		"sleepless": _act_sleepless(data)
+		"shadow_cat": _act_shadow_cat(data)
+		"shadow_demon": _act_shadow_demon(data)
+		"foresight": _act_foresight(data)
+		"foresight_pick": _act_foresight_pick(data)
+		"fate": _act_fate(data)
+		"inspire": _act_inspire(data, n)
+		"refract_shot": _act_refract_shot(data, n)
+		"reflex": _act_reflex(data, n)
+		"eliminate_pending": _act_eliminate_pending(data)
+		"energy_matter_pending": _act_energy_matter_pending(data)
+		"energy_matter_cancel": _act_energy_matter_cancel()
+		"hidden_energy": _act_hidden_energy(data)
+		"hidden_energy_death": _act_hidden_energy_death(data, n)
+		"surprise": _act_surprise()
+		"instinct": _act_instinct(data, n)
+		"surprise_pick": _act_surprise_pick(data)
+		"rapid": _act_rapid(data, n)
+		"popcorn": _act_popcorn(data, n)
+		"lucky7": _act_lucky7(data, n)
+		"lucky7_immune": _act_lucky7_immune(data, n)
+		"wind_fairy": _act_wind_fairy(data, n)
+		"sun_ring": _act_sun_ring(data, n)
+		"harpoon": _act_harpoon(data, n)
 		"defect_clock":
 			# R810 缺陷时钟（6084）：第 12 张牌打完 → 结束本回合、**跳过敌方回合**、
 			# 直接开始新的我方回合。这是「白赚一个回合」的大事件，必须明确提示，
@@ -15958,295 +13481,3462 @@ func _on_engine_action(kind: String, data: Dictionary) -> void:
 				ee_pop_at += EE_SWAP_OUT_MS + EE_SWAP_GAP_MS + EE_SWAP_IN_MS + EE_SWAP_LAND_MS + EE_SWAP_TAIL_MS
 			_ee_popup_at = ee_pop_at
 			_say("⚠ 启示者进入第 %d 阶段（生命 %d）" % [bp_ph, int(data.get("health", 0))])
-		"defector_awaken":
-			# R525 叛逃机械：同伴阵亡 → 剩下两只当场变强。这里只出一行状态条 + 顶部提示；
-			# 卡面上的「行动 N」「程 +1」「速 +1」由 `status_badges()` 自己跟着变。
-			var da_name := "未知单位"
-			if data.get("card") is CardData:
-				da_name = (data["card"] as CardData).card_name
-			status_text = "%s：获得「%s」" % [da_name, str(data.get("what", ""))]
-			_say("⚙ %s 觉醒：%s" % [da_name, str(data.get("what", ""))])
-			queue_redraw()
-		"defector_hunt":
-			# R525 塔基尼-γ：有目标 → 随机破坏（`destroy` 事件自己播击破演出）；
-			# 没目标 → 直击 HP（`_damage_player` 自带 HP 飘字）。
-			if int(data.get("amount", 0)) > 0:
-				status_text = "塔基尼-γ：场上已清空 → 直击 HP %d" % int(data.get("amount", 0))
-				_say("🎯 塔基尼-γ：猎杀落空，改打 HP %d" % int(data.get("amount", 0)))
-			else:
-				status_text = "塔基尼-γ：猎杀锁定"
-				_say("🎯 塔基尼-γ：猎杀")
-				_shake(2.0, 160)
-			queue_redraw()
-		"wanted_expire":
-			# R525 通缉令到期：敌方自毁（逐张 `destroy` 演出由那一路负责）
-			status_text = "通缉令到期：敌方单位自毁"
-			_say("⌛ 通缉令到期 —— 它们被自己的通缉令清算了")
-			queue_redraw()
-		"laser_salvo":
-			# R722 激光巨炮（9241）：一轮随机**两列**，每列一道竖直光柱。
-			# 炮口在**炮自己身上**（棋盘上的工事，不是画面顶端的舰炮 / 充能巨炮），
-			# 所以复用 `_cannon_beams` 的画法，把起画 y 换成炮心略下方 ——
-			# 从卡心起画会让光柱像「这张卡在自己漏光」，从卡脚起才读成「炮口开火」。
-			var ls_src: Vector2i = data.get("src", Vector2i(-1, -1))
-			var ls_shots: Array = data.get("shots", [])
-			var ls_top := CANNON_MUZZLE_Y
-			if ls_src.x >= 0:
-				ls_top = _cell_center(ls_src).y + CELL * 0.34
-			_laser_lands = {}
-			var ls_i := 0
-			for sh: Dictionary in ls_shots:
-				var ls_col := int(sh.get("col", 0))
-				var ls_tg: Vector2i = sh.get("cell", Vector2i(-1, -1))
-				# 空列 → 光柱落到对面后排那一格（同一刻 `hp` 横幅掉血）
-				var ls_cell: Vector2i = ls_tg if ls_tg.x >= 0 \
-						else Vector2i(FieldState.BOARD_ROWS - 1, ls_col)
-				var ls_start := n + ls_i * LASER_SALVO_GAP_MS
-				var ls_land := ls_start + CANNON_BEAM_CHARGE_MS
-				_cannon_beams.append({"cell": ls_cell, "start": ls_start, "land": ls_land,
-						"end": ls_land + CANNON_BEAM_HOLD_MS + CANNON_BEAM_FADE_MS,
-						"top": ls_top})
-				_laser_lands[ls_col] = ls_land
-				_delayed.append({"at": ls_land, "kind": "cannon_land",
-						"data": {"cell": ls_cell}})
-				ls_i += 1
-			sfx.play("spell")
-			_shake(2.5, 180)
-			status_text = "激光巨炮：两列齐射"
-			_say("🜂 激光巨炮：两列齐射")
-			queue_redraw()
-		"laser_aim":
-			# R722：**玩家回合开始**的预告。提示线本体不在这里存副本 ——
-			# `_draw_laser_aim()` 每帧直接读 `state.laser_aim_cols`，
-			# 这里只负责播报 + 一声充能音，让玩家注意到「该看那两列了」。
-			var la_cols: Array = data.get("cols", [])
-			var la_txt: Array[String] = []
-			for lc: Variant in la_cols:
-				la_txt.append(str(int(lc) + 1))
-			var la_join := "、".join(la_txt)
-			status_text = "激光巨炮：本轮瞄准第 %s 列" % la_join
-			_say("🎯 激光巨炮：锁定第 %s 列（这一回合还来得及挪人）" % la_join)
-			sfx.play("spell")
-			queue_redraw()
-		"survey_beam":
-			# R758 常数测量员（9260）：一发「分配 16 点」的计量。
-			# 伤害本体的逐段投射由上面那套 `_primal_fx` 演（与土元素同一个队列、同一条时序），
-			# 这里只播报 + 音效 + 轻微震屏 —— 不再另画一根光柱，否则会和分段投射叠成两层。
-			var sb_total := int(data.get("total", 0))
-			var sb_hits := int(data.get("hits", 0))
-			var sb_spill := int(data.get("spilled", 0))
-			var sb_stun := bool(data.get("stun", false))
-			sfx.play("spell")
-			_shake(1.6, 140)
-			var sb_msg := "📏 常数测量员：分配 %d 点伤害" % sb_total
-			if sb_hits > 0:
-				sb_msg += "（%d 个目标）" % sb_hits
-			if sb_spill > 0:
-				sb_msg += "，溢出 %d 点打到 HP" % sb_spill
-			else:
-				sb_msg += "，全部被场上单位吃下"
-			if sb_stun:
-				sb_msg += " → 没打到 HP，自己眩晕一回合"
-			_say(sb_msg)
-			queue_redraw()
-		"compute_cap":
-			# R758 精密计算者（9261）：把刚入场的那个单位压到 15 血。
-			# 飘字写「30 → 15」而不是「-15」，因为这不是一次伤害（不减护盾、不触发受击反应）。
-			var cc_cell: Vector2i = data.get("cell", Vector2i(0, 0))
-			var cc_from := int(data.get("from", 0))
-			var cc_to := int(data.get("to", 0))
-			var cc_name := "一个单位"
-			if data.get("card") is CardData:
-				cc_name = (data["card"] as CardData).card_name
-			_floaters.append({"pos": _cell_center(cc_cell) + Vector2(0, -32),
-				"sc": _grid_scroll, "text": "%d → %d" % [cc_from, cc_to],
-				"col": Color("7fd3ff"), "start": n, "dur": 1500})
-			_say("🧮 精密计算者：%s 入场生命 %d → %d" % [cc_name, cc_from, cc_to])
-			queue_redraw()
-		"deck_gift":
-			# R758 负载增量员（9262）：往**抽牌库**塞真卡（不是诅咒）。
-			# 与 `curse_added` 的区别：那边有整屏卡面展示队列（诅咒值得看清楚），
-			# 这里只写一句播报 + 牌库张数自己跳 —— 每回合两张，排队展示会把节奏拖烂。
-			var dg_name := "一张卡"
-			if data.get("card") is CardData:
-				dg_name = (data["card"] as CardData).card_name
-			var dg_deck := int(data.get("deck", -1))
-			if dg_deck >= 0:
-				_say("📦 负载增量员：一张「%s」塞进你的抽牌库（牌库 %d 张）" % [dg_name, dg_deck])
-			else:
-				_say("📦 负载增量员：往对方抽牌库塞了一张「%s」" % dg_name)
-			sfx.play("place")
-			queue_redraw()
-		"cannon_fire":
-			# R449：充能巨炮（9139，双机炮阵）原来只有一行日志 + 目标卡直接消失，用户报
-			# 「没有特效」。现在给一发竖直炮击：炮口在画面顶端，光柱落到被点名的这一格。
-			# ⚠️ 引擎在 `_cannon_fire` 里先 emit 本动作、**再** `_destroy(t)` ——
-			#    所以这里落地时刻一定早于 destroy，`_cannon_beam_land_for` 才拉得住
-			#    「卡先炸开、激光才下来」的时序倒错。
-			var cf_cell: Vector2i = data.get("cell", Vector2i(0, 0))
-			var cf_land := n + CANNON_BEAM_CHARGE_MS
-			_cannon_beams.append({"cell": cf_cell, "start": n, "land": cf_land,
-					"end": cf_land + CANNON_BEAM_HOLD_MS + CANNON_BEAM_FADE_MS})
-			_delayed.append({"at": cf_land, "kind": "cannon_land",
-					"data": {"cell": cf_cell}})
-			sfx.play("spell")
-			_shake(2.0, 160)
-			var cf_name := "未知单位"
-			if data.get("card") is CardData:
-				cf_name = (data["card"] as CardData).card_name
-			status_text = "充能巨炮：锁定 %s → 竖直炮击" % cf_name
-			_say("🜂 充能巨炮：瞄准 %s" % cf_name)
-			queue_redraw()
-		"naval_gun":
-			# R356 舰炮 9201（阶段 1）：列号 -1 = 三列全空 → 改打 HP。
-			# R431：原来只有一行飘字 + 几个小爆点，用户报「舰炮也没有特效」——
-			# 现在改成**竖直激光柱**：直接在被打的那一列从天而降，不从启示者身上发出。
-			var ng_d := int(data.get("damage", 0))
-			var ng_col := int(data.get("col", -1))
-			# 列号 -1 = 三列全空 → 改打 HP；光柱落在中间列（数字仍在 HP 横幅上）
-			var ng_lane := ng_col if ng_col >= 0 else FieldState.BOARD_COLS / 2
-			# 光柱打到这一列**最后一个有单位**的格子下沿；一个目标都没有就打到可视窗底
-			var ng_bot_row := -1
-			for ng_c: Vector2i in engine.state.board.keys():
-				if (ng_c as Vector2i).y == ng_lane:
-					ng_bot_row = maxi(ng_bot_row, (ng_c as Vector2i).x)
-			var ng_land := n + NAVAL_BEAM_PRE_MS
-			_naval_beam = {"col": ng_lane, "start": n, "land": ng_land,
-					"end": ng_land + NAVAL_BEAM_HOLD_MS + NAVAL_BEAM_FADE_MS,
-					"bot_row": ng_bot_row}
-			# 预热先来一声充能，冲击声留给 naval_land（落地那一刻）
-			sfx.play("spell")
-			_shake(2.0, 150)
-			if ng_col < 0:
-				# HP 直击：横幅数字也等光柱落地才掉（否则「血先掉、光才下来」）
-				_freeze_hp("hp_opp" if str(data.get("side", "")) == GameEngine.SIDE_SELF else "hp_self", ng_d)
-				_delayed.append({"at": ng_land, "kind": "naval_land",
-						"data": {"col": ng_lane, "bot_row": ng_bot_row, "to_hp": true,
-								"side": str(data.get("side", "")), "dmg": ng_d}})
-				_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 32.0),
-						"text": "舰炮 · 无目标 → 直击 HP -%d" % ng_d,
-						"col": METEOR_C_MID, "size": 16, "start": ng_land, "dur": 1700})
-				_say("🜂 舰炮：整片战场没有目标 → 直击 HP %d" % ng_d)
-			else:
-				_delayed.append({"at": ng_land, "kind": "naval_land",
-						"data": {"col": ng_lane, "bot_row": ng_bot_row, "to_hp": false,
-								"side": str(data.get("side", "")), "dmg": ng_d}})
-				_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 32.0),
-						"text": "舰炮 · 第 %d 列 各 -%d" % [ng_col + 1, ng_d],
-						"col": METEOR_C_MID, "size": 16, "start": ng_land, "dur": 1700})
-				_say("🜂 舰炮：轰击第 %d 列，每个目标 -%d" % [ng_col + 1, ng_d])
-			queue_redraw()
-		"revelator_shield_absorb":
-			# R954 电磁屏障（阶段 2）：**每回合第一次伤害无效** —— 这一下整下没进去。
-			# 与下面 R434 的 `revelator_shield` 刻意分开：那条是「攻击者挨电」（有电弧、
-			# 改期到 land），这条是「盾把这一下吞掉」，只有盾面闪光 + 一个 0 值飘字。
-			var ra_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
-			var ra_at := _hit_cue_at(ra_cell)
-			var ra_pos := _cell_center(ra_cell)
-			_floaters.append({"pos": ra_pos + Vector2(0, -20), "sc": _grid_scroll,
-				"text": "电磁屏障 免疫（%d）" % int(data.get("blocked", 0)),
-				"col": Color("5dade2"), "start": ra_at, "dur": 1500, "size": 16})
-			_bursts.append({"pos": ra_pos, "sc": _grid_scroll, "start": ra_at, "dur": 420,
-				"col": Color("5dade2"), "big": false})
-		"revelator_shield":
-			# R356 电磁屏障 9202（阶段 2）：电的是**攻击者**，不是启示者。
-			# R434：用户口径「给启示者电磁护盾受到攻击时制作特效」—— 原来只在攻击者身上
-			# 冒一个蓝点，读不出「它被一层盾罩着、是盾把这一下弹回去的」。现在三拍：
-			#   ① 启示者身上**护盾球亮起**（贴图 fx_shield，六边形网格）；
-			#   ② 从盾面甩一道**电弧**到攻击者；
-			#   ③ 电弧落地那一刻攻击者才闪红 / 掉血 / 出伤害数字。
-			# 所以攻击者那格的通用受击要**改期**到 `land`（`_fx_retime_hit`）——
-			# 不能删（删了连生命冻结一起丢，血条数字永远停住）。
-			var rs_c: Vector2i = data.get("src", Vector2i(0, 0))
-			var rs_home: Vector2i = data.get("cell", Vector2i(0, 0))
-			var rs_d := int(data.get("amount", 0))
-			# 起播时刻要和**攻击动画撞上那一帧**对齐（R361 的老账）：
-			# 引擎这侧是同步结算的，事件比动画早到 ~900ms，直接播就成了「盾先炸、人后撞」。
-			var rs_t0 := n
-			var rs_floor := _impact_floor(n)
-			if rs_floor > 0:
-				rs_t0 = maxi(n, rs_floor - 40)
-			var rs_land := rs_t0 + SHIELD_ARC_MS
-			sfx.play("hit")
-			_shield_fx = {"cell": rs_home, "src": rs_c, "start": rs_t0,
-					"dur": SHIELD_ARC_MS + 520, "land": rs_land}
-			_fx_retime_hit(rs_c, rs_land, Color(0.62, 0.86, 1.0))
-			_floaters.append({"pos": _cell_center(rs_c) + Vector2(0, -22), "sc": _grid_scroll,
-					"text": "电磁屏障 -%d" % rs_d, "col": Color("6fd2f0"),
-					"start": rs_land, "dur": 1500, "size": 15})
-			_shake(4.0, 240)
-			_say("⚡ 电磁屏障：攻击启示者的单位受到 %d 点伤害" % rs_d)
-		"emergency_call":
-			# R356 紧急呼叫 9203（阶段 3）：量产型落位（力量 +10 已烤在引擎那份副本上）。
-			var ec_cell: Vector2i = data.get("cell", Vector2i(0, 0))
-			var ec_name := "量产型"
-			if data.get("card") is CardData:
-				ec_name = (data["card"] as CardData).card_name
-			sfx.play("place")
-			var ec_p := engine.state.unit_at(ec_cell)
-			if ec_p != null:
-				_slides[ec_p] = {"from": _cell_center(ec_cell) + Vector2(0, -110),
-						"to": _cell_center(ec_cell), "start": n, "dur": 420,
-						"sc": _grid_scroll, "from_grid": true}
-			_bursts.append({"pos": _cell_center(ec_cell), "sc": _grid_scroll, "start": n,
-					"dur": 540, "col": Color("e2a03a"), "big": false})
-			_floaters.append({"pos": _cell_center(ec_cell) + Vector2(0, -20), "sc": _grid_scroll,
-					"text": "%s +%d" % [StatusBadge.word_of(StatusBadge.GLYPH_SWORD), GameEngine.EMERGENCY_CALL_ATK],
-					"col": Color("e2a03a"), "size": 16, "start": n, "dur": 1500})
-			_say("📣 紧急呼叫：%s 入场（力量 +%d）" % [ec_name, GameEngine.EMERGENCY_CALL_ATK])
-		"revelator_cover":
-			# R356 阶段 3「接通代受」：启示者身边接通的友军替它吃一半（去尾）。
-			var rv_from: Vector2i = data.get("cell", Vector2i(0, 0))
-			var rv_to: Vector2i = data.get("to", Vector2i(0, 0))
-			var rv_d := int(data.get("amount", 0))
-			var rv_name := "友军"
-			if data.get("to_card") is CardData:
-				rv_name = (data["to_card"] as CardData).card_name
-			_bursts.append({"pos": _cell_center(rv_to), "sc": _grid_scroll, "start": n,
-					"dur": 480, "col": Color("6fd2f0"), "big": false})
-			_floaters.append({"pos": _cell_center(rv_to) + Vector2(0, -20), "sc": _grid_scroll,
-					"text": "代受 -%d" % rv_d, "col": Color("6fd2f0"),
-					"start": n, "dur": 1400, "size": 15})
-			_say("🛡 %s 与启示者接通 → 代它承受 %d 点" % [rv_name, rv_d])
-		"revelator_clear":
-			# R356 转阶退回后排中间时，那一格原本有东西 → 消灭它。
-			var rc_c: Vector2i = data.get("cell", Vector2i(0, 0))
-			var rc_name := "单位"
-			if data.get("card") is CardData:
-				rc_name = (data["card"] as CardData).card_name
-			_bursts.append({"pos": _cell_center(rc_c), "sc": _grid_scroll, "start": n,
-					"dur": 560, "col": Color("b06be0"), "big": true})
-			_say("⚠ 后排中间被 %s 占据 → 转阶前消灭它" % rc_name)
-		"revelator_purge":
-			# R371 启示者进入第三阶段：**破坏场上所有其他单位**（敌我双方）。
-			# 引擎那边是逐个 `_destroy` 瞬结，逐个 `destroy` 事件演出来像「陆续死掉」——
-			# 这里给一条**总括演出**：一圈冲击波从它身上扫过全场，波扫到哪一格，
-			# 那一格才起火 / 才碎（R434 换成贴图版冲击波 + 火焰，原来是每格一个橙点一起冒）。
-			var rp_ids: Array = data.get("cells", [])
-			var rp_n := int(data.get("count", rp_ids.size()))
-			var rp_home: Vector2i = data.get("cell", Vector2i(0, 0))
-			sfx.play("spell")
-			n = _now()
-			_shake(12.0, 620)
-			if not _shot_pending:
-				_screen_flash = {"start": n, "dur": 70}
-			_purge_wave = {"cell": rp_home, "start": n, "dur": PURGE_WAVE_MS}
-			var rp_max := 1.0
-			for rp_c0: Vector2i in rp_ids:
-				rp_max = maxf(rp_max, _purge_dist(rp_c0, rp_home))
-			for i in rp_ids.size():
-				var rp_c: Vector2i = rp_ids[i]
-				var rp_at := n + 60 + int(float(_purge_dist(rp_c, rp_home)) / rp_max * 560.0)
-				_flames.append({"pos": _cell_center(rp_c) + Vector2(0, 6), "sc": _grid_scroll,
-						"start": rp_at, "dur": 880, "size": 96, "seed": 30 + i})
-			_purge_retime_deaths(rp_home, rp_max, n + 70)
-			_say("✦ 启示者进入第三阶段：冲击波撕碎场上 %d 个单位" % rp_n)
-		_:
-			# R288：兜底 —— 任何**还没有专属表现**的事件，只要带格子，就至少演一次
-			# 「脉冲 + 镜头」。以后新加的事件不会再静悄悄发生（这是这套演出的兜底价值）。
-			var g_cell = data.get("cell")
-			if g_cell is Vector2i and int((g_cell as Vector2i).x) >= 0:
-				_push_cue([g_cell], "", Color("8a8f9a"))
+		"defector_awaken": _act_defector_awaken(data)
+		"defector_hunt": _act_defector_hunt(data)
+		"wanted_expire": _act_wanted_expire()
+		"laser_salvo": _act_laser_salvo(data, n)
+		"laser_aim": _act_laser_aim(data)
+		"survey_beam": _act_survey_beam(data)
+		"compute_cap": _act_compute_cap(data, n)
+		"deck_gift": _act_deck_gift(data)
+		"cannon_fire": _act_cannon_fire(data, n)
+		"naval_gun": _act_naval_gun(data, n)
+		"revelator_shield_absorb": _act_revelator_shield_absorb(data)
+		"revelator_shield": _act_revelator_shield(data, n)
+		"emergency_call": _act_emergency_call(data, n)
+		"revelator_cover": _act_revelator_cover(data, n)
+		"revelator_clear": _act_revelator_clear(data, n)
+		"revelator_purge": _act_revelator_purge(data, n)
+		_: _act_fallback(data)
+
+
+func _act_vortex(data: Dictionary, n: int) -> void:
+	# 漩涡场地（8012）每回合的吸入伤害。引擎在 `_hit_unit` **之前**发，
+	# 所以先看见漩涡把人往里卷、再看见数字掉。
+	var vx_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	if vx_cell.x >= 0:
+		var vx_at := maxi(n + 60, _slide_floor_at(vx_cell))
+		_fx_push_cell(FxArt.VORTEX, vx_cell, vx_at, BATTLE_FX_MS, 162.0)
+		sfx.play("spell")
+		_shake(2.0, 180)
+
+
+func _act_poison(data: Dictionary, n: int) -> void:
+	# 中毒**施加**的那一下（毒沼 8082 / 毒瓶陷阱 7003 共用 `_apply_poison`）。
+	# 店长定案「毒瓶与毒沼统一口径」→ 这里直接借毒瓶那张毒绿飞溅素材，
+	# 不再单独出一张「毒雾」；每回合的毒伤仍走 `_hit_unit("中毒")` 的通用受击。
+	var pz_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	if pz_cell.x >= 0:
+		_trap_fx.append({"pos": _cell_center(pz_cell), "sc": _grid_scroll,
+				"start": n + 40, "dur": TRAP_FX_MS, "id": 7003})
+		sfx.play("spell")
+
+
+func _act_air_raid_hit(data: Dictionary, n: int) -> void:
+	# 空袭（9209）真的砸下来。R451 之前只有一格红色准星，命中那一下画面
+	# 毫无反应。事件带 `cells`（全部标记格）与 `hits`（实际有我方单位的格）
+	# → **只演 hits**：空响不必炸一格给玩家看；逐格错峰与其它多目标同口径。
+	var ar_i := 0
+	for ar_c in (data.get("hits", []) as Array):
+		var ar_cell: Vector2i = ar_c
+		_fx_push_cell(FxArt.AIR_RAID, ar_cell,
+				n + 60 + ar_i * FX_MULTI_HIT_GAP_MS, BATTLE_FX_MS, 178.0)
+		ar_i += 1
+	if ar_i > 0:
+		sfx.play("destroy")
+		_shake(5.0, 280)
+		_say("✈ 空袭：%d 格命中，各 -%d" % [ar_i, int(data.get("damage", 0))])
+	else:
+		_say("✈ 空袭：标记格上没有我方单位 —— 空响")
+
+
+func _act_trap_hit(data: Dictionary, n: int) -> void:
+	# R669：陷阱触发的素材图演出。敌人是「走完这一步」才踩爆的 ——
+	# 跟着滑行落地一起演，不能人还没到就先炸；伤害数字仍由 fx_impact 照常落。
+	var th_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var th_victim: Vector2i = data.get("victim", th_cell)
+	var th_id := int(data.get("id", -1))
+	if th_cell.x >= 0 and th_id > 0:
+		var th_at := maxi(n + 160, _impact_floor(n))
+		var th_slide := _slide_floor_at(th_victim)
+		if th_slide > th_at:
+			th_at = th_slide
+		_trap_fx.append({"pos": _cell_center(th_cell), "sc": _grid_scroll,
+				"start": maxi(n + 60, th_at - 100), "dur": TRAP_FX_MS,
+				"id": th_id})
+		_trap_hit_mark = {"cell": th_victim, "at": n, "id": th_id}
+		var th_sfx := "spell"
+		var th_shake := 2.5
+		if th_id == 7001:
+			th_sfx = "destroy"
+			th_shake = 4.5
+		elif th_id == 7004:
+			th_sfx = "attack"
+		sfx.play(th_sfx)
+		_shake(th_shake, 260)
+
+
+func _act_out_of_control_fort_begin(data: Dictionary) -> void:
+	# R869：开场 —— 从现在起到 `out_of_control_fort` 之间的所有事件都进缓冲，
+	# 由 `_tick_fort_show` 按「立一张卡 → 播这张效果」重新排播（见 `_on_engine_action` 开头）。
+	_fort_buffering = true
+	_fort_buffer.clear()
+	_fort_groups.clear()
+	_fort_cur = {}
+	status_text = "失控要塞：本次对战已变化 %d 张牌 → 逐张释放技能" \
+			% int(data.get("changes", 0))
+
+
+func _act_fort_cast_announce(data: Dictionary) -> void:
+	# R869：回放阶段走到这里 —— 卡面已经立起来了，补一行状态栏点名。
+	status_text = "失控要塞：随机释放「%s」（第 %d / %d 张）" % [
+			str(data.get("name", "")), int(data.get("index", 1)),
+			int(data.get("total", 1))]
+
+
+func _act_out_of_control_fort(data: Dictionary) -> void:
+	# R288 失控要塞：入场随机释放职业技能 —— 这里只报总结果；每张技能自己
+	# 已经走过上面的 "spell" 分支（音效 / 飘字都在那儿）。
+	# R869：单机走逐张立卡时，这条由 `_finish_fort_casts()` 在**最后一张结算完**
+	# 才发（同一份 payload），所以这段不用分两套写法。
+	var ocf_names := ""
+	for ocf_n in (data.get("casts", []) as Array):
+		ocf_names = str(ocf_n) if ocf_names == "" \
+				else "%s, %s" % [ocf_names, str(ocf_n)]
+	if int(data.get("changes", 0)) <= 0:
+		status_text = "失控要塞：本次对战还没变化过任何牌，没有技能可释放"
+	else:
+		status_text = "失控要塞：本次对战已变化 %d 张牌 → 随机释放 %d 张技能：%s" % [
+				int(data.get("changes", 0)), (data.get("casts", []) as Array).size(), ocf_names]
+	sfx.play("spell")
+
+
+func _act_paint_bot(data: Dictionary, n: int) -> void:
+	# R404 涂装机器人 8080：入场（pending=true）/ 已变成（old / new 都有）。
+	# 变化视觉复用 `_transform_fx` 的「变幻」，只是落点从手牌位换成棋盘格。
+	var pb_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var pb_new = data.get("new", null)
+	# R949：组合产物触发时 `label` 是「涂装」（产物本体不是 8080）。
+	var pb_label := str(data.get("label", "涂装机器人"))
+	if pb_new == null:
+		if bool(data.get("pending", false)):
+			status_text = "%s：选一个友方单位，把它变成随机机械之心单位" % pb_label
+		else:
+			status_text = "%s：场上没有其他友方单位，效果落空" % pb_label
+	else:
+		status_text = "%s：%s → %s" % [pb_label, str(data.get("old_name", "")),
+				(pb_new as CardData).card_name]
+		if pb_cell.x >= 0:
+			_transform_fx.append({"zone": "cell", "cell": pb_cell, "start": n, "dur": 520})
+		sfx.play("place")
+
+
+func _act_pronoia_morph(data: Dictionary, n: int) -> void:
+	# R541 普罗诺亚之影（9242）：召唤 / 变形构装体。
+	# 召唤那一半另有一条 `place`（带 summon）负责落位动画与「召唤 xxx」播报，
+	# 这里只补「损失了多少生命」；变形那一半走 `_transform_fx`
+	# （与涂装机器人 8080 的「变幻」同一条视觉）。
+	var pm_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var pm_new = data.get("new", null)
+	var pm_name := (pm_new as CardData).card_name if pm_new is CardData else "构装体"
+	if bool(data.get("summon", false)):
+		var pm_src: Vector2i = data.get("src", Vector2i(-1, -1))
+		if pm_src.x >= 0:
+			_floaters.append({"pos": _cell_center(pm_src) + Vector2(0, -30),
+					"sc": _grid_scroll, "text": "生命 -%d" % int(data.get("cost", 0)),
+					"col": Color("c85a5a"), "start": n, "dur": 1500, "size": 17})
+		_say("◈ 普罗诺亚之影：损失 %d 点生命 → 召唤 %s" % [
+				int(data.get("cost", 0)), pm_name])
+	else:
+		if pm_cell.x >= 0:
+			_transform_fx.append({"zone": "cell", "cell": pm_cell, "start": n, "dur": 520})
+			_bursts.append({"pos": _cell_center(pm_cell), "sc": _grid_scroll,
+					"start": n, "dur": 520, "col": Color("a855d8"), "big": false})
+		_say("◈ 普罗诺亚之影：%s → %s（保留已受 %d 点伤害）" % [
+				str(data.get("old_name", "")), pm_name, int(data.get("lost", 0))])
+		sfx.play("place")
+
+
+func _act_place(data: Dictionary, n: int) -> void:
+	sfx.play("place")
+	var cell: Vector2i = data["cell"]
+	var pl := engine.state.unit_at(cell)
+	if pl != null:
+		# R151 P0-4：玩家亲手放置 → 从松手/手牌真实位置飞来（缩放回稳），
+		# 不再统一从 −110px 天上掉下来（AI / 效果召唤仍走默认）。
+		var pl_from := _cell_center(cell) + Vector2(0, -110)
+		var pl_dur := 450
+		var pl_sc := 1.0
+		var pl_from_grid := true
+		if not _place_from.is_empty() and data.get("card") is CardData \
+				and str(data.get("side", "")) == GameEngine.SIDE_SELF \
+				and (data["card"] as CardData).id == int(_place_from.get("card_id", -1)) \
+				and n - int(_place_from.get("at", 0)) < 2000:
+			pl_from = _place_from["pos"]
+			pl_dur = 180
+			pl_sc = HAND_CARD_H / BOARD_CARD_H
+			pl_from_grid = false   # 手牌屏位：不随棋盘滚动
+			_place_from = {}
+		_slides[pl] = {"from": pl_from, "to": _cell_center(cell),
+				"start": n, "dur": pl_dur, "sc": _grid_scroll,
+				"from_grid": pl_from_grid}
+		if pl_sc != 1.0:
+			_slides[pl]["from_scale"] = pl_sc
+		# R363：**召唤**（死亡 / 效果）要报出「谁出来了」——
+		# 幼龙死后原地变龙裔，原来只看到一张新卡凭空出现：玩家分不清是
+		# 「这只幼龙死了变龙裔」还是「旁边那只幼龙被换了」。
+		if bool(data.get("summon", false)):
+			var sm_pos := _cell_center(cell)
+			_bursts.append({"pos": sm_pos, "sc": _grid_scroll, "start": n, "dur": 560,
+					"col": Color("7ad6a0"), "big": false})
+			_floaters.append({"pos": sm_pos + Vector2(0, -22), "sc": _grid_scroll,
+					"text": "召唤 %s" % pl.card.card_name,
+					"col": Color("2f6f4f"), "start": n, "dur": 1600, "size": 18})
+			_say("✚ 召唤：%s（%d 攻 / %d 血）@ %s" % [pl.card.card_name,
+					pl.effective_power(), pl.health,
+					"我方" if pl.owner == GameEngine.SIDE_SELF else "敌方"])
+
+
+func _act_fence_merge(data: Dictionary, n: int) -> void:
+	# 栅栏修复术（6021）：两张栅栏合并 → 加固爆点 + 「生+N」飘字
+	sfx.play("place")
+	var fm_cell: Vector2i = data["cell"]
+	var fm_name := "栅栏"
+	if data.get("card") is CardData:
+		fm_name = (data["card"] as CardData).card_name
+	_bursts.append({"pos": _cell_center(fm_cell), "sc": _grid_scroll, "start": n, "dur": 520,
+			"col": Color("e08a2e"), "big": false})
+	_floaters.append({"pos": _cell_center(fm_cell) + Vector2(0, -20), "sc": _grid_scroll,
+			"text": "叠栅栏 生+%d" % int(data.get("gained", 0)),
+			"col": Color("e08a2e"), "start": n, "dur": 1500, "size": 18})
+	_say("▣ 栅栏修复术：两张栅栏合并 → %s 生命 %d（回满）" % [fm_name,
+			int(data.get("health", 0))])
+
+
+func _act_void_lord(data: Dictionary) -> void:
+	# 风元素（9082）：本次对战中每用技能牌对敌方造成一次伤害 → 手卡里的本卡费用 -1
+	_say("◈ 风元素：第 %d 次技能对敌造成伤害 → 本卡费用 -%d（现 %d 费）" % [
+			int(data.get("count", 0)), int(data.get("discount", 0)),
+			8 - int(data.get("discount", 0))])   # 8 = 9082 卡面基础费
+
+
+func _act_move(data: Dictionary, n: int) -> void:
+	var pl2 := engine.state.unit_at(data["dst"])
+	if pl2 != null:
+		# 多格移动：沿引擎给的逐格路径滑（不能从起点直连终点，那会穿墙/走捷径）
+		var mv_pts: Array[Vector2] = []
+		for mv_c in (data.get("path", []) as Array):
+			mv_pts.append(_cell_center(mv_c as Vector2i))
+		if mv_pts.size() < 2:
+			mv_pts = [_cell_center(data["src"]),
+					_cell_center(data["dst"])]
+		var mv_steps := mv_pts.size() - 1
+		# R467：枭熊跃击画成**抛物线**，而且**不按路程算时长** ——
+		# 全场横跳若按 260ms/格，最远那一跳要 1.7 秒，读起来是慢动作。
+		# 原地起跳（src == dst）同样走这条：上抛再落回原地，一眼能看出它「跳了一下」。
+		# ⚠️ 折线插值是逐段 ease-out（`_display_center`），所以段数给足才圆。
+		if engine.is_leaper(pl2) and mv_pts.size() >= 2:
+			var l0 := mv_pts[0]
+			var l1 := mv_pts[mv_pts.size() - 1]
+			var lift := 58.0 + l0.distance_to(l1) * 0.10
+			var arc: Array[Vector2] = []
+			for k in 7:
+				var tt := float(k) / 6.0
+				arc.append(l0.lerp(l1, tt) + Vector2(0.0, -lift * 4.0 * tt * (1.0 - tt)))
+			mv_pts = arc
+			mv_steps = 1
+		_slides[pl2] = {"from": mv_pts[0], "to": mv_pts[mv_steps],
+				"pts": mv_pts, "sc": _grid_scroll,
+				"start": maxi(n, _anim_end_for(pl2)),
+				"dur": MOVE_SLIDE_BASE_MS + MOVE_SLIDE_PER_STEP_MS * mv_steps}
+
+
+func _act_owlbear_slam(data: Dictionary, n: int) -> void:
+	# R467：枭熊落地重击 —— 冲击环 / 播报一律排到**落地那一帧**
+	# （跳跃是滑行动画，`_slide_floor_at` 给的就是它落地的时刻）。
+	var sl_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var sl_at := maxi(n, _slide_floor_at(sl_cell))
+	_delayed.append({"at": sl_at, "kind": "slam_fx",
+			"data": {"pos": _cell_center(sl_cell), "sc": _grid_scroll,
+				"cells": data.get("cells", []),
+				"amount": int(data.get("amount", 0)),
+				"side": str(data.get("side", "opponent")),
+				"name": str(data["card"].card_name) if data.get("card") != null else "枭熊"}})
+
+
+func _act_owlbear_enter(data: Dictionary, n: int) -> void:
+	# R467：传说卡「枭熊」落地 —— X 快照那一刻报一句（力量 X / 生命 9X）。
+	var oe_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_bursts.append({"pos": oe_pos, "sc": _grid_scroll, "start": n, "dur": 520,
+			"col": Color("a855d8"), "big": true})
+	_floaters.append({"pos": oe_pos + Vector2(0, -34), "sc": _grid_scroll,
+			"text": "枭熊 X=%d → %d 攻 / %d 血" % [int(data.get("x", 0)),
+				int(data.get("power", 0)), int(data.get("health", 0))],
+			"col": Color("b06fd8"), "start": n, "dur": 1700, "size": 17})
+
+
+func _act_cannon_tower_fire(data: Dictionary, n: int) -> void:
+	# R957i 聚能塔 9300：**攻击作为代替** —— 从抽牌库抽出一发「聚能炮击」打向目标。
+	# 三拍：塔身充能一张 → 沿直线逐格推火点（时间差冒充飞行，同 R856 金鸭蛋）→
+	# 命中交给随后 `fx_impact` 的火族爆点（这里不另画，免得同一格炸两次）。
+	# ⚠️ 落点时刻必须登记进 `_cannon_tower_lands`：`fx_impact` 会查它，把伤害数字与
+	#    爆点一起推迟到炮弹真正飞到的时刻。引擎把这条事件排在 `use_spell` **之前**，
+	#    就是为了让登记赶在 `fx_impact` 排队之前 —— 顺序反了就是「血先掉、弹后到」。
+	var ctf_from: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var ctf_to: Vector2i = data.get("dst", Vector2i(-1, -1))
+	var ctf_nm := "聚能炮击"
+	if data.get("card") is CardData:
+		ctf_nm = (data["card"] as CardData).card_name
+	sfx.play("spell")
+	_shake(2.0, 120)
+	if ctf_from.x >= 0:
+		_fx_push_cell(FxArt.SKILL_FIRE, ctf_from, n, 300, 118.0)   # 塔身充能
+	if ctf_from.x >= 0 and ctf_to.x >= 0:
+		var ctf_path := _cannon_tower_line(ctf_from, ctf_to)
+		var ctf_land := n
+		for ctf_i in ctf_path.size():
+			ctf_land = n + (ctf_i + 1) * CANNON_TOWER_FLY_GAP_MS
+			_fx_push_cell(FxArt.SKILL_FIRE, ctf_path[ctf_i], ctf_land, 320, 88.0)
+		_cannon_tower_lands[ctf_to] = ctf_land + CANNON_TOWER_LAND_PAD_MS
+	_say("◈ 聚能塔：抽出「%s」，打向 %s" % [
+			ctf_nm, "目标" if ctf_to.x < 0 else "(%d,%d)" % [ctf_to.x, ctf_to.y]])
+	queue_redraw()
+
+
+func _act_cannon_tower_result(data: Dictionary, n: int) -> void:
+	# 失败回执：炮弹被（夜行的）出牌上限之类挡下，牌已退回抽牌库。
+	# 成功不另播 —— 命中演出已经由 `fx_impact` 演完，再说一句只会变成刷屏。
+	if not bool(data.get("ok", false)):
+		sfx.play("click")
+		var ctr_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+		_say("◈ 聚能塔：这一发没能打出去，「聚能炮击」退回抽牌库")
+		if ctr_cell.x >= 0:
+			_floaters.append({"pos": _cell_center(ctr_cell) + Vector2(0, -30),
+					"sc": _grid_scroll, "text": "卡壳 · 退回牌库",
+					"col": Color("b26a00"), "size": 15, "start": n, "dur": 1500})
+		queue_redraw()
+
+
+func _act_cannon_tower_empty(data: Dictionary, n: int) -> void:
+	# 抽牌库里一张炮击都没有 → 这一下打空（0 伤），但塔照样横置。
+	# 必须说清楚：玩家看到「攻击了却没伤害」时，唯一的解释就靠这一句。
+	sfx.play("click")
+	var cte_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	_say("◈ 聚能塔：抽牌库里没有「聚能炮击」—— 这一下打空")
+	if cte_cell.x >= 0:
+		_floaters.append({"pos": _cell_center(cte_cell) + Vector2(0, -30),
+				"sc": _grid_scroll, "text": "空仓 · 无炮弹",
+				"col": Color("8a8a8a"), "size": 15, "start": n, "dur": 1500})
+	queue_redraw()
+
+
+func _act_attack(data: Dictionary, n: int) -> void:
+	var src_c := _cell_center(data["src"])
+	var dst_c := _cell_center(data["dst"])
+	var adir: Vector2 = (dst_c - src_c).normalized()
+	var atk_pl := engine.state.unit_at(data["src"])
+	var def_pl := engine.state.unit_at(data["dst"])
+	var armor_lost := int(data.get("armor_lost", 0))
+	if def_pl != null and armor_lost > 0:
+		_pending_armor[def_pl] = int(_pending_armor.get(def_pl, 0)) + armor_lost
+	# 卡面生命冻结：伤害已在引擎里扣掉，但数字等到「命中」演出才往下掉
+	if data.get("dst") is Vector2i:
+		_fx_claim(data["dst"])
+	if def_pl != null:
+		_freeze_hp(def_pl, int(data["damage"]))
+	# 攻击演出排在「该单位已排队的动作」之后：AI 一步内常连做「移动 + 攻击」，
+	# 若两段同时起播，滑行会盖住蓄力/后坐，看起来就是「怪物一闪就打完了」。
+	var a_start := n
+	# R722：炮台不打拳。激光巨炮是程 0 的工事，走通用攻击演出会看到一张
+	# 不动的卡「冲过去撞人」—— 它的表现是光柱，这里只排伤害数字、不排动作。
+	var a_laser := atk_pl != null and atk_pl.card.traits.has(GameEngine.LASER_TRAIT)
+	if atk_pl != null and not a_laser:
+		a_start = maxi(n, _anim_end_for(atk_pl))
+		_set_attack_anim(atk_pl, {"kind": "unit", "dir": adir, "src": src_c,
+				"dst": dst_c, "sc": _grid_scroll,
+				# R466：记下「打的是哪一格」—— `dst` 是像素中心，里面烘了入库那一刻的
+				# 滚动量；棋盘滚过之后 `_cell_center()` 算出来的中心就对不上了，
+				# `destroy` 按像素比中心会找不到这一拳 → 卡先炸、数字后到。
+				"dst_cell": data["dst"],
+				"start": a_start, "dur": ATK_DUR_MS, "dmg": int(data["damage"])})
+	# 弹体命中时刻 = ATK_IMPACT_T × 总时长：爆点/闪红/伤害数字那时才出现
+	var a_hit_at := a_start + int(ATK_IMPACT_T * ATK_DUR_MS)
+	# R722：激光巨炮的两列各自错峰落地 —— 数字跟着**这一格**的光柱走，
+	# 不能两列同一刻跳字（那会读成「一次打了两列」）。
+	if a_laser and data.get("dst") is Vector2i:
+		var ab := _cannon_beam_land_for(data["dst"] as Vector2i)
+		if ab > 0:
+			a_hit_at = ab
+	_delayed.append({"at": a_hit_at, "kind": "hit",
+			"data": {"pos": dst_c, "sc": _grid_scroll,
+					"dmg": int(data["damage"]), "def": def_pl, "armor_lost": armor_lost,
+					# R361：播报跟撞击同一刻（原来 t=0 就写「攻击了」，比动画早 930ms）
+					"say": "⚔ %s 攻击 %s！" % [data.get("atk_name", "?"),
+							data.get("def_name", "?")]}})
+
+
+func _act_soul_harvest(data: Dictionary, n: int) -> void:
+	# R679 → R845 灵魂收割者 9233：击杀单位后原来是「生命回满」，R845 起改成
+	# 「回复 2 点费用 + 抽 2 张牌」。演出沿用 R679 补的那张暗影图。
+	# ⚠️ 文案必须短：飘字是 `_draw_string_box_center` **居中**画的，
+	# 且 x 方向没有兜底。灵魂收割发生在敌方行，敌方格可能贴着棋盘左沿，
+	# 长句会有一半被画到棋盘外。「+2 费 抽2」七个字宽 ≈ 84px，最左列也落得下。
+	var sh_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	if sh_cell.x >= 0:
+		var sh_pos := _cell_center(sh_cell)
+		_fx_push_cell(FxArt.SKILL_SHADOW, sh_cell, n, BATTLE_FX_MS, 148.0)
+		_floaters.append({"pos": sh_pos + Vector2(0, 6), "sc": _grid_scroll,
+				"text": "+%d 费 抽%d" % [int(data.get("energy", 0)), int(data.get("draw", 0))],
+				"col": Color("c07ad0"), "size": 16, "start": n, "dur": 1500})
+
+
+func _act_hp(data: Dictionary, n: int) -> void:
+	# 攻击方 side；被打的是对面 → 飘字/爆点落在对应 HP 横幅。
+	# 直击 HP 也让单位「冲锋撞上去」——否则 AI 单位只闪一行数字、毫无动作。
+	var hp_side := str(data.get("side", ""))
+	var banner_y := GRID_Y + 22.0 if hp_side == GameEngine.SIDE_SELF \
+			else GRID_Y + GRID_H - 20.0
+	# 哪一方 HP 在掉：self 方攻击 → 敌方 HP 掉；opponent 方攻击 → 我方 HP 掉
+	var hp_key: String = "hp_opp" if hp_side == GameEngine.SIDE_SELF \
+			else "hp_self"
+	# R145：`damage` 现在是**实际掉的血**（石肤 / 荒野形态 / 护心 / 挡下之后）。
+	# 被完全挡下（0）时不冻结横幅、不飘字、不震屏 —— 引擎日志已经写了原因。
+	var hp_dmg := int(data.get("damage", 0))
+	if hp_dmg > 0:
+		_freeze_hp(hp_key, int(data.get("hp_lost", hp_dmg)))   # 横幅数字冻结到撞击演出才掉
+	var hp_atk := engine.state.unit_at(data["src"])
+	# R722：炮台不冲锋 —— 激光巨炮「该列无目标 → 直击 HP」也是拉光柱打横幅，
+	# 排冲锋动作会变成「一门不会动的工事冲上去撞 HP 横幅」。
+	var hp_laser := hp_atk != null and hp_atk.card.traits.has(GameEngine.LASER_TRAIT)
+	var h_start := n
+	if hp_atk != null and not hp_laser:
+		h_start = maxi(n, _anim_end_for(hp_atk))
+		var hs := _cell_center(data["src"])
+		var hd := _cell_center(data["dst"])
+		var hdir: Vector2 = (hd - hs).normalized()
+		_set_attack_anim(hp_atk, {"kind": "hp", "dir": hdir, "src": hs, "dst": hd,
+				"sc": _grid_scroll, "dst_cell": data["dst"],
+				"start": h_start, "dur": ATK_DUR_MS, "dmg": hp_dmg})
+	if hp_dmg > 0:
+		# 撞击时刻才出爆点/飘字/震屏，与单位动作对齐
+		var h_hit_at := h_start + int(ATK_IMPACT_T * ATK_DUR_MS)
+		if hp_laser:
+			# 炮台：数字等**这一列**的光柱落到底（引擎在 hp 事件里带了 col）
+			var hl := int(_laser_lands.get(int(data.get("col", -1)), 0))
+			if hl > 0:
+				h_hit_at = hl
+		_delayed.append({"at": h_hit_at,
+				"kind": "hp_hit",
+				"data": {"pos": Vector2(GRID_X + GRID_W + 46, banner_y),
+				"dmg": hp_dmg, "hpkey": hp_key,
+				# R361：播报/数字都等冲锋撞到横幅那一刻
+				"say": "⚔ %s 直击%s HP！-%d" % [data.get("atk_name", "?"),
+						"敌方" if hp_side == GameEngine.SIDE_SELF else "我方",
+						hp_dmg]}})
+
+
+func _act_paralysis_added(data: Dictionary, n: int) -> void:
+	# R373：启示者阶段 2 每吃一次技能伤害 → 一张「麻痹」进玩家**弃牌库**。
+	# 一次多段技能可能连塞好几张，所以这里**不排队播卡面**（会卡住出牌节奏），
+	# 只播一句 + 弃牌区闪一下；张数直接报给玩家，免得「怎么突然多了几张牌」。
+	# R436：用户口径「塞入动画后在卡组上播放黄色电流特效」→ 走 `_paralyze_drop`。
+	# ⚠️ 这里**不再按 `_shot_pending` 关掉演出**：R373 那套分支是为了不挡住
+	#    出图画面，但小飞卡 + 620ms 电流并不会糊屏，关掉反而没法验收。
+	var pa_n := int(data.get("discard", 0))
+	_paralyze_drop(data, n)
+	if _shot_pending:
+		_say("⚡ 麻痹：一张「麻痹」进了弃牌区（共 %d 张）" % pa_n)
+	else:
+		_say("⚡ 电磁屏障：一张「麻痹」进入你的弃牌区（%d 张）" % pa_n)
+
+
+func _act_paralysis_gone(data: Dictionary) -> void:
+	# R373：回合结束仍在手卡 → 消失（引擎侧已经进消耗区，这里只播报）。
+	var pg_n := int(data.get("count", 0))
+	if pg_n > 0:
+		_say("麻痹：%d 张「麻痹」随回合结束消散" % pg_n)
+
+
+func _act_curse_added(data: Dictionary) -> void:
+	# R231 破绽：俄倪厄往卡组塞诅咒 —— 牌库张数会自己跳，玩家不一定看得出来。
+	# R362（用户口径「展示诅咒，然后那张卡进入卡组，一个动画完了才能结算另外一个」）：
+	# 原来是一张**卡背**从棋盘右侧掠进牌库（360ms、无正文）—— 三只厄倪俄同回合
+	# 三张一起飞，玩家只看见一坨紫色闪过去。现在改成队列：**卡面**放大居中展示，
+	# 让玩家看清「这张是破绽、几费」，再收进卡组；播完一张才开下一张。
+	# ⚠️ 排队只发生在界面：引擎侧那几张早已同时入账（见 `_curse_queue` 的定义处）。
+	# ⚠️ 出图模式（`_shot_pending`）不排队 —— 否则截图会被一段 1 秒的暗幕糊住；
+	#    那时只留播报，与 R231 的老行为一致。
+	var ca_from := ""
+	if data.get("from") is CardData:
+		ca_from = (data["from"] as CardData).card_name
+	if data.get("card") is CardData:
+		var ca_card := data["card"] as CardData
+		if _shot_pending:
+			_say("⚡ 破绽：%s 把「%s」（%d 费诅咒）塞进了卡组" % [
+					ca_from, ca_card.card_name, ca_card.cost])
+		else:
+			_curse_queue.append({"card": ca_card, "from": ca_from})
+
+
+func _act_transform(data: Dictionary, n: int) -> void:
+	# R283：随机变化卡进手卡 -> 不再走「从抽牌堆飞入」的抽牌动画；
+	#   改为「变幻」特效（光环 + 火花），并跳过该卡的抽 / 弃飞行动画。
+	var tr_new: CardData = data.get("new")
+	var tr_old: CardData = data.get("old")
+	if tr_old is CardData:
+		_flyout_skip.append(tr_old.id)
+	if tr_new is CardData:
+		_flyin_skip.append(tr_new.id)
+		if str(data.get("side", "")) == GameEngine.SIDE_SELF and not _shot_pending:
+			_transform_fx.append({"zone": str(data.get("zone", "hand")),
+				"slot": int(data.get("index", -1)),
+				"id": tr_new.id, "start": n, "dur": 460})
+	if data.has("recycle_hp"):
+		# R292：回收 = 「变成」类（走同一条变化口）→ 播报仍写清改造后的数值，
+		# 落点同系统升级 = 整排手牌的中点（目标在手牌里，不在棋盘上）。
+		if tr_new is CardData:
+			var rc_n: CardData = tr_new as CardData
+			_say("◆ 回收：%s → 素体 %d 攻 / %d 血（改造 +%d，本场战斗永久）" % [
+					str(data.get("recycled", "?")), rc_n.power, rc_n.health,
+					int(data.get("recycle_hp", 0))])
+			_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+				"text": "%s → 素体 %d/%d" % [str(data.get("recycled", "?")),
+					rc_n.power, rc_n.health],
+				"col": Color("8ad4f0"), "start": n, "dur": 2000})
+	else:
+		_say("✶ %s：%s -> %s" % [str(data.get("source", "")),
+			(tr_old.card_name if tr_old is CardData else "?"),
+			(tr_new.card_name if tr_new is CardData else "?")])
+
+
+func _act_deck_transform(data: Dictionary, n: int) -> void:
+	# R370 库存整理（9184）：**卡组里**两张卡被原位换成别的卡。
+	# 卡组不在视野内 —— 不播报的话玩家只看到「卡打出去了、什么也没发生」，
+	# 会误以为是废牌。所以这里给出「A → B、C → D」的明确播报 + 卡组区变幻特效。
+	var dt_names: Array[String] = []
+	for dt_p: Dictionary in (data.get("pairs", []) as Array):
+		var dt_o: CardData = dt_p.get("old")
+		var dt_n: CardData = dt_p.get("new")
+		if dt_o != null and dt_n != null:
+			dt_names.append("%s → %s" % [dt_o.card_name, dt_n.card_name])
+	if not dt_names.is_empty():
+		# R968：播报名前缀由引擎给（库存整理 9184 / 能量物质 9299 共用这条事件），
+		# 别再写死「库存整理」—— 能量物质会顶着别人的名字播报。
+		_say("✶ %s：%s" % [str(data.get("label", "库存整理")), "、".join(dt_names)])
+		if not _shot_pending:
+			_transform_fx.append({"zone": "deck", "start": n, "dur": 460})
+
+
+func _act_deck_added(data: Dictionary, n: int) -> void:
+	# R283：卡入牌库（镜面反射 / 生产订单）-> 卡背飞入卡组区（普通调，无紫）。
+	# R697：抽成函数 —— ①只认我方（敌方牌库是抽象计数）；
+	#       ②同一次效果塞多张时逐张错开。两条都在 `_on_deck_added` 里判。
+	_on_deck_added(data, n)
+
+
+func _act_trample(data: Dictionary, n: int) -> void:
+	# 打穿挡在 HP 前面的单位 → 多出来的伤害漏到玩家 HP。
+	# 排在这次攻击「命中」之后再播：弹体命中 → 击破 → 漏伤。
+	var tr_side := str(data.get("side", ""))
+	# R1013：`tr_side` 是**承受方**（`_destroy_dead` 里传的是被击破者那一侧）——
+	# 我方挨漏伤 → 横幅在下方。原来写反，溢出的爆点/飘字全画到敌方血条那边。
+	var tr_y := GRID_Y + GRID_H - 20.0 if tr_side == GameEngine.SIDE_SELF \
+			else GRID_Y + 22.0
+	var tr_key: String = "hp_self" if tr_side == GameEngine.SIDE_SELF \
+			else "hp_opp"
+	# R145：`amount` 现在是**实际掉的血**（溢出也可能被石肤 / 护心压掉、或被全挡）。
+	var tr_amt := int(data.get("amount", 0))
+	if tr_amt > 0:
+		_freeze_hp(tr_key, tr_amt)   # 溢出也冻结到溢出演出才掉
+	var tr_at := n
+	# 溢出可能来自攻击（带 src，等弹体命中后再漏），也可能来自爆炎鸭炸击 /
+	# 范围伤害的批量击杀收尾（没有 src）→ 那种就当场播。
+	var tr_src = data.get("src")
+	var tr_atk = engine.state.unit_at(tr_src) if tr_src is Vector2i else null
+	if tr_atk != null and _attacks.has(tr_atk):
+		var la: Dictionary = _attacks[tr_atk]
+		tr_at = int(la.start) + int(ATK_IMPACT_T * int(la.dur)) + 140
+	if tr_amt > 0:
+		_delayed.append({"at": maxi(tr_at, n), "kind": "hp_hit",
+				"data": {"pos": Vector2(GRID_X + GRID_W + 46, tr_y),
+				"dmg": tr_amt,
+				"label": "溢出 -%d" % tr_amt,
+				"hpkey": tr_key}})
+		# R1013：溢出到 HP 补一条冲进横幅的冲击线（原来只有爆点 + 播报，
+		# 「从场上漏过来的」这层因果读不出来）。屏幕空间，压在横幅之上。
+		_hp_surge_push(Vector2(GRID_X + GRID_W + 352.0, tr_y),
+				Vector2(GRID_X + GRID_W + 160.0, tr_y), maxi(tr_at, n),
+				Color("ff7043"))
+		var tr_side_cn := "我方" if tr_side == GameEngine.SIDE_SELF else "敌方"
+		if data.has("atk_name"):
+			_say("⚔ %s 打穿 %s，溢出 %d 点直击%s HP！" % [data["atk_name"],
+					data.get("def_name", "?"), tr_amt, tr_side_cn])
+		else:
+			_say("💥 溢出伤害：%d 点越过 %s 直击%s HP！" % [tr_amt,
+					data.get("def_name", "?"), tr_side_cn])
+
+
+func _act_card_pulse(data: Dictionary, n: int) -> void:
+	# R288：卡效果发动（引擎 `_fx_pulse` 唯一口）→ 通用演出：脉冲 + 卡名 + 镜头。
+	# 目标不在这里给：随后的 `fx_impact` 会再推一条「受影者」cue，
+	# 于是「谁发动 → 谁中招」被**依次**演出来，两边不同屏也不会漏看。
+	var cp_cell = data.get("cell")
+	if cp_cell is Vector2i:
+		var cp_col := UiTheme.KIND_SKILL
+		if data.get("card") is CardData:
+			var cp_card: CardData = data["card"]
+			if cp_card.is_effect():
+				cp_col = UiTheme.KIND_EFFECT
+			elif cp_card.is_fort():
+				cp_col = UiTheme.KIND_FORT
+			elif cp_card.kind == "盟友":
+				cp_col = UiTheme.KIND_ALLY
+		# R321：这是**唯一**有发动者的来路 → 只有它会画脉冲 / 光带 / 拉镜头。
+		_push_cue([cp_cell], str(data.get("label", "")), cp_col, cp_cell)
+		# R645：龙息要有「从龙口喷出去」的方向 —— 先把发动者记下来，
+		# 紧接着同帧到达的 fx_impact(seg=0) 才知道这道火该从哪儿出发。
+		if str(data.get("label", "")) == "龙息":
+			_breath_src = {"cell": cp_cell, "at": n}
+
+
+func _act_battlecry(data: Dictionary, n: int) -> void:
+	# R363：战吼的**发动者**演出。引擎这侧原来完全没接线（只有一行 `_log`）——
+	# 灰烬龙对我方全场打 4 时，玩家看到的只是自己整排单位同时掉血，
+	# 既没有「谁在发动」，也没有播报（用户口径：没有任何动画特效、很诡异）。
+	# 事件在伤害**之前**发出 → 先演发动者、再逐格落地（`fx_impact` 排队）。
+	if str(data.get("kind", "")) == "ash":
+		var bc_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+		var bc_card = data.get("card")
+		var bc_name := (bc_card as CardData).card_name if bc_card is CardData else "灰烬龙"
+		if bc_cell.x >= 0:
+			var bc_pos := _cell_center(bc_cell)
+			sfx.play("destroy")
+			# R434：用户口径「灰烬龙造成效果伤害要用火焰特效」，且要与流星 / 舰炮
+			# 同一套贴图口径 —— 原来这里是两个 `draw_circle` 硬边爆点。
+			# 现在：龙身上一团主火（火球 + 3 条火舌），周围四团小火错开起燃，
+			# 读作「整条龙烧起来了」；再往外才是那圈橙红冲击环，负责「波及全场」。
+			# 主火压在**卡的上沿**、而不是卡心：龙得看得见（第一版 size 136 居中，
+			# 整张卡被一团橙子糊住，出图才发现「谁在放战吼」反而认不出来）。
+			_flames.append({"pos": bc_pos + Vector2(0, -20), "sc": _grid_scroll,
+					"start": n, "dur": 1000, "size": 88, "seed": 1})
+			for fi in 4:
+				var fa: float = TAU * float(fi) / 4.0 + 0.6
+				_flames.append({"pos": bc_pos + Vector2(cos(fa), sin(fa) * 0.55) * 44.0
+						+ Vector2(0, 8), "sc": _grid_scroll,
+						"start": n + 70 + fi * 55,
+						"dur": 780 - fi * 40, "size": 46 + fi * 5, "seed": 10 + fi})
+			_bursts.append({"pos": bc_pos, "sc": _grid_scroll, "start": n, "dur": 700,
+					"col": Color("ff6a2b"), "big": true})
+			_floaters.append({"pos": bc_pos + Vector2(0, -62), "sc": _grid_scroll,
+					"text": "战吼 · 全场 -%d" % int(data.get("amount", 0)),
+					"col": Color("d84a12"), "start": n, "dur": 1600, "size": 20})
+			_shake(7.5, 380)
+		_say("🔥 %s 战吼：%d 个单位各 -%d" % [bc_name,
+				int(data.get("hits", 0)), int(data.get("amount", 0))]
+				if int(data.get("hits", 0)) > 0
+				else "🔥 %s 战吼：场上没有目标" % bc_name)
+
+
+func _act_fx_impact(data: Dictionary, n: int) -> void:
+	# R288：通用受击（引擎 `_hit_unit` 唯一口发出）。只有**没有专属表现**的
+	# 伤害才演（普通攻击 / 践踏已经在同帧认领了那一格）。
+	var fi_cell = data.get("cell")
+	if fi_cell is Vector2i:
+		var fc: Vector2i = fi_cell
+		# R645：多段（`seg >= 0`）**不许**被这条「同格 700ms 只演一次」吞掉 ——
+		# 龙息 5 段打同一格，原来后 4 段全被吞，屏幕上只剩一个数字。
+		# 普通受击（seg = -1，含攻击动画的同帧 fx_impact）判据不变。
+		var fi_seg := int(data.get("seg", -1))
+		var fi_owned := _fx_claimed.has(fc) and n - int(_fx_claimed[fc]) < 700
+		if not fi_owned or fi_seg >= 0:
+			if fi_seg <= 0:
+				_fx_claim(fc)   # 只由第 0 段认领，后续段跟着它演
+			# R361：画面里还有一击没落地（`_attacks` 里撞击时刻在未来）→ 这笔受击
+			# 跟着它一起落地。否则「攻击 HP 顺带的余波 / 溢出」会在 160ms 就炸，
+			# 而主体攻击动画还要 930ms 才撞到 —— 读起来就是特效早于动画。
+			var fi_at := maxi(n + 160, _impact_floor(n))
+			# R625 独行：「吞卡」还没演完 → 这一下的数字等它演完再落。
+			# 否则玩家先看见 -15、后看见手上的卡被吸走，因果是反的。
+			# 时间窗兜住「同一格后续又挨了别的伤害」—— 过了窗口就不再算独行那一下
+			var fi_lone := (fc == _lone_hit_cell and _lone_hit_at > 0
+					and n <= _lone_hit_at + 600)
+			if fi_lone:
+				fi_at = maxi(fi_at, _lone_hit_at)
+			# R363：带 `seq` = 一次效果打多个目标 → 按序号逐格错开落地。
+			var fi_seq := int(data.get("seq", -1))
+			if fi_seq >= 0:
+				fi_at += fi_seq * FX_MULTI_HIT_GAP_MS
+			# R645：同一目标的第 N 段 —— 排在前面那段之后 150ms 落地
+			if fi_seg > 0:
+				fi_at += fi_seg * FX_SEG_HIT_GAP_MS
+			# 卡面生命也跟着冻结：数字等**这一格**的爆点落地才往下掉
+			# （与普通攻击同一条口径）。原来 AOE 的卡面血量在事件到达时就变了，
+			# 玩家看到的是「血先掉、然后才冒紫点」——用户说的「没有动画特效」。
+			# ⚠️ 只冻**还活着**的：被这一下打死的卡由击破演出接管（卡面显示 0）。
+			var fi_pl := engine.state.unit_at(fc)
+			var fi_dmg := int(data.get("amount", 0))
+			# R431：舰炮（9201）的激光还没落到这一列 → 这笔受击跟着光柱一起落地。
+			# 否则「数字先冒出来、光柱后下来」，又是上一轮流星那个毛病。
+			var fi_beam := _naval_beam_land_for(fc)
+			if fi_beam > fi_at:
+				fi_at = fi_beam
+			# R957i 聚能塔：这一发是「炮弹还没飞到」的技能伤害 → 数字/爆点跟着炮弹落地。
+			# 与舰炮光柱同一条口径（都是「等弹体到了再演」）。
+			var fi_ct := _cannon_tower_land_for(fc)
+			if fi_ct > fi_at:
+				fi_at = fi_ct
+			# R460：这一格正在滑行（移动触发的效果伤害）→ 跟着那几步一起落地
+			var fi_mv := _slide_floor_at(fc)
+			if fi_mv > fi_at:
+				fi_at = fi_mv
+			# R467 枭熊跃击：这笔伤害是「落地那一刻」砸出来的 —— 受击格自己没在滑，
+			# 等的是**落地点**的滑行（引擎在 `fx_impact` 里带了 `land`）。
+			var fi_land := 0
+			if data.get("land") is Vector2i:
+				fi_land = _slide_floor_at(data["land"] as Vector2i)
+				if fi_land > fi_at:
+					fi_at = fi_land
+			# R645：多段也逐段冻 / 逐段掉 —— 血条跟着 5 个数字一节一节往下走，
+			# 比「憋到最后一次性跳完」清楚得多（`_hp_pending` 是队列，一冻一掉正好配对）。
+			var fi_hold := fi_pl != null and fi_dmg > 0
+			if fi_hold:
+				_freeze_hp(fi_pl, fi_dmg)
+			# R625：独行那一下的颜色 / 文案 / 字号都在这里分叉（普通受击不变）
+			var fi_src := str(data.get("source", ""))
+			var fi_col: Color = METEOR_C_MID if fi_beam > 0 else Color("8f5ad0")
+			# R679：中毒的伤害数字跟着毒绿走（原来混在一堆紫色里，看不出是毒）
+			if fi_src == "中毒":
+				fi_col = FxArt.color_of(FxArt.POISON)
+			# R669：陷阱那一格改用陷阱本色，别在橙 / 冰蓝 / 毒绿的素材图上
+			# 再压一坨紫色爆点；伤害数字与掉血时序完全不变。
+			if fc == _trap_hit_mark.cell and n - int(_trap_hit_mark.at) < 120 and int(_trap_hit_mark.id) > 0:
+				fi_col = TrapArt.color_of(int(_trap_hit_mark.id))
+			if fi_lone:
+				fi_col = Color("9b5cf0")
+			_delayed.append({"at": fi_at, "kind": "fx_hit",
+					"data": {"cell": fc, "dmg": fi_dmg, "seg": fi_seg,
+					"source": str(data.get("source", "")),
+					"pl": fi_pl, "hold": fi_hold,
+					"col": fi_col,
+					"label": "独行 -%d" % fi_dmg if fi_lone else "",
+					"size": 26 if fi_lone else 0}})
+			if fi_src != "战斗":
+				_push_cue([fc], "", fi_col)
+			# R670：技能卡（source 写「技能」的那条口）按**卡的元素族**选一张
+			# 通用施法图。29 张伤害技能在此之前只有一坨紫色爆点，玩家看不出
+			# 用的是哪张牌、什么属性。⚠️ 只演首段：多段技能逐段各贴一张会糊成
+			# 一团；带专属演出的（龙息 / 独行 / 陷阱 / 流星 / 舰炮…）各有自己的
+			# 图，这里不掺和（`_fx_claimed` 与 source 判定已经隔开）。
+			# R738：取族走 `FxArt.family_of()` —— 卡自己写了元素就用它，写空则按
+			# 职业兜底（森林打「攻击」不该喷冰，见 fx_art.gd 头注）。
+			var fi_is_skill := fi_seg <= 0 and not FX_OWN_SOURCES.has(fi_src)
+			if fi_is_skill and data.get("card") is CardData:
+				var fi_scard: CardData = data["card"]
+				_fx_push_cell(FxArt.skill_name_for(fi_scard), fc, fi_at,
+						BATTLE_FX_MS, 150.0)
+
+			# R675：机制类伤害连技能卡都不是（source 写的是机制名），卡色分族对它们
+			# 无从下手 —— 按 source 查表直接指名。只演首段：多段机制伤害逐段各贴
+			# 一张会糊成一团（与上面 P1 同一条纪律）。
+			elif fi_seg <= 0:
+				var mf_art := _mech_fx_of(fi_src)
+				if not mf_art.is_empty():
+					_fx_push_cell(str(mf_art[0]), fc, fi_at, BATTLE_FX_MS,
+							float(mf_art[1]))
+			# R645：龙息 —— 首段（seg=0）拉一道锥形喷流到受影者。
+			# 只在首段起，后面 4 段共用同一条火（一口持续的吐息连烧 5 下），
+			# 每段自己的爆点 / 数字仍由常规受击路径出。
+			# 起点分两种：
+			#   ① 有场上发动者（9014 远古虚骨龙的回合吐息）→ 从龙口喷；
+			#   ② 技能卡 9054 **没有站位**（`_fx_pulse` 不会被调）→ 从目标格左上方
+			#      的空中斜着灌下来。没有②的话技能版龙息会「只掉血、不见火」。
+			# 时间窗兜住「发动者那一帧没记上」→ 宁可不画，也不能从十几秒前的
+			# 旧格子上拉一道火过来。
+			if fi_seg == 0 and str(data.get("source", "")) == "龙息":
+				var br_to := _cell_center(fc)
+				var br_from := br_to + Vector2(-CELL_W * 1.85, -CELL * 2.35)
+				if not _breath_src.is_empty() \
+						and n - int(_breath_src.get("at", 0)) < 900:
+					var bs: Vector2i = _breath_src["cell"]
+					if bs != fc:
+						br_from = _cell_center(bs)
+				if br_from.distance_to(br_to) > 8.0:
+					_breaths.append({"from": br_from, "to": br_to,
+							"sc": _grid_scroll, "start": n + 10, "dur": BREATH_MS})
+				# 目标格烧起来：喷流一过，那一格得一直是火的 —— 否则 5 段数字
+				# 冒了 600ms，画面却只剩一根静止的光柱。紫色 tint 与龙息同色。
+				for bi in 3:
+					var bx: float = (float(bi) - 1.0) * 24.0
+					_flames.append({"pos": _cell_center(fc) + Vector2(bx, 16.0),
+							"sc": _grid_scroll, "start": n + 120 + bi * 90,
+							"dur": 620 - bi * 60, "size": 62 + bi * 6, "seed": 31 + bi,
+							"tint": Color(0.66, 0.46, 1.0)})
+				_breath_src = {}
+
+
+func _act_spell(data: Dictionary, n: int) -> void:
+	sfx.play("heal" if int(data["card"].id) in [2002, 7202] else "spell")
+	var detail := str(data.get("detail", ""))
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y - 36),
+			"text": detail, "col": UiTheme.KIND_SKILL,
+			"start": n, "dur": 1600})
+
+
+func _act_effect(data: Dictionary, n: int) -> void:
+	sfx.play("place")
+	var ecard: CardData = data["card"]
+	_say("✦ 效果卡「%s」启用，持续生效中" % ecard.card_name)
+	_floaters.append({"pos": Vector2(COST_X + (TAP_W + 12) / 2, COST_Y + ENERGY_H + 70),
+			"text": "%s 生效" % ecard.card_name, "col": UiTheme.KIND_EFFECT,
+			"start": n, "dur": 1500})
+
+
+func _act_card_gained(data: Dictionary) -> void:
+	# R396（用户报「聚能炮击的抽卡动画有可能被吞，如果抽到的是另一张聚能炮击」）：
+	# 抽到 / 加入手牌**同一张 id** 的另一张时，手牌 id 序列前后一模一样，
+	# `_hand_sync()` 的 diff 完全看不出来 → 飞入动画被吞。引擎在这里把
+	# **实例**报上来，`_hand_sync()` 用 `_take_drawn_pending()` 补播。
+	if data.get("card") is CardData:
+		_drawn_pending.append(data["card"])
+		# R697：引擎点名「这张是从弃牌区回手」→ 飞入起点改用弃牌堆
+		#（拒绝命运这种「先丢 N 再捞 M」净值为正，靠张数快照判不出来）。
+		if str(data.get("from", "")) == "discard":
+			_gained_from_discard = true
+
+
+func _act_snow_leopard(data: Dictionary, n: int) -> void:
+	# R446 雪豹（8081）：攻击时随机一张手牌本回合 -1 费 → 手牌区上沿飘一条。
+	sfx.play("click")
+	var sl_name := str(data.get("name", ""))
+	var sl_amt := int(data.get("amount", 1))
+	_say("✦ 雪豹：手牌「%s」本回合费用 -%d" % [sl_name, sl_amt])
+	_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+			"text": "雪豹 · 「%s」本回合 -%d 费" % [sl_name, sl_amt],
+			"col": Color("7fc8e8"), "size": 17, "start": n, "dur": 2100})
+
+
+func _act_hand_burn(data: Dictionary, n: int) -> void:
+	# R299：手牌满时抽到 / 获得的牌 → **直接进弃牌区**。
+	# 复用「飞向弃牌堆」那条动画（mode out_d：缩小 + 末段盖板 = 滑进牌堆），
+	# 只把起点从手牌位换成**牌堆位** —— 玩家看到的是「牌堆里抽出一张，没进手，
+	# 拐去弃牌堆了」，这正是规则本身。
+	# ⚠️ 手牌阵列没变化 → `_hand_sync()` 的 diff 播不到任何东西，本条是唯一来路。
+	sfx.play("click")
+	var bcard: CardData = data.get("card")
+	if bcard != null:
+		var bdelay := 45 * int(data.get("seq", 0))
+		_hand_fly.append({"mode": "out_d", "card": bcard,
+				"from_rect": _zone_rect("deck"),
+				"start": n + bdelay, "dur": 300})
+		_floaters.append({"pos": Vector2(DISCARD_X + ZONE_W / 2.0, DISCARD_Y - 24),
+				"text": "手牌已满 · 进弃牌", "col": Color("b26a00"), "size": 14,
+				"start": n + bdelay, "dur": 1300})
+
+
+func _act_hand_full(data: Dictionary, n: int) -> void:
+	# 手牌达上限（FieldState.HAND_LIMIT）。R299：口径从「不再抽牌」改成
+	# 「照抽，但抽到的牌进弃牌区」—— 文案要跟着改，否则界面在骗人。
+	sfx.play("click")
+	var hlim := int(data.get("limit", 0))
+	var hburn := int(data.get("burned", 0))
+	if hburn > 0:
+		_say("手牌已满（%d 张）：%d 张抽到的牌已进弃牌区" % [hlim, hburn])
+		_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+				"text": "手牌已满 %d/%d · %d 张进弃牌" % [
+						int(data.get("hand", 0)), hlim, hburn],
+				"col": Color("b26a00"), "size": 17,
+				"start": n, "dur": 2200})
+	else:
+		_say("手牌已满（%d 张）" % hlim)
+		_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+				"text": "手牌已满 %d/%d" % [int(data.get("hand", 0)), hlim],
+				"col": Color("b26a00"), "size": 17,
+				"start": n, "dur": 2200})
+
+
+func _act_deck_empty(data: Dictionary, n: int) -> void:
+	# R299：牌库与弃牌区**都空** → 一张也抽不到。
+	# 用户口径「明显但不影响操作」：居中大号横幅 + 状态栏，不弹窗、不吃输入、
+	# 不暂停回合 —— 玩家照常出牌，只是知道「别指望再抽牌了」。
+	sfx.play("click")
+	var dn_want := int(data.get("want", 0))
+	var dn_got := int(data.get("got", 0))
+	_say("牌库与弃牌区都已空，抽不到卡了")
+	_floaters.append({"pos": Vector2(WINDOW_W / 2.0, WINDOW_H / 2.0 - 120.0),
+			"text": "牌库与弃牌区都已空 · 抽不到卡（要 %d / 抽到 %d）" % [dn_want, dn_got],
+			"col": Color("c0392b"), "size": 19, "start": n, "dur": 3000})
+
+
+func _act_whisper(data: Dictionary, n: int) -> void:
+	# 道具「鸭之低语」：每回合开始随机到的强化（费用/伤害/抽牌）
+	_whisper_txt = str(data.get("text", ""))
+	sfx.play("heal")
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y - 12),
+			"text": "鸭之低语 · %s" % _whisper_txt, "col": Color("7b34b8"),
+			"start": n, "dur": 2100})
+
+
+func _act_wisdom(data: Dictionary, n: int) -> void:
+	# 智慧喷涌（9059）：回合开始抽 1 张（效果卡还会被减费）
+	sfx.play("draw")
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
+			"text": "智慧喷涌 · 额外抽 %d 张" % int(data.get("count", 0)),
+			"col": Color("3f8fbf"), "start": n, "dur": 2100})
+
+
+func _act_blessing(data: Dictionary, n: int) -> void:
+	# 无尽加护（9061）：回合开始随机一张效果卡进手卡
+	sfx.play("draw")
+	_say("✦ 无尽加护：随机一张效果卡加入手卡（%d 张）" % int(data.get("count", 0)))
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
+			"text": "无尽加护 · 效果卡 +%d" % int(data.get("count", 0)),
+			"col": Color("4a9a5a"), "start": n, "dur": 2100})
+
+
+func _act_crow_token(n: int) -> void:
+	# 使魔之夜（9062）：使用效果牌 → 一张乌鸦进手卡（本回合 0 费）
+	sfx.play("draw")
+	_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+			"text": "使魔之夜 · 乌鸦 +1（本回合 0 费）", "col": Color("6a6a9a"), "size": 17,
+			"start": n, "dur": 2100})
+
+
+func _act_aether(data: Dictionary, n: int) -> void:
+	# 风暴屏障（9060）：本回合前 X 次受到的伤害变为 1
+	sfx.play("heal")
+	_say("✦ 风暴屏障：本回合前 %d 次受到的伤害变为 1" % int(data.get("left", 0)))
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
+			"text": "风暴屏障 · 前 %d 次伤害→1" % int(data.get("left", 0)),
+			"col": Color("4a7fd8"), "start": n, "dur": 2100})
+
+
+func _act_aether_hit(data: Dictionary) -> void:
+	# 风暴屏障吸收了一次伤害
+	# R466：这是「这一下打中时才压成 1」→ 飘字跟撞击帧（与石肤同一条口径）
+	sfx.play("heal")
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 66),
+			"text": "风暴屏障 · 伤害 %d → 1（还剩 %d 次）" % [
+					int(data.get("amount", 0)), int(data.get("left", 0))],
+			"col": Color("4a7fd8"), "size": 15, "start": _hit_cue_at(), "dur": 2000})
+
+
+func _act_rice() -> void:
+	# 道具「一袋米抗几楼」（R123）：我方 HP 首次受伤 → 抽 1 张卡 + 技能伤害 +1
+	sfx.play("heal")
+	_say("✦ 一袋米抗几楼：我方 HP 受伤 → 抽 1 张卡，本回合技能伤害 +1")
+	# R466：触发点是「我方 HP 首次受伤」→ 等那一下撞到再飘
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
+			"text": "一袋米抗几楼 · 抽 1 张 / 技能 +1", "col": Color("d7a54a"),
+			"start": _hit_cue_at(), "dur": 2100})
+
+
+func _act_revive(data: Dictionary, n: int) -> void:
+	# 道具「叠加态的鸭」：HP 归零 → 复活（回复 1 点生命，概率永久 -25%）
+	sfx.play("heal")
+	_say("✚ 叠加态的鸭：复活！回复 1 点生命（下次复活概率 %d%%）"
+			% int(data.get("chance", 0)))
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 26),
+			"text": "叠加态的鸭 · 复活（回复 1 点生命）", "col": Color("c0392b"),
+			"start": n, "dur": 2400})
+
+
+func _act_heal(data: Dictionary, n: int) -> void:
+	# 白魔法师（9021）：自己回合开始时治疗生命百分比最低的己方单位
+	sfx.play("heal")
+	var hcell: Variant = data.get("cell")
+	var hpos := Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30)
+	if hcell is Vector2i:
+		hpos = _cell_center(hcell)
+	var hname := str((data.get("card") as CardData).card_name) \
+			if data.get("card") is CardData else "?"
+	# R171：hpos 两个分支都活着（格治疗 / HP 横幅）→ 只给格分支打标
+	var h_flo := {"pos": hpos + Vector2(0, -12),
+			"text": "%s +%d" % [StatusBadge.word_of(StatusBadge.GLYPH_HEAL), int(data.get("amount", 0))],
+			"col": Color("2fa36b"), "start": n, "dur": 1500}
+	if hcell is Vector2i:
+		h_flo["sc"] = _grid_scroll
+	_floaters.append(h_flo)
+	if str(data.get("side", "")) == GameEngine.SIDE_OPPONENT:
+		_say("✚ 白魔法师治疗了 %s（+%d）" % [hname, int(data.get("amount", 0))])
+
+
+func _act_icecream(data: Dictionary, n: int) -> void:
+	# 道具「冰淇淋与汽水」（6016）：第 1 回合 +4 费用 / 多抽 3 张 → 飘出台词
+	# （刻意比开场 -3 生命的 relic 飘字高 66px，两条同时出现也不会叠在一起；
+	#   用深一号的蓝 + 18px 字号，浅色棋盘上才读得清）
+	sfx.play("heal")
+	var ice_line := str(data.get("text", ""))
+	_say("✦ 冰淇淋与汽水：+%d 费用 / 多抽 %d 张 ——「%s」"
+			% [int(data.get("energy", 0)), int(data.get("draw", 0)), ice_line])
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 96),
+			"text": ice_line, "col": Color("1f7fc4"), "size": 18, "outline": 6,
+			"start": n, "dur": 2600})
+
+
+func _act_relic(data: Dictionary, n: int) -> void:
+	# 第二层起始道具的持续/开场提示（黄桃罐头 / 冰淇淋与汽水 等）
+	sfx.play("heal")
+	var rtext := str(data.get("text", ""))
+	_say("✦ %s" % rtext)
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
+			"text": rtext, "col": Color("3fc7d4"),
+			"start": n, "dur": 1800})
+
+
+func _act_dice_roll(data: Dictionary, n: int) -> void:
+	# R311 水晶骰子：「?」房开战掷骰 → 前 X 回合每回合 +1 费。
+	# 落点在棋盘上沿（作用对象是**整场战斗**，不绑某一格）。
+	sfx.play("click")
+	var dr_n := int(data.get("roll", 0))
+	var dr_t := int(data.get("turns", 0))
+	_say("✦ 水晶骰子：掷出 %d 点 —— 前 %d 回合每回合额外 %d 点费用"
+			% [dr_n, dr_t, int(data.get("energy", 1))])
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 34.0),
+			"text": "骰子 %d 点 · 前 %d 回合 +%d 费"
+					% [dr_n, dr_t, int(data.get("energy", 1))],
+			"col": Color("7fd2f0"), "size": 18, "start": n, "dur": 2600})
+
+
+func _act_basin_absorb(data: Dictionary) -> void:
+	# R311 不锈钢盆：代替玩家承受伤害 → 棋盘上沿飘「-N（剩 M）」并同步局状态。
+	# ⚠️ 点数**必须**回写 `RunState`：跨战斗累计，丢一次就等于白送一件消耗品。
+	sfx.play("heal")
+	var ba_take := int(data.get("take", 0))
+	var ba_left := int(data.get("left", 0))
+	RunState.basin_charge = ba_left
+	if engine != null:
+		engine.basin_charge = ba_left
+	_say("✧ 不锈钢盆承受 %d 点伤害（剩余 %d 点）" % [ba_take, ba_left])
+	# R466：盆是「替自己挨下这一下」→ 提示等撞击帧
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 60.0),
+			"text": "不锈钢盆 -%d（剩 %d）" % [ba_take, ba_left],
+			"col": Color("b8c4cc"), "size": 16, "start": _hit_cue_at(), "dur": 1800})
+
+
+func _act_basin_break() -> void:
+	# R311 不锈钢盆：计数归零 → **失去此道具**（局状态与引擎两侧都得清）。
+	# `engine.self_relics` 与 `RunState.relics` 是同一个数组，但这里仍显式重挂一次 ——
+	# 将来若改成各持一份副本，这条也不会悄悄失效。
+	sfx.play("click")
+	# R367：**不再从栏里消失** —— 灰掉留在原位，记录页才统计得出「这局用过它」。
+	RunState.spend_relic(RunState.BASIN_RELIC_ID)
+	if engine != null:
+		engine.basin_charge = 0
+		engine.self_relics = RunState.active_relics()
+	_say("✧ 不锈钢盆计数归零 —— 已耗尽")
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 60.0),
+			"text": "不锈钢盆 碎了", "col": Color("8a949c"),
+			"size": 17, "start": _hit_cue_at(), "dur": 2200})
+
+
+func _act_pear(data: Dictionary, n: int) -> void:
+	sfx.play("heal")
+	_say("✦ 鸭梨：受到伤害 → 最大生命 +1（当前 %d/%d）"
+			% [int(data.get("hp", 0)), int(data.get("max_hp", 0))])
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
+			"text": "鸭梨 · 最大生命 +1", "col": Color("a9b83c"),
+			"start": n, "dur": 2100})
+
+
+func _act_hero_cost(data: Dictionary, n: int) -> void:
+	# 「英雄」（9023）上场的代价：玩家选中的 4 张手牌已弃掉 → 飘一行提示
+	sfx.play("place")
+	var hc_names: Array = data.get("names", [])
+	var hc_txt: String = "英雄的代价：弃 %d 张（%s）" % [
+			int(data.get("count", 0)), "、".join(hc_names)]
+	_say("◆ %s" % hc_txt)
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 66),
+			"text": hc_txt, "col": Color("8a5a1a"), "size": 15,
+			"start": n, "dur": 2200})
+
+
+func _act_self_clone(data: Dictionary, n: int) -> void:
+	# 野兔 9032（R82）：使用后手牌增加一张自己的复制 → 飘字告诉玩家多了一张。
+	# 没有提示的话玩家会以为手牌凭空少了一张（打出 -1、复制 +1 净值为 0）。
+	# 音效用现成的 "draw"→ 没有该音色，这里用 click（短促）+ place（落地感）。
+	sfx.play("click")
+	var sc_name := "?"
+	if data.get("card") is CardData:
+		sc_name = (data["card"] as CardData).card_name
+	_say("✦ %s：手牌增加一张复制（回合结束前可以打出）" % sc_name)
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
+			"text": "%s · 复制入手" % sc_name, "col": Color("7fd6a0"),
+			"start": n, "dur": 2000})
+
+
+func _act_barrier_grant(data: Dictionary, n: int) -> void:
+	# 能量屏障 8033（R87）：给抽牌堆里一张卡加上「首次受伤免掉」。
+	if bool(data.get("ok", false)) and data.get("card") is CardData:
+		var bg_card: CardData = data["card"]
+		var bg_drw: int = int(data.get("drawn", 0))
+		sfx.play("place")
+		_say("✦ 能量屏障：%s 获得能量屏障（下次上场时第一次挨打完全免掉），抽 %d 张"
+				% [bg_card.card_name, bg_drw])
+		_floaters.append({"pos": Vector2(DECK_X + ZONE_W / 2, DECK_Y - 14),
+				"text": "%s · 获得护盾" % bg_card.card_name,
+				"col": Color("7fd6f0"), "start": n, "dur": 2200, "size": 14})
+	else:
+		_say("能量屏障：抽牌堆里没有「还没有能量屏障」的盟友 / 工事，效果落空（仍抽 %d 张）"
+				% int(data.get("drawn", 0)))
+	if bool(data.get("ok", false)) and data.get("card") is CardData and not _shot_pending:
+		# R697：这两条是「把库里的卡**改了**」（屏障 / 双动），不是「加了 1 张」——
+		#       金环 + 「+1」只认入库（`_on_deck_added`），这里只留紫环（变幻）。
+		_transform_fx.append({"zone": "deck", "start": n, "dur": 460})
+
+
+func _act_damage_capped(data: Dictionary) -> void:
+	# R780b：赫尔墨斯 / 量产型赫尔墨斯本回合的 20 点伤害额度吃掉了多少。
+	# 额度满时引擎把扣血压到 0，`fx_impact` 判的是 `dmg > 0` → 不会发，
+	# 于是敌人一拳打上去**画面一动不动**，看着像卡死了。这条就是补那个反馈。
+	# 文案写「免伤 N」而不是「0 伤」：N 是**被上限吃掉**的量，玩家据此判断
+	# 「这回合还吃不吃得动」；与能量屏障的「护盾 · 0 伤」（护盾碎掉，另一种事）区分开。
+	var dcap_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var dcap_blocked := int(data.get("blocked", 0))
+	if dcap_cell.x >= 0 and dcap_blocked > 0:
+		var dcap_at := _hit_cue_at(dcap_cell)
+		_bursts.append({"pos": _cell_center(dcap_cell), "sc": _grid_scroll,
+				"start": dcap_at, "dur": 460, "col": Color("ffd863"), "big": false})
+		_floaters.append({"pos": _cell_center(dcap_cell) + Vector2(0, -14),
+				"sc": _grid_scroll, "text": "免伤 %d" % dcap_blocked,
+				"col": Color("ffd863"), "start": dcap_at, "dur": 1400, "size": 17})
+
+
+func _act_armor_capped(data: Dictionary) -> void:
+	# R793 应急装甲（6074）：玩家 HP 每回合最多受 20 点伤害 —— 这里报「被上限吃掉」的量。
+	# 玩家 HP 没有格子可画环（赫尔墨斯那套 aura 用不了），引擎又把这一下压成 0 →
+	# 血条一动不动。不补一句播报，玩家只会以为道具根本没生效。
+	var acap_blocked := int(data.get("blocked", 0))
+	var acap_cap := int(data.get("cap", 0))
+	if acap_blocked > 0:
+		_say("🛡 应急装甲：本回合已受满 %d 点，免伤 %d" % [acap_cap, acap_blocked])
+
+
+func _act_barrier(data: Dictionary) -> void:
+	# 护盾**挡下**伤害的瞬间（R87）：这是玩家最需要看到的反馈 —— 护盾消失且不扣血。
+	sfx.play("heal")
+	var ba_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var ba_name := "?"
+	if data.get("card") is CardData:
+		ba_name = (data["card"] as CardData).card_name
+	_say("🛡 %s 的能量屏障挡住了 %d 点伤害（护盾消失）"
+			% [ba_name, int(data.get("blocked", 0))])
+	# R466：护盾是在**挨打那一刻**碎的 —— 与代受同一条口径，
+	# 等这一拳撞到再演（否则「护盾已碎、拳头还在路上」）。
+	if ba_cell.x >= 0:
+		var ba_at := _hit_cue_at(ba_cell)
+		_bursts.append({"pos": _cell_center(ba_cell), "sc": _grid_scroll, "start": ba_at,
+				"dur": 520, "col": Color("7fd6f0"), "big": true})
+		_floaters.append({"pos": _cell_center(ba_cell) + Vector2(0, -14), "sc": _grid_scroll,
+				"text": "护盾 · 0 伤", "col": Color("7fd6f0"),
+				"start": ba_at, "dur": 1600, "size": 17})
+
+
+func _act_self_repair(data: Dictionary, n: int) -> void:
+	# 自我修复 8035（R87）：改造一个己方盟友 → +2 最大生命 + 每回合回 4。
+	sfx.play("heal")
+	var sr_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_say("✚ 自我修复：%s 最大生命 +%d、每回合结束回 %d"
+			% [str((data.get("card", null) as CardData).card_name),
+				int(data.get("hp", 0)), int(data.get("regen", 0))])
+	if (data.get("cell", Vector2i(-1, -1)) as Vector2i).x >= 0:
+		# R301：血量增量交给卡面染色；「每回合回 N」是机制值不是数值增减 → 保留
+		_floaters.append({"pos": sr_pos, "sc": _grid_scroll, "text": "自我修复 · 回 %d"
+				% int(data.get("regen", 0)),
+				"col": Color("8ce09a"), "start": n, "dur": 2000, "size": 14})
+
+
+func _act_charge_heal(data: Dictionary, n: int) -> void:
+	# 充电装置（8041，R91）：被「接通」的己方单位每回合结束回血 → 该格飘字。
+	# 与「清泉 / 维修间 / 自我修复」共用冷青色系（都是 friendly 回血）。
+	sfx.play("heal")
+	var ch_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_floaters.append({"pos": ch_pos, "sc": _grid_scroll, "text": "+%d" % int(data.get("amount", 0)),
+		"col": COL_FIELD_PERSIST, "start": n, "dur": 1400, "size": 18})
+
+
+func _act_shield_redirect(data: Dictionary) -> void:
+	# 护盾生成器（8042，R92）：接通的我方单位受伤 → 伤害**改由它承受**，溢出不再结算。
+	# 演出分两头：受害格「接下 N」+ 生成器格爆点「-N」，让玩家看清伤害到底去了哪里。
+	# R393：**不许当场播** —— 排队到攻击撞到那一帧（见 `_absorb_cue_at()`）。
+	# R465：这条也有同一个坑 —— `_hit_unit()` 在 `action.emit("attack")` **之前**
+	# 就转发到这里，此刻攻击动画还没入队，当场算只会得到「现在」。
+	# 两条代受路径（护盾生成器 / 守护·栅栏）统一挂 `at = -1` 延后定时。
+	var sr_src := data.get("cell", Vector2i(-1, -1)) as Vector2i
+	var sr_dst := data.get("to", Vector2i(-1, -1)) as Vector2i
+	var sr_n: int = int(data.get("amount", 0))
+	var sr_gen := engine.state.unit_at(sr_dst) if sr_dst.x >= 0 else null
+	if sr_gen != null:
+		_freeze_hp_exclusive(sr_gen, sr_n)   # R465：同上；数字等撞击那一刻再掉
+	if sr_dst.x >= 0:
+		_fx_claim(sr_dst)             # R465：同上，卸掉抢跑的通用受击
+	_delayed.append({"at": -1, "kind": "absorb_fx",
+			"data": {"src": sr_src, "dst": sr_dst, "amount": sr_n,
+			"say": "◈ %s 受到的 %d 点伤害被护盾生成器接下（溢出不再结算）"
+					% [str((data.get("card", null) as CardData).card_name), sr_n]}})
+
+
+func _act_mimic_upgrade(data: Dictionary, n: int) -> void:
+	# 模仿者（8043，R92）：接通的我方盟友获得改造 → 它获得**相同改造**。
+	var mu_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
+	var mu_atk: int = int(data.get("atk", 0))
+	var mu_hp: int = int(data.get("hp", 0))
+	sfx.play("heal")
+	_say("✧ 模仿者模仿 %s 的改造：+%d 攻 / +%d 血"
+			% [str(data.get("from", "")), mu_atk, mu_hp])
+	if mu_cell.x >= 0:
+		# R301：数值交给卡面染色，飘字只写「模仿了改造」
+		_floaters.append({"pos": _cell_center(mu_cell), "sc": _grid_scroll,
+			"text": "模仿改造",
+			"col": Color("8ce09a"), "start": n, "dur": 1800, "size": 15})
+
+
+func _act_chimera(data: Dictionary, n: int) -> void:
+	# 嵌合暴君（8047，R96）：使用时破坏接通的己方卡并吸收其攻/血。
+	var ch_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
+	var ch_abs: int = int(data.get("absorbed", 0))
+	var ch_atk: int = int(data.get("atk", 0))
+	var ch_hp: int = int(data.get("hp", 0))
+	var ch_refund: int = int(data.get("refund", 0))   # R326：每破坏一个回复 1 费
+	if ch_abs <= 0:
+		_say("嵌合暴君：周围没有己方卡可融合")
+	else:
+		sfx.play("attack")
+		# ⚠️ 状态栏**不写回费**：`StatusLabel` 只有 264px（≈19 全角字），
+		# 加上「、回复 N 费」会被裁成省略号（R326 出图验证过）。回费改用卡上飘字。
+		_say("嵌合暴君融合 %d 张卡：+%d 攻 / +%d 血" % [ch_abs, ch_atk, ch_hp])
+		if ch_cell.x >= 0:
+			_bursts.append({"pos": _cell_center(ch_cell), "sc": _grid_scroll, "start": n,
+					"dur": 420, "col": COL_SPELL, "big": false})
+			# R301：数值交给卡面染色，飘字只写「融合了几张」
+			_floaters.append({"pos": _cell_center(ch_cell), "sc": _grid_scroll,
+					"text": "融合 %d 张" % ch_abs,
+					"col": Color("caa6ff"), "start": n, "dur": 1900, "size": 16})
+			if ch_refund > 0:
+				# R326：每破坏一个回复 1 费 —— 飘在卡下方（与「融合 N 张」错开一行）。
+				_floaters.append({"pos": _cell_center(ch_cell) + Vector2(0, 30),
+						"sc": _grid_scroll, "text": "+%d 费" % ch_refund,
+						"col": TXT_POWER, "start": n + 120, "dur": 1600, "size": 15})
+
+
+func _act_binder_fuse(data: Dictionary, n: int) -> void:
+	# 结合者（9221，R494）：吞掉己方单位后吸收其卡面力量与生命。
+	# 数值交给卡面染色（与嵌合暴君 R301 同口径），飘字只写「结合」二字，避免与卡面数字打架。
+	var bf_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
+	var bf_atk: int = int(data.get("atk", 0))
+	var bf_hp: int = int(data.get("hp", 0))
+	if bf_cell.x >= 0:
+		sfx.play("attack")
+		_say("结合者：获得 +%d 攻 / +%d 血（卡面上的初始值）" % [bf_atk, bf_hp])
+		_bursts.append({"pos": _cell_center(bf_cell), "sc": _grid_scroll, "start": n,
+				"dur": 420, "col": COL_SPELL, "big": false})
+		_floaters.append({"pos": _cell_center(bf_cell), "sc": _grid_scroll,
+				"text": "结合", "col": Color("caa6ff"), "start": n, "dur": 1900, "size": 16})
+
+
+func _act_guardian_backfill(data: Dictionary, n: int) -> void:
+	# 阵地保卫者（9220，R494）：超负荷盟友回合末死亡 → 从牌堆/手牌/弃牌区拉一张补位。
+	var gb_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
+	var gb_from: String = str(data.get("from", ""))
+	if gb_cell.x >= 0:
+		sfx.play("place")
+		_say("阵地保卫者：从%s补位！" % gb_from)
+		_bursts.append({"pos": _cell_center(gb_cell), "sc": _grid_scroll, "start": n,
+				"dur": 420, "col": Color("7fd2ff"), "big": false})
+		_floaters.append({"pos": _cell_center(gb_cell), "sc": _grid_scroll,
+				"text": "阵地接管", "col": Color("7fd2ff"), "start": n,
+				"dur": 1900, "size": 16})
+
+
+func _act_recycler(data: Dictionary, n: int) -> void:
+	# 零件回收者（8046，R96）：接通的己方「素体以外」卡被销毁 → 回收其力量 + 手牌加素体。
+	# ⚠️ R221：被销毁的是「素体」→ 引擎根本不发这条 action（不触发即无动画）。
+	# ⚠️ R208：被销毁的卡力量为 0（工事 / 被削到 0 的单位）时**不飘「+0 攻」** ——
+	# 攻击力一点没变，飘字只会让玩家以为出了 bug（用户实测反馈）。素体照给。
+	var rc_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
+	var rc_pow: int = int(data.get("power", 0))
+	sfx.play("spell")
+	if rc_pow > 0:
+		_say("零件回收者回收 %d 力量，手牌 +1 张「素体」" % rc_pow)
+		if rc_cell.x >= 0:
+			# R301：数值交给卡面染色，飘字只写「回收了什么」
+			_floaters.append({"pos": _cell_center(rc_cell), "sc": _grid_scroll,
+					"text": "回收力量",
+					"col": Color("ffa41f"), "start": n, "dur": 1700, "size": 16})
+	else:
+		_say("零件回收者：被破坏的卡没有力量（攻击力不变），手牌 +1 张「素体」")
+
+
+func _act_prod_order(data: Dictionary) -> void:
+	# 生产订单（8048，R96）：往抽牌堆加两张改造「素体」。
+	var po_cnt: int = int(data.get("count", 0))
+	var po_atk: int = int(data.get("atk", 0))
+	var po_hp: int = int(data.get("hp", 0))
+	sfx.play("place")
+	_say("生产订单：卡组 +%d 张改造「素体」（各 +%d 攻 / +%d 血）" % [po_cnt, po_atk, po_hp])
+
+
+func _act_demolish(data: Dictionary, n: int) -> void:
+	# 拆解 8049（R97，机械之心）：破坏己方单位、回 3 费、手牌+素体；被改造则额外+升级。
+	var dm_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
+	var dm_up := bool(data.get("upgraded", false))
+	var dm_refund: int = int(data.get("refund", 0))
+	var dm_proto: int = int(data.get("got_proto", 0))
+	var dm_upg: int = int(data.get("got_upg", 0))
+	sfx.play("attack")
+	if dm_up:
+		_say("拆解：破坏被改造单位，回复 %d 费，手牌 +%d 素体 +%d 升级" % [dm_refund, dm_proto, dm_upg])
+	else:
+		_say("拆解：破坏单位，回复 %d 费，手牌 +%d 素体" % [dm_refund, dm_proto])
+	if dm_cell.x >= 0:
+		_floaters.append({"pos": _cell_center(dm_cell), "sc": _grid_scroll,
+			"text": "+%d 费" % dm_refund,
+			"col": UiTheme.STATE_FROZEN, "start": n, "dur": 1500, "size": 16})
+
+
+func _act_overload_die(data: Dictionary, n: int) -> void:
+	# 超负荷（旧式机兵 8050，R98）：己方回合结束、生命仍为负 → 真正死亡。
+	var od_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
+	var od_card = data.get("card", null)
+	var od_name: String = od_card.card_name if od_card != null else "单位"
+	sfx.play("death")
+	_say("超负荷：%s 生命仍为负（%d），回合结束死亡" % [od_name, int(data.get("health", 0))])
+	if od_cell.x >= 0:
+		_floaters.append({"pos": _cell_center(od_cell), "sc": _grid_scroll,
+			"text": "超负荷死亡", "col": Color("ff7a3c"),
+			"start": n, "dur": 1500, "size": 15})
+
+
+func _act_overload_neg(data: Dictionary, n: int) -> void:
+	# 超负荷（旧式机兵 8050，R98）：受到伤害后仍以负数血量存活 → 一格提示。
+	var on_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
+	if on_cell.x >= 0:
+		_floaters.append({"pos": _cell_center(on_cell), "sc": _grid_scroll,
+			"text": "负血存活 %d" % int(data.get("health", 0)),
+			"col": Color("ff7a3c"), "start": n, "dur": 1400, "size": 14})
+
+
+func _act_regen(data: Dictionary, n: int) -> void:
+	# 自我修复的每回合回血（R87）：在该单位格上飘字。
+	var rg_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_floaters.append({"pos": rg_pos, "sc": _grid_scroll, "text": "+%d" % int(data.get("amount", 0)),
+			"col": Color("8ce09a"), "start": n, "dur": 1400, "size": 16})
+
+
+func _act_night_erosion(data: Dictionary, n: int) -> void:
+	# 夜蚀 8062（R103 → R845）：从「按剩余费用回血」改成「对所有敌人造成 X 点伤害」，
+	# 演出对齐黑暗扩散 9113 —— 暗影图落在棋盘正中 + 一行「剩余 N 费 → 全体 -M」，
+	# 逐格伤害数字由 `_hit_unit` 自己那条 `fx_impact` 出，这里不再逐格贴图。
+	var ne_dmg := int(data.get("amount", 0))
+	_fx_push_pos(FxArt.SKILL_SHADOW,
+			Vector2(GRID_X + GRID_W / 2.0, GRID_Y + GRID_H / 2.0), n, 640, 224.0)
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24),
+			"text": "夜蚀 · 剩余 %d 费用 → 全体敌人 -%d"
+				% [int(data.get("left", 0)), ne_dmg],
+			"col": Color("5a2a8a"), "start": n, "dur": 2000})
+	sfx.play("attack")
+
+
+func _act_batch_upgrade(data: Dictionary, n: int) -> void:
+	# 集体改造 8031（R86 → R394）：手牌 + 卡组里所有盟友/工事各 +3 生命。
+	var bu_n: int = int(data.get("count", 0))
+	if bu_n <= 0:
+		_say("集体改造：手牌和卡组里没有盟友或工事，效果落空")
+	else:
+		sfx.play("heal")
+		_say("✦ 集体改造：手牌 + 卡组 %d 张盟友/工事各 +3 生命（本场战斗内一直有效）"
+				% bu_n)
+		_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
+				"text": "集体改造 · %d 张" % bu_n,
+				"col": Color("8ad4f0"), "start": n, "dur": 2000})
+
+
+func _act_overload(data: Dictionary, n: int) -> void:
+	# 过载 8030（R85，机械之心）：给牌库里一张盟友加上「一回合行动两次」。
+	# 目标是**牌库**里的牌（不在场上），所以飘字落在抽牌堆旁边而不是某个格子。
+	if bool(data.get("ok", false)) and data.get("card") is CardData:
+		var ov_card: CardData = data["card"]
+		sfx.play("place")
+		_say("✦ 过载：%s 现在一回合行动两次（之后每次抽到它都是双动）"
+				% ov_card.card_name)
+		_floaters.append({"pos": Vector2(DECK_X + ZONE_W / 2, DECK_Y - 14),
+				"text": "%s · 行动两次" % ov_card.card_name,
+				"col": Color("b98cf0"), "start": n, "dur": 2200, "size": 14})
+	else:
+		# 落空要说清原因，否则玩家以为白花了 2 费
+		_say("过载：牌库里没有「没有一回合行动两次」的盟友，效果落空")
+	if bool(data.get("ok", false)) and data.get("card") is CardData and not _shot_pending:
+		# R697：这两条是「把库里的卡**改了**」（屏障 / 双动），不是「加了 1 张」——
+		#       金环 + 「+1」只认入库（`_on_deck_added`），这里只留紫环（变幻）。
+		_transform_fx.append({"zone": "deck", "start": n, "dur": 460})
+
+
+func _act_auto_upgrade(data: Dictionary, n: int) -> void:
+	# 自主升级 8045（R95，机械之心；R275 改口径）：回合开始随机改造**手牌**里一张
+	# 盟友 / 工事。飘字落在手牌区上方 —— 与「过载」（牌库）分开。
+	if bool(data.get("ok", false)) and data.get("card") is CardData:
+		var au_card: CardData = data["card"]
+		sfx.play("spell")
+		_say("✦ 自主升级：手牌里的「%s」被改造（+%d 攻 / +%d 血，本场有效）" % [
+				au_card.card_name,
+				GameEngine.AUTO_UPGRADE_ATK, GameEngine.AUTO_UPGRADE_HP])
+		# R301：卡面染色已表达涨跌 → 飘字只报卡名与被改造，不再写「+N 攻 +N 血」
+		_floaters.append({"pos": Vector2(HAND_BASE_X + HAND_BASE_W / 2, HAND_BASE_Y - 10),
+				"text": "%s 改造" % au_card.card_name,
+				"col": Color("ffc94d"), "start": n, "dur": 2200, "size": 14})
+	else:
+		_say("自主升级：手牌里没有盟友 / 工事，本回合落空")
+
+
+func _act_scout_aura(data: Dictionary, n: int) -> void:
+	# 「侦察塔」8032 光环易伤（R120）：攻击范围内的敌人受到**任何来源**的伤害 +N。
+	# ⚠️ 飘字落在**受害者那一格** —— 加的是「敌人受到的伤害」，不是塔自己的攻击力
+	# （「改造给塔加攻」的旧口径已废，见 GameEngine._upgrade_atk_gain）。
+	var sa_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var sa_bonus := int(data.get("bonus", 0))
+	if sa_cell.x >= 0 and sa_bonus > 0:
+		_floaters.append({"pos": _cell_center(sa_cell) + Vector2(0, -18), "sc": _grid_scroll,
+				"text": "光环 +%d" % sa_bonus, "col": Color("e08a2e"),
+				"start": n, "dur": 1100})
+
+
+func _act_upgrade(data: Dictionary, n: int) -> void:
+	# 「升级」8027（R82）/ 改造工厂 8037（R88）：改造一个盟友 / 工事 → 在**那一格**上飘字。
+	# ⚠️ 「升级」技能与改造工厂**共用这个事件**，所以提示要按 `field` 字段分文案 ——
+	# 不然改造工厂的每回合结算会显示成「◆ 升级：…」，玩家以为自己在打「升级」那张牌。
+	sfx.play("spell")
+	var ug_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var ug_name := "?"
+	if data.get("card") is CardData:
+		ug_name = (data["card"] as CardData).card_name
+	var ug_atk := int(data.get("atk", 0))
+	var ug_hp := int(data.get("hp", 0))
+	var ug_affix := str(data.get("affix", ""))
+	# R269：纯挂字段的改造（共享护盾）不该飘「+0攻 +0血」—— 数值没动，飘了等于骗人。
+	var ug_txt := "%s 获得「%s」" % [ug_name, ug_affix] if ug_atk == 0 and ug_hp == 0 \
+			and ug_affix != "" else "%s +%d攻 +%d血" % [ug_name, ug_atk, ug_hp]
+	var ug_from := str(data.get("field", ""))
+	if ug_from != "":
+		_say("◆ %s：%s（每回合结算，可叠加）" % [ug_from, ug_txt])
+	else:
+		_say("◆ 升级：%s" % ug_txt)
+	if ug_cell.x >= 0:
+		# R301（用户口径）：**卡面不再写「+2攻 +10血」这种字** —— 四项数值的涨跌
+		# 已由徽章**颜色**表达（高 = 绿 / 低 = 红），完整数值在详情栏（左栏 / 悬停面板）
+		# 里。飘字只留「发生了什么」，不重复数字。
+		var ug_float: String = ug_txt
+		if ug_atk != 0 or ug_hp != 0:
+			ug_float = "%s 改造" % ug_name
+		_floaters.append({"pos": _cell_center(ug_cell), "sc": _grid_scroll,
+				"text": ug_float, "col": Color("8ad4f0"),
+				"start": n, "dur": 2200})
+
+
+func _act_sys_upgrade(data: Dictionary, n: int) -> void:
+	# 系统升级 8039（R90）：手牌里一张牌被改造（+1费/+3力/+6血）→ 手牌区飘字。
+	# 目标在**手牌**里（不是棋盘），所以落点用整排手牌的中点。
+	var su_c = data.get("card", null)
+	if su_c is CardData:
+		var su_d: CardData = su_c as CardData
+		sfx.play("spell")
+		_say("◆ 系统升级：%s → %d 费 / %d 攻 / %d 血（本场战斗永久）" % [
+			su_d.card_name, su_d.cost, su_d.power, su_d.health])
+		# R301：同上 —— 费用与四项数值都由卡面染色 / 数字表达，飘字不重复
+		_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+			"text": "%s 改造" % su_d.card_name,
+			"col": Color("8ad4f0"), "start": n, "dur": 2000})
+	else:
+		_say("系统升级：手牌里没有可选的盟友或工事")
+	if su_c is CardData and not _shot_pending:
+		_transform_fx.append({"slot": int(data.get("hand_index", -1)),
+			"zone": "hand", "start": n, "dur": 460})
+
+
+func _act_lighten(data: Dictionary, n: int) -> void:
+	# R269 轻量化（8068）：手牌里一张盟友被改造（-1 费 / +1 移速）→ 手牌区飘字。
+	# 目标在**手牌**里（不是棋盘），落点同系统升级 = 整排手牌的中点。
+	var li_c = data.get("card", null)
+	if li_c is CardData:
+		var li_d: CardData = li_c as CardData
+		sfx.play("spell")
+		_say("◆ 轻量化：%s → %d 费 / 移速 %d（本场战斗永久）" % [
+			li_d.card_name, li_d.cost, li_d.move_speed])
+		_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+			"text": "%s -1费 +1移速" % li_d.card_name,
+			"col": Color("8ad4f0"), "start": n, "dur": 2000})
+	else:
+		_say("轻量化：手牌里没有可改造的盟友")
+	if li_c is CardData and not _shot_pending:
+		_transform_fx.append({"slot": int(data.get("hand_index", -1)),
+			"zone": "hand", "start": n, "dur": 460})
+
+
+func _act_batch_transfer(data: Dictionary, n: int) -> void:
+	# 批量传输 8040（R90）：手牌全体改造 + 抽 1 张。
+	var bt_n := int(data.get("count", 0))
+	var bt_drw := int(data.get("draw", 0))
+	sfx.play("spell")
+	if bt_n > 0:
+		_say("◆ 批量传输：%d 张手牌 +1 攻 / +4 血（不加费），抽 %d 张卡" % [bt_n, bt_drw])
+	else:
+		_say("批量传输：手牌里没有盟友或工事（未改造），仍抽 %d 张卡" % bt_drw)
+	_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+		# R394：8031 改名「集体改造」后，这里再写「批量改造」会被读成那张卡
+		"text": "改造 %d 张 · 抽 %d" % [bt_n, bt_drw],
+		"col": Color("8ad4f0"), "start": n, "dur": 2000})
+
+
+func _act_inf_armor(data: Dictionary, n: int) -> void:
+	# 无限装甲（8038，R89）：被改造时供一张 0 费改造牌到手 —— 飘字落在**手牌区上方**，
+	# 因为目标在手里、不在场上（与 `fetch_skill` 同一落点）。
+	# ⚠️ 这是引擎内部结算（改造 → 供能），不经过任何「玩家动作」入口 ——
+	# 界面只管飘字，别在这里再记一次动作。
+	var ia_card = data.get("card", null)
+	if ia_card is CardData:
+		var ia_name: String = (ia_card as CardData).card_name
+		sfx.play("draw")
+		_say("◆ 无限装甲供能：「%s」入手（在手牌里 %d 费）"
+			% [ia_name, GameEngine.INF_ARMOR_FEED_COST])
+		_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+			"text": "%s · 0 费入手" % ia_name, "col": Color("8ad4f0"),
+			"start": n, "dur": 2000})
+	else:
+		_say("◆ 无限装甲：本次供能落空（手牌已满）")
+
+
+func _act_crow_recall(data: Dictionary) -> void:
+	sfx.play("place")
+	var cr_name := "?"
+	if data.get("card") is CardData:
+		cr_name = (data["card"] as CardData).card_name
+	_say("乌鸦：%s 从弃牌堆回到手牌" % cr_name)
+
+
+func _act_regret_pick(data: Dictionary) -> void:
+	sfx.play("place")
+	var rp_name := "?"
+	if data.get("card") is CardData:
+		rp_name = (data["card"] as CardData).card_name
+	_say("懊悔：弃牌区的「%s」消失" % rp_name)
+
+
+func _act_whale_pick(data: Dictionary) -> void:
+	sfx.play("place")
+	var wp_name := "?"
+	if data.get("card") is CardData:
+		wp_name = (data["card"] as CardData).card_name
+	_say("鲸鱼之怒：%s 从弃牌堆回到手牌" % wp_name)
+
+
+func _act_endless_pick(data: Dictionary, n: int) -> void:
+	# 无尽黑暗 9114（R70）：玩家选定弃牌 → 弃牌飘字 + 拿到费用的提示
+	sfx.play("destroy")
+	var en_name := "?"
+	if data.get("card") is CardData:
+		en_name = (data["card"] as CardData).card_name
+	var en_gain: int = int(data.get("energy", GameEngine.ENDLESS_DARK_ENERGY))
+	_say("无尽黑暗：弃掉 %s → 费用 +%d" % [en_name, en_gain])
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 66),
+			"text": "弃 %s　费用 +%d" % [en_name, en_gain],
+			"col": Color("6a4a9a"), "size": 15, "start": n, "dur": 2000})
+
+
+func _act_rebirth_pick(data: Dictionary, n: int) -> void:
+	# 新生 9148（R222）：玩家选定消失 → 消失飘字 + 随机卡入手的播报
+	sfx.play("destroy")
+	var rb_name := "?"
+	if data.get("card") is CardData:
+		rb_name = (data["card"] as CardData).card_name
+	var rb_given := String(data.get("given", ""))
+	if rb_given != "":
+		_say("新生：%s 消失 → 随机一张「%s」加入手牌" % [rb_name, rb_given])
+	else:
+		_say("新生：%s 消失" % rb_name)
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 66),
+			"text": "%s 消失" % rb_name,
+			"col": Color("3f8f5f"), "size": 15, "start": n, "dur": 2000})
+
+
+func _act_revive_recall(data: Dictionary) -> void:
+	sfx.play("place")
+	var rv_name := "?"
+	if data.get("card") is CardData:
+		rv_name = (data["card"] as CardData).card_name
+	_say("复活术：%s 从弃牌区回到手牌" % rv_name)
+
+
+func _act_overhaul_recall(data: Dictionary, n: int) -> void:
+	sfx.play("place")
+	var oh_name := "?"
+	if data.get("card") is CardData:
+		oh_name = (data["card"] as CardData).card_name
+	var oh_hp := int(data.get("hp", 0))
+	_say("返修：%s 从弃牌区回到手牌（生命 +%d，本场战斗永久）" % [oh_name, oh_hp])
+	_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+			"text": "%s 生命 +%d" % [oh_name, oh_hp],
+			"col": Color("8ad4f0"), "start": n, "dur": 2000})
+
+
+func _act_shadow_step_recall(data: Dictionary) -> void:
+	sfx.play("place")
+	var ss_name := "?"
+	if data.get("card") is CardData:
+		ss_name = (data["card"] as CardData).card_name
+	_say("暗影步：%s 从弃牌区回到手牌" % ss_name)
+
+
+func _act_golem() -> void:
+	sfx.play("place")
+	_say("魔像术：在己方半场召唤一个魔像")
+
+
+func _act_apprentice(data: Dictionary) -> void:
+	var ap_name := "?"
+	if data.get("card") is CardData:
+		ap_name = (data["card"] as CardData).card_name
+	_say("魔法学徒：本回合出牌费用 -1；从卡组取到「%s」" % ap_name)
+
+
+func _act_aether_roar(data: Dictionary, n: int) -> void:
+	# 飓风咆哮（9063）：全体敌方 -N
+	sfx.play("spell")
+	var ar_dmg := int(data.get("dmg", 0))
+	var ar_hits := int(data.get("hits", 0))
+	_shake(6.0, 300)
+	# R670：B 档素材化 —— 全体伤害落棋盘中心一张大风刃（事件不带格子，
+	# 逐格贴会变成「随机几格莫名发光」）。
+	_fx_push_pos(FxArt.GALE,
+			Vector2(GRID_X + GRID_W / 2.0, GRID_Y + GRID_H / 2.0), n, 700, 250.0)
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
+			"text": "飓风咆哮 -%d" % ar_dmg,
+			"col": Color("7a3fd0"), "start": n, "dur": 1600, "size": 20})
+	_say("飓风咆哮：%d 个敌人各 -%d" % [ar_hits, ar_dmg] if ar_hits > 0
+			else "飓风咆哮：场上没有敌人 → 直击敌方 HP -%d" % ar_dmg)
+
+
+func _act_space_guard(data: Dictionary) -> void:
+	# 和风守护（9064）：离己方 HP 最近的敌人被推回去
+	sfx.play("spell")
+	var sg_name := "?"
+	if data.get("card") is CardData:
+		sg_name = (data["card"] as CardData).card_name
+	_say("和风守护：%s 后退 %d 格" % [sg_name, int(data.get("steps", 2))])
+
+
+func _act_stoneskin(data: Dictionary) -> void:
+	_say("石肤：己方 HP 接下来 %d 次伤害变为 1（累计剩余 %d 次）" % [
+			int(data.get("add", 0)), int(data.get("left", 0))])
+
+
+func _act_stoneskin_hit(data: Dictionary) -> void:
+	var sk_left := int(data.get("left", 0))
+	# R466：石肤是「这一下打中时才压成 1」→ 飘字跟着撞击帧（否则比拳头早 ≈930ms）
+	_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+			"text": "石肤 → 1", "col": Color("6a6a6a"),
+			"start": _hit_cue_at(), "dur": 1600, "size": 18})
+	_say("石肤：这次伤害变为 1（原本 %d，还剩 %d 次）" % [
+			int(data.get("amount", 0)), sk_left])
+
+
+func _act_fear_projection(data: Dictionary, n: int) -> void:
+	# R675：恐惧投射（9229）—— 标记 + 本回合力量 -N；打中已标记才补 8 伤。
+	# 引擎一直有发这个事件，界面却没人接，玩家只看得到一行状态栏文字。
+	var fp_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var fp_debuff := int(data.get("debuff", 0))
+	if fp_cell.x >= 0:
+		_floaters.append({"pos": _cell_center(fp_cell) + Vector2(0, -16),
+				"sc": _grid_scroll, "text": "%s -%d" % [StatusBadge.word_of(StatusBadge.GLYPH_SWORD), fp_debuff],
+				"col": Color("a06ae0"), "start": n, "dur": 1500, "size": 18})
+	_say("恐惧投射：本回合力量 -%d（现 %d）" % [fp_debuff,
+			int(data.get("power", 0))])
+
+
+func _act_fear_incarnate(data: Dictionary, n: int) -> void:
+	# R675：恐惧化身（9235）—— 被标记的敌人挨打后力量再降（效果区几张就 -几）。
+	var fi3_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	if fi3_cell.x >= 0:
+		_floaters.append({"pos": _cell_center(fi3_cell) + Vector2(0, -44),
+				"sc": _grid_scroll, "text": "恐惧 -%d" % int(data.get("debuff", 0)),
+				"col": Color("8f4ad8"), "start": n + 120, "dur": 1400, "size": 17})
+
+
+func _act_harvest_hit(data: Dictionary) -> void:
+	# R675：恐惧收割（9234）计数 —— 本回合第 N 次打中被标记目标，第 3 次发牌。
+	var hh_n := int(data.get("count", 0))
+	var hh_need := maxi(int(data.get("need", 3)), 1)
+	_say("恐惧收割：%d / %d" % [hh_n, hh_need])
+
+
+func _act_armor_gain(data: Dictionary, n: int) -> void:
+	# R675：阿斯克勒庇厄斯（9141）每回合 +16 甲 —— 原来一点画面都没有。
+	var ag_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	if ag_cell.x >= 0:
+		_fx_push_cell(FxArt.SKILL_ICE, ag_cell, n, 460, 126.0)
+		_floaters.append({"pos": _cell_center(ag_cell) + Vector2(0, -34),
+				"sc": _grid_scroll, "text": "+%d 护甲" % int(data.get("gained", 0)),
+				"col": Color("9fd8f0"), "start": n, "dur": 1200, "size": 16})
+
+
+func _act_guard_absorb(data: Dictionary) -> void:
+	var ga_name := "?"
+	if data.get("card") is CardData:
+		ga_name = (data["card"] as CardData).card_name
+	var ga_cell := data.get("cell", Vector2i(-1, -1)) as Vector2i
+	var ga_n: int = int(data.get("amount", 0))
+	# R393：与护盾生成器同一处理 —— 等攻击撞击帧，别抢在动画前面
+	# ⚠️ R465（用户报「铁栅栏代受的演出依然抢在移动 / 攻击之前」）：
+	#    **时刻不能在这里算**。引擎 `attack_hp()` 是「先 `_absorb_by_guard()`
+	#    发 guard_absorb → 再 emit `hp`」，这个事件到达时那一下直击 HP 的
+	#    攻击动画还没入队 → `_pending_impact_ms()` 只能退回「现在」，
+	#    特效于是比滑行（它连滑行都没看）和挥拳都早。
+	#    先挂 `at = -1` 排队，由 `_tick_anims()` 在下一帧（这批事件到齐后）定时。
+	var ga_pl := engine.state.unit_at(ga_cell) if ga_cell.x >= 0 else null
+	if ga_pl != null:
+		_freeze_hp_exclusive(ga_pl, ga_n)   # R465：独占，避免同一笔冻两次
+	# R465：这一格的「-N / 爆点」由下面那条 absorb_fx 统一负责 ——
+	# `_hit_unit()` 先发过 `fx_impact`，160ms 就会在**承受格**上炸一次，
+	# 于是同一笔伤害飘两次、而且那一次抢在移动 / 挥拳之前。
+	# 认领 = 卸掉还排着的通用受击（`_fx_unqueue_hit` 的唯一调用口）。
+	if ga_cell.x >= 0:
+		_fx_claim(ga_cell)
+	_delayed.append({"at": -1, "kind": "absorb_fx",
+			"data": {"src": Vector2i(-1, -1), "dst": ga_cell, "amount": ga_n,
+			"say": "%s：%s 替我方 HP 承受 %d 点伤害" % [
+					str(data.get("how", "守护")), ga_name, ga_n]}})
+
+
+func _act_echo(data: Dictionary, n: int) -> void:
+	# 回响（9102）：每个敌人各吃 2 伤 + 力量 -1（紫色飘字压在卡上）
+	sfx.play("spell")
+	var ec_name := "?"
+	if data.get("card") is CardData:
+		ec_name = (data["card"] as CardData).card_name
+	var ec_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_bursts.append({"pos": ec_pos, "sc": _grid_scroll, "start": n, "dur": 420,
+			"col": Color("8e6cc8"), "big": false})
+	_fx_push_cell(FxArt.SKILL_SHADOW, data.get("cell", Vector2i(-1, -1)), n, 480, 140.0)
+	_floaters.append({"pos": ec_pos + Vector2(0, -12), "sc": _grid_scroll,
+			"text": "回响 -%d / 力量 -%d" % [int(data.get("dmg", 0)),
+					int(data.get("amount", 0))],
+			"col": Color("6a4aa0"), "start": n, "dur": 1500, "size": 15})
+	_say("回响：%s -%d，力量 -%d" % [ec_name, int(data.get("dmg", 0)),
+			int(data.get("amount", 0))])
+
+
+func _act_deep_echo(data: Dictionary, n: int) -> void:
+	# R1010 幽深回响（9002）：回合开始按效果区张数打 X 下，每下一记独立。
+	# 数字与波纹归 `fx_impact`（那边带 `seg` 逐段错开）；这里只补**施法图 + 音效**，
+	# 让每一下都看得出是这张效果卡打的 —— 不再飘字（会和 `-8` 叠成两行）。
+	var de_raw = data.get("cell", Vector2i(-1, -1))
+	if de_raw is Vector2i and (de_raw as Vector2i).x >= 0:
+		var de_cell: Vector2i = de_raw
+		sfx.play("spell")
+		_fx_push_cell(FxArt.SKILL_SHADOW, de_cell,
+				n + int(data.get("seg", 0)) * FX_SEG_HIT_GAP_MS, 480, 140.0)
+
+
+func _act_dodge(data: Dictionary, n: int) -> void:
+	# 闪躲（9103，R846）：敌方单位力量 -X —— 与敲晕 / 威慑同一条降力表现（紫字 + 暗影图）。
+	var dd_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var dd_n := int(data.get("amount", 0))
+	sfx.play("spell")
+	if dd_cell.x >= 0:
+		_floaters.append({"pos": _cell_center(dd_cell) + Vector2(0, -6),
+				"sc": _grid_scroll, "text": "力量 -%d" % dd_n,
+				"col": Color("b06ad0"), "size": 16, "start": n, "dur": 1400})
+	_say("闪躲：敌方力量 -%d（本回合已打出 %d 张）" % [dd_n, dd_n])
+
+
+func _act_finisher(data: Dictionary, n: int) -> void:
+	# 收尾（9104）：手卡里仅剩它 → 22 伤（金色大飘字）；平时 6 伤（普通飘字）。
+	var fn_last := bool(data.get("last", false))
+	var fn_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var fn_pos := _cell_center(fn_cell) if fn_cell.x >= 0 \
+			else Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H / 2)
+	_fx_push_cell(FxArt.SKILL_SHADOW, fn_cell, n, 520, 138.0)
+	_floaters.append({"pos": fn_pos + Vector2(0, -12), "sc": _grid_scroll,
+			"text": "收尾 -%d" % int(data.get("dmg", 0)),
+			"col": UiTheme.STAT_POWER if fn_last else Color("6a4aa0"),
+			"outline": 6 if fn_last else 0,
+			"start": n, "dur": 1800 if fn_last else 1400,
+			"size": 21 if fn_last else 15})
+	if fn_last:
+		sfx.play("spell")
+		_say("收尾：这是你手卡里仅剩的一张 → %d 点伤害（平时只有 4 点）"
+				% int(data.get("dmg", 0)))
+
+
+func _act_egg_throw(data: Dictionary, n: int) -> void:
+	# R856 鸭蛋投手：蛋沿**同一列**飞出去。
+	# ⚠️ 没有单独画「抛物线」：`path` 是引擎给的真实落点序列，沿它逐格推一张
+	#    `egg_gain`、每格错开 70ms —— 时间差冒充飞行，不必再改 `_draw` 的绘制层。
+	#    最后在真正的落脚点补一张大的，玩家能看清「蛋停在哪里」。
+	var et_path: Array = data.get("path", [])
+	var et_to: Vector2i = data.get("to", Vector2i(-1, -1))
+	var et_hit: Vector2i = data.get("hit", Vector2i(-1, -1))
+	var et_spill := int(data.get("spilled", 0))
+	var et_pierced := str(data.get("pierced", ""))
+	for et_i in et_path.size():
+		var et_c: Vector2i = et_path[et_i]
+		_fx_push_cell(FxArt.EGG_GAIN, et_c, n + et_i * 70, 360, 96.0)
+	if et_to.x >= 0:
+		_fx_push_cell(FxArt.EGG_GAIN, et_to, n + et_path.size() * 70, 520, 140.0)
+	sfx.play("place")
+	_shake(2.0, 150)
+	var et_msg := "🥚 鸭蛋投手：扔出金鸭蛋"
+	if et_hit.x >= 0:
+		et_msg += "，撞上第一个单位"
+	if et_spill > 0:
+		et_msg += "，%d 点穿到 HP" % et_spill
+		if et_pierced != "":
+			et_msg += "（打穿的是 %s）" % et_pierced
+	_say(et_msg)
+	queue_redraw()
+
+
+func _act_egg_fury(data: Dictionary, n: int) -> void:
+	# R856 无蛋形态：每个自己回合开始力量 +3。飘字写在投手头顶，
+	# 让「它正在变强」这件事看得见 —— 否则玩家只会觉得莫名其妙越打越疼。
+	var ef_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var ef_amt := int(data.get("amount", 0))
+	if ef_cell.x >= 0:
+		_fx_push_cell(FxArt.EGG_GAIN, ef_cell, n, 600, 124.0)
+		_floaters.append({"pos": _cell_center(ef_cell) + Vector2(0, -34),
+			"sc": _grid_scroll, "text": "力量 +%d" % ef_amt,
+			"col": Color("ffcf4a"), "start": n, "dur": 1500})
+	_say("🥚 鸭蛋投手：没有蛋了 → 力量 +%d（现 %d）" % [ef_amt, int(data.get("power", 0))])
+	queue_redraw()
+
+
+func _act_egg_break(data: Dictionary, n: int) -> void:
+	# R856 金鸭蛋被打碎 —— 店长要的那个「重新获得金鸭蛋」特殊演出就在这里。
+	# ⚠️ 光爆落在**投手脚下**（`pitcher`），不是蛋碎的位置：玩家要看懂的是
+	#    「它又拿到蛋了」。
+	# R944：**退回后排不在这里演** —— 换位已改成玩家回合开始才结算
+	#    （`egg_relocate` 事件），这里若还写「并退回后排」就是骗人。
+	var eb_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var eb_pit: Vector2i = data.get("pitcher", Vector2i(-1, -1))
+	var eb_egg: Vector2i = data.get("egg", Vector2i(-1, -1))
+	if eb_cell.x >= 0:
+		_fx_push_cell(FxArt.BLAST, eb_cell, n, 380, 118.0)
+	if eb_pit.x >= 0:
+		_fx_push_cell(FxArt.EGG_GAIN, eb_pit, n + 180, 900, 210.0)
+		_floaters.append({"pos": _cell_center(eb_pit) + Vector2(0, -44),
+			"sc": _grid_scroll, "text": "重新获得金鸭蛋",
+			"col": Color("ffd45e"), "outline": 6, "size": 19,
+			"start": n + 180, "dur": 1900})
+	sfx.play("spell")
+	var eb_msg := "🥚 金鸭蛋破碎"
+	if data.get("card") is CardData:
+		eb_msg += "：你获得一张随机史诗卡「%s」" % (data["card"] as CardData).card_name
+	if eb_pit.x >= 0:
+		eb_msg += "；鸭蛋投手重新获得金鸭蛋"
+		if eb_egg.x >= 0:
+			eb_msg += "（下个我方回合开始才退回后排）"
+	_say(eb_msg)
+	queue_redraw()
+
+
+
+func _act_egg_reset(data: Dictionary, n: int) -> void:
+	# R1020：金鸭蛋不在投手正前方 → 这一轮先把蛋摆回炮位，且**不能扔蛋**，
+	# 只能常规攻击。不播「扔出」的抛物线：这里蛋只是被搬回面前，没有任何伤害。
+	var es_to: Vector2i = data.get("to", Vector2i(-1, -1))
+	var es_from: Vector2i = data.get("from", Vector2i(-1, -1))
+	if es_to.x >= 0:
+		_fx_push_cell(FxArt.EGG_GAIN, es_to, n, 520, 122.0)
+	if es_from.x >= 0:
+		_fx_push_cell(FxArt.EGG_GAIN, es_from, n, 300, 74.0)
+	sfx.play("place")
+	_say("🥚 鸭蛋投手：金鸭蛋不在正前方 → 先摆回炮位（本轮只能常规攻击）")
+	queue_redraw()
+
+
+
+func _act_egg_relocate(data: Dictionary, n: int) -> void:
+	# R944：蛋碎后的随机换位挪到了**玩家回合开始**，这里单独播一句 ——
+	# 否则玩家只看到敌方投手在原地莫名挪了一列。
+	var er_pit: Vector2i = data.get("pitcher", Vector2i(-1, -1))
+	if bool(data.get("moved", false)) and er_pit.x >= 0:
+		_fx_push_cell(FxArt.EGG_GAIN, er_pit, n, 700, 150.0)
+		_floaters.append({"pos": _cell_center(er_pit) + Vector2(0, -44),
+			"sc": _grid_scroll, "text": "退回后排",
+			"col": Color("ffd45e"), "outline": 6, "size": 17,
+			"start": n, "dur": 1500})
+		_say("🥚 鸭蛋投手：回合开始，带着金鸭蛋重新摆回后排炮位")
+		queue_redraw()
+
+
+
+func _act_egg_token(data: Dictionary) -> void:
+	sfx.play("place")
+	var eg_name := "?"
+	if data.get("card") is CardData:
+		eg_name = (data["card"] as CardData).card_name
+	_say("鸭窝：一张「%s」加入手卡" % eg_name)
+
+
+func _act_aether_guard(data: Dictionary) -> void:
+	_say("大树守卫：效果区 %d 张效果卡 → +%d 力量、+%d 生命" % [
+			int(data.get("n", 0)), int(data.get("n", 0)), 2 * int(data.get("n", 0))])
+
+
+func _act_water_element(data: Dictionary) -> void:
+	var wv_name := "漩涡"
+	if data.get("card") is CardData:
+		wv_name = (data["card"] as CardData).card_name
+	_say("水元素：将一张「%s」加入手卡" % wv_name)
+
+
+func _act_duck_mother(data: Dictionary) -> void:
+	_say("鸭妈妈：两侧共召唤 %d 只「小鸭」" % int(data.get("count", 0)))
+
+
+func _act_duckling(data: Dictionary) -> void:
+	var dk_name := ""
+	if data.get("card") is CardData:
+		dk_name = (data["card"] as CardData).card_name
+	if dk_name == "":
+		_say("小鸭：手卡没有效果卡 → 落空")
+	else:
+		_say("小鸭：手卡「%s」费用 -1" % dk_name)
+
+
+func _act_owl_fetch(data: Dictionary) -> void:
+	var ow_name := "?"
+	if data.get("card") is CardData:
+		ow_name = (data["card"] as CardData).card_name
+	_say("猫头鹰：从卡组取到效果卡「%s」" % ow_name)
+
+
+func _act_iron_fence(data: Dictionary) -> void:
+	var if_name := "铁栅栏"
+	if data.get("card") is CardData:
+		if_name = (data["card"] as CardData).card_name
+	_say("坚固围栏：召唤%s，它替你的 HP 承受伤害" % if_name)
+
+
+func _act_knight_grow(data: Dictionary, grow_at: int) -> void:
+	var kg_name := "鸭子骑士"
+	if data.get("card") is CardData:
+		kg_name = (data["card"] as CardData).card_name
+	var kg_center := _cell_center(data["cell"]) if data.has("cell") \
+			else Vector2(HAND_CX, OWN_HAND_Y - 30)
+	# R459：`start` 走 `grow_at`（= 命中 + 破灭留帧 + 呼吸），不再是 `_now()`。
+	# 否则这条「+2 攻」比自己的拳头还早 900 多毫秒冒出来，看起来像先加工再打人。
+	_floaters.append({"pos": kg_center + Vector2(0, -24), "sc": _grid_scroll,
+			"text": "+%d 攻" % int(data.get("amount", 0)),
+			"col": UiTheme.STATE_TAUNT, "start": grow_at, "dur": 1500, "size": 20})
+	_say("%s 击杀敌人 → 攻击力 +%d（当前 %d）" % [
+			kg_name, int(data.get("amount", 0)), int(data.get("power", 0))])
+
+
+func _act_knight_sword(data: Dictionary) -> void:
+	# 骑士剑（6053，R383）：本场第一次击杀 → 己方盟友 +1 力量、技能伤害 +1（R634 起）。
+	# 数值取事件里的 `amount` / `spell`（引擎常量），界面不写死。
+	# 只有这一次机会，玩家必须看见 —— 否则道具生效了屏幕上什么都没有。
+	_say("骑士剑：首次击杀 → 己方盟友 +%d 力量、技能伤害 +%d（本场战斗持续）"
+			% [int(data.get("amount", 0)), int(data.get("spell", 0))])
+
+
+func _act_deterrence(data: Dictionary, n: int) -> void:
+	# 威慑（9057）：立即生效 —— 飘字 + 卡面力量当场变化（持续到下个自己回合开始）
+	var dt_center := _cell_center(data["cell"]) if data.has("cell") \
+			else Vector2(WINDOW_W / 2, GRID_Y + 40)
+	var dt_name := "敌人"
+	if data.get("card") is CardData:
+		dt_name = (data["card"] as CardData).card_name
+	_floaters.append({"pos": dt_center + Vector2(0, -24), "sc": _grid_scroll,
+			"text": "威慑 -%d 攻" % int(data.get("amount", 0)),
+			"col": Color("b0392f"), "start": n, "dur": 1600, "size": 20})
+	_say("威慑：%s 力量 -%d，持续到你下个回合开始（当前 %d）" % [
+			dt_name, int(data.get("amount", 0)), int(data.get("power", 0))])
+
+
+func _act_heph_grow(data: Dictionary, n: int) -> void:
+	# 锻造（9135，R150）：连续 3 个我方回合没击杀 → 力 +1 / 程 +1。
+	# 此前触发瞬间只有引擎日志与「锻 N/3」徽标 —— 画面是哑的；P2-13 统一进跳动。
+	var hg_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var hg_name := "赫菲斯托斯"
+	if data.get("card") is CardData:
+		hg_name = (data["card"] as CardData).card_name
+	if hg_cell.x >= 0:
+		_floaters.append({"pos": _cell_center(hg_cell) + Vector2(0, -24), "sc": _grid_scroll,
+				"text": "锻造 +1 攻 +1 程", "col": UiTheme.STATE_TAUNT,
+				"start": n, "dur": 1600, "size": 18})
+	_say("%s 锻造：空转 %d 回合 → 力量 +1 / 射程 +1（现 %d 攻 %d 程）" % [
+			hg_name, int(data.get("period", 1)),
+			int(data.get("power", 0)), int(data.get("range", 0))])
+
+
+func _act_night_grow(data: Dictionary, n: int) -> void:
+	var ng_center := _cell_center(data["cell"]) if data.has("cell") \
+			else Vector2(WINDOW_W / 2, GRID_Y + 40)
+	var ng_name := "夜鸭"
+	if data.get("card") is CardData:
+		ng_name = (data["card"] as CardData).card_name
+	_floaters.append({"pos": ng_center + Vector2(0, -24), "sc": _grid_scroll,
+			"text": "夜行 +%d 攻" % int(data.get("amount", 0)),
+			"col": UiTheme.STATE_TAUNT, "start": n, "dur": 1500, "size": 18})
+	_say("%s 夜行：回合开始力量 +%d（当前 %d）" % [
+			ng_name, int(data.get("amount", 0)), int(data.get("power", 0))])
+
+
+func _act_mage_grow(data: Dictionary, n: int) -> void:
+	# 精进（白魔法师 9021）：每个自己的回合开始力量 +1（永久累计，无前置条件）
+	var mg_center := _cell_center(data["cell"]) if data.has("cell") \
+			else Vector2(WINDOW_W / 2, GRID_Y + 40)
+	var mg_name := "白魔法师"
+	if data.get("card") is CardData:
+		mg_name = (data["card"] as CardData).card_name
+	_floaters.append({"pos": mg_center + Vector2(0, -24), "sc": _grid_scroll,
+			"text": "精进 +%d 攻" % int(data.get("amount", 0)),
+			"col": UiTheme.STATE_TAUNT, "start": n, "dur": 1500, "size": 18})
+	_say("%s 精进：回合开始力量 +%d（当前 %d）" % [
+		mg_name, int(data.get("amount", 0)), int(data.get("power", 0))])
+
+
+func _act_familiar_grow(data: Dictionary, n: int) -> void:
+	# 使魔之力（9115，R60）：回合开始带「使魔」trait 的单位力量 +1（永久）
+	var fg_center := _cell_center(data["cell"]) if data.has("cell") \
+			else Vector2(WINDOW_W / 2, GRID_Y + 40)
+	var fg_name := "使魔鸭子"
+	if data.get("card") is CardData:
+		fg_name = (data["card"] as CardData).card_name
+	_floaters.append({"pos": fg_center + Vector2(0, -24), "sc": _grid_scroll,
+			"text": "使魔 +%d 攻" % int(data.get("amount", 0)),
+			"col": Color("b06ad6"), "start": n, "dur": 1500, "size": 18})
+	_say("%s 使魔之力：回合开始力量 +%d（当前 %d）" % [
+		fg_name, int(data.get("amount", 0)), int(data.get("power", 0))])
+
+
+func _act_enemy_growth(data: Dictionary) -> void:
+	_floaters.append({"pos": Vector2(WINDOW_W / 2, GRID_Y - 16),
+			"text": "敌方攻击力 %+d" % int(data.get("stacks", 0)),
+			"col": UiTheme.SIDE_FOE, "start": _now(), "dur": 1800, "size": 20})
+	_say("关卡成长：敌方 %d 个单位攻击力 %+d" % [
+			int(data.get("count", 0)), int(data.get("stacks", 0))])
+
+
+func _act_self_heal(data: Dictionary, n: int) -> void:
+	_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30),
+			"text": "+%d" % int(data.get("healed", 0)),
+			"col": Color("2a9d55"), "start": n, "dur": 1800, "size": 22})
+	var _sh := int(data.get("healed", 0))
+	var _ph := int(data.get("peach", 0))
+	var _src := "自愈 + 黄桃罐头" if _ph > 0 and _sh > _ph\
+		else ("黄桃罐头" if _ph > 0 else "自愈")
+	_say("%s：战斗结束回复 %d 点生命（剩余 %d）" % [
+			_src, _sh, int(data.get("hp", 0))])
+	if int(data.get("max_gain", 0)) > 0:
+		_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 54),
+				"text": "最大生命 +%d" % int(data.get("max_gain", 0)),
+				"col": Color("a9b83c"), "start": n, "dur": 2000, "size": 18})
+		_say("黄桃罐头：最大生命 +%d" % int(data.get("max_gain", 0)))
+
+
+func _act_destroy(data: Dictionary, n: int) -> void:
+	var cell: Vector2i = data["cell"]
+	var center := _cell_center(cell)
+	# 若这是一次攻击动画的目标：等弹体命中后再演出击破，
+	# 否则会出现「卡牌先消失、伤害数字后出现」的时序倒错。
+	# R466：优先按**格**匹配（`dst_cell`）—— 像素中心里烘了入库时的滚动量，
+	# 棋盘滚过之后 `(a["dst"] == center)` 永远不成立，等于没有这道保护。
+	var delay_ms := 0
+	for a: Dictionary in _attacks.values():
+		var a_hit := false
+		if a.has("dst_cell"):
+			a_hit = (a["dst_cell"] as Vector2i) == cell
+		else:
+			a_hit = (a["dst"] as Vector2) == center
+		if a_hit:
+			delay_ms = maxi(delay_ms,
+					int(a["start"]) + int(ATK_IMPACT_T * int(a["dur"])) - n)
+	# 无论哪种死法，都让这张卡在原位多留一小会儿：
+	# 命中瞬间先闪红/掉血，稍后卡片才真正消失并播击破。
+	# R430：被流星砸死的单位 —— 等那一颗**落地**再演击破。
+	#（原来只认 `_attacks` 里的弹体，流星走自己的通道 →「星还在天上、卡先炸开」。）
+	var mw := _meteor_land_for(center)
+	if mw > 0:
+		delay_ms = maxi(delay_ms, mw - n)
+	# R431：被舰炮光柱打死的单位同理 —— 等光柱落到这一列再演击破
+	#（它的伤害数字已经被拉到光柱落地那一刻，卡不能提前炸）。
+	var bw := _naval_beam_land_for(cell)
+	if bw > 0:
+		delay_ms = maxi(delay_ms, bw - n)
+	# R449：被充能巨炮点名的单位同理 —— 等激光落到这一格再演击破
+	var cw := _cannon_beam_land_for(cell)
+	if cw > 0:
+		delay_ms = maxi(delay_ms, cw - n)
+	# R433：被飞刀扎死的单位同理 —— 等那一刀落地再演击破
+	var kw := _knife_land_for(center)
+	if kw > 0:
+		delay_ms = maxi(delay_ms, kw - n)
+	# R460：被移动触发的伤害打死（踩场地 / 撞冰面）→ 等那几步滑完再击破。
+	# ⚠️ 这里不能读 `unit_at(cell)`：引擎已经 `board.erase(cell)` 了，
+	#    要拿 emit 里带的 `placement` 才查得到 `_slides`。
+	var dd_pl = data.get("placement")
+	if dd_pl != null and _slides.has(dd_pl):
+		var dd_s: Dictionary = _slides[dd_pl]
+		if int(dd_s.get("dur", 0)) <= 5000:
+			delay_ms = maxi(delay_ms,
+					int(dd_s.start) + int(dd_s.dur) - n)
+	# 多段伤害与连续攻击按目标实例等待，避免击破先于最后一击。
+	if dd_pl != null:
+		for pending: Dictionary in _delayed:
+			var hit_data: Dictionary = pending.data
+			if hit_data.get("def") == dd_pl or hit_data.get("pl") == dd_pl:
+				delay_ms = maxi(delay_ms, int(pending.at) - n)
+	var hide_at := n + delay_ms + DESTROY_HOLD_MS
+	_dying.append({"cell": cell, "card": data["card"],
+			"p": data.get("placement"), "hide_at": hide_at})
+	_delayed.append({"at": hide_at, "kind": "destroy_fx",
+			"data": {"center": center, "sc": _grid_scroll,
+					"card": data["card"], "cell": cell}})
+	# R360：死亡（辅助刃回手 / 生命循环 / 送葬抽牌…）等**自己那张卡**的击破演出
+	# 过去再结算 —— 卡抹掉 + 白闪 + 大爆点之后 `DEATH_SETTLE_DELAY_MS`。
+	# 这里只给闹钟，结不结算由引擎的队列说了算（联机不开队列 → 空操作）。
+	_delayed.append({"at": hide_at + DEATH_SETTLE_DELAY_MS,
+			"kind": "death_effects", "data": {"cell": cell}})
+
+
+func _act_funeral(data: Dictionary, n: int) -> void:
+	# R327 送葬（9175）：**任意一方**单位被破坏 → 抽 1 张卡。抽牌本身有手牌动画，
+	# 这里只在手牌上方飘一句「送葬 +N 张」，让玩家知道这张牌是**效果卡**给的。
+	var fn_drawn := int(data.get("drawn", 0))
+	if fn_drawn > 0:
+		_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 62),
+				"text": "送葬 +%d 张" % fn_drawn,
+				"col": UiTheme.KIND_EFFECT, "start": n, "dur": 1600, "size": 20})
+
+
+func _act_blast(data: Dictionary, n: int) -> void:
+	# 爆炎鸭死亡 / 爆炸陷阱（R50）：尸体周围四格炸出的火焰（不分敌我）—— 同特效同源。
+	# 起播稍微延后一点，读起来就是「先倒下 → 再爆开」。
+	sfx.play("destroy")
+	# R466：爆炸场地是「走进来」踩响的 —— 火焰等那几步滑完再炸。
+	# 爆炎鸭死亡同样走这里，那时没有滑行 → `maxi` 取回原来的 n + 120。
+	var bwhen := maxi(n + 120, _hit_cue_at(data.get("center", Vector2i(-1, -1)) as Vector2i))
+	for c2 in data.get("cells", []):
+		_bursts.append({"pos": _cell_center(c2 as Vector2i), "sc": _grid_scroll, "start": bwhen,
+				"dur": 620, "col": Color("ff8a3d"), "big": true})
+	# R670：四格爆炸补一张素材图（原来只有 620ms 的程序化橙色爆点）。
+	var b_center: Vector2i = data["center"]
+	_fx_push_cell(FxArt.BLAST, b_center, bwhen, 700, 200.0)
+	var blast_center := _cell_center(data["center"])
+	_floaters.append({"pos": blast_center + Vector2(0, -18), "sc": _grid_scroll,
+			"text": "%s -%d" % [str(data["card"].card_name), int(data.get("amount", 0))],
+			"col": Color("d84a12"), "start": bwhen, "dur": 1400, "size": 20})
+	_shake(8.0, 360)
+	_say("💥 %s 死亡爆炸：周围四格各 -%d" % [
+			str(data["card"].card_name), int(data.get("amount", 0))])
+
+
+func _act_mine_blast(data: Dictionary, n: int) -> void:
+	# R493 压感地雷（9219 / 机械之心 · 普通工事）：生命为负时死亡 →
+	# **敌方所有单位**各吃「低于 0 的那部分」伤害。特效与爆炎鸭同源，
+	# 只有文案 / 范围不同（不是「周围四格」）。
+	sfx.play("destroy")
+	var mb_when := maxi(n + 120,
+			_hit_cue_at(data.get("center", Vector2i(-1, -1)) as Vector2i))
+	for mb_c in data.get("cells", []):
+		_bursts.append({"pos": _cell_center(mb_c as Vector2i), "sc": _grid_scroll,
+				"start": mb_when, "dur": 620, "col": Color("ffb03a"), "big": true})
+	# R670：与 blast 同口径 —— 程序化爆点保留，素材图叠在上面。
+	var mb_center: Vector2i = data["center"]
+	_fx_push_cell(FxArt.BLAST, mb_center, mb_when, 700, 200.0)
+	_floaters.append({"pos": _cell_center(data["center"]) + Vector2(0, -18),
+			"sc": _grid_scroll,
+			"text": "%s -%d" % [str(data["card"].card_name), int(data.get("amount", 0))],
+			"col": Color("d84a12"), "start": mb_when, "dur": 1400, "size": 20})
+	_shake(8.0, 360)
+	_say("💥 %s：引爆，敌方所有单位各 -%d" % [
+			str(data["card"].card_name), int(data.get("amount", 0))])
+
+
+func _act_frozen(data: Dictionary, n: int) -> void:
+	# 冰封（R68）：寒冰箭 9011 / 冰冻术士战吼 / 冻结陷阱 8013 的**唯一**施加特效。
+	# 判据与常驻光环同源（引擎的 Placement.frozen），这里只演「施加的那一下」。
+	# R460：施加源可能是「走进冰面 / 冰霜陷阱」→ 等滑行落地再冻结
+	#（技能施加时该单位没在滑，`_slide_floor_at` 返回 0，行为不变）。
+	var fz_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var fz_at := maxi(n, _slide_floor_at(fz_cell)) if fz_cell.x >= 0 else n
+	var fz_pos := _cell_center(fz_cell)
+	_bursts.append({"pos": fz_pos, "sc": _grid_scroll, "start": fz_at, "dur": 620,
+			"col": Color("9ad8ff"), "big": false})
+	_bursts.append({"pos": fz_pos, "sc": _grid_scroll, "start": fz_at + 90, "dur": 520,
+			"col": Color("e8f6ff"), "big": false})
+	_floaters.append({"pos": fz_pos + Vector2(0, -14), "sc": _grid_scroll, "text": StatusBadge.word_of(StatusBadge.GLYPH_ICE),
+			"col": Color("2b6fb3"), "start": fz_at, "dur": 1500, "size": 20})
+	_say("❄ %s 被冰封：下回合不能行动" % str(data.get("name", "")))
+
+
+func _act_stun(data: Dictionary, n: int) -> void:
+	# R341 惊奇盒子（9179）：攻击者被眩晕 —— 金黄爆点 + 「眩晕」飘字。
+	# 常驻标记见 `_draw_stun_aura()`（R654 补：此前卡面 / 悬停都没有，只有这一下飘字）。
+	# R460：同上 —— 眩晕也可能由「撞上场地」产生，等滑行落地
+	var st_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var st_at := maxi(n, _slide_floor_at(st_cell)) if st_cell.x >= 0 else n
+	var st_pos := _cell_center(st_cell)
+	_bursts.append({"pos": st_pos, "sc": _grid_scroll, "start": st_at, "dur": 560,
+			"col": Color("f0c040"), "big": false})
+	_floaters.append({"pos": st_pos + Vector2(0, -14), "sc": _grid_scroll,
+			"text": StatusBadge.word_of(StatusBadge.GLYPH_STAR), "col": Color("8a6d1f"), "start": st_at, "dur": 1500, "size": 20})
+	_say("💫 %s 被眩晕：下回合不能行动" % str(data.get("name", "")))
+
+
+func _act_field_place(data: Dictionary, n: int) -> void:
+	# 场地卡（R74）放置：斜纹格亮一下 + 提示挂在哪一格
+	var fp_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var fp_pos := _cell_center(fp_cell)
+	var fp_persist := GameEngine.is_persistent_field(data.get("card", null) as CardData)
+	# 持续型场地（R83）用冷色 + 「持续生效」字样，别用一次性场地的「场地就位」。
+	var fp_col := COL_FIELD_PERSIST if fp_persist else (
+			COL_FIELD_SELF if str(data.get("side", GameEngine.SIDE_SELF)) == GameEngine.SIDE_SELF
+			else COL_FIELD_FOE)
+	var fp_text := "持续生效" if fp_persist else "场地就位"
+	_floaters.append({"pos": fp_pos + Vector2(0, -6), "sc": _grid_scroll,
+			"text": fp_text,
+			"col": fp_col, "start": n, "dur": 1200, "size": 15})
+	_bursts.append({"pos": fp_pos, "sc": _grid_scroll, "start": n, "dur": 420,
+		"col": fp_col, "big": false})
+	if fp_persist:
+		# 持续型场地（R83 清泉 / R88 维修间·改造工厂）：不会因经过而触发 →
+		# 别说「移动经过时触发」，否则玩家会以为敌人走过去就把它引爆了。
+		# 同样要**按生效对象分文案**：「友」的话明说只治自己人。
+		var fpc := data.get("card", null) as CardData
+		var fp_who := "只对自己的单位生效"
+		if GameEngine.field_aim(fpc) == GameEngine.FIELD_AIM_ALLY:
+			fp_who = "只对自己的单位生效"
+		else:
+			fp_who = "敌我双方都算"
+		var fp_what := "站在这里的单位在自己回合结束时回血"
+		if fpc.traits.has(GameEngine.PERSIST_UPGRADE_TRAIT):
+			fp_what = "每回合获得改造 +1 力 / +1 血（可无限叠）"
+		_say("%s → %s（持续生效：%s，%s）" % [
+			fpc.card_name, fp_cell, fp_what, fp_who])
+	else:
+		_say("%s → %s（敌人移动经过时触发并停止移动）" % [
+			str((data.get("card", null) as CardData).card_name), fp_cell])
+
+
+func _act_fountain(data: Dictionary, n: int) -> void:
+	# 持续型场地回血（清泉 8028 / 维修间 8036，R88）：自己回合结束时给站着的单位回血
+	# → 该格飘字。`field` 带场地名（维修间与清泉共用这个事件）。
+	sfx.play("heal")
+	var fo_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_floaters.append({"pos": fo_pos, "sc": _grid_scroll, "text": "+%d" % int(data.get("amount", 0)),
+			"col": COL_FIELD_PERSIST, "start": n, "dur": 1400, "size": 18})
+
+
+func _act_charge(data: Dictionary, n: int) -> void:
+	# 蓄力（9085）：攒一层 —— 下一张技能生效 N+1 次（金色提示，压在技能结算飘字上方）
+	sfx.play("spell")
+	var ch_n: int = int(data.get("count", 0))
+	_say("⚡ 蓄力 ×%d：下一张技能生效 %d 次" % [ch_n, ch_n + 1])
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y - 62),
+			"text": "蓄力 ×%d → 下一张技能生效 %d 次" % [ch_n, ch_n + 1],
+			"col": UiTheme.STAT_POWER, "size": 16, "outline": 6,
+			"start": n, "dur": 2200})
+
+
+func _act_bear_heal(data: Dictionary, n: int) -> void:
+	# 熊（8004）发动回春：绿色爆点 + 「+N」飘字
+	sfx.play("place")
+	var bh_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_bursts.append({"pos": bh_pos, "sc": _grid_scroll, "start": n, "dur": 520,
+			"col": Color("4caf50"), "big": false})
+	_floaters.append({"pos": bh_pos + Vector2(0, -12), "sc": _grid_scroll,
+			"text": "回春 +%d" % int(data.get("amount", 0)),
+			"col": UiTheme.KIND_EFFECT, "start": n, "dur": 1400, "size": 18})
+	_say("❦ %s 发动回春：回复 %d 点生命，之后横置" % [
+			str(data.get("name", "熊")), int(data.get("amount", 0))])
+
+
+func _act_assemble_active(data: Dictionary, n: int) -> void:
+	# R589：组合产物的「主动发动」（上半扳机 = active）。与回春同样式，
+	# 但台词不写具体效果 —— 效果由玩家组合出来的动作决定，可能根本不是回血。
+	sfx.play("place")
+	var aa_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_bursts.append({"pos": aa_pos, "sc": _grid_scroll, "start": n, "dur": 520,
+			"col": Color("4caf50"), "big": false})
+	var aa_amt := int(data.get("amount", 0))
+	if aa_amt != 0:
+		_floaters.append({"pos": aa_pos + Vector2(0, -12), "sc": _grid_scroll,
+				"text": "主动发动 +%d" % aa_amt, "col": UiTheme.KIND_EFFECT,
+				"start": n, "dur": 1400, "size": 18})
+	_say("❦ %s 主动发动，之后横置" % str(data.get("name", "组合产物")))
+
+
+func _act_wild_form_guard(data: Dictionary) -> void:
+	# 荒野形态（6022，R60 重做）：每场第一次我方 HP 被普通攻击打中 →
+	# 这次伤害 -4（最少 1）+ 对攻击者反伤 4。
+	# R466：减伤 / 反伤都是「这一下打中时」才发生的 → 等撞击帧（cell 传的是**攻击者**
+	# 那一格，滑行中的话再叠滑行落地）。
+	var wg_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var wg_at := _hit_cue_at(wg_cell)
+	var wg_pos := _cell_center(wg_cell)
+	_bursts.append({"pos": wg_pos, "sc": _grid_scroll, "start": wg_at, "dur": 560,
+			"col": Color("4caf50"), "big": true})
+	_floaters.append({"pos": wg_pos + Vector2(0, -30), "sc": _grid_scroll,
+			"text": "荒野形态 减伤 %d" % int(data.get("reduced", 0)),
+			"col": Color("7fd18a"), "start": wg_at, "dur": 1500, "size": 17})
+	_floaters.append({"pos": wg_pos + Vector2(0, -8), "sc": _grid_scroll,
+			"text": "反伤 %d" % int(data.get("amount", 0)),
+			"col": Color("e07a6a"), "start": wg_at, "dur": 1500, "size": 19})
+	_say("❦ 荒野形态（每场第一次）：我方伤害 -%d，并对 %s 造成 %d 点伤害" % [
+			int(data.get("reduced", 0)), str(data.get("name", "敌人")),
+			int(data.get("amount", 0))])
+
+
+func _act_phantom_cloak(data: Dictionary, n: int) -> void:
+	# 幻影斗篷（6023，暗影刺客角色道具）：R60 起每使用**两张**牌 → 随机敌方单位力量 -1
+	var pc_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_bursts.append({"pos": pc_pos, "sc": _grid_scroll, "start": n, "dur": 420,
+			"col": Color("7e57c2"), "big": false})
+	_floaters.append({"pos": pc_pos + Vector2(0, -12), "sc": _grid_scroll,
+			"text": "幻影斗篷 力量 -%d" % int(data.get("amount", 0)),
+			"col": Color("5e35b1"), "start": n, "dur": 1400, "size": 17})
+	_say("❧ 幻影斗篷：本回合每用一张牌 → %s 力量 -%d（当前 %d）" % [
+			str(data.get("name", "敌人")), int(data.get("amount", 0)),
+			int(data.get("power", 0))])
+
+
+func _act_knife_fly(data: Dictionary, n: int) -> void:
+	# R433：弹跳飞刀（9160）—— 主刀 + 每一跳排成一条飞行链。
+	# 引擎同步算完所有伤害，这里只排「飞」的节奏；伤害数字 / 掉血 / 闪红由
+	# `_fx_retime_hit` 把那一格的通用受击**推迟到刀落地那一刻**。
+	# ⚠️ 不能像 `_fx_unqueue_hit` 那样删掉 —— 删了会连已冻结的生命数字
+	#    和捕获的 Placement 一起丢，血条就永远停在旧数字上。
+	var kf_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	if kf_cell.x >= 0:
+		var kf_to := _cell_center(kf_cell)
+		# 第一刀没有「上一个目标」→ 从手牌方向（棋盘下方）甩出去
+		var kf_from := Vector2(GRID_X + GRID_W * 0.5, GRID_Y + GRID_H + 26.0)
+		var kf_prev: Variant = data.get("prev")
+		if kf_prev is Vector2i and (kf_prev as Vector2i).x >= 0:
+			kf_from = _cell_center(kf_prev)
+		var kf_idx := maxi(0, int(data.get("idx", 0)))
+		var kf_land := n + KNIFE_FLY_MS
+		if kf_idx > 0:
+			kf_land = maxi(kf_land, _knife_last_at + KNIFE_GAP_MS)
+		_knife_last_at = kf_land
+		_knives.append({"start": kf_land - KNIFE_FLY_MS, "land": kf_land,
+				"from": kf_from, "to": kf_to, "sc": _grid_scroll, "seed": kf_idx})
+		_fx_retime_hit(kf_cell, kf_land)
+		_delayed.append({"at": kf_land, "kind": "knife_land",
+				"data": {"pos": kf_to, "sc": _grid_scroll, "idx": kf_idx}})
+
+
+func _act_meteor(data: Dictionary, n: int) -> void:
+	# R430：流星雨（9083）—— **逐颗落下**。引擎是同步把这 X 颗一次算完的，
+	# 所以节奏只能在这里排：按 idx 依次错开落地时刻，飞行段先画出来，
+	# 爆点 / 飘字 / 掉血一律等到**这颗落地那一帧**（见 `_apply_delayed` 的 meteor_land）。
+	var m_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	_fx_unqueue_hit(m_cell)   # R288b：本格已有专属落点爆点 → 撤掉通用那一次
+	var m_dmg := int(data.get("dmg", 0))
+	var m_idx := maxi(0, int(data.get("idx", 0)))
+	var m_total := maxi(1, int(data.get("total", 1)))
+	var m_to_hp := bool(data.get("to_hp", false))
+	var m_side := str(data.get("side", ""))
+	# 颗间间隔：X 越大排得越紧，一整批压在 METEOR_BATCH_MS 附近
+	var m_gap := METEOR_GAP_MAX
+	if m_total > 1:
+		m_gap = clampi(int(float(METEOR_BATCH_MS) / float(m_total - 1)),
+				METEOR_GAP_MIN, METEOR_GAP_MAX)
+	# 落地时刻：第一颗 = 现在 + 飞行时长；之后 = 上一颗落地 + 间隔
+	#（间隔短于飞行时长时空中会同时有 2~3 颗 —— X 大时正好读成「密集流星雨」）
+	var m_land := n + METEOR_FLY_MS
+	if m_idx > 0:
+		m_land = maxi(m_land, _meteor_land_at + m_gap)
+	_meteor_land_at = m_land
+	# 落点：直击 HP 时贴横幅那一行（引擎给的 cell 只是行中央的占位）
+	var m_to := Vector2(GRID_X + GRID_W / 2, GRID_Y - 36)
+	if m_to_hp:
+		m_to = Vector2(GRID_X + GRID_W / 2,
+				GRID_Y + 22.0 if m_side == GameEngine.SIDE_SELF
+				else GRID_Y + GRID_H - 20.0)
+	elif m_cell.x >= 0:
+		m_to = _cell_center(m_cell)
+	# 起点：画面正上方外（⭐ R430 实测两轮之后的口径）——
+	# 落点在最上排（y≈110），棋盘遮罩会把上方一切裁掉，所以流星**画在遮罩之上**
+	# （见 _draw 里的调用位置），起点也就直接放到屏幕外，整段落下来都看得见。
+	# 按颗序微移，避免一整批叠成同一条线。
+	# ⚠️ 起点别写太远：从 -300px 起算时，屏幕内那 140px 只占飞行的三成，
+	# 加上加速曲线 → 星几乎是在屏幕外走完、最后一瞬才露头（实测两轮都是这毛病）。
+	# 屏幕顶端上方一丁点（-30px）最稳：整段下坠都看得见，又不至于糊住顶栏太久。
+	var m_from := Vector2(maxf(m_to.x - 58.0 - float(m_idx % 3) * 12.0, GRID_X + 10.0),
+			-30.0 - float(m_idx % 2) * 16.0)
+	_meteors.append({"start": m_land - METEOR_FLY_MS, "land": m_land,
+			"from": m_from, "to": m_to, "sc": _grid_scroll, "seed": m_idx})
+	# 卡面 / 横幅数字冻结在这一颗落地之前（否则 X 颗一打出，血条一次掉完）
+	if m_dmg > 0:
+		if m_to_hp:
+			_freeze_hp("hp_opp" if m_side == GameEngine.SIDE_SELF else "hp_self", m_dmg)
+		else:
+			var m_pl: Variant = data.get("unit")
+			if m_pl != null and is_instance_valid(m_pl):
+				_freeze_hp(m_pl, m_dmg)
+	_delayed.append({"at": m_land, "kind": "meteor_land",
+			"data": {"cell": m_cell, "pos": m_to, "sc": _grid_scroll, "dmg": m_dmg,
+					"pl": data.get("unit"), "to_hp": m_to_hp, "side": m_side,
+					"idx": m_idx}})
+
+
+func _act_fire_wall(data: Dictionary, n: int) -> void:
+	# 火墙术（9084）：整行燃起 —— 三格同时起火 + 一行提示
+	sfx.play("spell")
+	var fw_row2: int = int(data.get("row", -1))
+	for fw_col in FieldState.BOARD_COLS:
+		_bursts.append({"pos": _cell_center(Vector2i(fw_row2, fw_col)), "sc": _grid_scroll,
+				"start": n, "dur": 620, "col": Color("ff8a3d"), "big": false})
+	_shake(6.0, 300)
+	var fw_name := "火墙术"
+	if data.get("card") is CardData:
+		fw_name = (data["card"] as CardData).card_name
+	# R387：经过灼烧与单位上限都跟着**这张卡的实际伤害**走（附魔 / 鸭之眼 …），
+	# 所以读事件里带出来的值，不再写死在常量上。
+	_say("🔥 %s：第 %d 行燃起火墙（经过者 -%d，同一单位上限 %d）" % [
+			fw_name, fw_row2,
+			int(data.get("pass_dmg", GameEngine.FIRE_WALL_PASS_DMG)),
+			int(data.get("cap", GameEngine.FIRE_WALL_CAP))])
+
+
+func _act_fire_wall_hit(data: Dictionary, n: int) -> void:
+	# 火墙开场那一炸：橙色爆点 + 伤害飘字
+	# R670：B 档「只有文字/爆点」→ 补一张火焰素材图。
+	_fx_push_cell(FxArt.SKILL_FIRE, data.get("cell", Vector2i(-1, -1)), n, 520, 134.0)
+	var fh_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_bursts.append({"pos": fh_pos, "sc": _grid_scroll, "start": n, "dur": 560,
+			"col": Color("ff6a00"), "big": false})
+	_floaters.append({"pos": fh_pos + Vector2(0, -12), "sc": _grid_scroll,
+			"text": "-%d" % int(data.get("dmg", 0)),
+			"col": Color("d84a12"), "start": n, "dur": 1200})
+
+
+func _act_fire_wall_pass(data: Dictionary) -> void:
+	# 穿过燃烧横行的单位被灼烧（不分敌我）
+	# R466：这一下只在**走过**火墙时才发（`_fire_wall_pass(path)`，cell = 路径终点）
+	# → 等那几步滑完才冒火，否则「人还在半路，火先烧在原位」。
+	var fwp_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var fwp_at := _hit_cue_at(fwp_cell)
+	var fp_pos := _cell_center(fwp_cell)
+	_bursts.append({"pos": fp_pos, "sc": _grid_scroll, "start": fwp_at, "dur": 560,
+			"col": Color("ff8a3d"), "big": false})
+	_floaters.append({"pos": fp_pos + Vector2(0, -12), "sc": _grid_scroll,
+			"text": "火墙 -%d" % int(data.get("dmg", 0)),
+			"col": Color("d84a12"), "start": fwp_at, "dur": 1300, "size": 18})
+
+
+func _act_lone_walk(data: Dictionary, n: int) -> void:
+	# R625 独行（9189）专属：手卡里随机一张盟友 / 工事被**吞掉**，生命 / 力量
+	# 永久并进这张卡（引擎 `lone_walk` 事件，结算在伤害之前）。
+	# 演出见 `_draw_lone_fx()`：R628 起改成纯素材画面（吸取光柱 → 虚空漩涡），
+	# 不再贴「{卡名} 并入 +N」那种文字框。命中数字顺延到吞噬演完（见 fx_impact
+	# 的 `_lone_hit_at`），画面里一个数值都不写死。
+	var lw_nm := str(data.get("name", ""))
+	var lw_cell2: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var lw_hp2 := int(data.get("health", 0))
+	var lw_pw2 := int(data.get("power", 0))
+	var lw_db := int(data.get("dmg_bonus", 0))
+	var lw_sb := int(data.get("str_bonus", 0))
+	if lw_nm == "":
+		# 手卡里没有盟友 / 工事 → 没有可吞的，只报一句（不硬演一次吞卡）
+		_say("独行：手卡里没有盟友或工事 → 这一下只按已累积的数值结算")
+	else:
+		sfx.play("spell")
+		# 起点固定在屏幕下方中央（手牌区上方）—— 引擎事件不带手卡槽位，
+		# 而卡在事件之前就已经离手了，取不到它原来那格。
+		_lone_fx.append({"from": Vector2(HAND_CX, OWN_HAND_Y - 26.0),
+				"pos": _cell_center(lw_cell2), "sc": _grid_scroll, "start": n,
+				"dur": LONE_BITE_MS + LONE_SWALLOW_MS + 120,
+				"hold": LONE_ABSORB_MS})
+		_lone_hit_cell = lw_cell2
+		# 伤害数字压到「嘴张开之后」——比吞噬零点晚 90ms，
+		# 读起来仍是「吞进去 → 打出去」，因果不反（R625 定下的顺序）。
+		_lone_hit_at = n + LONE_BITE_MS + 90
+
+		_say("独行：手卡「%s」被吞掉 → 伤害 +%d、降力 +%d（累计 %d / %d）"
+				% [lw_nm, lw_hp2, lw_pw2, lw_db, lw_sb])
+
+
+func _act_stun_blow(data: Dictionary, n: int) -> void:
+	# 敲晕（9088）：目标力量 -3（金色爆点 + 飘字）
+	# R625：文案取事件里的 `label` —— 独行（9189）复用同一条降力通道，
+	# 以前写死「敲晕」，打出独行也会飘「敲晕 力量 -4」，读起来是另一张卡的效果。
+	var sb_lab := str(data.get("label", "敲晕"))
+	var sb_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var sb_pos := _cell_center(sb_cell)
+	# R625：独行的降力跟伤害是同一下打出来的，但「吞卡 → 命中」有先后 ——
+	# 降力也压到吞卡演完，否则数字还没冒出来、横幅先报「力量 -4」。
+	var sb_at := n
+	var sb_off := Vector2(0, -12)
+	if (sb_lab == "独行" and sb_cell == _lone_hit_cell
+			and _lone_hit_at > 0 and n <= _lone_hit_at + 600):
+		sb_at = maxi(n, _lone_hit_at + 90)
+		# 独行的伤害数字占的是卡面正中 → 降力条往下让开一行，两条不叠在一起
+		sb_off = Vector2(0, 26)
+	_bursts.append({"pos": sb_pos, "sc": _grid_scroll, "start": sb_at, "dur": 480,
+			"col": Color("ffd54f"), "big": false})
+	# R670：敲晕补一张眩晕星环素材图（金色爆点留着，素材叠在上面）。
+	_fx_push_cell(FxArt.STUN, sb_cell, sb_at, 560, 148.0)
+	_floaters.append({"pos": sb_pos + sb_off, "sc": _grid_scroll,
+			"text": "%s 力量 -%d" % [sb_lab, int(data.get("amount", 0))],
+			"col": UiTheme.STAT_POWER, "start": sb_at, "dur": 1300, "size": 16})
+
+
+func _act_anthem(data: Dictionary, n: int) -> void:
+	# 激励乐章（9267，R776）：本回合全场盟友 +4 力量，其他职业盟友改为 +6。
+	# 飘字写清两个数 —— 同一张卡两种数值，只写一个会被读成「另一个是 bug」。
+	sfx.play("spell")
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y - 12),
+			"text": "激励乐章 · %d 个盟友 +%d 力量（其他职业 +%d）"
+				% [int(data.get("count", 0)), int(data.get("power", 0)),
+					int(data.get("other_power", 0))],
+			"col": Color("4fb0d8"), "start": n, "dur": 1500})
+
+
+func _act_organ(data: Dictionary, n: int) -> void:
+	# 管风琴（9268，R776）：每用一张技能卡 → 所有敌人各 3 伤（场上每台各结算一份）。
+	# 飘字**按格逐个挂**（引擎给的是真正命中的格子）：命中几个写几处，
+	# 不做「全体 -N」那种假汇总。
+	sfx.play("hit")
+	for og_c: Vector2i in (data.get("cells", []) as Array):
+		var og_pos := _cell_center(og_c)
+		_fx_push_cell(FxArt.SKILL_SHADOW, og_c, n, 460, 150.0)
+		_floaters.append({"pos": og_pos + Vector2(0, -12), "sc": _grid_scroll,
+				"text": "管风琴 -%d" % int(data.get("dmg", 0)),
+				"col": Color("3d7fb8"), "start": n, "dur": 1200})
+
+
+func _act_gale(data: Dictionary, n: int) -> void:
+	# 疾风（9091）：随机敌人吃 2 伤
+	var ga_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_bursts.append({"pos": ga_pos, "sc": _grid_scroll, "start": n, "dur": 420,
+			"col": Color("9bdcff"), "big": false})
+	# R670：疾风补一张风刃素材图。
+	_fx_push_cell(FxArt.GALE, data.get("cell", Vector2i(-1, -1)), n, 460, 170.0)
+	_floaters.append({"pos": ga_pos + Vector2(0, -12), "sc": _grid_scroll,
+			"text": "疾风 -%d" % int(data.get("dmg", 0)),
+			"col": Color("2a7ab8"), "start": n, "dur": 1200})
+
+
+func _act_lurker(data: Dictionary, n: int) -> void:
+	# 潜影者（8009）：每用一张牌 +1 力量
+	var lk_pos := _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_floaters.append({"pos": lk_pos + Vector2(0, -12), "sc": _grid_scroll,
+			"text": "潜影者 +1 力量",
+			"col": Color("6a4fb8"), "start": n, "dur": 1100, "size": 15})
+
+
+func _act_attack_energy(data: Dictionary, n: int) -> void:
+	# 地狱咏唱者 8022 / 黑暗祭坛 8023：攻击时回复费用
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y - 12),
+			"text": "%s · 攻击时费用 +%d" % [str(data.get("name", "")),
+				int(data.get("amount", 0))],
+			"col": Color("2f9e5e"), "start": n, "dur": 1500})
+	sfx.play("heal")
+
+
+func _act_dark_spread(data: Dictionary, n: int) -> void:
+	# 黑暗扩散 9113：剩余费用换算的全体敌人伤害
+	var ds_dmg := int(data.get("dmg", 0))
+	# R670：黑暗扩散补一张暗影素材图，落在棋盘正中 —— 事件只带命中数、
+	# 不带格子，逐格贴会变成「随机几格莫名发光」。
+	_fx_push_pos(FxArt.SKILL_SHADOW,
+			Vector2(GRID_X + GRID_W / 2.0, GRID_Y + GRID_H / 2.0), n, 640, 224.0)
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24),
+			"text": "黑暗扩散 · 剩余 %d 费用 → 全体敌人 -%d"
+				% [int(data.get("left", 0)), ds_dmg],
+			"col": Color("5a2a8a"), "start": n, "dur": 2000})
+	sfx.play("attack")
+
+
+func _act_endless_dark(data: Dictionary) -> void:
+	# 无尽黑暗 9114（R70）：不再随机弃牌，改为**开面板让玩家选**。
+	# pending=true → 只提示「请选一张」；pending=false 且费用 0 → 手牌为空、本回合落空。
+	if bool(data.get("pending", false)):
+		_say("∞ 无尽黑暗：请从手牌里选 1 张弃掉（不能不选）→ 之后费用 +%d"
+				% int(data.get("energy", 0)))
+	elif int(data.get("energy", 0)) > 0:
+		_say("∞ 无尽黑暗：费用 +%d" % int(data.get("energy", 0)))
+	else:
+		_say("∞ 无尽黑暗：手牌为空，没有可弃的牌 → 本回合不弃也不给费用")
+
+
+func _act_rebirth(data: Dictionary) -> void:
+	# 新生 9148（R222）：抽牌之后开面板让玩家选一张手牌消失（不能不选）。
+	# pending=true → 只提示「请选一张」；pending=false → 手牌为空，本回合落空。
+	if bool(data.get("pending", false)):
+		var rb_copies := int(data.get("copies", 1))
+		if rb_copies > 1:
+			_say("∞ 新生（%d 张）：请从手牌里选 1 张使其消失（不能不选）→ 之后随机一张本职业奖励卡加入手牌"
+					% rb_copies)
+		else:
+			_say("∞ 新生：请从手牌里选 1 张使其消失（不能不选）→ 之后随机一张本职业奖励卡加入手牌")
+	else:
+		_say("∞ 新生：手牌为空，没有可消失的牌 → 本回合不触发")
+
+
+func _act_dark_lord(data: Dictionary, n: int) -> void:
+	# 黑暗领主（8021）：回合结束优先结算 → 费用 +5
+	var dl_energy := int(data.get("amount", 0))
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H - 30),
+			"text": "黑暗领主 · 回合结束费用 +%d" % dl_energy,
+			"col": Color("8a2be2"), "start": n, "dur": 2000})
+	sfx.play("heal")
+
+
+func _act_dark_blade(data: Dictionary, n: int) -> void:
+	# 暗影之刃（9111）：按本回合已花费用对随机敌人造成伤害
+	var db_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	_floaters.append({"pos": _cell_center(db_cell) + Vector2(0, -12), "sc": _grid_scroll,
+			"text": "暗影之刃 -%d" % int(data.get("dmg", 0)),
+			"col": Color("6a4aa0"), "start": n, "dur": 1600, "size": 17})
+	# R679：同族的黑暗扩散 / 噩兆早就用 `skill_shadow` 了，这条还停在纯色紫圈。
+	# 纯色圈留着会和贴图叠成两层，所以直接换掉。
+	_fx_push_cell(FxArt.SKILL_SHADOW, db_cell, n, BATTLE_FX_MS, 140.0)
+	sfx.play("attack")
+
+
+func _act_dark_chain(data: Dictionary) -> void:
+	# 暗影锁链（9112）：击退提示（_knockback 自己会 emit "move" 播移动动画）
+	var dc_times := int(data.get("times", 0))
+	var dc_moved := int(data.get("moved", 0))
+	if dc_times > 0:
+		_say("⛓ 暗影锁链：剩余费用换算 %d 次击退（每次 2 格），实际移动 %d 次"
+				% [dc_times, dc_moved])
+
+
+func _act_surplus(data: Dictionary, n: int) -> void:
+	# 回合结束 · 剩余费用（R55）：地狱猫 8019 / 鲜血堡垒 8020 永久成长
+	var sp_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var sp_pos := _cell_center(sp_cell)
+	_floaters.append({"pos": sp_pos + Vector2(0, -12), "sc": _grid_scroll,
+			"text": "+%d 力 +%d 生" % [int(data.get("atk", 0)), int(data.get("hp", 0))],
+			"col": Color("c0392b"), "start": n, "dur": 1500, "size": 16})
+	sfx.play("heal")
+
+
+func _act_vitality(data: Dictionary, n: int) -> void:
+	# 活力转移（9110）/ 播种（9289）：上回合结转的额外费用在本回合开始发放（文案中性，来源可能两处）
+	var vt_side := str(data.get("side", GameEngine.SIDE_SELF))
+	var vt_pos := Vector2(GRID_X + GRID_W / 2, GRID_Y - 12) \
+			if vt_side == GameEngine.SIDE_SELF \
+			else Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24)
+	_floaters.append({"pos": vt_pos,
+			"text": "上回合结转 · 本回合费用 +%d" % int(data.get("energy", 0)),
+			"col": Color("2f9e5e"), "start": n, "dur": 2100})
+	sfx.play("heal")
+
+
+func _act_spare_battery(data: Dictionary, n: int) -> void:
+	# 备用电池（9288，R873，机械之心 0 费稀有技能）：费用被**重设**为 2。
+	# ⚠️ 一定要飘字：这张卡会把 5 费降成 2，没有提示玩家会当成 bug。
+	# 升（补费）用绿、降（重设）用红，方向一眼能看出来。
+	var sb_side := str(data.get("side", GameEngine.SIDE_SELF))
+	var sb_pos := Vector2(GRID_X + GRID_W / 2, GRID_Y - 12) \
+			if sb_side == GameEngine.SIDE_SELF \
+			else Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24)
+	var sb_d := int(data.get("delta", 0))
+	_floaters.append({"pos": sb_pos,
+			"text": "🔋 备用电池 · 费用 %d → %d" % [int(data.get("before", 0)),
+					int(data.get("after", 0))],
+			"col": Color("2f9e5e") if sb_d > 0 else Color("c0392b"),
+			"start": n, "dur": 2100})
+	sfx.play("heal" if sb_d > 0 else "click")
+
+
+func _act_sow(data: Dictionary, n: int) -> void:
+	# 播种（9289，R873，森林精魄 1 费稀有技能）：记下「下回合 +2 费 +1 抽」
+	var sow_side := str(data.get("side", GameEngine.SIDE_SELF))
+	var sow_pos := Vector2(GRID_X + GRID_W / 2, GRID_Y - 12) \
+			if sow_side == GameEngine.SIDE_SELF \
+			else Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24)
+	var sow_draw_n := int(data.get("draw", 0))
+	_floaters.append({"pos": sow_pos,
+			"text": "🌱 播种 · 下回合 +%d 费%s" % [int(data.get("energy", 0)),
+					"、多抽 %d 张" % sow_draw_n if sow_draw_n > 0 else ""],
+			"col": Color("3f8f4f"), "start": n, "dur": 2100})
+	sfx.play("heal")
+
+
+func _act_lighten_set(data: Dictionary, n: int) -> void:
+	# 负重减轻（8066，R201）：选卡消失完成 → 提示「下个回合多抽一张」
+	var ls_side := str(data.get("side", GameEngine.SIDE_SELF))
+	var ls_pos := Vector2(GRID_X + GRID_W / 2, GRID_Y - 12) \
+			if ls_side == GameEngine.SIDE_SELF \
+			else Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 24)
+	_floaters.append({"pos": ls_pos,
+			"text": "👻 负重减轻 · 下回合多抽 %d 张" % int(data.get("draw", 0)),
+			"col": Color("6a4aa0"), "start": n, "dur": 2100})
+
+
+func _act_lighten_draw(data: Dictionary, n: int) -> void:
+	# 负重减轻（8066，R201）/ 播种（9289，R873）/ Do（9277）：回合开始正式发放额外抽牌
+	# ⚠️ 文案写「上回合结转」而不是「负重减轻」：这个 action 由 `state.self_next_draw`
+	#    统一发放，来源可能是负重减轻 / 播种 / Do —— 写死卡名会张冠李戴（R873 修正）。
+	var ld_pos := Vector2(GRID_X + GRID_W / 2, GRID_Y - 12)
+	_floaters.append({"pos": ld_pos,
+			"text": "👻 上回合结转 · 多抽 %d 张" % int(data.get("draw", 0)),
+			"col": Color("6a4aa0"), "start": n, "dur": 2100})
+	sfx.play("heal")
+
+
+func _act_contractor(data: Dictionary, n: int) -> void:
+	# 契约签订者（8024，R63）：登场回 4 费 + 本回合手卡全体涨价 4
+	var ct_pos:= _cell_center(data.get("cell", Vector2i(-1, -1)))
+	_floaters.append({"pos": ct_pos + Vector2(0, -18), "sc": _grid_scroll,
+		"text": "契约签订者 +%d 费" % int(data.get("energy", 0)),
+		"col": Color("8a2be2"), "start": n, "dur": 1800, "size": 17})
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2, GRID_Y + GRID_H + 60),
+		"text": "本回合手卡费用 +%d" % int(data.get("raise", 0)),
+		"col": UiTheme.STAT_POWER, "start": n, "dur": 2200, "size": 16})
+	sfx.play("heal")
+
+
+func _act_earring_autoplay_begin() -> void:
+	# 鸭语耳环自动出牌开始（R77）：横幅提示 + 复位播放状态。
+	_earring_at = _now()
+	_earring_i = 0
+	_earring_done = false
+	_banner = {"text": "鸭语耳环 · 自动出牌", "col": UiTheme.STATE_SLEEP,
+			"start": _now(), "dur": 1600}
+	status_text = "鸭语耳环：第 1 回合抽牌后开始自动出牌（会一张一张出）"
+	_say("鸭语耳环：自动出牌开始（逐张播放）")
+
+
+func _act_earring_autoplay_step(data: Dictionary, n: int) -> void:
+	# 每出一张：飘出「第 N 张 · 卡名」，玩家能看清到底出了什么。
+	var es_name: String = str(data.get("card_name", "?"))
+	var es_i: int = int(data.get("total", 0))
+	_floaters.append({"pos": Vector2(WINDOW_W / 2, GRID_Y + 26),
+			"text": "自动出牌 %d · %s" % [es_i, es_name],
+			"col": Color("c9a0f0"), "start": n, "dur": 1100, "size": 20})
+
+
+func _act_earring_autoplay_end(data: Dictionary, n: int) -> void:
+	# 收尾：横幅换成完成提示，解锁玩家操作。
+	_earring_done = true
+	var ee_why: String = str(data.get("why", ""))
+	var ee_played: int = int(data.get("played", 0))
+	_banner = {"text": "鸭语耳环 · 自动出牌 %d 张" % ee_played,
+			"col": UiTheme.STATE_SLEEP, "start": _now(), "dur": 1500}
+	status_text = "鸭语耳环：自动出牌结束（%d 张 · %s），可以行动了" % [ee_played, ee_why]
+	_say("♬ 鸭语耳环：自动出牌 %d 张结束（%s）" % [ee_played, ee_why])
+	# R151 P0-2：连出期间压下的飞出 —— 超过 3 张时合并成一次整体淡出（别一张一张等）
+	if _earring_missed > 3 and not _shot_pending:
+		_hand_fly.append({"mode": "fade", "start": n, "dur": 300})
+	_earring_missed = 0
+
+
+func _act_wake(data: Dictionary, n: int) -> void:
+	# 沉睡单位（恶魔鸭 9116 / 激光巨炮 9241 …，R63 / R72 补特效）：沉睡结束 / 被击中提前醒来。
+	# R72：原来只有一圈爆点 + 飘字，「挣脱束缚」的观感不足；补一圈向外扩散的
+	# 紫色冲击环（从卡面中心扩散出去），和常驻的沉睡环在颜色上呼应 ——
+	# 玩家扫一眼就知道「刚才那圈紫的就是这个状态，现在它没了」。
+	var wk_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var wk_pos:= _cell_center(wk_cell)
+	# R820：沉睡不再只属于恶魔鸭 —— 飘字按**卡名**取，谁醒就显示谁。
+	var wk_card := data.get("card", null) as CardData
+	var wk_name := str(wk_card.card_name) if wk_card != null else ""
+	var wk_txt := ("%s 苏醒" % wk_name) if wk_name != "" else "苏醒"
+	var wk_col := Color("9b6bff")
+	if bool(data.get("hurt", false)):
+		wk_txt = ("%s 提前醒来" % wk_name) if wk_name != "" else "提前醒来"
+		wk_col = Color("d84a12")
+	# 挣脱环：2 圈错峰扩散的描边圆（不是实心块，保留卡面可读性）
+	for _wi in 2:
+		_wake_rings.append({"pos": wk_pos, "sc": _grid_scroll, "start": n + _wi * 130,
+			"dur": 620, "col": wk_col})
+	_floaters.append({"pos": wk_pos + Vector2(0, -18), "sc": _grid_scroll, "text": wk_txt,
+		"col": wk_col, "start": n, "dur": 1600, "size": 17})
+	_bursts.append({"pos": wk_pos, "sc": _grid_scroll, "start": n, "dur": 520,
+		"col": wk_col, "big": false})
+	sfx.play("attack")
+
+
+func _act_demon_retaliate(data: Dictionary) -> void:
+	# 恶魔鸭（9116，R953）：醒着受伤 → 对随机一个我方单位（场上没有则我方 HP）反击 2 点。
+	# 与「复仇」9118 刻意区分：这里是**固定 2 点伤害**，不是力量成长。
+	# R466 同口径：被打中才触发 → 飘字等这一拳落地。
+	var dk_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var dk_at := _hit_cue_at(dk_cell)
+	var dk_pos := _cell_center(dk_cell)
+	var dk_hp: bool = bool(data.get("to_hp", false))
+	var dk_to: Vector2i = data.get("to", Vector2i(-1, -1))
+	# R958：专属爪痕必须落在**受伤者**身上。以前只有恶魔鸭源格一圈红爆点，
+	# 玩家看到鸭子发光、旁边某个单位掉 2 血，因果是断的。事件自带 `to`（引擎
+	# `_demon_duck_retaliate` 唯一口），目标单位就用目标格；直击我方 HP 时没有
+	# 格子，落在己方 HP 横幅。源格仍留一圈小脉冲表示「这一下是它还的」。
+	var dk_hit_at := _hit_cue_at(dk_to) if dk_to.x >= 0 else dk_at
+	if dk_to.x >= 0:
+		_fx_push_cell(FxArt.DEMON_RETALIATE, dk_to, dk_hit_at, 760, 188.0)
+	elif dk_hp:
+		_fx_push_pos(FxArt.DEMON_RETALIATE,
+				Vector2(GRID_X + GRID_W * 0.5, GRID_Y + 22.0), dk_at, 760, 176.0)
+	# R958：说明飘字是**胶囊徽标**，比格子宽不少（实测「恶魔鸭 反击 2」≈ 200px
+	# 宽，半宽 100）。恶魔鸭站到最左 / 最右列时，一行字会有一半压到左侧费用栏
+	# 或右侧按钮上（出图实测：鸭子在第 3 列，右半截被「回合结束」吃掉）→ 先把
+	# 中心钳进棋盘内沿。
+	var dk_lbl := dk_pos + Vector2(0, -18)
+	dk_lbl.x = clampf(dk_lbl.x, GRID_X + 100.0, GRID_X + GRID_W - 100.0)
+	_floaters.append({"pos": dk_lbl, "sc": _grid_scroll,
+		"text": "恶魔鸭 反击 %d%s" % [int(data.get("amount", 0)),
+			"（我方 HP）" if dk_hp else ""],
+		"col": Color("c0392b"), "start": dk_at, "dur": 1500, "size": 16})
+	_bursts.append({"pos": dk_pos, "sc": _grid_scroll, "start": dk_at, "dur": 440,
+		"col": Color("b03a2e"), "big": false})
+	sfx.play("attack")
+
+
+func _act_demon_revenge(data: Dictionary) -> void:
+	# 恶魔鸭（复仇）9118：每次受伤 → **本回合**力量 +1（可叠加）。
+	# 与 9116 的 `demon_rage`（永久 +1）刻意区分：这里飘的是**累计值**
+	#（"本回合 +3"），让玩家一眼看到"我打得多，它就疼得多"，
+	# 从而意识到「这一回合得收手了」——这是这只 Boss 的核心决策点。
+	# R466：同暴怒 —— 受伤那一刻的反馈，等这一拳落地
+	var rv_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var rv_at := _hit_cue_at(rv_cell)
+	var rv_pos := _cell_center(rv_cell)
+	_floaters.append({"pos": rv_pos + Vector2(0, -18), "sc": _grid_scroll,
+		"text": "复仇 本回合 +%d（力量 %d）" % [int(data.get("stacked", 0)),
+			int(data.get("power", 0))],
+		"col": Color("ff5722"), "start": rv_at, "dur": 1500, "size": 16})
+	_bursts.append({"pos": rv_pos, "sc": _grid_scroll, "start": rv_at, "dur": 460,
+		"col": Color("ff8a3d"), "big": false})
+	sfx.play("attack")
+
+
+func _act_enforcer_rage(data: Dictionary) -> void:
+	# 执法者（9223，R502）：自己场上的量产型俄倪厄受伤 → 执法者**本回合**力量 +1（可叠加）。
+	# 与「复仇」9118 同口径：飘**累计值**，让玩家一眼看出「我磨它小弟一下、
+	# 它下个回合就更疼一下」—— 这关的正确解法是「一回合打死一只」而不是来回磨血。
+	# R466 同口径：受伤那一刻的反馈，等这一拳落地（`from` = 挨打的俄倪厄那格）。
+	var en_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var en_from: Vector2i = data.get("from", en_cell)
+	var en_at := _hit_cue_at(en_from)
+	var en_pos := _cell_center(en_cell)
+	_floaters.append({"pos": en_pos + Vector2(0, -18), "sc": _grid_scroll,
+		"text": "执法 本回合 +%d（力量 %d）" % [int(data.get("stacked", 0)),
+			int(data.get("power", 0))],
+		"col": Color("1f8ad6"), "start": en_at, "dur": 1500, "size": 16})
+	_bursts.append({"pos": en_pos, "sc": _grid_scroll, "start": en_at, "dur": 440,
+		"col": Color("4fb3e8"), "big": false})
+	sfx.play("attack")
+
+
+func _act_demon_summon(data: Dictionary, n: int) -> void:
+	# 恶魔使魔（9117）：每回合开始随机空格召唤使魔鸭子
+	var dm_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	_bursts.append({"pos": _cell_center(dm_cell), "sc": _grid_scroll, "start": n, "dur": 560,
+		"col": Color("9b6bff"), "big": true})
+	_floaters.append({"pos": _cell_center(dm_cell) + Vector2(0, -22), "sc": _grid_scroll,
+		"text": "恶魔使魔 召唤", "col": Color("6a3fb5"),
+		"start": n, "dur": 1700, "size": 16})
+	sfx.play("spell")
+
+
+func _act_whirl_blade(data: Dictionary, n: int) -> void:
+	# 回旋斩（9096）：十字命中提示
+	# R670：原来只有一句播报、画面全空 —— 补一张横贯棋盘的大风刃。
+	_fx_push_pos(FxArt.GALE,
+			Vector2(GRID_X + GRID_W / 2.0, GRID_Y + GRID_H / 2.0), n, 520, 240.0)
+	_say("🌀 回旋斩：命中 %d 个敌方单位（各 %d 伤）" % [
+			int(data.get("hits", 0)), int(data.get("dmg", 0))])
+
+
+func _act_infiltrate(data: Dictionary) -> void:
+	# 潜入（9100）：移动 + 本回合力量 +4
+	_say("❧ 潜入：%s 移动 → 本回合力量 +%d（当前 %d）" % [
+			str(data.get("name", "盟友")), int(data.get("amount", 0)),
+			int(data.get("power", 0))])
+
+
+func _act_latent(data: Dictionary) -> void:
+	# 潜伏（9092）：回合开始多抽
+	_say("🌙 潜伏：回合开始多抽 1 张「%s」" % str(data["card"].card_name))
+
+
+func _act_glowgrass() -> void:
+	# 幽光（9099）：荧光草塞进手卡
+	_say("🌿 幽光：一张「荧光草」加入手卡")
+
+
+func _act_ghost_fetch(data: Dictionary) -> void:
+	var ghf_c = data.get("card")
+	_say("👻 幽灵消散：%s" % (("「%s」加入手卡" % ghf_c.card_name) if ghf_c != null else "卡组里没有技能卡"))
+
+
+func _act_sleepless(data: Dictionary) -> void:
+	# 不眠（9101）：没手牌时补抽
+	_say("🌙 不眠：手里没牌 → 抽 1 张「%s」" % str(data["card"].card_name))
+
+
+func _act_shadow_cat(data: Dictionary) -> void:
+	# 影子猫（8006，R846）：本回合其他卡满 3 张 → 抽 2 张；不满就落空。
+	var sc_got := int(data.get("draw", 0))
+	if sc_got > 0:
+		_say("🐈 影子猫：本回合已打 %d 张 → 抽 %d 张" % [
+				int(data.get("plays", 0)), sc_got])
+	else:
+		_say("🐈 影子猫：本回合其他卡不足 3 张 → 没有抽牌")
+
+
+func _act_shadow_demon(data: Dictionary) -> void:
+	# 影魔（8007）：技能牌 -1 费 + 0 费技能卡加生命
+	_say("😈 影魔：手卡技能牌本回合 -1 费；0 费技能卡 %d 张 → 生命 +%d（当前 %d）" % [
+			int(data.get("zero", 0)), int(data.get("gained", 0)),
+			int(data.get("health", 0))])
+
+
+func _act_foresight(data: Dictionary) -> void:
+	var fs_c = data.get("card")
+	_say("🔮 预判②：%s" % (("「%s」加入手卡" % fs_c.card_name) if fs_c != null else "卡组里没有非 0 费技能卡"))
+
+
+func _act_foresight_pick(data: Dictionary) -> void:
+	_say("🔮 预判：%s 回到手卡（本卡已消失）" % str(data["card"].card_name))
+
+
+func _act_fate(data: Dictionary) -> void:
+	# 拒绝命运 9098（R292）：丢光手卡 → 弃牌区所有 0/1 费卡按顺序回手（自动结算）。
+	var ft_n := int(data.get("picked", 0))
+	sfx.play("draw")
+	if ft_n > 0:
+		_say("🃏 拒绝命运：丢 %d 张，捞回 %d 张 0/1 费卡" % [
+				int(data.get("discarded", 0)), ft_n])
+	else:
+		_say("🃏 拒绝命运：丢 %d 张，弃牌区没有 0/1 费卡" % int(data.get("discarded", 0)))
+
+
+func _act_inspire(data: Dictionary, n: int) -> void:
+	# R300 激发 8077：一张卡被改造 → 敌人掉血（可叠加）。
+	# R362（用户口径「改成对随机两个敌人造成 3 点」+「激发打出时不应该造成伤害」）：
+	#   ① 目标不再固定是全体 → 飘字**绑在真正被命中的单位头上**（原来固定在棋盘
+	#      上沿写「全体 -3」，改随机之后那样写就是假的）；
+	#   ② 飘字写明来源「激发」、用紫色，与风妖精的绿色「风妖精 -4」分开 ——
+	#      原来两条都是「· 全体 -N」压在同一个位置，玩家打出效果卡时若刚好凑满
+	#      风妖精的第 5 张，就会读成「激发这张卡打出就打伤害」（实际是风妖精 4 点）。
+	sfx.play("click")
+	var in_n := int(data.get("count", 0))
+	var in_d := int(data.get("dmg", 0))
+	for ic: Vector2i in (data.get("cells", []) as Array):
+		_fx_push_cell(FxArt.SKILL_SHADOW, ic, n, 520, 132.0)
+		_floaters.append({"pos": _cell_center(ic) + Vector2(0, -24),
+				"sc": _grid_scroll, "text": "激发 -%d" % in_d,
+				"col": Color("b46ae0"), "size": 15, "start": n, "dur": 1400})
+	if in_n > 1:
+		_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 34.0),
+				"text": "激发 ×%d 轮 · 每轮随机 %d 个 -%d" % [
+						in_n, int(data.get("targets", 1)), in_d],
+				"col": Color("a05ad0"), "size": 15, "start": n, "dur": 1600})
+
+
+func _act_refract_shot(data: Dictionary, n: int) -> void:
+	# R465 折射炮 9211：主目标之外的那一发流弹。
+	# 伤害数字由 `fx_impact`(seq=1) 的通用受击照常画 —— 这里**绝不再补一个
+	# 「-N」**，否则同一格会飘两次（R325 那条「一次攻击飘两个数字」的老坑）。
+	# 只补一句因果播报：玩家要能看出这一下是「折射出来的」，不是凭空掉血。
+	sfx.play("attack")
+	var rs_amt := int(data.get("amount", 0))
+	_say("⌁ 折射炮：流弹折射向 %s（-%d）" % [str(data.get("name", "?")), rs_amt])
+	# R679：流弹命中的那一格补一张小爆点。伤害数字仍由 `fx_impact(seq=1)` 画，
+	# 这里**绝不补第二个数字**（R325 那条「一次攻击飘两个数字」的老坑）。
+	# 落地时刻与 fx_impact 同源：撞击帧 + 一个多段间隔 —— 主目标先落地、
+	# 流弹晚 90ms，图形和数字才对得上。
+	if data.get("cell") is Vector2i:
+		var rs_cell: Vector2i = data["cell"]
+		var rs_at := maxi(n + 160, _impact_floor(n)) + FX_MULTI_HIT_GAP_MS
+		_fx_push_cell(FxArt.BLAST, rs_cell, rs_at, BATTLE_FX_MS, 124.0)
+
+
+func _act_reflex(data: Dictionary, n: int) -> void:
+	# R317 身法 9173：抽 5 张，但本回合不能再用盟友 / 工事卡。
+	_say("◇ 身法：抽 %d 张 —— 本回合不能再使用盟友和工事卡"
+			% int(data.get("drawn", 0)))
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 34.0),
+			"text": "身法 · 本回合禁用盟友/工事",
+			"col": Color("b9a6ff"), "size": 15, "start": n, "dur": 1700})
+
+
+func _act_eliminate_pending(data: Dictionary) -> void:
+	# R317 淘汰 9174：面板由 `_sync_pick` 自动弹（engine.eliminate_pending）。
+	# R966：抽牌挪到选卡之后 —— 这里只能报「选完抽几张」，不能报「抽了几张」。
+	_say("◆ 淘汰：从卡组选一张盟友或工事变成素体 —— 选完抽 %d 张"
+			% int(data.get("draw_after", 0)))
+
+
+func _act_energy_matter_pending(data: Dictionary) -> void:
+	# R957h 能量物质 9299：面板由 `_sync_pick` 自动弹（engine.energy_matter_pending）。
+	_say("◆ 能量物质：从卡组选 %d 张变成聚能炮击 —— 选完抽 %d 张"
+			% [int(data.get("max", GameEngine.ENERGY_MATTER_PICK)),
+			int(data.get("draw_after", 0))])
+
+
+func _act_energy_matter_cancel() -> void:
+	_say("◇ 能量物质：已取消变形（卡组不变）")
+
+
+func _act_hidden_energy(data: Dictionary) -> void:
+	# R331 隐藏能源 8078：单位入场 → 改造 +1 层，并获得「死亡」。
+	var he_c: CardData = data.get("card", null)
+	var he_st := int(data.get("stacks", 0))
+	_say("◈ 隐藏能源：%s 改造 +%d 层 +「死亡」" % [
+			he_c.card_name if he_c != null else "单位", he_st])
+
+
+func _act_hidden_energy_death(data: Dictionary, n: int) -> void:
+	# R331 隐藏能源 8078：被挂过「死亡」的单位被破坏 → 距离 1 随机一个敌人 8 伤。
+	var hd_a := int(data.get("amount", 0))
+	var hd_c: CardData = data.get("card", null)
+	var hd_t: Vector2i = data.get("target", Vector2i(0, 0))
+	_say("◈ 隐藏能源：距离 1 的敌人 -%d" % hd_a)
+	# R679：原来只有一行紫飘字、连爆点图形都没有 —— 加了素材图才看得出
+	# 是「炸了一下」，而不只是「屏幕上多了个字」。
+	_fx_push_cell(FxArt.SKILL_SHADOW, hd_t, n, BATTLE_FX_MS, 132.0)
+	_floaters.append({"pos": _cell_center(hd_t), "text": "隐藏能源 -%d" % hd_a,
+			"col": Color("c07ad0"), "size": 16, "start": n, "dur": 1600})
+
+
+func _act_surprise() -> void:
+	# R331 惊喜运单 8079：回合开始开面板（由 `_sync_pick` 自动弹）。
+	_say("◈ 惊喜运单：从卡组选一张卡 → 变成随机卡并加入手卡")
+
+
+func _act_instinct(data: Dictionary, n: int) -> void:
+	# R845 本能 9176（改成 2 费效果卡）：接下来一次 >1 的伤害变 1，然后抽 2 张。
+	# 引擎在 `_damage_player()` 里发，此时 HP 飘字已经由 `hp` 事件自己出，
+	# 这里只补一句因果 + 顶部飘字，别在 HP 横幅上再叠一层数字。
+	_say("◈ 本能：挡下 %d 点伤害 → 变为 %d，抽 %d 张"
+			% [int(data.get("blocked", 0)), int(data.get("capped", 0)),
+			int(data.get("draw", 0))])
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 34.0),
+			"text": "本能 · 挡下 %d 点" % int(data.get("blocked", 0)),
+			"col": Color("b9a6ff"), "size": 15, "start": n, "dur": 1700})
+
+
+func _act_surprise_pick(data: Dictionary) -> void:
+	# R331 惊喜运单 8079：选完一张。
+	var sp_c: CardData = data.get("card", null)
+	if sp_c != null:
+		_say("◈ 惊喜运单：变出「%s」%s" % [sp_c.card_name,
+				"入手" if bool(data.get("landed", false)) else "（手牌已满 → 进弃牌区）"])
+
+
+func _act_rapid(data: Dictionary, n: int) -> void:
+	# R316 极速 9171：抽到的 0 费张数 → 本回合所有敌人受到伤害 +N。
+	var rp_zero := int(data.get("zero", 0))
+	var rp_bonus := int(data.get("bonus", 0))
+	_say("◆ 极速：抽 %d 张（0 费 %d 张）→ 本回合敌人受到伤害 +%d"
+			% [int(data.get("drawn", 0)), rp_zero, rp_bonus])
+	if rp_zero > 0:
+		_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 34.0),
+				"text": "极速 · 敌人受伤 +%d" % rp_bonus,
+				"col": Color("8fd8ff"), "size": 16, "start": n, "dur": 1700})
+
+
+func _act_popcorn(data: Dictionary, n: int) -> void:
+	# R315 爆米花 6046：本回合没用技能指向敌人 → 下回合多抽 1 张。
+	# 飘字只写「拿到了什么」，有时间维度（start + dur → 位移 + 淡出）。
+	var pc_d := int(data.get("draw", 1))
+	_say("◇ 爆米花：没用技能指向敌人 → 下回合多抽 %d 张" % pc_d)
+	_floaters.append({"pos": Vector2(HAND_CX, OWN_HAND_Y - 30.0),
+			"text": "爆米花 · 下回合 +%d 抽" % pc_d,
+			"col": Color("f0d68a"), "size": 15, "start": n, "dur": 1700})
+
+
+func _act_lucky7(data: Dictionary, n: int) -> void:
+	# R314 lucky 7 6045：满 7 回合 → 本轮回免疫 HP 伤害 + 技能 +7。
+	# 只演「生效了」这一下：飘字有时长（start + dur → 位移 + 淡出），不是静态贴图。
+	sfx.play("click")
+	var l7_d := int(data.get("dmg", 7))
+	_say("✦ lucky 7：第 %d 个回合生效 —— 本回合免疫所有 HP 伤害，技能额外 +%d"
+			% [int(data.get("turns", 0)), l7_d])
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 60.0),
+			"text": "lucky 7 · 免疫 HP 伤害 / 技能 +%d" % l7_d,
+			"col": Color("ffd25a"), "size": 17, "start": n, "dur": 2100})
+
+
+func _act_lucky7_immune(data: Dictionary, n: int) -> void:
+	# 免疫挡下了一笔 HP 伤害：飘在顶栏血量条下方，和掉血飘字区分开
+	var imm := int(data.get("amount", 0))
+	_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 24.0),
+			"text": "lucky 7 · 免疫 %d" % imm,
+			"col": Color("ffe08a"), "size": 15, "start": n, "dur": 1500})
+
+
+func _act_wind_fairy(data: Dictionary, n: int) -> void:
+	# R313 风妖精 6042：一回合打出第五张牌 → 对所有敌人 4 点伤害。
+	# 作用对象是**全体敌人**，落点放棋盘上沿中线（不绑某一格），与激发 8077 同口径。
+	sfx.play("click")
+	var wf_d := int(data.get("dmg", 0))
+	var wf_n := int(data.get("hits", 0))
+	_say("✦ 风妖精：本回合第 5 张牌 → 对所有敌人造成 %d 点伤害（%d 个目标）"
+			% [wf_d, wf_n])
+	# R362：飘字改成绑**被命中的单位** + 写明来源。原来一律压在棋盘上沿写
+	# 「风妖精 · 全体 -4」，玩家打出效果卡（比如激发）刚好凑满第 5 张时，
+	# 会以为是那张卡造成的伤害（实机反馈「激发打出时就掉血」）。
+	for wc: Vector2i in (data.get("cells", []) as Array):
+		_fx_push_cell(FxArt.GALE, wc, n, 520, 140.0)
+		_floaters.append({"pos": _cell_center(wc) + Vector2(0, -24),
+				"sc": _grid_scroll, "text": "风妖精 -%d" % wf_d,
+				"col": Color("7fd2a0"), "size": 15, "start": n, "dur": 1500})
+
+
+func _act_sun_ring(data: Dictionary, n: int) -> void:
+	# R810 太阳指环（6082）：对所有敌方单位 3 点伤害。R812 起**每场战斗只放一次**。
+	# 与风妖精同一套「全体 ping」演出，只换色：日轮 = 金 + 象牙白。
+	# 一场就这一下 → 爆点换成 big + 加一次轻抖，让它有分量；
+	# ⚠️ 仍**不弹横幅** —— 回合头本来就有「我方回合 · 第 N 回合」的横幅，
+	#    这里是同一拍触发的，再压一条会被它盖掉（不是「每回合所以不弹」那个理由了）。
+	sfx.play("spell")
+	_shake(4.0, 260)     # R812：一场只这一下，给点分量（幅度小于缺陷时钟的 6.0）
+	var sr_d := int(data.get("dmg", 0))
+	var sr_n := int(data.get("hits", 0))
+	_say("☀ 太阳指环：对所有敌方单位造成 %d 点伤害（%d 个目标）" % [sr_d, sr_n])
+	var sr_i := 0
+	for sc: Vector2i in (data.get("cells", []) as Array):
+		var sr_at := n + sr_i * 60
+		_fx_push_cell(FxArt.SKILL_HOLY, sc, sr_at, 560, 132.0)
+		_bursts.append({"pos": _cell_center(sc), "sc": _grid_scroll,
+				"start": sr_at, "dur": 620, "col": Color("f2c14e"), "big": true})
+		_floaters.append({"pos": _cell_center(sc) + Vector2(0, -24),
+				"sc": _grid_scroll, "text": "太阳指环 -%d" % sr_d,
+				"col": Color("f0c24e"), "size": 15, "start": sr_at, "dur": 1400})
+		sr_i += 1
+
+
+func _act_harpoon(data: Dictionary, n: int) -> void:
+	# R810 海妖鱼叉（6083）：同一回合第 3 次命中同一敌人 → 追加 HARPOON_DMG 点
+	# （R812 起为 4 点，且这一笔**不进自身的命中计数**）。
+	# 这一下是**追加伤害**，`fx_impact` 可能被「同格 700ms 只演一次」吞掉，
+	# 所以这里单独给一次更重的爆点 + 自己的飘字，保证「追加的那一下」看得见。
+	sfx.play("hit")
+	var hp_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var hp_d := int(data.get("amount", 0))
+	var hp_n := int(data.get("hits", 0))
+	if hp_cell.x >= 0:
+		# 45ms 往后挪一点：让它压在「第 3 次命中」那一下之后，读作「追加」而不是「同一击」。
+		var hp_at := n + 45
+		_bursts.append({"pos": _cell_center(hp_cell), "sc": _grid_scroll,
+				"start": hp_at, "dur": 620, "col": Color("37b3c8"), "big": true})
+		_floaters.append({"pos": _cell_center(hp_cell) + Vector2(0, -34),
+				"sc": _grid_scroll, "text": "海妖鱼叉 +%d" % hp_d,
+				"col": Color("6fe0ea"), "size": 17, "start": hp_at, "dur": 1500})
+	_say("🔱 海妖鱼叉：本回合第 %d 次命中 → 追加 %d 点伤害" % [hp_n, hp_d])
+
+
+func _act_defector_awaken(data: Dictionary) -> void:
+	# R525 叛逃机械：同伴阵亡 → 剩下两只当场变强。这里只出一行状态条 + 顶部提示；
+	# 卡面上的「行动 N」「程 +1」「速 +1」由 `status_badges()` 自己跟着变。
+	var da_name := "未知单位"
+	if data.get("card") is CardData:
+		da_name = (data["card"] as CardData).card_name
+	status_text = "%s：获得「%s」" % [da_name, str(data.get("what", ""))]
+	_say("⚙ %s 觉醒：%s" % [da_name, str(data.get("what", ""))])
+	queue_redraw()
+
+
+func _act_defector_hunt(data: Dictionary) -> void:
+	# R525 塔基尼-γ：有目标 → 随机破坏（`destroy` 事件自己播击破演出）；
+	# 没目标 → 直击 HP（`_damage_player` 自带 HP 飘字）。
+	if int(data.get("amount", 0)) > 0:
+		status_text = "塔基尼-γ：场上已清空 → 直击 HP %d" % int(data.get("amount", 0))
+		_say("🎯 塔基尼-γ：猎杀落空，改打 HP %d" % int(data.get("amount", 0)))
+	else:
+		status_text = "塔基尼-γ：猎杀锁定"
+		_say("🎯 塔基尼-γ：猎杀")
+		_shake(2.0, 160)
+	queue_redraw()
+
+
+func _act_wanted_expire() -> void:
+	# R525 通缉令到期：敌方自毁（逐张 `destroy` 演出由那一路负责）
+	status_text = "通缉令到期：敌方单位自毁"
+	_say("⌛ 通缉令到期 —— 它们被自己的通缉令清算了")
+	queue_redraw()
+
+
+func _act_laser_salvo(data: Dictionary, n: int) -> void:
+	# R722 激光巨炮（9241）：一轮随机**两列**，每列一道竖直光柱。
+	# 炮口在**炮自己身上**（棋盘上的工事，不是画面顶端的舰炮 / 充能巨炮），
+	# 所以复用 `_cannon_beams` 的画法，把起画 y 换成炮心略下方 ——
+	# 从卡心起画会让光柱像「这张卡在自己漏光」，从卡脚起才读成「炮口开火」。
+	var ls_src: Vector2i = data.get("src", Vector2i(-1, -1))
+	var ls_shots: Array = data.get("shots", [])
+	var ls_top := CANNON_MUZZLE_Y
+	if ls_src.x >= 0:
+		ls_top = _cell_center(ls_src).y + CELL * 0.34
+	_laser_lands = {}
+	var ls_i := 0
+	for sh: Dictionary in ls_shots:
+		var ls_col := int(sh.get("col", 0))
+		var ls_tg: Vector2i = sh.get("cell", Vector2i(-1, -1))
+		# 空列 → 光柱落到对面后排那一格（同一刻 `hp` 横幅掉血）
+		var ls_cell: Vector2i = ls_tg if ls_tg.x >= 0 \
+				else Vector2i(FieldState.BOARD_ROWS - 1, ls_col)
+		var ls_start := n + ls_i * LASER_SALVO_GAP_MS
+		var ls_land := ls_start + CANNON_BEAM_CHARGE_MS
+		_cannon_beams.append({"cell": ls_cell, "start": ls_start, "land": ls_land,
+				"end": ls_land + CANNON_BEAM_HOLD_MS + CANNON_BEAM_FADE_MS,
+				"top": ls_top})
+		_laser_lands[ls_col] = ls_land
+		_delayed.append({"at": ls_land, "kind": "cannon_land",
+				"data": {"cell": ls_cell}})
+		ls_i += 1
+	sfx.play("spell")
+	_shake(2.5, 180)
+	status_text = "激光巨炮：两列齐射"
+	_say("🜂 激光巨炮：两列齐射")
+	queue_redraw()
+
+
+func _act_laser_aim(data: Dictionary) -> void:
+	# R722：**玩家回合开始**的预告。提示线本体不在这里存副本 ——
+	# `_draw_laser_aim()` 每帧直接读 `state.laser_aim_cols`，
+	# 这里只负责播报 + 一声充能音，让玩家注意到「该看那两列了」。
+	var la_cols: Array = data.get("cols", [])
+	var la_txt: Array[String] = []
+	for lc: Variant in la_cols:
+		la_txt.append(str(int(lc) + 1))
+	var la_join := "、".join(la_txt)
+	status_text = "激光巨炮：本轮瞄准第 %s 列" % la_join
+	_say("🎯 激光巨炮：锁定第 %s 列（这一回合还来得及挪人）" % la_join)
+	sfx.play("spell")
+	queue_redraw()
+
+
+func _act_survey_beam(data: Dictionary) -> void:
+	# R758 常数测量员（9260）：一发「分配 16 点」的计量。
+	# 伤害本体的逐段投射由上面那套 `_primal_fx` 演（与土元素同一个队列、同一条时序），
+	# 这里只播报 + 音效 + 轻微震屏 —— 不再另画一根光柱，否则会和分段投射叠成两层。
+	var sb_total := int(data.get("total", 0))
+	var sb_hits := int(data.get("hits", 0))
+	var sb_spill := int(data.get("spilled", 0))
+	var sb_stun := bool(data.get("stun", false))
+	sfx.play("spell")
+	_shake(1.6, 140)
+	var sb_msg := "📏 常数测量员：分配 %d 点伤害" % sb_total
+	if sb_hits > 0:
+		sb_msg += "（%d 个目标）" % sb_hits
+	if sb_spill > 0:
+		sb_msg += "，溢出 %d 点打到 HP" % sb_spill
+	else:
+		sb_msg += "，全部被场上单位吃下"
+	if sb_stun:
+		sb_msg += " → 没打到 HP，自己眩晕一回合"
+	_say(sb_msg)
+	queue_redraw()
+
+
+func _act_compute_cap(data: Dictionary, n: int) -> void:
+	# R758 精密计算者（9261）：把刚入场的那个单位压到 15 血。
+	# 飘字写「30 → 15」而不是「-15」，因为这不是一次伤害（不减护盾、不触发受击反应）。
+	var cc_cell: Vector2i = data.get("cell", Vector2i(0, 0))
+	var cc_from := int(data.get("from", 0))
+	var cc_to := int(data.get("to", 0))
+	var cc_name := "一个单位"
+	if data.get("card") is CardData:
+		cc_name = (data["card"] as CardData).card_name
+	_floaters.append({"pos": _cell_center(cc_cell) + Vector2(0, -32),
+		"sc": _grid_scroll, "text": "%d → %d" % [cc_from, cc_to],
+		"col": Color("7fd3ff"), "start": n, "dur": 1500})
+	_say("🧮 精密计算者：%s 入场生命 %d → %d" % [cc_name, cc_from, cc_to])
+	queue_redraw()
+
+
+func _act_deck_gift(data: Dictionary) -> void:
+	# R758 负载增量员（9262）：往**抽牌库**塞真卡（不是诅咒）。
+	# 与 `curse_added` 的区别：那边有整屏卡面展示队列（诅咒值得看清楚），
+	# 这里只写一句播报 + 牌库张数自己跳 —— 每回合两张，排队展示会把节奏拖烂。
+	var dg_name := "一张卡"
+	if data.get("card") is CardData:
+		dg_name = (data["card"] as CardData).card_name
+	var dg_deck := int(data.get("deck", -1))
+	if dg_deck >= 0:
+		_say("📦 负载增量员：一张「%s」塞进你的抽牌库（牌库 %d 张）" % [dg_name, dg_deck])
+	else:
+		_say("📦 负载增量员：往对方抽牌库塞了一张「%s」" % dg_name)
+	sfx.play("place")
+	queue_redraw()
+
+
+func _act_cannon_fire(data: Dictionary, n: int) -> void:
+	# R449：充能巨炮（9139，双机炮阵）原来只有一行日志 + 目标卡直接消失，用户报
+	# 「没有特效」。现在给一发竖直炮击：炮口在画面顶端，光柱落到被点名的这一格。
+	# ⚠️ 引擎在 `_cannon_fire` 里先 emit 本动作、**再** `_destroy(t)` ——
+	#    所以这里落地时刻一定早于 destroy，`_cannon_beam_land_for` 才拉得住
+	#    「卡先炸开、激光才下来」的时序倒错。
+	var cf_cell: Vector2i = data.get("cell", Vector2i(0, 0))
+	var cf_land := n + CANNON_BEAM_CHARGE_MS
+	_cannon_beams.append({"cell": cf_cell, "start": n, "land": cf_land,
+			"end": cf_land + CANNON_BEAM_HOLD_MS + CANNON_BEAM_FADE_MS})
+	_delayed.append({"at": cf_land, "kind": "cannon_land",
+			"data": {"cell": cf_cell}})
+	sfx.play("spell")
+	_shake(2.0, 160)
+	var cf_name := "未知单位"
+	if data.get("card") is CardData:
+		cf_name = (data["card"] as CardData).card_name
+	status_text = "充能巨炮：锁定 %s → 竖直炮击" % cf_name
+	_say("🜂 充能巨炮：瞄准 %s" % cf_name)
+	queue_redraw()
+
+
+func _act_naval_gun(data: Dictionary, n: int) -> void:
+	# R356 舰炮 9201（阶段 1）：列号 -1 = 三列全空 → 改打 HP。
+	# R431：原来只有一行飘字 + 几个小爆点，用户报「舰炮也没有特效」——
+	# 现在改成**竖直激光柱**：直接在被打的那一列从天而降，不从启示者身上发出。
+	var ng_d := int(data.get("damage", 0))
+	var ng_col := int(data.get("col", -1))
+	# 列号 -1 = 三列全空 → 改打 HP；光柱落在中间列（数字仍在 HP 横幅上）
+	var ng_lane := ng_col if ng_col >= 0 else FieldState.BOARD_COLS / 2
+	# 光柱打到这一列**最后一个有单位**的格子下沿；一个目标都没有就打到可视窗底
+	var ng_bot_row := -1
+	for ng_c: Vector2i in engine.state.board.keys():
+		if (ng_c as Vector2i).y == ng_lane:
+			ng_bot_row = maxi(ng_bot_row, (ng_c as Vector2i).x)
+	var ng_land := n + NAVAL_BEAM_PRE_MS
+	_naval_beam = {"col": ng_lane, "start": n, "land": ng_land,
+			"end": ng_land + NAVAL_BEAM_HOLD_MS + NAVAL_BEAM_FADE_MS,
+			"bot_row": ng_bot_row}
+	# 预热先来一声充能，冲击声留给 naval_land（落地那一刻）
+	sfx.play("spell")
+	_shake(2.0, 150)
+	if ng_col < 0:
+		# HP 直击：横幅数字也等光柱落地才掉（否则「血先掉、光才下来」）
+		_freeze_hp("hp_opp" if str(data.get("side", "")) == GameEngine.SIDE_SELF else "hp_self", ng_d)
+		_delayed.append({"at": ng_land, "kind": "naval_land",
+				"data": {"col": ng_lane, "bot_row": ng_bot_row, "to_hp": true,
+						"side": str(data.get("side", "")), "dmg": ng_d}})
+		_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 32.0),
+				"text": "舰炮 · 无目标 → 直击 HP -%d" % ng_d,
+				"col": METEOR_C_MID, "size": 16, "start": ng_land, "dur": 1700})
+		_say("🜂 舰炮：整片战场没有目标 → 直击 HP %d" % ng_d)
+	else:
+		_delayed.append({"at": ng_land, "kind": "naval_land",
+				"data": {"col": ng_lane, "bot_row": ng_bot_row, "to_hp": false,
+						"side": str(data.get("side", "")), "dmg": ng_d}})
+		_floaters.append({"pos": Vector2(GRID_X + GRID_W / 2.0, GRID_Y + 32.0),
+				"text": "舰炮 · 第 %d 列 各 -%d" % [ng_col + 1, ng_d],
+				"col": METEOR_C_MID, "size": 16, "start": ng_land, "dur": 1700})
+		_say("🜂 舰炮：轰击第 %d 列，每个目标 -%d" % [ng_col + 1, ng_d])
+	queue_redraw()
+
+
+func _act_revelator_shield_absorb(data: Dictionary) -> void:
+	# R954 电磁屏障（阶段 2）：**每回合第一次伤害无效** —— 这一下整下没进去。
+	# 与下面 R434 的 `revelator_shield` 刻意分开：那条是「攻击者挨电」（有电弧、
+	# 改期到 land），这条是「盾把这一下吞掉」，只有盾面闪光 + 一个 0 值飘字。
+	var ra_cell: Vector2i = data.get("cell", Vector2i(-1, -1))
+	var ra_at := _hit_cue_at(ra_cell)
+	var ra_pos := _cell_center(ra_cell)
+	_floaters.append({"pos": ra_pos + Vector2(0, -20), "sc": _grid_scroll,
+		"text": "电磁屏障 免疫（%d）" % int(data.get("blocked", 0)),
+		"col": Color("5dade2"), "start": ra_at, "dur": 1500, "size": 16})
+	_bursts.append({"pos": ra_pos, "sc": _grid_scroll, "start": ra_at, "dur": 420,
+		"col": Color("5dade2"), "big": false})
+
+
+func _act_revelator_shield(data: Dictionary, n: int) -> void:
+	# R356 电磁屏障 9202（阶段 2）：电的是**攻击者**，不是启示者。
+	# R434：用户口径「给启示者电磁护盾受到攻击时制作特效」—— 原来只在攻击者身上
+	# 冒一个蓝点，读不出「它被一层盾罩着、是盾把这一下弹回去的」。现在三拍：
+	#   ① 启示者身上**护盾球亮起**（贴图 fx_shield，六边形网格）；
+	#   ② 从盾面甩一道**电弧**到攻击者；
+	#   ③ 电弧落地那一刻攻击者才闪红 / 掉血 / 出伤害数字。
+	# 所以攻击者那格的通用受击要**改期**到 `land`（`_fx_retime_hit`）——
+	# 不能删（删了连生命冻结一起丢，血条数字永远停住）。
+	var rs_c: Vector2i = data.get("src", Vector2i(0, 0))
+	var rs_home: Vector2i = data.get("cell", Vector2i(0, 0))
+	var rs_d := int(data.get("amount", 0))
+	# 起播时刻要和**攻击动画撞上那一帧**对齐（R361 的老账）：
+	# 引擎这侧是同步结算的，事件比动画早到 ~900ms，直接播就成了「盾先炸、人后撞」。
+	var rs_t0 := n
+	var rs_floor := _impact_floor(n)
+	if rs_floor > 0:
+		rs_t0 = maxi(n, rs_floor - 40)
+	var rs_land := rs_t0 + SHIELD_ARC_MS
+	sfx.play("hit")
+	_shield_fx = {"cell": rs_home, "src": rs_c, "start": rs_t0,
+			"dur": SHIELD_ARC_MS + 520, "land": rs_land}
+	_fx_retime_hit(rs_c, rs_land, Color(0.62, 0.86, 1.0))
+	_floaters.append({"pos": _cell_center(rs_c) + Vector2(0, -22), "sc": _grid_scroll,
+			"text": "电磁屏障 -%d" % rs_d, "col": Color("6fd2f0"),
+			"start": rs_land, "dur": 1500, "size": 15})
+	_shake(4.0, 240)
+	_say("⚡ 电磁屏障：攻击启示者的单位受到 %d 点伤害" % rs_d)
+
+
+func _act_emergency_call(data: Dictionary, n: int) -> void:
+	# R356 紧急呼叫 9203（阶段 3）：量产型落位（力量 +10 已烤在引擎那份副本上）。
+	var ec_cell: Vector2i = data.get("cell", Vector2i(0, 0))
+	var ec_name := "量产型"
+	if data.get("card") is CardData:
+		ec_name = (data["card"] as CardData).card_name
+	sfx.play("place")
+	var ec_p := engine.state.unit_at(ec_cell)
+	if ec_p != null:
+		_slides[ec_p] = {"from": _cell_center(ec_cell) + Vector2(0, -110),
+				"to": _cell_center(ec_cell), "start": n, "dur": 420,
+				"sc": _grid_scroll, "from_grid": true}
+	_bursts.append({"pos": _cell_center(ec_cell), "sc": _grid_scroll, "start": n,
+			"dur": 540, "col": Color("e2a03a"), "big": false})
+	_floaters.append({"pos": _cell_center(ec_cell) + Vector2(0, -20), "sc": _grid_scroll,
+			"text": "%s +%d" % [StatusBadge.word_of(StatusBadge.GLYPH_SWORD), GameEngine.EMERGENCY_CALL_ATK],
+			"col": Color("e2a03a"), "size": 16, "start": n, "dur": 1500})
+	_say("📣 紧急呼叫：%s 入场（力量 +%d）" % [ec_name, GameEngine.EMERGENCY_CALL_ATK])
+
+
+func _act_revelator_cover(data: Dictionary, n: int) -> void:
+	# R356 阶段 3「接通代受」：启示者身边接通的友军替它吃一半（去尾）。
+	var rv_from: Vector2i = data.get("cell", Vector2i(0, 0))
+	var rv_to: Vector2i = data.get("to", Vector2i(0, 0))
+	var rv_d := int(data.get("amount", 0))
+	var rv_name := "友军"
+	if data.get("to_card") is CardData:
+		rv_name = (data["to_card"] as CardData).card_name
+	_bursts.append({"pos": _cell_center(rv_to), "sc": _grid_scroll, "start": n,
+			"dur": 480, "col": Color("6fd2f0"), "big": false})
+	_floaters.append({"pos": _cell_center(rv_to) + Vector2(0, -20), "sc": _grid_scroll,
+			"text": "代受 -%d" % rv_d, "col": Color("6fd2f0"),
+			"start": n, "dur": 1400, "size": 15})
+	_say("🛡 %s 与启示者接通 → 代它承受 %d 点" % [rv_name, rv_d])
+
+
+func _act_revelator_clear(data: Dictionary, n: int) -> void:
+	# R356 转阶退回后排中间时，那一格原本有东西 → 消灭它。
+	var rc_c: Vector2i = data.get("cell", Vector2i(0, 0))
+	var rc_name := "单位"
+	if data.get("card") is CardData:
+		rc_name = (data["card"] as CardData).card_name
+	_bursts.append({"pos": _cell_center(rc_c), "sc": _grid_scroll, "start": n,
+			"dur": 560, "col": Color("b06be0"), "big": true})
+	_say("⚠ 后排中间被 %s 占据 → 转阶前消灭它" % rc_name)
+
+
+func _act_revelator_purge(data: Dictionary, n: int) -> void:
+	# R371 启示者进入第三阶段：**破坏场上所有其他单位**（敌我双方）。
+	# 引擎那边是逐个 `_destroy` 瞬结，逐个 `destroy` 事件演出来像「陆续死掉」——
+	# 这里给一条**总括演出**：一圈冲击波从它身上扫过全场，波扫到哪一格，
+	# 那一格才起火 / 才碎（R434 换成贴图版冲击波 + 火焰，原来是每格一个橙点一起冒）。
+	var rp_ids: Array = data.get("cells", [])
+	var rp_n := int(data.get("count", rp_ids.size()))
+	var rp_home: Vector2i = data.get("cell", Vector2i(0, 0))
+	sfx.play("spell")
+	n = _now()
+	_shake(12.0, 620)
+	if not _shot_pending:
+		_screen_flash = {"start": n, "dur": 70}
+	_purge_wave = {"cell": rp_home, "start": n, "dur": PURGE_WAVE_MS}
+	var rp_max := 1.0
+	for rp_c0: Vector2i in rp_ids:
+		rp_max = maxf(rp_max, _purge_dist(rp_c0, rp_home))
+	for i in rp_ids.size():
+		var rp_c: Vector2i = rp_ids[i]
+		var rp_at := n + 60 + int(float(_purge_dist(rp_c, rp_home)) / rp_max * 560.0)
+		_flames.append({"pos": _cell_center(rp_c) + Vector2(0, 6), "sc": _grid_scroll,
+				"start": rp_at, "dur": 880, "size": 96, "seed": 30 + i})
+	_purge_retime_deaths(rp_home, rp_max, n + 70)
+	_say("✦ 启示者进入第三阶段：冲击波撕碎场上 %d 个单位" % rp_n)
+
+
+func _act_fallback(data: Dictionary) -> void:
+	# R288：兜底 —— 任何**还没有专属表现**的事件，只要带格子，就至少演一次
+	# 「脉冲 + 镜头」。以后新加的事件不会再静悄悄发生（这是这套演出的兜底价值）。
+	var g_cell = data.get("cell")
+	if g_cell is Vector2i and int((g_cell as Vector2i).x) >= 0:
+		_push_cue([g_cell], "", Color("8a8f9a"))
 
 
 func _shake(mag: float, ms: int) -> void:

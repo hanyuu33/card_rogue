@@ -313,10 +313,152 @@ func _init() -> void:
 	# 才临时在这个入口兜的）。入口不必再删，留这行是为了别有人又加回来。
 	print("== 肉鸽引擎规则测试 ==")
 
-	var repo := CardRepo.load_json()
+	var ctx := _TestContext.new()
+	ctx.repo = CardRepo.load_json()
 
 
 
+	_part_001_卡牌数据(ctx)
+	_part_002_火墙位移(ctx)
+	_part_003_r528(ctx)
+	_part_004_老虎(ctx)
+	_part_005_r492(ctx)
+	_part_006_r496(ctx)
+	_part_007_r645(ctx)
+	_part_008_r228(ctx)
+	_part_009_r688(ctx)
+	_part_010_无尽加护(ctx)
+	_part_011_大树守卫(ctx)
+	_part_012_猫头鹰(ctx)
+	_part_013_r324(ctx)
+	_part_014_道具奖励池()
+	_part_015_鸭之低语(ctx)
+	_part_016_优先直击(ctx)
+	_part_017_r159(ctx)
+	_part_018_鸭子之力(ctx)
+	_part_019_双动筛选(ctx)
+	_part_020_r356()
+	_part_021_r866(ctx)
+	_part_022_r192(ctx)
+	_part_023_r63()
+	_part_024_巧克力耗尽(ctx)
+	_part_025_白魔法鸭(ctx)
+	_part_026_r340(ctx)
+	_part_027_图片命名(ctx)
+	_part_028_r44(ctx)
+	_part_029_潜影者(ctx)
+	_part_030_r853(ctx)
+	_part_031_r54(ctx)
+	_part_032_r57(ctx)
+	_part_033_r70(ctx)
+	_part_034_r122(ctx)
+	_part_035_r76(ctx)
+	_part_036_r77(ctx)
+	_part_037_野兔(ctx)
+	_part_038_空格回血(ctx)
+	_part_039_r120()
+	_part_040_r88()
+	_part_041_r90(ctx)
+	_part_042_r91(ctx)
+	_part_043_r613(ctx)
+	_part_044_r97()
+	_part_045_r102(ctx)
+	_part_046_r140(ctx)
+	_part_047_r110(ctx)
+	_part_048_战场状态()
+	_part_049_战场词缀(ctx)
+	_part_050_r135(ctx)
+	_part_051_溢出伤害()
+	_part_052_r160(ctx)
+	_part_053_r938(ctx)
+	_part_054_r188(ctx)
+	_part_055_r209()
+	_part_056_r214(ctx)
+	_part_057_r297()
+	_part_058_r306(ctx)
+	_part_059_r261()
+	_part_060_r222()
+	_part_061_r260()
+	_part_062_r242()
+	_part_063_r555()
+	_part_064_r556()
+	_part_065_兼修(ctx)
+	_part_066_r287()
+	_part_067_r272(ctx)
+	_part_068_r274()
+	_part_069_r276()
+	_part_070_r843d(ctx)
+	_part_071_入场筛选(ctx)
+	_part_072_r291(ctx)
+	_part_073_破绽队列(ctx)
+	_part_074_r302(ctx)
+	_part_075_r299(ctx)
+	_part_076_骰子()
+	_part_077_技能作用域()
+	_part_078_r315()
+	_part_079_r319()
+	_part_080_r341()
+	_part_081_剧情解锁(ctx)
+	_part_082_存档版本(ctx)
+	_part_083_第二层事件(ctx)
+	_part_084_解锁动画(ctx)
+	_part_085_r356(ctx)
+	_part_086_r357(ctx)
+	_part_087_r370(ctx)
+	_part_088_r376()
+	_part_089_r383()
+	_part_090_r386(ctx)
+	_part_091_史诗候选(ctx)
+	_part_092_r702(ctx)
+	_part_093_r390()
+	_part_094_r398()
+	_part_095_r406()
+	_part_096_卡牌奖励()
+	_part_097_r458()
+	_part_098_r462()
+	_part_099_胜利计数()
+	_part_100_r502(ctx)
+	_part_101_r504(ctx)
+	_part_102_r521()
+	_part_103_r525(ctx)
+	_part_104_r534(ctx)
+	_part_105_关卡编成(ctx)
+	_part_106_r550b(ctx)
+	_part_107_r584(ctx)
+	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
+
+	quit(1 if fails > 0 else 0)
+
+
+class _TestContext:
+	var repo: CardRepo
+	var pool_ids: Dictionary
+	var mt: CardData
+	var meteor: CardData
+	var golem_spell: CardData
+	var lvls: Array
+	var lvh: Dictionary
+	var q_l2_ev_rng: RandomNumberGenerator
+	var r122_in_dev: bool
+	var r83_e5: GameEngine
+	var r91_saved_cls: String
+	var r91_repo: CardRepo
+	var r93_repo: CardRepo
+	var r102_repo: CardRepo
+	var r110_repo: CardRepo
+	var r110_saved_deck: Array[int]
+	var r215_rec_bak: String
+	var r215_pend_bak: String
+	var r215_cfg_bak: String
+	var r288_ui: String
+	var r346_probe_path: String
+	var r359_repo: StoryRepo
+	var r503_repo: CardRepo
+	var r503_fatal: CardData
+
+
+func _part_001_卡牌数据(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 卡牌数据：新数值 / 鸭子骑士 / 奖励卡 ----
 
 	var fence := repo.get_card(8001)
@@ -1097,6 +1239,18 @@ func _init() -> void:
 
 			"R840 技能抗性：普通攻击照旧全额 -10（%d→%d）" % [r840_g3_hp, r840_g3.health])
 
+	ctx.pool_ids = pool_ids
+	ctx.mt = mt
+	ctx.meteor = meteor
+	ctx.golem_spell = golem_spell
+
+
+func _part_002_火墙位移(ctx: _TestContext) -> void:
+	var repo := ctx.repo
+	var pool_ids := ctx.pool_ids
+	var mt := ctx.mt
+	var meteor := ctx.meteor
+	var golem_spell := ctx.golem_spell
 	# ② 被推 / 被拉 / 被弹进火墙也要灼烧 —— 与入场共用 `dealt` 账本，同回合累计不超 cap
 
 	var r840_kb := _new_engine([], 30, 30, -1, false)
@@ -1880,6 +2034,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_003_r528(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# 复活术取牌机制（R528：9078 已改成效果卡，这套面板作为「从弃牌区取牌」机制保留，直调守它）
 
 	var rv_e := _new_engine([], 20, 20)
@@ -2663,6 +2821,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_004_老虎(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 老虎（9038，2026-09-30 新增） ----
 
 	var tiger := repo.get_card(9038)
@@ -3294,6 +3456,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_005_r492(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# R492（用户口径）：巨鼠（9046）—— 使用后从**抽牌库**把一张**费用最低的盟友**加入手卡
 
 	var nc_rat := repo.get_card(9046)
@@ -4024,6 +4190,10 @@ func _init() -> void:
 
 	# ══════════════════════════════════════════════════════════════════
 
+
+
+func _part_006_r496(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# R496（用户口径）：忒修斯奇械 9222 —— 机械之心 · 稀有盟友 2 费 2/8 程1 速1
 
 	#   带「超负荷」+「次元」。「每次此卡的生命降到 0 或更低」→ 一张「聚能炮击」加入手卡。
@@ -4710,6 +4880,10 @@ func _init() -> void:
 
 	check(lg_r5.contains("敌方单位"), "龙息：空目标被拒绝（%s）" % lg_r5)
 
+
+
+func _part_007_r645(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- R645：多段伤害逐段飘字（用户报「没有动画的多段伤害只飘最后一个数字」）----
 
 	# 龙息 4×5 打同一格 → 引擎 5 条 fx_impact 必须分别带 seg 0..4，
@@ -5290,6 +5464,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_008_r228(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- R228：废料场（拾荒者 9151 / 废弃机器人 9152）----
 
 	var r228_repo := CardRepo.load_json()
@@ -5925,6 +6103,10 @@ func _init() -> void:
 
 			"镜像：同回合第二次使用效果牌 → 不再复制、不再抽卡（牌库仍 2 张）")
 
+
+
+func _part_009_r688(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# R688 可叠加：效果区 2 张镜像 → 每次使用**只复制 1 份**（不会一次叠两份），但前 2 次都触发
 
 	var mir_e4 := _new_engine([], 20, 20, -1, false)
@@ -6706,6 +6888,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_010_无尽加护(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 无尽加护（9061）：2 费普通效果；回合开始随机将一张效果卡加入手卡 ----
 
 	var nc_bless := repo.get_card(9061)
@@ -7409,6 +7595,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_011_大树守卫(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 大树守卫（9067）：1 费普通盟友 1/1/1/1；替我方 HP 承伤 ----
 
 	var nc_ag := repo.get_card(9067)
@@ -8170,6 +8360,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_012_猫头鹰(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 猫头鹰（9073）：1 费普通盟友 1/1/1/1；使用时从卡组取一张随机效果卡 ----
 
 	var nc_owl := repo.get_card(9073)
@@ -8932,6 +9126,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_013_r324(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# R324：惧光减半**绝不吃永久加攻** —— 永久 +3 后奇数回合折半、偶数回合原样，
 
 	# 且 `atk_buff` 字段全程不被改写（改造 / 光环 / 击杀成长都写这类字段）。
@@ -9663,6 +9861,9 @@ func _init() -> void:
 			"火球术：NEEDS_CELL 也算需要选目标（点击/拖拽都会进入选格子模式）")
 
 
+
+
+func _part_014_道具奖励池() -> void:
 	# ---- 道具（奖励池）：鸭蹼 / 鸭嘴 / 鸭翼（6005-6007） ----
 
 	var rrepo := RelicRepo.load_json()
@@ -10434,6 +10635,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_015_鸭之低语(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 鸭之低语：每回合随机强化（费用 +1 / 伤害 +1 / 多抽 1 张） ----
 
 	var eng_wis := _new_engine(_ordered_deck(), 20, 20, -1, false)
@@ -11213,6 +11418,10 @@ func _init() -> void:
 
 	check(eng8.state.hp_self == 15, "无可攻击单位：AI 直击我方 HP（20 - 5 = 15）")
 
+
+
+func _part_016_优先直击(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# 能直击 HP 时优先打 HP —— 哪怕旁边就有可以打的我方单位
 
 	var eng9 := _new_engine([], 20, 20)
@@ -12001,6 +12210,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_017_r159(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# R159：目标优先级 - 能一击击杀优先（脆皮在侧翼、壮汉在正前方）
 
 	var engR159a := _new_engine([], 20, 20)
@@ -12763,6 +12976,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_018_鸭子之力(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 鸭子之力：敌方效果卡，成长光环（每回合 +1，上限 +5） ----
 
 	var might := repo.get_card(9013)
@@ -13548,6 +13765,14 @@ func _init() -> void:
 
 
 
+	ctx.lvls = lvls
+	ctx.lvh = lvh
+
+
+func _part_019_双动筛选(ctx: _TestContext) -> void:
+	var repo := ctx.repo
+	var lvls := ctx.lvls
+	var lvh := ctx.lvh
 	# 「原本就能行动两次」的单位不会被选中（生命再高也跳过）
 
 	var eng_hcap := _new_engine([], 20, 40)
@@ -14286,6 +14511,9 @@ func _init() -> void:
 
 			"第二层自带 23 关（R937 喷气突袭 +1；R936 重锤阵线 +1；R778 龙族巢穴移到第一层 −1）（R758 计量工坊 +1；R541 普罗诺亚之影 +1；R539 巨炮防线 +1；R525 叛逃机械 +1；R502 执法者的审判 +1；R451 母舰空袭 +1；R228 废料场 +1；太阳熔炉 / 寒冰防线 / 亡灵军团 / 龙族巢穴 / 机甲巨兵 / **钢铁要塞·阿斯克勒庇厄斯的试炼 R162** / **量产流水线·量产铁砧·双机炮阵 R158** / **赫尔墨斯的试炼 R161** / 机械巨鸭Boss / **赫菲斯托斯工坊Boss**；R158 白魔法鸭护阵·夜鸭阵·鸭子窑 与 鸭之暗面Boss 均下调到第一层；R449 哈气骑士团下调到第一层）")
 
+
+
+func _part_020_r356() -> void:
 	# R356：第三层只有 1 关（启示者），且它就是这一层的专属 Boss
 
 	check(GameLevels.levels_of_layer(GameLayers.LAYER_THREE).size() == 1
@@ -15001,6 +15229,9 @@ func _init() -> void:
 			"R573 源码锁：事件场景不再有蓝色大肥鱼的文案 / 状态 / 演示入口")
 
 
+
+
+func _part_021_r866(ctx: _TestContext) -> void:
 	# R866：翻译资源层也不得把已删除的事件重新注册为正式事件。
 	for r866_code in ["zh_canonical", "en", "ja", "es"]:
 
@@ -15714,6 +15945,11 @@ func _init() -> void:
 
 
 
+	ctx.q_l2_ev_rng = q_l2_ev_rng
+
+
+func _part_022_r192(ctx: _TestContext) -> void:
+	var q_l2_ev_rng := ctx.q_l2_ev_rng
 	# ---- R192：起点后第一格（起点的每一个邻居）类型约束 ----
 
 	# 第一层：只可能是事件或一般战斗（不是?/商店/精英/篝火）；
@@ -16473,6 +16709,9 @@ func _init() -> void:
 
 			"Boss 节点：固定 Boss 关")
 
+
+
+func _part_023_r63() -> void:
 	# 地图上常驻的 Boss 名牌（map_scene._draw_boss_chip）取自 **RunState.boss_pick**
 
 	#（R63：同层可能有多个 Boss，开局用 run_rng 摇定一个），必须与实际走进去的那只
@@ -17256,6 +17495,10 @@ func _init() -> void:
 
 	check(far_ok, "不能走到没有门的房间（移动只沿门）")
 
+
+
+func _part_024_巧克力耗尽(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# 最后一块巧克力用掉 → 置 boss_pending（等本房间内容结算完才真的开战）
 
 	var unvisited := -1
@@ -17603,6 +17846,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_025_白魔法鸭(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 白魔法鸭（9021）：回合开始治疗生命值百分比最低的己方单位 ----
 
 	var wm_deck: Array[CardData] = []
@@ -18365,6 +18612,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_026_r340(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 冰淇淋与汽水（6016）：开场 -3 生命；第 1 回合 +2 费用 / 多抽 3 张（R340 下调）----
 
 	var ice_deck: Array[CardData] = []
@@ -18869,6 +19120,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_027_图片命名(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- UI 图片命名约定（assets/ui/ 可替换，文件名即契约）----
 
 	var map_types := ["start", "battle", "elite", "rest", "event", "chest", "boss"]
@@ -19636,6 +19891,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_028_r44(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 暗影刺客（R44）：幽影 8005 / 终结 9086 / 幻影斗篷 6023 ----
 
 	var rg_wraith := repo.get_card(8005)
@@ -20382,6 +20641,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_029_潜影者(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# 潜影者（8009）：每用一张牌 +1 力量，攻击后重置
 
 	var r45_lk := _new_engine([], 30, 30)
@@ -21169,6 +21432,10 @@ func _init() -> void:
 
 	check(RunState.has_relic(RunState.APPLE_RELIC_ID), "苹果：登记进道具栏")
 
+
+
+func _part_030_r853(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# R853 苹果代价：持有期间锁全部战外回血，换层回满 / 拿取瞬间那口 20% 例外。
 	check(RunState.hp_recovery_locked(), "R853 苹果代价：持有即锁战外回血")
 	check(RunState.battle_win_heal() == 0, "R853 苹果代价：战斗胜利默认 +3 也被锁")
@@ -21951,6 +22218,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_031_r54(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- R54：活体栅栏（8018）----
 
 
@@ -22679,6 +22950,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_032_r57(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ================= R57（2026-10-03）：黑暗扩散 9113 / 地狱咏唱者 8022 / 黑暗祭坛 8023 / 无尽黑暗 9114 =================
 
 	var r57_spread := repo.get_card(9113)
@@ -23073,6 +23348,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_033_r70(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- R70：回响 9102 稀有 → 史诗；R329：又降回稀有（用户口径：压低暗影刺客高稀有度）----
 
 	var r70_echo := repo.get_card(9102)
@@ -23698,6 +23977,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_034_r122(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- R122-E：召唤物的「当回合」口径（能行动，但轮数与成长都要对）----
 
 	# 用户口径原话：「当回合仍然可以行动，只是回合计数要正确，召唤的回合行动 2 格肯定
@@ -24164,6 +24447,11 @@ func _init() -> void:
 
 
 
+	ctx.r122_in_dev = r122_in_dev
+
+
+func _part_035_r76(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- R76-B：潜入 9100 必须是两段式（拖到卡上不能自己挑落点）----
 
 	# 原来拖到盟友身上会一路走到 use_spell 的 INFILTRATE 分支，引擎自己挑
@@ -24954,6 +25242,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_036_r77(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ================= R77：数值 / 机制 / 图鉴 =================
 
 
@@ -25692,6 +25984,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_037_野兔(ctx: _TestContext) -> void:
 	# ---- ② 野兔：使用后手牌 +1 复制；两段寿命 ----
 
 	var r82_repo := CardRepo.load_json()
@@ -26492,6 +26787,11 @@ func _init() -> void:
 
 
 
+	ctx.r83_e5 = r83_e5
+
+
+func _part_038_空格回血(ctx: _TestContext) -> void:
+	var r83_e5 := ctx.r83_e5
 	# ---- ⑨ 「有单位才回血」：所以格子空着时**不刷任何日志** ----
 
 	var r83_before_log: int = r83_e5.log.size()
@@ -27284,6 +27584,9 @@ func _init() -> void:
 
 		"R86 侦察塔：离场后**没有污染卡库**（仍 0 攻 / %d 血）" % r86_tw_lib.health)
 
+
+
+func _part_039_r120() -> void:
 	# ================================================================
 
 	# R120：改造奖励的**唯一口**（素体）+ 侦察塔光环易伤
@@ -27866,6 +28169,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_040_r88() -> void:
 	# ---- R88：维修间 8036 + 改造工厂 8037（持续型场地的第二族）----
 
 	# 全部用 `_new_engine` 造独立引擎，不动 RunState（避免与其它块的卡组状态互相污染）。
@@ -28582,6 +28888,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_041_r90(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- R90：系统升级 8039 + 批量传输 8040（改造手牌，烤进副本）----
 
 	var r90_saved_cls: String = RunState.player_class
@@ -29282,6 +29592,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_042_r91(ctx: _TestContext) -> void:
 	# ---- R91：充电装置 8041 + 字段系统（CardData.affixes）----
 
 	var r91_saved_cls: String = RunState.player_class
@@ -30079,6 +30392,13 @@ func _init() -> void:
 
 		"R93 不变量：带 trait「离场消失」的卡**全部**有次元（漏：%s）" % str(r93_vanish_nodim))
 
+	ctx.r91_saved_cls = r91_saved_cls
+	ctx.r91_repo = r91_repo
+	ctx.r93_repo = r93_repo
+
+
+func _part_043_r613(ctx: _TestContext) -> void:
+	var r93_repo := ctx.r93_repo
 	# ④ 野兔本体：**任何字段都不带**（R613 店长口径 2026-11-12：野兔在商店里也带上标记，
 	#    「这不对，野兔制造的复制野兔才需要标记」）。原卡只是「会造复制」，它自己不会消失，
 	#    卡面右上圆槽的标记只属于它造出来的复制品（复制品带「次元」）。
@@ -30877,6 +31197,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_044_r97() -> void:
 	# ─────────── R97：拆解 8049（机械之心 史诗技能；R483 由稀有上调）───────────
 
 	var r97_repo := CardRepo.load_json()
@@ -31639,6 +31962,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_045_r102(ctx: _TestContext) -> void:
 	# R102 测试：双向传送 8061（两段式：点单位甲 → 点单位乙 → 交换位置）
 
 	# ══════════════════════════════════════════════════════════════
@@ -32388,6 +32714,10 @@ func _init() -> void:
 
 	# ══════════════════════════════════════════════════════════════
 
+	ctx.r102_repo = r102_repo
+
+
+func _part_046_r140(ctx: _TestContext) -> void:
 	# R140 测试：「消耗区」= 本局**消失**的卡计数（离场消失 / 用后消失 / 从牌库抹除）
 
 	# ══════════════════════════════════════════════════════════════
@@ -33108,6 +33438,15 @@ func _init() -> void:
 
 
 
+	ctx.r110_repo = r110_repo
+	ctx.r110_saved_deck = r110_saved_deck
+
+
+func _part_047_r110(ctx: _TestContext) -> void:
+	var repo := ctx.repo
+	var r102_repo := ctx.r102_repo
+	var r110_repo := ctx.r110_repo
+	var r110_saved_deck := ctx.r110_saved_deck
 	# ---- ②-b 2 费真的被**消费**：build_deck 里那张铁栅栏按 2 费出 ----
 
 	# ⚠️ R110 初版只把 2 费写进平行数组、**没有任何地方读它**（死数据）；
@@ -33896,6 +34235,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_048_战场状态() -> void:
 	# ---- ⑥ 战场单位的 buff / debuff 逐条列出 ----
 
 	var r106_e := _new_engine([], 30, 30)
@@ -34692,6 +35034,10 @@ func _init() -> void:
 
 	# 判据收在 CardData 的两个口上：affix_on_board()（归属）与 field_affix_line()
 
+
+
+func _part_049_战场词缀(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# （战场卡面那一行的唯一来源）；active_affixes() 是战场徽标 / 悬停列表的同一口。
 
 	var r118_repo := CardRepo.load_json()
@@ -35491,6 +35837,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_050_r135(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ============ R135：太阳熔炉（R856 起：第二层 · **精英敌人-简单**）============
 
 	# 两张敌方单位：赫利俄斯（9130 **盟友** 4/**70** 程1 速1，R856 生命 50→70；R969 改盟友） /
@@ -36285,6 +36635,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_051_溢出伤害() -> void:
 	# ① 一串三个薄单位：10 攻 → 1 血(溢出9) → 3 血(溢出6) → 5 血(溢出1) → HP -1
 
 	var r225_e := _new_engine([], 20, 20)
@@ -37081,6 +37434,10 @@ func _init() -> void:
 
 	# 池规模：第一层精英简单从 1 关补到 2 关（R134 测算的 P0 缺口）
 
+
+
+func _part_052_r160(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- R160：AI 行动顺序优化（保留原版可切换） ----
 
 	check(GameEngine.AI_QUEUE_USE_OPTIMIZED == true,
@@ -37840,6 +38197,12 @@ func _init() -> void:
 			"R939 自损自毁：这一刀的击退 / 伤害 / 眩晕照常结算（目标 %d 血、眩晕 %d）"
 			% [r939_t5.health, r939_t5.stun_left])
 	
+
+
+func _part_053_r938(ctx: _TestContext) -> void:
+	var r122_in_dev := ctx.r122_in_dev
+	var r91_saved_cls := ctx.r91_saved_cls
+	var r91_repo := ctx.r91_repo
 	# ---- R938：击退落点复查 —— 任何位移都不能把卡送到「对方阵营的 HP 行」 ----
 	# 敌方 HP 行 = row 0（我方直击 HP 的落点行），我方 HP 行 = row 5（`forbidden_row_for`）。
 	# 全库 9 处击退（击退卡 9004 / 冲击炮 / 冲拳 / 暗影锁链 / 鹅 / 组装组合 / 河豚弹开 /
@@ -38549,6 +38912,11 @@ func _init() -> void:
 
 
 
+
+
+func _part_054_r188(ctx: _TestContext) -> void:
+	var pool_ids := ctx.pool_ids
+	var r91_repo := ctx.r91_repo
 	# ============================================================
 
 	#  R188：返修 9127（机械之心 1 费稀有技能）—— 弃牌区选盟友/工事回手 + 永久改造生命+3
@@ -39251,6 +39619,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_055_r209() -> void:
 	# ================================================================
 
 	# R209：改造层数**随身带** —— 手牌 / 牌库里的改造，上场后仍是一层
@@ -39785,6 +40156,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_056_r214(ctx: _TestContext) -> void:
 	# ---- R214：商店附魔的**种类**要跟着卡走（卡面「费用正下方」的附魔标记靠它）----
 
 	# 附魔的数值早在 `_apply_mod` 里烤进了 cost / power / health / affixes —— 烤完之后
@@ -40574,6 +40948,12 @@ func _init() -> void:
 
 			"R660 首次语言：片头交接会先路由到语言选择页")
 
+	ctx.r215_rec_bak = r215_rec_bak
+	ctx.r215_pend_bak = r215_pend_bak
+	ctx.r215_cfg_bak = r215_cfg_bak
+
+
+func _part_057_r297() -> void:
 	# R297：左栏「框体流」—— 数值两框 / 效果自适应框 / 字段框 / buff 框
 
 	# ================================================================
@@ -41249,6 +41629,12 @@ func _init() -> void:
 
 
 
+
+
+func _part_058_r306(ctx: _TestContext) -> void:
+	var r215_rec_bak := ctx.r215_rec_bak
+	var r215_pend_bak := ctx.r215_pend_bak
+	var r215_cfg_bak := ctx.r215_cfg_bak
 	# ---- R306：占卜室的两张事件卡（许愿 / 烈火之剑）----
 
 	var r306_repo := CardRepo.load_json()
@@ -41923,6 +42309,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_059_r261() -> void:
 	# ---------------------------------------------------------------- R261
 
 	# 固定随机种子（10 位大写字母 / 数字）+ ESC 菜单 / 对战记录显示 + 按种子开局。
@@ -42568,6 +42957,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_060_r222() -> void:
 	# ================================================================
 
 	# R222：新生 9148（森林精魄 · 史诗 · 2 费效果卡）
@@ -43243,6 +43635,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_061_r260() -> void:
 	# ---- R260：难度 3/6 敌方缩放只作用于「开局在场」的敌人 ----
 
 	# 用户口径「只有开局在场的敌人获得 +1 攻，后续入场的不享受」。
@@ -43955,6 +44350,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_062_r242() -> void:
 	# ---- R242：AOE 释放范围提示 / 自伤警告 / 条件额外效果 ----
 
 	var r242_bs: GDScript = load("res://scripts/battle_scene.gd")
@@ -44729,6 +45127,9 @@ func _init() -> void:
 
 	RunState.relics = r447_sv_relics
 
+
+
+func _part_063_r555() -> void:
 	# ==== R555：事件「飞行器」—— 传送（选格）+ 巧克力约束 ====
 
 	var r555_l2 := GameLayers.event_kinds(GameLayers.LAYER_TWO)
@@ -45332,6 +45733,9 @@ func _init() -> void:
 
 			"R577c 数据：战斗右栏容量 12 格、每格 44x44，底板按行数收拢")
 
+
+
+func _part_064_r556() -> void:
 	# ==== R556：场地卡「毒沼」8082 —— 中毒（回合结束伤害）====
 
 	var r556_repo := CardRepo.load_json()
@@ -46111,6 +46515,10 @@ func _init() -> void:
 
 			"R246 两件新道具只进二层起始池（不串初始 / 奖励 / 事件池）")
 
+
+
+func _part_065_兼修(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 兼修：每回合 +1 费 ----
 
 	var r246_eng := _new_engine(_single_deck(_card(8003, "农民", "盟友", 3, 3, 8)), 40, 40, -1, false)
@@ -46907,6 +47315,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_066_r287() -> void:
 	# ---- ⑥ UI 可选目标：敌方 / 工事 / 已挂字段的单位不许列进来（R287 修复）----
 
 	# 8069 原先漏了 `_spell_target_cells()` 的分支 → 落进 else = 敌我全列，敌方格子
@@ -47667,6 +48078,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_067_r272(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ============================================================
 
 	#  R272：战斗骨骼「被**任意方式**改造时 +2 力 +2 血」（R292 起数值翻倍）
@@ -47977,6 +48392,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_068_r274() -> void:
 	# ================================================================
 
 	# R274：「每拥有一层改造」= 层数**不论在哪里获得**都算
@@ -48525,6 +48943,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_069_r276() -> void:
 	# ================================================================
 
 	# R276：侦察塔 2 费 8 血 / 维修间回 4 / 无限装甲固定给「升级」/
@@ -49261,6 +49682,10 @@ func _init() -> void:
 
 		"R281 超负荷：0 血在己方回合结束死亡（与卡面「0 或以下」一致）")
 
+
+
+func _part_070_r843d(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- ④ 卡名恒单行：R843d 起宽高双约束完整缩放，不再滚动 ----
 
 	var r281_font := UiTheme.font_bold()
@@ -50032,6 +50457,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_071_入场筛选(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- ⑤ 入场：场上没有**其他**友方单位 → 不挂 pending（免得玩家被卡住）----
 
 	var r404_e2 := _new_engine([], 20, 20, -1, false)
@@ -50795,6 +51224,11 @@ func _init() -> void:
 
 
 
+	ctx.r288_ui = r288_ui
+
+
+func _part_072_r291(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ================= R291：机械之心两张技能（辅助刃 9164 / 复制术 9165）=================
 
 	# 辅助刃 = 0 费普通技能：己方盟友获得改造（力 +2）+「死亡」死亡把一张辅助刃加回手卡。
@@ -51593,6 +52027,11 @@ func _init() -> void:
 
 
 
+
+
+func _part_073_破绽队列(ctx: _TestContext) -> void:
+	var repo := ctx.repo
+	var r288_ui := ctx.r288_ui
 	# ⑥ 破绽展示队列（界面侧）：源码锁 —— 入队 / 逐张推进 / 绘制 / 三处让路
 
 	var r362_ui := FileAccess.get_file_as_string("res://scripts/battle_scene.gd")
@@ -52365,6 +52804,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_074_r302(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ================= R302：集束炮台 9166 / 合体 9167 =================
 
 	# 集束炮台 = 2 费普通盟友 1/6/1/1：入场往抽牌库塞 2 张「聚能炮击」9145；
@@ -52681,6 +53124,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_075_r299(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ================= R299：手牌满 → 抽卡 / 加入手卡 一律进弃牌区 =================
 
 	# 用户口径：「手牌满之后，一切的抽卡、加入手卡，都改为进弃牌（需要有正确的动画，
@@ -53389,6 +53836,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_076_骰子() -> void:
 	# ---- 骰子：? 房开战掷骰 → 前 X 回合每回合 +1 费 ----
 
 	var r311_deng := _new_engine(_single_deck(_card(8003, "农民", "盟友", 3, 3, 8)),
@@ -54113,6 +54563,9 @@ func _init() -> void:
 	check(r662_ge._spell_dmg(GameEngine.SIDE_SELF, GameEngine.GALE_DMG, null, true) == r662_boosted,
 			"R662 对照：同一数值若按技能算会变成 %d（证明开关真的在起作用）" % r662_boosted)
 
+
+
+func _part_077_技能作用域() -> void:
 	# ---- ④ 作用域兜底：脚本错误把 `_spell_scope_depth` 卡在 >0 时，回合开头必须归零 ----
 	var r662_le := _new_engine([], 20, 20)
 	r662_le._spell_scope_depth = 3
@@ -54908,6 +55361,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_078_r315() -> void:
 	# ================= R315：爆米花 6046 / 应急电源 9170 =================
 
 	var r315_repo := RelicRepo.load_json()
@@ -55653,6 +56109,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_079_r319() -> void:
 	# ================= R319：野兔「短暂复制」/ 活体栅栏「入场抽 1」 =================
 
 	var r319_repo := CardRepo.load_json()
@@ -56431,6 +56890,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_080_r341() -> void:
 	# ==== R341：三件起始道具（惊奇盒子 / 洞窟绳 / 鹿首标本）====
 
 	# ① 数据面：卡片 9179 + 三件道具的池子归属
@@ -57013,6 +57475,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_081_剧情解锁(ctx: _TestContext) -> void:
 	# ---- ③ 收下真的会解锁卡牌 / 道具（临时剧情文件，用真实 loader 读）----
 
 	# ⚠️ 不走 `repo.episodes.append()` —— 那样绕过 `_ep` 索引，`episode()` 查不到。
@@ -57803,6 +58268,12 @@ func _init() -> void:
 
 
 
+	ctx.r346_probe_path = r346_probe_path
+	ctx.r359_repo = r359_repo
+
+
+func _part_082_存档版本(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ④ 源码守卫：版本号真的写进档、体检是唯一口、三个入口读同一句提示
 
 	var r486_src := FileAccess.get_file_as_string("res://scripts/run_save.gd")
@@ -58556,6 +59027,10 @@ func _init() -> void:
 
 			"R351 月亮 / 硬币是 rarity 5（事件档）→ 不进奖励池")
 
+
+
+func _part_083_第二层事件(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- 事件登记：第二层专属 ----
 
 	check(GameLayers.event_kinds(GameLayers.LAYER_TWO).has("moon")
@@ -59346,6 +59821,10 @@ func _init() -> void:
 
 			"R745 野性图腾：只加己方盟友（敌方不变，%d）" % r744_foe.effective_power())
 
+
+
+func _part_084_解锁动画(ctx: _TestContext) -> void:
+	var r346_probe_path := ctx.r346_probe_path
 	# ---- ⑧ 源码守卫：解锁动画 / 快照唯一口 ----
 
 	var r352_story_src := FileAccess.get_file_as_string("res://scripts/story_scene.gd")
@@ -59731,6 +60210,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_085_r356(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ================================================================
 
 	# R356：第三层一字直道 + 启示者（∞ HP / 三阶段 / 电磁屏障 / 紧急呼叫 / 接通代受）
@@ -60326,6 +60809,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_086_r357(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ================================================================
 
 	# R357：第三层不用巧克力机制 + 启示者三阶段卡图 / 转阶段演出顺序
@@ -61114,6 +61601,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_087_r370(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ================= R370：库存整理 9184 + 附魔「抽牌 +1」 =================
 
 	# 用户口径：「新增机械之心史诗法术，库存整理：1费，将卡组两张卡随机变成另一张卡。
@@ -61867,6 +62358,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_088_r376() -> void:
 	# ==== R376：无尽黑暗「面板收起 → 回合结束不了」的死锁（用户上报）====
 
 	# 复现口径：把 9114 放进效果区 → 过一整个来回 → 进入待选弃牌。
@@ -62609,6 +63103,9 @@ func _init() -> void:
 
 			"R381 源码：鹅的结算口只有 attack 尾部一处挂点")
 
+
+
+func _part_089_r383() -> void:
 	# ================= R383：骑士剑 6053（故事 2 解锁 · 一般档）+ 故事 2 新正文 =================
 
 	# 用户口径：「episode2 解锁新普通道具：骑士剑：战斗内第一次击杀一个敌人后，
@@ -63347,6 +63844,11 @@ func _init() -> void:
 
 	# ══════════════════════════════════════════════════════════════════
 
+
+
+func _part_090_r386(ctx: _TestContext) -> void:
+	var repo := ctx.repo
+	var r359_repo := ctx.r359_repo
 	# R386：战场对话气泡（scripts/speech_bubble.gd）
 
 	# 纯自绘 RefCounted、不碰场景 → 布局 / 时间轴 / 队列 / 轮廓在这里直接测；
@@ -64069,6 +64571,10 @@ func _init() -> void:
 
 			"R390 硬币结算：效果区有硬币 → coin=40（读的就是 value，没有第二份常量）")
 
+
+
+func _part_091_史诗候选(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- ② epic 档：Boss 额外那组三张候选必然全史诗 ----
 
 	check(CardReward.TYPE_WEIGHTS.has("epic")
@@ -64863,6 +65369,10 @@ func _init() -> void:
 
 			"R393b/R592b 源码：卡面两口都不再挂成长角标")
 
+
+
+func _part_092_r702(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# =========== R702/R703：成长卡的正文写「当前值（基础＋成长）」 ===========
 
 	# 用户口径：「有一些诸如猎杀之类的卡，成长之后，卡片左侧详细描述里没有写实际伤害，
@@ -65260,6 +65770,9 @@ func _init() -> void:
 			"R706 源码：基准唯一口 CardFace.base_stats() / 入场伤害口 GameEngine.enter_damage_now()")
 
 
+
+
+func _part_093_r390() -> void:
 	# ================= R390：商店重进（货架原样）+ 平台分叉购买 =================
 
 	# 用户口径：「商店在下一次移动之前能重新进，店内保持原样」；
@@ -66032,6 +66545,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_094_r398() -> void:
 	# ------------------------------------------------------------------ R398
 
 	# 用户三条：① 月亮的效果生效后要**立即**进选卡（旧版被 R340 的「本批没处理完不许跳」
@@ -66792,6 +67308,9 @@ func _init() -> void:
 
 	r713_rl.free()
 
+
+
+func _part_095_r406() -> void:
 	# ============================================================
 
 	#  R406：独行 9189（暗影刺客 · 2 费技能）
@@ -67588,6 +68107,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_096_卡牌奖励() -> void:
 	# ---- ② 卡牌奖励不能放弃 ----
 
 	RunState.run_active = false
@@ -68382,6 +68904,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_097_r458() -> void:
 	# ==== R458 第二层事件「契约的核心」：道具「咒缚」+ 可变伤害附魔「契约核心」 ====
 
 	var r458_repo := CardRepo.load_json()
@@ -69134,6 +69659,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_098_r462() -> void:
 	# ============================================================ R462 疾行（行动账本）
 
 	# 用户报的三条：
@@ -69859,6 +70387,9 @@ func _init() -> void:
 
 		"R472 反证：食尸鬼（只扣 HP）不推迟胜利 —— 场上空即判胜")
 
+
+
+func _part_099_胜利计数() -> void:
 	# 源码守卫：入队要带标记、三处胜利分支都要认这个计数
 
 	var r472_src := FileAccess.get_file_as_string("res://scripts/game_engine.gd")
@@ -70645,6 +71176,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_100_r502(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ─────────── R502：执法者 9223 + 第二层精英「执法者的审判」───────────
 
 	var r502_card := repo.get_card(9223)
@@ -71405,6 +71940,13 @@ func _init() -> void:
 
 
 
+	ctx.r503_repo = r503_repo
+	ctx.r503_fatal = r503_fatal
+
+
+func _part_101_r504(ctx: _TestContext) -> void:
+	var r503_repo := ctx.r503_repo
+	var r503_fatal := ctx.r503_fatal
 	# ===== R504：标记第二批（恐惧化身 9230 / 噩兆 9231 / 厄运的使者 9232 / 灵魂收割者 9233）=====
 
 	var r504_repo := r503_repo
@@ -71974,6 +72516,9 @@ func _init() -> void:
 
 
 
+
+
+func _part_102_r521() -> void:
 	# ---- R521：X 费卡的费用**不可比较**（不算 0 费 / 不比任何数大或小） ----
 
 	var r521_repo := CardRepo.load_json()
@@ -72354,6 +72899,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_103_r525(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ================= R525：第二层 Boss「叛逃机械」 =================
 
 	var r525_lv := _level_named("叛逃机械")
@@ -72920,6 +73469,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_104_r534(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ================= R534：追加故事 profile5「通缉令」 + 道具「三个机器人」6060 =================
 
 	# 用户口径：「profile 和 episode 一样是故事，但是会被放在所有 episode 后面。目前只有 5，
@@ -73670,6 +74223,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_105_关卡编成(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ② 关卡：tier / layer / key / 编成 / 归池
 
 	var r541_lv := _level_named("普罗诺亚之影")
@@ -74468,6 +75025,10 @@ func _init() -> void:
 
 
 
+
+
+func _part_106_r550b(ctx: _TestContext) -> void:
+	var repo := ctx.repo
 	# ---- R550b：测试版剧情全解锁 / 正式版走白名单（续 R550 发布版差异体系）----
 
 	# 测试版（默认，编辑器/普通导出）：任意剧情 id 恒解锁 —— 含未达成、未定义、后续新增的段
@@ -75265,6 +75826,11 @@ func _init() -> void:
 
 			"R583 接通吸收：力量/生命落到产物，回费不跟着零件走")
 
+
+
+func _part_107_r584(ctx: _TestContext) -> void:
+	var repo := ctx.repo
+	var r359_repo := ctx.r359_repo
 	# ================= R584：机械之心补零件 + add_card 白名单最小扩展 =================
 
 	var r584_repo := CardRepo.load_json()
@@ -75937,9 +76503,6 @@ func _init() -> void:
 	_test_r1072()
 	_test_r1073()
 
-	print("== 结果：", "全部通过" if fails == 0 else "%d 项失败" % fails, " ==")
-
-	quit(1 if fails > 0 else 0)
 
 
 

@@ -1463,6 +1463,26 @@ func _on_fallback_draw() -> void:
 
 
 func _ready() -> void:
+	_setup_event_controls()
+	# 演示参数：--dmg N 先扣 N 点生命，方便截图/试玩验证各事件的残血态
+	var args := OS.get_cmdline_user_args()
+	_setup_event_demo_args(args)
+	_setup_event_options()
+	_setup_event_signals()
+	_apply_ui_assets()
+	_refresh()
+	_fit_center()   # 布局就位后先校准一次
+	_fit_center.call_deferred()   # 字体异步就位后最小尺寸可能再变 → 延迟一帧补一次
+	_setup_event_demo_actions(args)
+	# R148：Esc 主菜单。事件页是**选择类界面** —— 内容选项（休息 / 烤肉 / 离开）留在
+	# 场景自己身上，菜单里只放「画面之外」的操作：返回事件 / 音效 / 返回标题。
+	_menu = UiMenu.attach(self, _menu_items, {
+		"back": GameI18n.ui("map", "EVENT_MENU_BACK", "返回事件"),
+		"sub": GameI18n.ui("map", "EVENT_MENU_SUBTITLE", "事件"),
+	})
+
+
+func _setup_event_controls() -> void:
 	## ⚠️ R519：事件页**不接** `UiTheme.attach_stage()` —— 它的排版从 R518 起就按
 	## `get_viewport_rect()` 自适应，背景 `EventBG` 又是整屏 cover 铺满；套上 1280 舞台
 	## 反而会把底图裁成中间一块、两侧露底色。保持现有全窗口布局。
@@ -1514,8 +1534,9 @@ func _ready() -> void:
 	_tip_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tip_layer.draw.connect(_on_tip_draw)
 	add_child(_tip_layer)
-	# 演示参数：--dmg N 先扣 N 点生命，方便截图/试玩验证各事件的残血态
-	var args := OS.get_cmdline_user_args()
+
+
+func _setup_event_demo_args(args: PackedStringArray) -> void:
 	for i in args.size():
 		if args[i] == "--dmg" and i + 1 < args.size():
 			RunState.take_damage(maxi(0, int(args[i + 1])))
@@ -1724,6 +1745,9 @@ func _ready() -> void:
 			RunState.deck_ids = [8001, 8002, 8003, 9003, 9006, 9011, 9011]
 		if args[i] == "--tip" and i + 1 < args.size():
 			_tip_demo = args[i + 1]   # 演示：锁住某个名字的悬浮提示（截图核验用）
+
+
+func _setup_event_options() -> void:
 	bbq_btn.visible = false   # 「烤肉」只在休息处出现，事件节点隐藏
 	alt_btn.visible = false   # R305：第三选项只有卡片商人用
 	if _is_whisper():
@@ -2240,6 +2264,9 @@ func _ready() -> void:
 		# 只在「之前是灭的」时加那行提示，免得每次进休息处都多一段废话。
 		if RunState.pipe_relight():
 			desc.text += "\n\n【烟斗】火光一明一暗——烟斗重新点着了，下一场战斗的第一回合效果恢复。"
+
+
+func _setup_event_signals() -> void:
 	$Center/LeaveBtn.pressed.connect(func(): _ui_leave())
 	rest_btn.pressed.connect(func(): _ui_main())
 	bbq_btn.pressed.connect(func(): _ui_bbq())
@@ -2248,10 +2275,9 @@ func _ready() -> void:
 	# 于是点下去毫无反应（用户实测：赏月点「拿走硬币」＝硬币拿不到）。
 	# 三个选项必须走同一条路进来；`_ui_alt` 与 `_ui_main` / `_ui_bbq` 同构。
 	alt_btn.pressed.connect(func(): _ui_alt())
-	_apply_ui_assets()
-	_refresh()
-	_fit_center()   # 布局就位后先校准一次
-	_fit_center.call_deferred()   # 字体异步就位后最小尺寸可能再变 → 延迟一帧补一次
+
+
+func _setup_event_demo_actions(args: PackedStringArray) -> void:
 	# R147 演示：自动点一次泉水选项，出图核验「已领一份 → 另一个选项锁死」的界面。
 	#   选项是在上面的 if/elif 链里铺好的，所以必须放在链**之后**（放进 args 循环会太早）。
 	if "--arcanetake" in args:      # 先取护符 → 「喝下泉水」应锁死
@@ -2277,12 +2303,6 @@ func _ready() -> void:
 			get_tree().quit())
 		add_child(t)
 		t.start()
-	# R148：Esc 主菜单。事件页是**选择类界面** —— 内容选项（休息 / 烤肉 / 离开）留在
-	# 场景自己身上，菜单里只放「画面之外」的操作：返回事件 / 音效 / 返回标题。
-	_menu = UiMenu.attach(self, _menu_items, {
-		"back": GameI18n.ui("map", "EVENT_MENU_BACK", "返回事件"),
-		"sub": GameI18n.ui("map", "EVENT_MENU_SUBTITLE", "事件"),
-	})
 
 
 func _localize_text() -> void:
