@@ -2,7 +2,7 @@
  "version": 1,
  "lang": "en",
  "source": "i18n/zh_canonical.json",
- "count": 355,
+ "count": 362,
  "cards": {
   "1011": {
    "name": "Ironwall Guard",
@@ -1449,10 +1449,10 @@
   "9300": {
    "name": "Cannon Tower",
    "effect_text": "When played, add one \"Charged Bombardment\" to your Draw Pile. When attacking, instead play one \"Charged Bombardment\" from your Draw Pile against the target."
+  },
+  "9301": {
+   "name": "Rolling Ball",
+   "effect_text": "Deal 14 damage to the first enemy in a column, then it drops onto the cell in front of that enemy. Can be picked up by allies, and its cost is reduced by 1."
   }
- },
- "9301": {
-  "name": "Rolling Ball",
-  "effect_text": "Deal 14 damage to the first enemy in a column, then it drops onto the cell in front of that enemy. Can be picked up by allies, and its cost is reduced by 1."
  }
 }

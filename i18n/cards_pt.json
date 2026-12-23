@@ -2,7 +2,7 @@
  "version": 1,
  "lang": "pt",
  "source": "i18n/zh_canonical.json",
- "count": 361,
+ "count": 362,
  "cards": {
   "1011": {
    "name": "Guarda da Muralha de Ferro",
@@ -1447,10 +1447,10 @@
   "9300": {
    "name": "Torre Acumuladora",
    "effect_text": "Ao entrar em campo, adicione uma carta Bombardeio Carregado à Pilha de compra. Em vez de realizar um ataque, jogue uma carta Bombardeio Carregado da Pilha de compra contra o alvo."
+  },
+  "9301": {
+   "name": "Bola Rolante",
+   "effect_text": "Causa 14 de dano ao primeiro inimigo de uma coluna e depois cai na célula à frente dele. Pode ser apanhada por aliados e seu custo é reduzido em 1."
   }
- },
- "9301": {
-  "name": "Bola Rolante",
-  "effect_text": "Causa 14 de dano ao primeiro inimigo de uma coluna e depois cai na célula à frente dele. Pode ser apanhada por aliados e seu custo é reduzido em 1."
  }
 }

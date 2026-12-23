@@ -370,14 +370,17 @@
  },
  "classes": {
   "森林精魄": {
+   "name": "Espírito da Floresta",
    "subtitle": "Força da natureza · Ao lado de ursos e ents",
    "desc": "Conquiste terreno com Estruturas e Aliados de Vida alta. Tire proveito do Crescimento e da recuperação de Vida para ditar o ritmo do combate.\nDemora a partir para a ofensiva, mas dificilmente cai de um só golpe."
   },
   "暗影刺客": {
+   "name": "Assassino das Sombras",
    "subtitle": "Golpes velozes · Com sombras e lâminas ligeiras",
    "desc": "Tome a iniciativa. Use habilidades de baixo Custo e enfraqueça o oponente turno após turno para reduzir sua Vida. Finalize o combate com uma sequência de golpes antes que ele se firme.\nO ritmo é rápido e há pouca margem para erros. Agir primeiro e jogar as cartas na ordem certa faz a diferença."
   },
   "机械之心": {
+   "name": "Coração Mecânico",
    "subtitle": "Desmonte e reconstrua · Use Reequipar para fortalecer suas unidades",
    "desc": "Comece aos poucos. Você inicia cada combate com 2 cartas de Chassi na Mão. Como elas permanecem na Mão ao fim do turno, você pode esperar a hora certa de usar Reequipar em cada Chassi até formar unidades difíceis de derrubar.\nO início é lento, mas, quando a formação está pronta, até uma unidade isolada é difícil de destruir."
   }

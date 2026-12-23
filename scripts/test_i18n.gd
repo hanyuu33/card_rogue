@@ -141,15 +141,15 @@ func _initialize() -> void:
 	_check("缺界面键回退调用方原文", GameI18n.ui("shared", "__MISSING__", "回退") == "回退")
 
 	GameSettings.language = "zh"
-	var zh_segments := CardText.parse("对一个目标造成 4 点伤害。")
+	var zh_segments := CardText.parse("对一个目标造成 14 点伤害；我方场上每有一个盟友，这张卡的费用 -1。")
 	var zh_text := CardText.segments_plain(zh_segments)
 	GameSettings.language = "es"
-	var es_segments := CardText.parse("对一个目标造成 4 点伤害。")
+	var es_segments := CardText.parse("对一个目标造成 14 点伤害；我方场上每有一个盟友，这张卡的费用 -1。")
 	var es_text := CardText.segments_plain(es_segments)
 	_check("卡面缓存按语言隔离", zh_text != es_text and not es_text.contains("伤害"),
 			zh_text + " -> " + es_text)
 	GameSettings.language = "zh"
-	_check("切回中文恢复原卡面", CardText.segments_plain(CardText.parse("对一个目标造成 4 点伤害。")) == zh_text)
+	_check("切回中文恢复原卡面", CardText.segments_plain(CardText.parse("对一个目标造成 14 点伤害；我方场上每有一个盟友，这张卡的费用 -1。")) == zh_text)
 	_check("中文界面与道具不落英文回退", GameI18n.ui("reward", "REWARD_TYPE_BOSS", "Boss过关奖励")
 			== "Boss过关奖励" and GameI18n.relic_name(6001, "类固醇") == "类固醇",
 			GameI18n.ui("reward", "REWARD_TYPE_BOSS", "Boss过关奖励"))

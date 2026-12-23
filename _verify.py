@@ -2,8 +2,9 @@
 """十三套回归一键跑（2026-10-01 重建；R663 增补 assemble / mana / traps；R667 增补 trapinput；R789 增补 content；R816 增补 mod；R870 增补 fortauto；R871 增补 rngsplit；R953b 增补 assets）。
 
 用法：python _verify.py
-逐套跑 assets / assemble / mana / engine / reward / bgm / traps / trapinput / content / mod / fortauto / rngsplit / smoke，统计 ✓/✗，
-任一失败则进程退出码 1。输出落盘 _*.txt 便于事后检查。
+先跑两道纯 Python 闸门（assets 素材卫生 / i18n 翻译结构），再逐套跑
+assemble / mana / engine / reward / bgm / traps / trapinput / content / mod / fortauto / rngsplit / l10n / smoke，
+统计 ✓/✗，任一失败则进程退出码 1。输出落盘 _*.txt 便于事后检查。
 
 assets 套件不是 Godot 脚本：它调 tools/check_staged.py 查**已跟踪文件**里
 有没有「没正式进游戏的图片素材」（硬禁路径 / 未被引用的图），见那边的注释。
@@ -79,6 +80,8 @@ SUITES = [
     # 只钉关系不钉数值：非战斗多抽不改变战斗种子、战斗内抽多少不推进非战斗链、
     # 同 (种子, 场次) 可复现、存档带战斗序号。谁把战斗种子接回 run_rng 这里立刻红。
     ("rngsplit", ["--headless", "--path", ROOT, "--script", "res://scripts/test_rng_split.gd"], "_rngsplit.txt"),
+    # R1075：运行时翻译桥（卡名/工具/界面/剧情/卡面缓存语言隔离/职业名），补上 cards 结构闸门测不到的一面。
+    ("l10n", ["--headless", "--path", ROOT, "--script", "res://scripts/test_i18n.gd"], "_l10n.txt"),
     ("smoke", ["--headless", "--path", ROOT, "--script", "res://scripts/test_smoke.gd"], "_s.txt"),
 ]
 
@@ -102,6 +105,17 @@ def main():
     print("%-7s exit=%d  %s" % ("assets", _gate.returncode, _gl[-1][:110] if _gl else "(no output)"))
     if _gate.returncode != 0:
         for _l in _gl[:-1][:5]:
+            print("        !! " + _l[:120])
+        fail = True
+    # R1075：i18n 结构闸门 —— 拦住「译文存在但游戏取不到」（如卡牌译文落在 cards 对象外层）。
+    _ig = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check_i18n.py"), "--quiet"],
+                         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    _il = [l for l in _ig.stdout.decode("utf-8", "replace").strip().splitlines() if l.strip()]
+    print("%-7s exit=%d  %s" % ("i18n", _ig.returncode, _il[-1][:110] if _il else "(no output)"))
+    if _ig.returncode != 0:
+        _full = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check_i18n.py")],
+                               cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        for _l in _full.stdout.decode("utf-8", "replace").strip().splitlines()[-8:]:
             print("        !! " + _l[:120])
         fail = True
     for name, args, out_name in SUITES:
