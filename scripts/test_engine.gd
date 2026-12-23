@@ -13000,11 +13000,13 @@ func _part_018_鸭子之力(ctx: _TestContext) -> void:
 
 			and eus4.size() == 6
 
-			and int(eus4[0][6].x) == 0 and int(eus4[3][6].x) == 2
+			and int(eus4[0][6].x) == 0 and int(eus4[1][6].x) == 0 and int(eus4[2][6].x) == 0
+
+			and int(eus4[3][6].x) == 1 and int(eus4[4][6].x) == 1 and int(eus4[5][6].x) == 1
 
 			and (lvl4["enemy_effects"] as Array) == [9013],
 
-			"精英困难关：骑士×6（后排 3 + 前排 3）+ 敌方效果鸭子之力")
+			"精英困难关：骑士×6（后排 3 + 中排 3）+ 敌方效果鸭子之力")
 
 	var eng_g := _new_engine([], 20, 40)
 
