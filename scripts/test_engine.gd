@@ -76502,6 +76502,7 @@ func _part_107_r584(ctx: _TestContext) -> void:
 
 	_test_r1072()
 	_test_r1073()
+	_test_r1084()
 
 
 
@@ -89386,3 +89387,52 @@ func _test_r1073() -> void:
 	var r1073_ts := FileAccess.get_file_as_string("res://scripts/title_scene.gd")
 	check(r1073_ts.find("UiAssets.title_art_for(lang, GameBuild.is_demo())") >= 0,
 			"R1073 源码：title_scene 按 GameBuild.is_demo() 选主视觉")
+
+func _r1084_char_stats(tex: Texture2D) -> Vector2:
+	# x = mean max(r,g,b) of opaque pixels, y = dark (lum<0.35) share
+	if tex == null:
+		return Vector2(-1.0, -1.0)
+	var img: Image = tex.get_image()
+	if img == null or img.is_empty():
+		return Vector2(-1.0, -1.0)
+	var sum_v: float = 0.0
+	var dark: int = 0
+	var n: int = 0
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			var c: Color = img.get_pixel(x, y)
+			if c.a <= 0.5:
+				continue
+			n += 1
+			sum_v += maxf(c.r, maxf(c.g, c.b))
+			var lum: float = c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+			if lum < 0.35:
+				dark += 1
+	if n == 0:
+		return Vector2(-1.0, -1.0)
+	return Vector2(sum_v / float(n), float(dark) / float(n))
+
+
+func _test_r1084() -> void:
+	# R1084 title sprites: light airy watercolour, low dark share, consistent across four
+	var r1084_vs: Array[float] = []
+	var r1084_darks: Array[float] = []
+	for r1084_c: Array in [["forest", PlayerClass.DRUID], ["rogue", PlayerClass.ROGUE],
+			["mech", PlayerClass.MECH], ["bard", PlayerClass.BARD]]:
+		var r1084_id: String = str(r1084_c[0])
+		var r1084_st: Vector2 = _r1084_char_stats(UiAssets.title_char(str(r1084_c[1])))
+		check(r1084_st.x > 0.0, "R1084 sprite measurable: " + r1084_id)
+		check(r1084_st.x >= 0.80 and r1084_st.x <= 0.93,
+				"R1084 sprite light: %s V=%.3f in [0.80,0.93]" % [r1084_id, r1084_st.x])
+		check(r1084_st.y <= 0.16,
+				"R1084 sprite low dark share: %s %.1f%% <= 16%%" % [r1084_id, r1084_st.y * 100.0])
+		r1084_vs.append(r1084_st.x)
+		r1084_darks.append(r1084_st.y)
+	if r1084_vs.size() == 4:
+		var r1084_vmin: float = float(r1084_vs.min())
+		var r1084_vmax: float = float(r1084_vs.max())
+		var r1084_dmax: float = float(r1084_darks.max())
+		check(r1084_vmax - r1084_vmin <= 0.06,
+				"R1084 sprite brightness consistent: spread %.3f <= 0.06" % (r1084_vmax - r1084_vmin))
+		check(r1084_dmax <= 0.12,
+				"R1084 sprite dark share consistent: max %.1f%% <= 12%%" % (r1084_dmax * 100.0))
