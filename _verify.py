@@ -2,7 +2,7 @@
 """十三套回归一键跑（2026-10-01 重建；R663 增补 assemble / mana / traps；R667 增补 trapinput；R789 增补 content；R816 增补 mod；R870 增补 fortauto；R871 增补 rngsplit；R953b 增补 assets）。
 
 用法：python _verify.py
-先跑两道纯 Python 闸门（assets 素材卫生 / i18n 翻译结构），再逐套跑
+先跑三道纯 Python 闸门（assets 素材卫生 / i18n 翻译结构 / pack 导出预设排除规则），再逐套跑
 assemble / mana / engine / reward / bgm / traps / trapinput / content / mod / fortauto / rngsplit / l10n / smoke，
 统计 ✓/✗，任一失败则进程退出码 1。输出落盘 _*.txt 便于事后检查。
 
@@ -117,6 +117,19 @@ def main():
                                cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         for _l in _full.stdout.decode("utf-8", "replace").strip().splitlines()[-8:]:
             print("        !! " + _l[:120])
+        fail = True
+    # R1079：发行包预设闸门 —— export_presets.cfg 每个预设的 exclude_filter 必须排除
+    # 测试脚本（scripts/test_*.gd）/ 开发预览场景 / i18n 审稿任务目录 / 根目录审计 JSON /
+    # output 出图目录等（否则 all_resources 会把它们全打进包，历史包实测 1.6MB 的 test_engine.gdc）。
+    # 这只是**配置门禁**；实际导出后还要对产物跑：
+    #   python tools/check_release_pack.py <dist/xxx.exe | xxx.pck | xxx.apk>
+    _pg = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check_release_pack.py"), "--presets"],
+                         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    _pl = [l for l in _pg.stdout.decode("utf-8", "replace").strip().splitlines() if l.strip()]
+    print("%-7s exit=%d  %s" % ("pack", _pg.returncode, _pl[-1][:110] if _pl else "(no output)"))
+    if _pg.returncode != 0:
+        for _l in _pl[:-1][:10]:
+            print("        !! " + _l[:150])
         fail = True
     for name, args, out_name in SUITES:
         out = os.path.join(ROOT, out_name)
