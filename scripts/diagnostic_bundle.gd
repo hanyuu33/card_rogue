@@ -78,7 +78,11 @@ static func _system_info() -> String:
 	lines.append("display=%s" % DisplayServer.get_name())
 	lines.append("screen=%s" % str(DisplayServer.screen_get_size()))
 	lines.append("steam=%s" % SteamAchievements.status_text())
-	lines.append("user_dir=%s" % ProjectSettings.globalize_path("user://"))
+	# R1078：本机绝对路径（含系统账户名）默认脱敏 —— 诊断包常被贴到公开 issue / 群里。
+	# 只保留「存档目录能不能访问」这一条定位信息。
+	var user_abs := ProjectSettings.globalize_path("user://")
+	lines.append("user_dir=user:// (absolute path redacted)")
+	lines.append("user_dir_exists=%s" % str(DirAccess.dir_exists_absolute(user_abs)))
 	lines.append("run_active=%s" % str(RunState.run_active))
 	lines.append("run_seed=%s" % RunState.seed_text())
 	lines.append("run_layer=%d" % RunState.current_layer)
@@ -89,11 +93,24 @@ static func _system_info() -> String:
 
 
 static func _add_file(packer: ZIPPacker, zip_name: String, source: String, max_bytes := 0) -> bool:
-	var data := FileAccess.get_file_as_bytes(source)
+	## R1078：限量文件（日志）只读**尾部**窗口 —— 先看长度、seek 到 size - max_bytes 再读，
+	## 不再为截 4 MiB 先把整个大日志（可能上百 MB）读进内存。
+	var f := FileAccess.open(source, FileAccess.READ)
+	if f == null:
+		return false
+	var size := f.get_length()
+	if size <= 0:
+		f.close()
+		return false
+	var data := PackedByteArray()
+	if max_bytes > 0 and size > max_bytes:
+		f.seek(size - max_bytes)   # seek 无返回值（void），读完用长度校验
+		data = f.get_buffer(max_bytes)
+	else:
+		data = f.get_buffer(size)
+	f.close()
 	if data.is_empty():
 		return false
-	if max_bytes > 0 and data.size() > max_bytes:
-		data = data.slice(data.size() - max_bytes)
 	return _add_bytes(packer, zip_name, data)
 
 

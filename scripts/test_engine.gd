@@ -79875,6 +79875,38 @@ func _test_r763() -> void:
 			and r763_settings.contains("func _diag_rect()"),
 			"R763 设置页：诊断按钮有几何 / 点击 / 导出三处接线")
 
+	# ---- R1078：诊断包限量文件只读尾部；system_info 不写本机绝对路径 ----
+	var r1078_big := "user://r1078_big.log"
+	var r1078_f := FileAccess.open(r1078_big, FileAccess.WRITE)
+	r1078_f.store_string("HEAD-OLD-DATA-" + "x".repeat(200000) + "TAIL-MARK-R1078")
+	r1078_f.close()
+	var r1078_zip_path := "user://r1078_tail_test.zip"
+	var r1078_packer := ZIPPacker.new()
+	var r1078_open := r1078_packer.open(r1078_zip_path) == OK
+	if r1078_open:
+		Diag._add_file(r1078_packer, "big.log", r1078_big, 64)
+		r1078_packer.close()
+	var r1078_tail_ok := false
+	if r1078_open:
+		var r1078_reader := ZIPReader.new()
+		if r1078_reader.open(r1078_zip_path) == OK:
+			var r1078_bytes := r1078_reader.read_file("big.log")
+			r1078_tail_ok = r1078_bytes.size() == 64 \
+					and r1078_bytes.get_string_from_utf8().ends_with("TAIL-MARK-R1078")
+			r1078_reader.close()
+	check(r1078_tail_ok, "R1078 诊断包：限量文件只取尾部 64 字节（不再整读大文件）")
+	var r1078_diag_src: String = FileAccess.get_file_as_string("res://scripts/diagnostic_bundle.gd")
+	check_src(not r1078_diag_src.contains("get_file_as_bytes") and r1078_diag_src.contains("seek("),
+			"R1078 诊断包：日志走 seek 尾部窗口读取")
+	var r1078_info: String = Diag._system_info()
+	var r1078_abs := ProjectSettings.globalize_path("user://")
+	check(r1078_info.contains("user_dir=user://") and not r1078_info.contains(r1078_abs)
+			and not r1078_info.contains("globalize_path"),
+			"R1078 诊断包：system_info 脱敏，不含本机绝对用户目录")
+	for r1078_p in [r1078_big, r1078_zip_path]:
+		if FileAccess.file_exists(r1078_p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(r1078_p))
+
 # ================= R766：猴爪（6066）+ 懊悔（9265）=================
 # 店长口径（原话）：
 #   「新增道具 猴爪 —— 每场战斗前三个回合，将一张任意其他职业随机卡加入你的手卡，
