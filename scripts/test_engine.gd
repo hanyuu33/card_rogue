@@ -12696,13 +12696,13 @@ func _part_017_r159(ctx: _TestContext) -> void:
 
 	var g := RunState.rest()
 
-	check(g == 13 and RunState.hp == 43,
+	check(g == 20 and RunState.hp == 50,
 
-			"R237：休息处按难度回血（难度 2 = 25%% → 回复 %d；30/50 → %d/50）" % [g, RunState.hp])
+			"R237/R1090：休息处按难度回血（难度 2 = 40%% → 回复 %d；30/50 → %d/50）" % [g, RunState.hp])
 
-	check(RunState.rest_heal_amount() == 13 and RunState.rest_pct() == 0.25,
+	check(RunState.rest_heal_amount() == 20 and RunState.rest_pct() == 0.40,
 
-			"R237：休息回复口径恢复（难度 2: rest_pct 0.25 → rest_heal_amount 13）")
+			"R237/R1090：休息回复口径（难度 2: rest_pct 0.40 → rest_heal_amount 20，不再降到 25%%）")
 
 	RunState.reset(30)
 
@@ -21094,13 +21094,13 @@ func _part_029_潜影者(ctx: _TestContext) -> void:
 
 	RunState.take_damage(30)
 
-	check(RunState.battle_win_heal() == 3 and RunState.rest_heal_amount() == 13,
+	check(RunState.battle_win_heal() == 3 and RunState.rest_heal_amount() == 20,
 
-			"R853 难度 1：战斗胜利默认回血 +3 / 篝火回血 25%% = 13")
+			"R853/R1090 难度 1：战斗胜利默认回血 +3 / 篝火回血 40%% = 20")
 
-	check(RunState.rest() == 13 and RunState.hp == 33,
+	check(RunState.rest() == 20 and RunState.hp == 40,
 
-			"难度 1：篝火休息回复 13（30/50 → %d/50）" % RunState.hp)
+			"R1090 难度 1：篝火休息回复 20（30/50 → %d/50，不降低回复）" % RunState.hp)
 
 	check(is_equal_approx(RunState.tool_drop_chance(), 0.10),
 			"R853 难度 1：工具掉落率降到 10%")
@@ -21110,9 +21110,9 @@ func _part_029_潜影者(ctx: _TestContext) -> void:
 
 	RunState.set_difficulty(2)
 
-	check(RunState.battle_win_heal() == 0 and RunState.rest_pct() == 0.25,
+	check(RunState.battle_win_heal() == 0 and RunState.rest_pct() == 0.40,
 
-			"R853 难度 2：战斗胜利默认回血已关 / 篝火 25%% 照常生效")
+			"R853/R1090 难度 2：战斗胜利默认回血已关 / 篝火 40%% 照常生效")
 
 	RunState.set_difficulty(3)
 
@@ -21295,9 +21295,10 @@ func _part_029_潜影者(ctx: _TestContext) -> void:
 
 			and RunState.DIFFICULTY_BATTLE_HEAL[0] == 3 and RunState.DIFFICULTY_BATTLE_HEAL[2] == 0
 
-			and RunState.DIFFICULTY_REST_PCT[0] == 0.40 and RunState.DIFFICULTY_REST_PCT[1] == 0.25,
+			and RunState.DIFFICULTY_REST_PCT[0] == 0.40 and RunState.DIFFICULTY_REST_PCT[1] == 0.40
+			and RunState.DIFFICULTY_REST_PCT[13] == 0.40,
 
-			"R853/R862 难度档位：14 档；战斗胜利默认回血 3(0/1档)·0(2+档) / 篝火 40%%(0档)·25%%(1档起）")
+			"R853/R862/R1090 难度档位：14 档；战斗胜利默认回血 3(0/1档)·0(2+档) / 篝火全档 40%%")
 
 	# ---- R795：难度显示「数字 + 名称」（结算副标题 / 对战记录）----
 	check(RunState.difficulty_label(0) == "0 轻松" and RunState.difficulty_label(13) == "13 昂贵"
