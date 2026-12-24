@@ -12382,11 +12382,11 @@ func _part_017_r159(ctx: _TestContext) -> void:
 
 	check(blaze != null and blaze.card_name == "爆炎鸭" and blaze.power == 5
 
-			and blaze.health == 4 and blaze.attack_range == 1
+			and blaze.health == 3 and blaze.attack_range == 1
 
 			and blaze.move_speed == 1 and blaze.rarity == 4,
 
-			"爆炎鸭：怪物 5 力 / 4 血 / 程1 / 速1")
+			"爆炎鸭：怪物 5 力 / 3 血 / 程1 / 速1")
 
 	# 1) 相邻三格都被炸（不分敌我）；距离 2 的毫发无伤；中间行没有 HP 格 → 不掉玩家 HP
 
@@ -14027,13 +14027,13 @@ func _part_019_双动筛选(ctx: _TestContext) -> void:
 
 	check(ceramic_c != null and ceramic_c.card_name == "陶瓷鸭"
 
-			and ceramic_c.power == 6 and ceramic_c.health == 2
+			and ceramic_c.power == 6 and ceramic_c.health == 1
 
 			and ceramic_c.attack_range == 1 and ceramic_c.move_speed == 1
 
 			and not repo.reward_pool().has(ceramic_c),
 
-			"陶瓷鸭：6 力 2 血 程1 速1（鸭子窑产物，不进奖励池）")
+			"陶瓷鸭：6 力 1 血 程1 速1（鸭子窑产物，不进奖励池）")
 
 
 
@@ -14155,9 +14155,9 @@ func _part_019_双动筛选(ctx: _TestContext) -> void:
 
 			"鸭子窑下调（R172）：我方第 3 回合烧出的陶瓷鸭各 2 血（ceil(3/2)，读的是己方回合数）")
 
-	check(repo.get_card(9026).health == 2,
+	check(repo.get_card(9026).health == 1,
 
-			"鸭子窑下调（R172）：改的是产物副本，库里的陶瓷鸭仍是 2 血（没被就地改写）")
+			"鸭子窑下调（R172）：改的是产物副本，库里的陶瓷鸭仍是 1 血（没被就地改写）")
 
 	# 下调（R172）：生命曲线从「= 回合数」改为「每 2 回合 +1」→ 第 1..6 回合 = 1,1,2,2,3,3
 
@@ -36144,13 +36144,13 @@ func _part_050_r135(ctx: _TestContext) -> void:
 
 			"R424 量产型赫利俄斯 9137 在卡库里（工事 6/33，减伤光环源）")
 
-	check(r149_oni.kind == "盟友" and r149_oni.power == 9 and r149_oni.health == 123
+	check(r149_oni.kind == "盟友" and r149_oni.power == 9 and r149_oni.health == 122
 
 			and r149_oni.attack_range == 1 and r149_oni.move_speed == 3
 
 			and r149_oni.actions == 2 and r149_oni.has_affix(GameEngine.AFFIX_SWIFT),
 
-			"R149 俄倪厄：盟友 9/123 程1 速3（R952 力量 10→9；R1091 +10%；速 3 由 R778 定），自带双动（actions=2 +「疾行」字段）")
+			"R149 俄倪厄：盟友 9/122 程1 速3（R952 力量 10→9；R1091 +10% 四舍五入；速 3 由 R778 定），自带双动（actions=2 +「疾行」字段）")
 
 	check(r149_hecate.kind == "盟友" and r149_hecate.power == 3 and r149_hecate.health == 66
 
@@ -36813,13 +36813,13 @@ func _part_051_溢出伤害() -> void:
 
 	check(r152_hec.card_name == "赫卡同克瑞斯" and r152_hec.kind == "盟友"
 
-			and r152_hec.power == 7 and r152_hec.health == 101
+			and r152_hec.power == 7 and r152_hec.health == 100
 
 			and r152_hec.attack_range == 2 and r152_hec.move_speed == 1
 
 			and r152_hec.group == "enemy",
 
-			"R397 赫卡同克瑞斯：盟友 7/101 程2 速1（R952 力量 8→7；R1091 +10%；程 2 由 R397 定；敌方卡）")
+			"R397 赫卡同克瑞斯：盟友 7/100 程2 速1（R952 力量 8→7；R1091 +10% 四舍五入；程 2 由 R397 定；敌方卡）")
 
 	check(r152_mh.card_name == "量产型赫利俄斯" and r152_mh.kind == "工事"
 
@@ -66504,17 +66504,17 @@ func _part_093_r390() -> void:
 
 	var r397_hec: CardData = r397_repo.get_card(9136)
 
-	check(r397_hec.health == 101 and r397_hec.attack_range == 2,
+	check(r397_hec.health == 100 and r397_hec.attack_range == 2,
 
-		"R397 赫卡同克瑞斯卡面：7/101 程2（R952 力量 8→7；R1091 +10%）")
+		"R397 赫卡同克瑞斯卡面：7/100 程2（R952 力量 8→7；R1091 +10% 四舍五入）")
 
 	var r397_hec_u: Array = _level_named("百臂工场").get("enemy_units", [])
 
-	check(not r397_hec_u.is_empty() and int(r397_hec_u[0][3]) == 101
+	check(not r397_hec_u.is_empty() and int(r397_hec_u[0][3]) == 100
 
 			and int(r397_hec_u[0][4]) == 2,
 
-		"R397 百臂工场编成与卡面同源（101 血 / 程 2）")
+		"R397 百臂工场编成与卡面同源（100 血 / 程 2）")
 
 
 
@@ -74188,13 +74188,13 @@ func _part_104_r534(ctx: _TestContext) -> void:
 
 	check(r541_boss != null and r541_boss.kind == "盟友" and r541_boss.power == 7
 
-			and r541_boss.health == 189 and r541_boss.attack_range == 1
+			and r541_boss.health == 188 and r541_boss.attack_range == 1
 
 			and r541_boss.move_speed == 1 and r541_boss.group == "enemy"
 
 			and r541_boss.traits.has(GameEngine.PRONOIA_TRAIT),
 
-			"R541 普罗诺亚之影：7 攻 / 189 血 / 程 1 / 速 1，带「普罗诺亚」trait（R952 力量 8→7；R1091 +10%）")
+			"R541 普罗诺亚之影：7 攻 / 188 血 / 程 1 / 速 1，带「普罗诺亚」trait（R952 力量 8→7；R1091 +10% 四舍五入）")
 
 	var r541_siege := repo.get_card(9243)
 
@@ -74320,9 +74320,9 @@ func _part_105_关卡编成(ctx: _TestContext) -> void:
 
 	r541_e2._pronoia_morph(GameEngine.SIDE_OPPONENT)
 
-	check(r541_b2.health == 179,
+	check(r541_b2.health == 178,
 
-			"R541 召唤：场上只有它自己 → 损失 10 生命（189 → %d）" % r541_b2.health)
+			"R541 召唤：场上只有它自己 → 损失 10 生命（188 → %d）" % r541_b2.health)
 
 	var r541_found: Array = r541_e2._pronoia_find(GameEngine.SIDE_OPPONENT)
 
@@ -74354,7 +74354,7 @@ func _part_105_关卡编成(ctx: _TestContext) -> void:
 
 				"R541 变形：技能最多 → 炮击变护盾，保留已受伤害（50-20 = %d）" % r541_cons.health)
 
-		check(r541_b2.health == 179,
+		check(r541_b2.health == 178,
 
 				"R541 变形：已有构装体 → 不再扣自己的生命（仍 %d）" % r541_b2.health)
 
@@ -81244,7 +81244,7 @@ func _test_r792() -> void:
 
 	r792_plate.state.hand.append(CardData.from_dict(r792_cards.get_card(8006).to_dict()))   # 影子猫 1 费 1 血 速 5
 
-	r792_plate.state.hand.append(CardData.from_dict(r792_cards.get_card(9028).to_dict()))   # 龙裔 1 费 12 血 速 1
+	r792_plate.state.hand.append(CardData.from_dict(r792_cards.get_card(9028).to_dict()))   # 龙裔 1 费 13 血 速 1（R1091：12→13）
 
 	var r792_p1 := r792_plate.play_from_hand(0, Vector2i(5, 1))
 
@@ -81256,7 +81256,7 @@ func _test_r792() -> void:
 	check(r792_p1 != null and r792_p1.effective_speed() == 1 and r792_p1.speed_cap == 1,
 			"R792 板甲：第一个盟友移速 5 → 1（实得 %d）" % (r792_p1.effective_speed() if r792_p1 != null else -1))
 
-	check(r792_p2 != null and r792_p2.health == 14 and r792_p2.speed_cap == 0 and r792_p2.relic_bonus_hp == 0,
+	check(r792_p2 != null and r792_p2.health == 13 and r792_p2.speed_cap == 0 and r792_p2.relic_bonus_hp == 0,
 			"R792 板甲：第二个盟友不受影响（生命 %d、无移速上限）" % (r792_p2.health if r792_p2 != null else -1))
 
 	# R828：第二层 2×3=6、第三层 3×3=9 —— 加值随层数放大，仍是「第一个盟友」同一额度
@@ -81960,7 +81960,7 @@ func _test_r793() -> void:
 	var r793_sw2 := _new_engine([], 40, 40)
 	r793_sw2.state.energy = 30
 	r793_sw2.state.hand.clear()
-	r793_sw2.state.hand.append(CardData.from_dict(r793_cards.get_card(9028).to_dict()))   # 龙裔 1 费 12 血
+	r793_sw2.state.hand.append(CardData.from_dict(r793_cards.get_card(9028).to_dict()))   # 龙裔 1 费 13 血（R1091：12→13）
 	var r793_ally := r793_sw2.play_from_hand(0, Vector2i(5, 2))
 	var r793_foe2 := r793_sw2.state.place(
 			CardData.from_dict(r793_cards.get_card(1011).to_dict()),

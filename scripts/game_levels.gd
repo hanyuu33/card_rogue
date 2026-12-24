@@ -387,10 +387,10 @@ static func _frost_line() -> Dictionary:
 		"enemy_growth": LAYER2_GROWTH,
 		"starting_hand": 0,
 		"enemy_units": [
-			[1031, "冰冻术士", 4, 27, 3, 1, Vector2i(0, 1)],
+			[1031, "冰冻术士", 4, 26, 3, 1, Vector2i(0, 1)],
 			[1011, "铁壁卫兵", 3, 44, 1, 1, Vector2i(2, 1)],
 			[1053, "骷髅兵", 2, 11, 1, 1, Vector2i(2, 0)],
-			[1054, "骷髅兵", 3, 16, 1, 1, Vector2i(2, 2)],
+			[1054, "骷髅兵", 3, 15, 1, 1, Vector2i(2, 2)],
 		],
 		"enemy_effects": [9210],
 		"tutorial": [],
@@ -417,7 +417,7 @@ static func _undead_legion() -> Dictionary:
 			[1051, "亡灵领主", 4, 61, 1, 2, Vector2i(0, 1)],
 			[1055, "骷髅兵", 2, 31, 1, 1, Vector2i(2, 0)],
 			[1050, "腐化尸鬼", 4, 20, 1, 2, Vector2i(2, 1)],
-			[1054, "骷髅兵", 3, 16, 1, 1, Vector2i(2, 2)],
+			[1054, "骷髅兵", 3, 15, 1, 1, Vector2i(2, 2)],
 		],
 		"tutorial": [],
 	}
@@ -718,7 +718,7 @@ static func _hephaestus() -> Dictionary:
 
 
 static func _boss_revelator() -> Dictionary:
-	## 第三层 Boss「启示者」（R356）：攻 15 / 血 300 / 程 2 / 速 2，后排中央 (0, 1)。
+	## 第三层 Boss「启示者」（R356）：攻 15 / 血 390（R1091：300→390）/ 程 2 / 速 2，后排中央 (0, 1)。
 	## 第三层是一条 5 格直道（起点 → 精英 → 商店 → 篝火 → Boss，见 RogueMap.line_cells），
 	## 本关是那条道的终点。
 	##   * **敌方 HP 为 ∞**（`enemy_hp_infinite`）：直击打不空，唯一的胜利条件是击破启示者
@@ -980,9 +980,9 @@ static func _blaze_pack() -> Dictionary:
 		"starting_hand": 0,
 		"enemy_units": [
 			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(0, 1)],
-			[9020, "爆炎鸭", 5, 4, 1, 1, Vector2i(2, 0)],
+			[9020, "爆炎鸭", 5, 3, 1, 1, Vector2i(2, 0)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(2, 1)],
-			[9020, "爆炎鸭", 5, 4, 1, 1, Vector2i(2, 2)],
+			[9020, "爆炎鸭", 5, 3, 1, 1, Vector2i(2, 2)],
 		],
 		"tutorial": [],
 	}
@@ -1244,7 +1244,7 @@ static func _asclepius() -> Dictionary:
 	}
 
 static func _pronoia_shadow() -> Dictionary:
-	## 第二层·精英敌人-简单（R541）：后排中央一只**普罗诺亚之影**（9242，8 攻 / 150 血 / 程 1 / 速 1）。
+	## 第二层·精英敌人-简单（R541）：后排中央一只**普罗诺亚之影**（9242，7 攻 / 188 血 / 程 1 / 速 1；R1091 四舍五入 171→188）。
 	## 题面是「**根据敌人（玩家）的行动改变策略**」—— 它自己不变，变的是它召出来的构装体：
 	##   * 每回合开始时统计玩家**上一个回合**打出的卡：盟友 + 工事最多 → 炮击构装体；
 	##     技能 + 场地最多 → 护盾构装体；其余（效果 / 诅咒…）最多 → 迅捷构装体；
@@ -1275,7 +1275,7 @@ static func _pronoia_shadow() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9242, "普罗诺亚之影", 7, 189, 1, 1, Vector2i(0, 1)],
+			[9242, "普罗诺亚之影", 7, 188, 1, 1, Vector2i(0, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1385,7 +1385,7 @@ static func _hecaton() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9136, "赫卡同克瑞斯", 7, 101, 2, 1, Vector2i(0, 1)],
+			[9136, "赫卡同克瑞斯", 7, 100, 2, 1, Vector2i(0, 1)],
 			[9137, "量产型赫利俄斯", 6, 33, 2, 0, Vector2i(2, 0), {"range_bonus": 1}],
 			[9137, "量产型赫利俄斯", 6, 33, 2, 0, Vector2i(2, 2), {"range_bonus": 1}],
 		],
@@ -1733,7 +1733,7 @@ static func _steel_fortress() -> Dictionary:
 		"enemy_units": [
 			[9137, "量产型赫利俄斯", 6, 33, 1, 0, Vector2i(0, 1)],
 			[9133, "量产型赫卡同克瑞斯", 3, 66, 1, 1, Vector2i(0, 0)],
-			[9132, "俄倪厄", 9, 123, 1, 3, Vector2i(2, 1)],
+			[9132, "俄倪厄", 9, 122, 1, 3, Vector2i(2, 1)],
 		],
 		"tutorial": [],
 	}
