@@ -1116,13 +1116,13 @@ func _part_001_卡牌数据(ctx: _TestContext) -> void:
 			and r840_in.health == r840_in.card.health - GameEngine.FIRE_WALL_PASS_DMG,
 
 			"R840 火墙：入场即灼烧 —— 召唤到燃烧横行的单位 -%d（%d→%d）" % [
-			GameEngine.FIRE_WALL_PASS_DMG, 30, r840_in.health])
+			GameEngine.FIRE_WALL_PASS_DMG, 33, r840_in.health])
 
 	var r840_out := r840_e.state.place(
 			CardData.from_dict(repo.get_card(9021).to_dict()),
 			Vector2i(2, 0), GameEngine.SIDE_SELF)
 
-	check(r840_out != null and r840_out.health == 30,
+	check(r840_out != null and r840_out.health == 33,
 
 			"R840 火墙：不在燃烧横行的入场不受伤（%d）" % r840_out.health)
 
@@ -1142,7 +1142,7 @@ func _part_001_卡牌数据(ctx: _TestContext) -> void:
 			CardData.from_dict(repo.get_card(9021).to_dict()),
 			Vector2i(1, 2), GameEngine.SIDE_SELF)
 
-	check(r840_late != null and r840_late.health == 30,
+	check(r840_late != null and r840_late.health == 33,
 
 			"R840 火墙：火焰熄灭后入场不受伤（%d）" % r840_late.health)
 
@@ -1267,27 +1267,27 @@ func _part_002_火墙位移(ctx: _TestContext) -> void:
 			CardData.from_dict(repo.get_card(1011).to_dict()),
 			Vector2i(3, 0), GameEngine.SIDE_OPPONENT)
 
-	check(r840_kb_u.health == 40,
+	check(r840_kb_u.health == 44,
 
 			"R840 火墙：击退前站在第 3 行（不在火线）不受影响（%d）" % r840_kb_u.health)
 
 	r840_kb._knockback(GameEngine.SIDE_OPPONENT, Vector2i(3, 0), 2, Vector2i(-1, 0))
 
-	check(r840_kb_u.health == 40 - GameEngine.FIRE_WALL_PASS_DMG,
+	check(r840_kb_u.health == 44 - GameEngine.FIRE_WALL_PASS_DMG,
 
-			"R840 火墙：被击退穿过火线 → -%d（40→%d）" % [
+			"R840 火墙：被击退穿过火线 → -%d（44→%d）" % [
 			GameEngine.FIRE_WALL_PASS_DMG, r840_kb_u.health])
 
 	r840_kb._knockback(GameEngine.SIDE_OPPONENT, Vector2i(1, 0), 2, Vector2i(1, 0))
 
-	check(r840_kb_u.health == 40 - GameEngine.FIRE_WALL_CAP,
+	check(r840_kb_u.health == 44 - GameEngine.FIRE_WALL_CAP,
 
 			"R840 火墙：同一回合再被推回 → 只补到上限 %d（%d）" % [
 			GameEngine.FIRE_WALL_CAP, r840_kb_u.health])
 
 	r840_kb._knockback(GameEngine.SIDE_OPPONENT, Vector2i(3, 0), 2, Vector2i(-1, 0))
 
-	check(r840_kb_u.health == 40 - GameEngine.FIRE_WALL_CAP,
+	check(r840_kb_u.health == 44 - GameEngine.FIRE_WALL_CAP,
 
 			"R840 火墙：吃满上限后再被推过 → 不再掉血（%d）" % r840_kb_u.health)
 
@@ -1307,13 +1307,13 @@ func _part_002_火墙位移(ctx: _TestContext) -> void:
 			CardData.from_dict(repo.get_card(9021).to_dict()),
 			Vector2i(2, 1), GameEngine.SIDE_SELF)     # 直接落进火线 → 入场灼烧 7
 
-	check(r840_mix_u.health == 30 - GameEngine.FIRE_WALL_PASS_DMG,
+	check(r840_mix_u.health == 33 - GameEngine.FIRE_WALL_PASS_DMG,
 
-			"R840 火墙：入场灼烧 7 点（30→%d）" % r840_mix_u.health)
+			"R840 火墙：入场灼烧 7 点（33→%d）" % r840_mix_u.health)
 
 	r840_mix._knockback(GameEngine.SIDE_SELF, Vector2i(2, 1), 2, Vector2i(0, 1))
 
-	check(r840_mix_u.health == 30 - GameEngine.FIRE_WALL_CAP,
+	check(r840_mix_u.health == 33 - GameEngine.FIRE_WALL_CAP,
 
 			"R840 火墙：入场 + 被推共用上限 → 合计只到 %d（%d）" % [
 			GameEngine.FIRE_WALL_CAP, r840_mix_u.health])
@@ -1384,15 +1384,15 @@ func _part_002_火墙位移(ctx: _TestContext) -> void:
 
 	chg_e.use_spell(0)
 
-	check(chg_e.charge_count(GameEngine.SIDE_SELF) == 1 and chg_p.health == 55,
+	check(chg_e.charge_count(GameEngine.SIDE_SELF) == 1 and chg_p.health == 61,
 
 			"蓄力：自己不造成伤害，只留一层待用（敌方血量仍 %d）" % chg_p.health)
 
 	var chg_res := chg_e.use_spell(0, Vector2i(1, 1))
 
-	check(chg_p.health == 55 - 15 * 2,
+	check(chg_p.health == 61 - 15 * 2,
 
-			"蓄力：下一张技能生效 2 次 —— 火焰箭 15 → 共 -30（实际 -%d）" % (55 - chg_p.health))
+			"蓄力：下一张技能生效 2 次 —— 火焰箭 15 → 共 -30（实际 -%d）" % (61 - chg_p.health))
 
 	check(chg_e.charge_count(GameEngine.SIDE_SELF) == 0,
 
@@ -1408,9 +1408,9 @@ func _part_002_火墙位移(ctx: _TestContext) -> void:
 
 	chg_e.use_spell(0, Vector2i(1, 1))
 
-	check(chg_p.health == 55 - 15 * 3,
+	check(chg_p.health == 61 - 15 * 3,
 
-			"蓄力：只作用于下一张技能，之后恢复单次（-15 → 共 -%d）" % (55 - chg_p.health))
+			"蓄力：只作用于下一张技能，之后恢复单次（-15 → 共 -%d）" % (61 - chg_p.health))
 
 	# 叠两层 → 生效 3 次
 
@@ -1438,9 +1438,9 @@ func _part_002_火墙位移(ctx: _TestContext) -> void:
 
 	chg_e2.use_spell(0, Vector2i(1, 1))
 
-	check(chg_p2.health == 55 - 15 * 3,
+	check(chg_p2.health == 61 - 15 * 3,
 
-			"蓄力 ×2：火焰箭生效 3 次 → 共 -45（实际 -%d）" % (55 - chg_p2.health))
+			"蓄力 ×2：火焰箭生效 3 次 → 共 -45（实际 -%d）" % (61 - chg_p2.health))
 
 	# 只对「技能」生效：出盟友不消耗蓄力
 
@@ -4398,21 +4398,21 @@ func _part_006_r496(ctx: _TestContext) -> void:
 
 	check(nc_md.card_name == "机械巨鸭" and nc_md.kind == "盟友" and nc_md.power == 10
 
-			and nc_md.health == 150 and nc_md.attack_range == 3
+			and nc_md.health == 165 and nc_md.attack_range == 3
 
 			and nc_md.move_speed == 1 and nc_md.rarity == 4
 
 			and nc_md.traits.has("发条") and nc_md.value == 2,
 
-			"机械巨鸭：怪物盟友 10/150 程3 速1，trait 发条 value=2")
+			"机械巨鸭：怪物盟友 10/165 程3 速1，trait 发条 value=2")
 
 	var nc_ck := repo.get_card(9048)
 
-	check(nc_ck.card_name == "发条鸭" and nc_ck.power == 4 and nc_ck.health == 5
+	check(nc_ck.card_name == "发条鸭" and nc_ck.power == 4 and nc_ck.health == 6
 
 			and nc_ck.attack_range == 1 and nc_ck.move_speed == 1 and nc_ck.rarity == 5,
 
-			"发条鸭：4 力 5 血 程1 速1（token，不进奖励池）")
+			"发条鸭：4 力 6 血 程1 速1（token，不进奖励池）")
 
 	var nc_mg := repo.get_card(9049)
 
@@ -4850,9 +4850,9 @@ func _part_006_r496(ctx: _TestContext) -> void:
 
 	var lg_r3 := lg_e3.use_spell(0, Vector2i(1, 0))
 
-	check(lg_e3.state.unit_at(Vector2i(1, 0)).health == 54,
+	check(lg_e3.state.unit_at(Vector2i(1, 0)).health == 61,
 
-			"龙息：技能抗性单位每一口封顶 3（5 口 → 共 15，69 → %d，%s）"
+			"龙息：技能抗性单位每一口封顶 3（5 口 → 共 15，76 → %d，%s）"
 
 			% [lg_e3.state.unit_at(Vector2i(1, 0)).health, lg_r3])
 
@@ -5478,19 +5478,19 @@ func _part_008_r228(ctx: _TestContext) -> void:
 
 	check(r228_sc != null and r228_sc.card_name == "拾荒者" and r228_sc.kind == "盟友"
 
-			and r228_sc.power == 4 and r228_sc.health == 35
+			and r228_sc.power == 4 and r228_sc.health == 39
 
 			and r228_sc.traits.has(GameEngine.SCAVENGER_TRAIT) and r228_sc.group == "enemy",
 
-			"R228 拾荒者：盟友 4/35（R449 后排两只各 −15 血），带「拾荒」trait（敌方卡）")
+			"R228 拾荒者：盟友 4/39（R449 后排两只各 −15 血；R1091 +10%），带「拾荒」trait（敌方卡）")
 
 	check(r228_bot != null and r228_bot.card_name == "废弃机器人" and r228_bot.kind == "盟友"
 
-			and r228_bot.power == 5 and r228_bot.health == 40
+			and r228_bot.power == 5 and r228_bot.health == 44
 
 			and r228_bot.traits.has(GameEngine.WASTE_BOT_TRAIT) and r228_bot.group == "enemy",
 
-			"R228 废弃机器人：盟友 5/40，带「废铁」trait（敌方卡）")
+			"R228 废弃机器人：盟友 5/44（R1091 +10%），带「废铁」trait（敌方卡）")
 
 	var r228_lv: Dictionary = _level_named("废料场")
 
@@ -5544,7 +5544,7 @@ func _part_008_r228(ctx: _TestContext) -> void:
 
 			and r228_b1.effective_power() == 5 + GameEngine.SCAVENGER_ATK
 
-			and r228_b1.health == 40 + GameEngine.SCAVENGER_HP,
+			and r228_b1.health == 44 + GameEngine.SCAVENGER_HP,
 
 			"R228 拾荒者：回合开始把机器人改造 +%d 攻 / +%d 血（现 %d 攻 / %d 血，%d 层）"
 
@@ -5576,9 +5576,9 @@ func _part_008_r228(ctx: _TestContext) -> void:
 
 			GameEngine.SCAVENGER_HP, "测试改造")
 
-	check(r228_a1.health == 7 and r228_a2.health == 7 and r228_b2.health == 45,
+	check(r228_a1.health == 7 and r228_a2.health == 7 and r228_b2.health == 49,
 
-			"R228 废弃机器人：被改造 → 所有敌方单位各 -1（8 → %d / %d；自己 45 血）"
+			"R228 废弃机器人：被改造 → 所有敌方单位各 -1（8 → %d / %d；自己 49 血）"
 
 			% [r228_a1.health, r228_a2.health])
 
@@ -7749,7 +7749,7 @@ func _part_011_大树守卫(ctx: _TestContext) -> void:
 
 			Vector2i(2, 2), GameEngine.SIDE_OPPONENT)
 
-	check(r730_vp != null and r730_vp.health == 10, "R733 前置：10 血骷髅站上漩涡格")
+	check(r730_vp != null and r730_vp.health == 11, "R733 前置：11 血骷髅站上漩涡格")
 
 	r730_ve.end_turn()
 
@@ -8744,11 +8744,11 @@ func _part_012_猫头鹰(ctx: _TestContext) -> void:
 
 	check(nc_archer.card_name == "鸭子弓手" and nc_archer.power == 3
 
-			and nc_archer.health == 15 and nc_archer.attack_range == 2
+			and nc_archer.health == 17 and nc_archer.attack_range == 2
 
 			and nc_archer.move_speed == 1 and nc_archer.rarity == 4,
 
-			"鸭子弓手：怪物 3/15 程2 速1（R778 血 18→15）")
+			"鸭子弓手：怪物 3/17 程2 速1（R778 血 18→15；R1091 +10%）")
 
 	var nc_metal := repo.get_card(9018)
 
@@ -8848,13 +8848,13 @@ func _part_012_猫头鹰(ctx: _TestContext) -> void:
 
 	check((lvl_ak.get("enemy_units", [])[0][2] as int) == 3
 
-			and (lvl_ak.get("enemy_units", [])[0][3] as int) == 15
+			and (lvl_ak.get("enemy_units", [])[0][3] as int) == 17
 
 			and (lvl_ak.get("enemy_units", [])[1][2] as int) == 3
 
 			and (lvl_ak.get("enemy_units", [])[1][3] as int) == 30,
 
-			"弓手与骑士：弓手 3/15、骑士 3/30（R778 弓手血 18→15）")
+			"弓手与骑士：弓手 3/17、骑士 3/30（R778 18→15；R1091 15→17）")
 
 
 
@@ -8884,19 +8884,19 @@ func _part_012_猫头鹰(ctx: _TestContext) -> void:
 
 			"夜鸭阵：第一层普通困难，仅 1 只夜鸭(1,0) + 前排 2 使魔(2,0)/(2,2)")
 
-	check((eus_nd[0][2] as int) == 5 and (eus_nd[0][3] as int) == 35
+	check((eus_nd[0][2] as int) == 5 and (eus_nd[0][3] as int) == 39
 
 			and (eus_nd[0][4] as int) == 2 and (eus_nd[0][5] as int) == 2,
 
-			"夜鸭：5 攻 35 血 程2 速2")
+			"夜鸭：5 攻 39 血 程2 速2")
 
 	var nd_card := repo.get_card(9027)
 
-	check(nd_card.power == 5 and nd_card.health == 35 and nd_card.value == 1
+	check(nd_card.power == 5 and nd_card.health == 39 and nd_card.value == 1
 
 			and nd_card.traits.has("夜行") and nd_card.effect_text.contains("回合开始时"),
 
-			"夜鸭：5 攻 35 血，trait 夜行（回合开始 +1 攻）")
+			"夜鸭：5 攻 39 血，trait 夜行（回合开始 +1 攻）")
 
 	# 夜行（9027）：所属方回合开始时力量 +1（永久累计）。
 
@@ -12382,11 +12382,11 @@ func _part_017_r159(ctx: _TestContext) -> void:
 
 	check(blaze != null and blaze.card_name == "爆炎鸭" and blaze.power == 5
 
-			and blaze.health == 3 and blaze.attack_range == 1
+			and blaze.health == 4 and blaze.attack_range == 1
 
 			and blaze.move_speed == 1 and blaze.rarity == 4,
 
-			"爆炎鸭：怪物 5 力 / 3 血 / 程1 / 速1")
+			"爆炎鸭：怪物 5 力 / 4 血 / 程1 / 速1")
 
 	# 1) 相邻三格都被炸（不分敌我）；距离 2 的毫发无伤；中间行没有 HP 格 → 不掉玩家 HP
 
@@ -12762,7 +12762,7 @@ func _part_017_r159(ctx: _TestContext) -> void:
 
 	RunState.reset()
 
-	check(RunState.hp == 50 and RunState.max_hp == 50, "默认 reset 回满 50/50")
+	check(RunState.hp == 70 and RunState.max_hp == 70, "默认 reset 回满 70/70（R1091）")
 
 
 
@@ -12794,11 +12794,11 @@ func _part_017_r159(ctx: _TestContext) -> void:
 
 			"R966 鸭子巫师：轮到它行动时召唤使魔鸭子（相邻空格）")
 
-	check(fam == null or (fam.card.power == 4 and fam.card.health == 15
+	check(fam == null or (fam.card.power == 4 and fam.card.health == 17
 
 			and fam.card.attack_range == 1 and fam.card.move_speed == 1),
 
-			"使魔鸭子 4力/15生/程1/速1")
+			"使魔鸭子 4力/17生/程1/速1")
 
 	check(wiz != null and wiz.tapped, "R966 召唤**代替行动** → 巫师这次行动就此结束")
 
@@ -12872,11 +12872,11 @@ func _part_017_r159(ctx: _TestContext) -> void:
 
 	check(cap != null and cap.card_name == "鸭子队长" and cap.power == 6
 
-			and cap.health == 50 and cap.attack_range == 1 and cap.move_speed == 1
+			and cap.health == 55 and cap.attack_range == 1 and cap.move_speed == 1
 
 			and cap.actions == 2 and cap.rarity == 4,
 
-			"鸭子队长：怪物 6/50 程1 速1 行动2次（R449 攻 −1 / 血 +5；R778 血 55→50）")
+			"鸭子队长：怪物 6/55 程1 速1 行动2次（R449 攻 −1 / 血 +5；R778 55→50；R1091 +10%）")
 
 	var lvl3: Dictionary = _level_named("鸭子队长登场")
 
@@ -13069,13 +13069,13 @@ func _part_018_鸭子之力(ctx: _TestContext) -> void:
 
 	check(dragon != null and dragon.card_name == "远古虚骨龙"
 
-			and dragon.power == 6 and dragon.health == 200
+			and dragon.power == 6 and dragon.health == 220
 
 			and dragon.attack_range == 2 and dragon.move_speed == 2
 
 			and dragon.rarity == 4,
 
-			"远古虚骨龙：怪物 6/200 程2 速2（R952 力量 12→6，等比例换血）")
+			"远古虚骨龙：怪物 6/220 程2 速2（R952 力量 12→6；R1091 +10%）")
 
 	var lvl5: Dictionary = _level_named("远古虚骨龙")
 
@@ -13501,7 +13501,7 @@ func _part_018_鸭子之力(ctx: _TestContext) -> void:
 
 	check(nc_mage != null and nc_mage.card_name == "白魔法鸭"
 
-			and nc_mage.power == 0 and nc_mage.health == 30
+			and nc_mage.power == 0 and nc_mage.health == 33
 
 			and nc_mage.attack_range == 1 and nc_mage.move_speed == 1
 
@@ -13509,7 +13509,7 @@ func _part_018_鸭子之力(ctx: _TestContext) -> void:
 
 			and nc_mage.value == 5,
 
-			"白魔法鸭（R164 由「白魔法鸭」改名）：0 攻 30 血，trait「治疗」强度 5")
+			"白魔法鸭（R164 由「白魔法鸭」改名）：0 攻 33 血，trait「治疗」强度 5")
 
 	check(nc_mage.traits.has(GameEngine.MAGE_GROW_TRAIT)
 
@@ -14013,7 +14013,7 @@ func _part_019_双动筛选(ctx: _TestContext) -> void:
 
 	check(kiln_c != null and kiln_c.card_name == "鸭子窑" and kiln_c.kind == "工事"
 
-			and kiln_c.power == 0 and kiln_c.health == 100
+			and kiln_c.power == 0 and kiln_c.health == 110
 
 			and kiln_c.attack_range == 0 and kiln_c.move_speed == 0
 
@@ -14021,19 +14021,19 @@ func _part_019_双动筛选(ctx: _TestContext) -> void:
 
 			and not repo.reward_pool().has(kiln_c),
 
-			"鸭子窑：工事 0 力 100 血 程0 速0，trait 孵化，产物=陶瓷鸭（不进奖励池）")
+			"鸭子窑：工事 0 力 110 血 程0 速0，trait 孵化，产物=陶瓷鸭（不进奖励池）")
 
 	var ceramic_c := repo.get_card(9026)
 
 	check(ceramic_c != null and ceramic_c.card_name == "陶瓷鸭"
 
-			and ceramic_c.power == 6 and ceramic_c.health == 1
+			and ceramic_c.power == 6 and ceramic_c.health == 2
 
 			and ceramic_c.attack_range == 1 and ceramic_c.move_speed == 1
 
 			and not repo.reward_pool().has(ceramic_c),
 
-			"陶瓷鸭：6 力 1 血 程1 速1（鸭子窑产物，不进奖励池）")
+			"陶瓷鸭：6 力 2 血 程1 速1（鸭子窑产物，不进奖励池）")
 
 
 
@@ -14155,9 +14155,9 @@ func _part_019_双动筛选(ctx: _TestContext) -> void:
 
 			"鸭子窑下调（R172）：我方第 3 回合烧出的陶瓷鸭各 2 血（ceil(3/2)，读的是己方回合数）")
 
-	check(repo.get_card(9026).health == 1,
+	check(repo.get_card(9026).health == 2,
 
-			"鸭子窑下调（R172）：改的是产物副本，库里的陶瓷鸭仍是 1 血（没被就地改写）")
+			"鸭子窑下调（R172）：改的是产物副本，库里的陶瓷鸭仍是 2 血（没被就地改写）")
 
 	# 下调（R172）：生命曲线从「= 回合数」改为「每 2 回合 +1」→ 第 1..6 回合 = 1,1,2,2,3,3
 
@@ -14590,7 +14590,7 @@ func _part_020_r356() -> void:
 
 			and int(mb_units[0][0]) == 9047
 
-			and int(mb_units[0][2]) == 10 and int(mb_units[0][3]) == 150
+			and int(mb_units[0][2]) == 10 and int(mb_units[0][3]) == 165
 
 			and mb_effs.size() == 1 and int(mb_effs[0]) == 9049,
 
@@ -14606,23 +14606,23 @@ func _part_020_r356() -> void:
 
 	var om_wall := om_repo.get_card(1011)      # 铁壁卫兵 3/40 嘲讽（R123：开局 -1 直接写进力量）
 
-	check(om_wall != null and om_wall.power == 3 and om_wall.health == 40,
+	check(om_wall != null and om_wall.power == 3 and om_wall.health == 44,
 
-			"铁壁卫兵 1011 → 3/40（二层坦克，R123 起始力量写在卡面）")
+			"铁壁卫兵 1011 → 3/44（二层坦克，R123 起始力量写在卡面）")
 
 	var om_ash := om_repo.get_card(1013)       # 灰烬龙 5/45（R123：开局 -3 写进力量；R175 由 6 攻下调）
 
-	check(om_ash != null and om_ash.power == 5 and om_ash.health == 45,
+	check(om_ash != null and om_ash.power == 5 and om_ash.health == 50,
 
-			"灰烬龙 1013 → 5/45（R123 起始力量写在卡面，R175 下调）")
+			"灰烬龙 1013 → 5/50（R123 起始力量写在卡面，R175 下调）")
 
 	check(om_wall != null and om_wall.traits.has("嘲讽"), "铁壁卫兵带「嘲讽」trait")
 
 	var om_giant := om_repo.get_card(1071)     # 熔岩巨人 8/60 技能抗性（R175 由 9/70 下调）
 
-	check(om_giant != null and om_giant.power == 7 and om_giant.health == 69,
+	check(om_giant != null and om_giant.power == 7 and om_giant.health == 76,
 
-			"熔岩巨人 1071 → 7/69（R952 力量 8→7 等比例换血）")
+			"熔岩巨人 1071 → 7/76（R952 力量 8→7；R1091 +10%）")
 
 	check(om_giant != null and om_giant.traits.has(GameEngine.SPELL_RESIST_TRAIT),
 
@@ -16605,9 +16605,9 @@ func _part_022_r192(ctx: _TestContext) -> void:
 
 	RunState.start_run(RogueMap.generate(run_rng))
 
-	check(RunState.run_active and RunState.hp == 70 and RunState.max_hp == 70,
+	check(RunState.run_active and RunState.hp == 90 and RunState.max_hp == 90,
 
-			"开局：满血 70/70（默认职业森林精魄，基础50+20）")
+			"开局：满血 90/90（默认职业森林精魄，基础70+20）")
 
 	# ---- 道具：起点三选一 / 即时效果 / 卡组编辑 ----
 
@@ -16633,9 +16633,9 @@ func _part_022_r192(ctx: _TestContext) -> void:
 
 	check(RunState.has_relic(6001) and RunState.relic_choice.is_empty()
 
-			and RunState.max_hp == 80 and RunState.hp == 80,
+			and RunState.max_hp == 100 and RunState.hp == 100,
 
-			"类固醇：获得即最大生命 +10（70→80，R340 上调）")
+			"类固醇：获得即最大生命 +10（90→100，R340 上调）")
 
 	# ---- 动态难度：前 2 场简单、之后困难（普通与精英各自计数）----
 
@@ -23643,7 +23643,7 @@ func _part_033_r70(ctx: _TestContext) -> void:
 
 	check(r63_dd != null and r63_dd.card_name == "恶魔鸭" and r63_dd.kind == "盟友"
 
-			and r63_dd.power == 5 and r63_dd.health == 100
+			and r63_dd.power == 5 and r63_dd.health == 110
 
 			and r63_dd.attack_range == 2 and r63_dd.move_speed == 1
 
@@ -23651,7 +23651,7 @@ func _part_033_r70(ctx: _TestContext) -> void:
 
 			and r63_dd.traits.has(FieldState.SLEEP_TRAIT),
 
-			"R63 恶魔鸭 9116：敌方怪物 5/100 程2 速1，带「沉睡」trait")
+			"R63 恶魔鸭 9116：敌方怪物 5/110 程2 速1，带「沉睡」trait")
 
 
 
@@ -23901,9 +23901,9 @@ func _part_033_r70(ctx: _TestContext) -> void:
 
 	r76_sleep.attack(Vector2i(1, 1), Vector2i(0, 1), GameEngine.SIDE_SELF)
 
-	check(r76_sp.sleep_left == 1 and r76_sp.health == 97,
+	check(r76_sp.sleep_left == 1 and r76_sp.health == 107,
 
-			"R76-A 挨第 1 下：沉睡 2→1、掉 3 血（100→%d），仍不能动" % r76_sp.health)
+			"R76-A 挨第 1 下：沉睡 2→1、掉 3 血（110→%d），仍不能动" % r76_sp.health)
 
 	# 挨第 2 下：沉睡 1 → 0，**立刻**恢复行动（不等回合结束）
 
@@ -23911,9 +23911,9 @@ func _part_033_r70(ctx: _TestContext) -> void:
 
 	r76_sleep.attack(Vector2i(1, 1), Vector2i(0, 1), GameEngine.SIDE_SELF)
 
-	check(r76_sp.sleep_left == 0 and r76_sp.health == 94,
+	check(r76_sp.sleep_left == 0 and r76_sp.health == 104,
 
-			"R76-A 挨第 2 下：沉睡 1→0 **立刻**能行动（血 100→%d）" % r76_sp.health)
+			"R76-A 挨第 2 下：沉睡 1→0 **立刻**能行动（血 110→%d）" % r76_sp.health)
 
 	# 归零之后再挨：走「已醒」分支 —— R953 起**不再加力量**，改成反击我方单位
 	#（精确数值钉在 `_test_r953()`，那里清了道具减伤；这里只验「属性没涨、有人掉血」）
@@ -24787,7 +24787,7 @@ func _part_035_r76(ctx: _TestContext) -> void:
 
 	check(r73_cd != null and r73_cd.card_name == "恶魔鸭（复仇）"
 
-			and r73_cd.kind == "盟友" and r73_cd.power == 5 and r73_cd.health == 145
+			and r73_cd.kind == "盟友" and r73_cd.power == 5 and r73_cd.health == 160
 
 			and r73_cd.attack_range == 2 and r73_cd.move_speed == 1
 
@@ -24795,7 +24795,7 @@ func _part_035_r76(ctx: _TestContext) -> void:
 
 			and r73_cd.traits.has(GameEngine.REVENGE_TRAIT),
 
-			"R77 恶魔鸭（复仇）9118：敌方怪物 5/145 程2 速1（R77 提血），带「复仇」trait")
+			"R77 恶魔鸭（复仇）9118：敌方怪物 5/160 程2 速1（R77 提血；R1091 +10%），带「复仇」trait")
 
 	check(not r73_cd.traits.has(FieldState.SLEEP_TRAIT),
 
@@ -25285,9 +25285,9 @@ func _part_036_r77(ctx: _TestContext) -> void:
 
 				r77_pw, r77_rvp.effective_power()])
 
-	check(r77_rvp.health == 145 - 3 and r77_rvp.card.health == 145,
+	check(r77_rvp.health == 160 - 3 and r77_rvp.card.health == 160,
 
-			"R77 复仇 9118：血量 145（挨一下剩 %d）" % r77_rvp.health)
+			"R77 复仇 9118：血量 160（挨一下剩 %d）" % r77_rvp.health)
 
 
 
@@ -34383,13 +34383,13 @@ func _part_048_战场状态() -> void:
 
 			and r111_assi.kind == "盟友" and r111_assi.group == "enemy"
 
-			and r111_assi.power == 6 and r111_assi.health == 30
+			and r111_assi.power == 6 and r111_assi.health == 33
 
 			and r111_assi.attack_range == 1 and r111_assi.move_speed == 1
 
 			and r111_assi.traits.has(GameEngine.ASSASSIN_TRAIT) and r111_assi.rarity == 4,
 
-		"R111 鸭子暗杀者 9123：6/30 程1 速1 敌人卡，trait 暗杀")
+		"R111 鸭子暗杀者 9123：6/33 程1 速1 敌人卡，trait 暗杀")
 
 	var r111_boss := r111_repo.get_card(9124)
 
@@ -34397,7 +34397,7 @@ func _part_048_战场状态() -> void:
 
 			and r111_boss.kind == "盟友" and r111_boss.group == "enemy"
 
-			and r111_boss.power == 8 and r111_boss.health == 136
+			and r111_boss.power == 8 and r111_boss.health == 150
 
 			and r111_boss.attack_range == 1 and r111_boss.move_speed == 1
 
@@ -34405,7 +34405,7 @@ func _part_048_战场状态() -> void:
 
 			and r111_boss.traits.has(GameEngine.PHASE_TRAIT) and r111_boss.rarity == 4,
 
-		"R111/R969 鸭之暗面 9124：8/136 程1 速1 敌人卡（R952 力 9→8；R969 生命 +20%），trait 暗影领主 + 穿行 + 击破即胜")
+		"R111/R969 鸭之暗面 9124：8/150 程1 速1 敌人卡（R952 力 9→8；R969 +20%；R1091 +10%），trait 暗影领主 + 穿行 + 击破即胜")
 
 	var r111_sum := r111_repo.get_card(9125)
 
@@ -35865,11 +35865,11 @@ func _part_050_r135(ctx: _TestContext) -> void:
 
 	check(r135_helios != null and r135_helios.kind == "盟友"
 
-			and r135_helios.power == 4 and r135_helios.health == 70
+			and r135_helios.power == 4 and r135_helios.health == 77
 
 			and r135_helios.attack_range == 1 and r135_helios.move_speed == 1,
 
-			"R135/R856/R969 赫利俄斯：盟友 4/70 程1 速1（实际 %s %d/%d 程%d 速%d）"
+			"R135/R856/R969 赫利俄斯：盟友 4/77 程1 速1（实际 %s %d/%d 程%d 速%d）"
 
 			% [r135_helios.kind, r135_helios.power, r135_helios.health,
 
@@ -36140,19 +36140,19 @@ func _part_050_r135(ctx: _TestContext) -> void:
 
 	var r149_mh: CardData = r149_repo.get_card(9137)
 
-	check(r149_mh != null and r149_mh.kind == "工事" and r149_mh.health == 30,
+	check(r149_mh != null and r149_mh.kind == "工事" and r149_mh.health == 33,
 
-			"R424 量产型赫利俄斯 9137 在卡库里（工事 6/30，减伤光环源）")
+			"R424 量产型赫利俄斯 9137 在卡库里（工事 6/33，减伤光环源）")
 
-	check(r149_oni.kind == "盟友" and r149_oni.power == 9 and r149_oni.health == 111
+	check(r149_oni.kind == "盟友" and r149_oni.power == 9 and r149_oni.health == 123
 
 			and r149_oni.attack_range == 1 and r149_oni.move_speed == 3
 
 			and r149_oni.actions == 2 and r149_oni.has_affix(GameEngine.AFFIX_SWIFT),
 
-			"R149 俄倪厄：盟友 9/111 程1 速3（R952 力量 10→9 等比例换血；速 3 由 R778 定），自带双动（actions=2 +「疾行」字段）")
+			"R149 俄倪厄：盟友 9/123 程1 速3（R952 力量 10→9；R1091 +10%；速 3 由 R778 定），自带双动（actions=2 +「疾行」字段）")
 
-	check(r149_hecate.kind == "盟友" and r149_hecate.power == 3 and r149_hecate.health == 60
+	check(r149_hecate.kind == "盟友" and r149_hecate.power == 3 and r149_hecate.health == 66
 
 			and r149_hecate.attack_range == 1 and r149_hecate.move_speed == 1
 
@@ -36160,9 +36160,9 @@ func _part_050_r135(ctx: _TestContext) -> void:
 
 			and not r149_hecate.traits.has(GameEngine.FUSE_TRAIT),
 
-			"R778 量产型赫卡同克瑞斯：盟友 3/60 程1 速1，带「铸甲」trait（不再铸造）")
+			"R778 量产型赫卡同克瑞斯：盟友 3/66 程1 速1，带「铸甲」trait（不再铸造）")
 
-	check(r149_steel.kind == "工事" and r149_steel.power == 5 and r149_steel.health == 100
+	check(r149_steel.kind == "工事" and r149_steel.power == 5 and r149_steel.health == 110
 
 			and r149_steel.attack_range == 2 and r149_steel.move_speed == 0
 
@@ -36170,7 +36170,7 @@ func _part_050_r135(ctx: _TestContext) -> void:
 
 			and r149_steel.has_affix(GameEngine.AFFIX_TAUNT),
 
-			"R149 钢铁要塞：工事 5/100 程2 速0，嘲讽")
+			"R149 钢铁要塞：工事 5/110 程2 速0，嘲讽")
 
 	check(r149_oni.group == "enemy" and r149_hecate.group == "enemy"
 
@@ -36350,7 +36350,7 @@ func _part_050_r135(ctx: _TestContext) -> void:
 
 	check(r150_boss.card_name == "赫菲斯托斯" and r150_boss.kind == "盟友"
 
-			and r150_boss.power == 5 and r150_boss.health == 120
+			and r150_boss.power == 5 and r150_boss.health == 132
 
 			and r150_boss.attack_range == 1 and r150_boss.move_speed == 1
 
@@ -36358,7 +36358,7 @@ func _part_050_r135(ctx: _TestContext) -> void:
 
 			and r150_boss.group == "enemy",
 
-			"R150 赫菲斯托斯：盟友 5/120 程1 速1，带 trait「锻造」（敌方卡）")
+			"R150 赫菲斯托斯：盟友 5/132 程1 速1，带 trait「锻造」（敌方卡）")
 
 
 
@@ -36813,23 +36813,23 @@ func _part_051_溢出伤害() -> void:
 
 	check(r152_hec.card_name == "赫卡同克瑞斯" and r152_hec.kind == "盟友"
 
-			and r152_hec.power == 7 and r152_hec.health == 91
+			and r152_hec.power == 7 and r152_hec.health == 101
 
 			and r152_hec.attack_range == 2 and r152_hec.move_speed == 1
 
 			and r152_hec.group == "enemy",
 
-			"R397 赫卡同克瑞斯：盟友 7/91 程2 速1（R952 力量 8→7 等比例换血；程 2 由 R397 定；敌方卡）")
+			"R397 赫卡同克瑞斯：盟友 7/101 程2 速1（R952 力量 8→7；R1091 +10%；程 2 由 R397 定；敌方卡）")
 
 	check(r152_mh.card_name == "量产型赫利俄斯" and r152_mh.kind == "工事"
 
-			and r152_mh.power == 6 and r152_mh.health == 30
+			and r152_mh.power == 6 and r152_mh.health == 33
 
 			and r152_mh.attack_range == 1 and r152_mh.move_speed == 0
 
 			and r152_mh.traits.has("工事") and r152_mh.group == "enemy",
 
-			"R152 量产型赫利俄斯：工事 6/30 程1 速0（R219 加强；敌方卡，自带不能移动）")
+			"R152 量产型赫利俄斯：工事 6/33 程1 速0（R219 加强；R1091 +10%；敌方卡，自带不能移动）")
 
 
 
@@ -37065,7 +37065,7 @@ func _part_051_溢出伤害() -> void:
 
 			and r158_mh.kind == "盟友" and r158_mh.group == "enemy"
 
-			and r158_mh.power == 4 and r158_mh.health == 50
+			and r158_mh.power == 4 and r158_mh.health == 55
 
 			and r158_mh.attack_range == 1 and r158_mh.move_speed == 1
 
@@ -37073,7 +37073,7 @@ func _part_051_溢出伤害() -> void:
 
 			and not r158_repo.reward_pool().has(r158_mh),
 
-			"R158 量产型赫菲斯托斯 9138：4/50 程1 速1 敌人卡，trait 量产锻造（不进奖励池）")
+			"R158 量产型赫菲斯托斯 9138：4/55 程1 速1 敌人卡，trait 量产锻造（不进奖励池）")
 
 	check(not r158_mh.traits.has(GameEngine.FORGE_TRAIT),
 
@@ -37321,9 +37321,9 @@ func _part_051_溢出伤害() -> void:
 
 			and int(r158_u2[2][0]) == 9138 and r158_u2[2][6] == Vector2i(0, 2)
 
-			and int(r158_u2[0][2]) == 4 and int(r158_u2[0][3]) == 50,
+			and int(r158_u2[0][2]) == 4 and int(r158_u2[0][3]) == 55,
 
-			"R397 量产铁砧：第二层·普通敌人-简单，**3 只**量产型赫菲斯托斯 4/50 后排一字 (0,0)/(0,1)/(0,2)")
+			"R397 量产铁砧：第二层·普通敌人-简单，**3 只**量产型赫菲斯托斯 4/55 后排一字 (0,0)/(0,1)/(0,2)")
 
 	var r158_l3 := _level_named("双机炮阵")
 
@@ -37429,15 +37429,15 @@ func _part_051_溢出伤害() -> void:
 
 			and not GameLevels.boss_pool(GameLayers.LAYER_TWO).has(r158_dk)
 
-			and r158_dk_u.size() == 1 and int(r158_dk_u[0][3]) == 136,
+			and r158_dk_u.size() == 1 and int(r158_dk_u[0][3]) == 150,
 
-			"R158/R969 鸭之暗面：下调到第一层 Boss 池，血量 136（R952 的 113 再 +20%%）")
+			"R158/R969 鸭之暗面：下调到第一层 Boss 池，血量 150（R952 的 113→136；R1091 +10%%）")
 
-	check(r158_repo.get_card(9124).health == 136
+	check(r158_repo.get_card(9124).health == 150
 
 			and int(r158_dk_u[0][3]) == r158_repo.get_card(9124).health,
 
-			"R158/R969 鸭之暗面：关卡元组与 cards.json 同源（都是 136 血）")
+			"R158/R969 鸭之暗面：关卡元组与 cards.json 同源（都是 150 血）")
 
 	# 池规模：第一层精英简单从 1 关补到 2 关（R134 测算的 P0 缺口）
 
@@ -37793,8 +37793,8 @@ func _part_052_r160(ctx: _TestContext) -> void:
 
 	var r780b_d1: int = engR780d._hit_unit(pR780d, 30, "技能", false)
 
-	check(r780b_d1 == 20 and pR780d.health == 35,
-			"R780b 9188 单次 30 点封顶到 20（55 → 35）")
+	check(r780b_d1 == 20 and pR780d.health == 41,
+			"R780b 9188 单次 30 点封顶到 20（61 → 41）")
 
 	# ③ 额度吃满 → 判据归 0，卡面力场环 + 「免伤」图标常驻
 
@@ -37811,7 +37811,7 @@ func _part_052_r160(ctx: _TestContext) -> void:
 
 	var r780b_d2: int = engR780d._hit_unit(pR780d, 30, "技能", false)
 
-	check(r780b_d2 == 0 and pR780d.health == 35,
+	check(r780b_d2 == 0 and pR780d.health == 41,
 			"R780b 9188 满额度后再挨 30 点：全免、血量不变")
 
 	check(r780b_hits == [30],
@@ -37844,13 +37844,13 @@ func _part_052_r160(ctx: _TestContext) -> void:
 
 	check(r162_asc != null and r162_asc.card_name == "阿斯克勒庇厄斯"
 
-			and r162_asc.kind == "盟友" and r162_asc.power == 12 and r162_asc.health == 80
+			and r162_asc.kind == "盟友" and r162_asc.power == 12 and r162_asc.health == 88
 
 			and r162_asc.attack_range == 2 and r162_asc.move_speed == 2
 
 			and r162_asc.traits.has(GameEngine.ASCLEPIUS_TRAIT),
 
-			"R162 阿斯克勒庇厄斯卡面：12/80，程 2 速 2（R506 由 1/1 上调），带护甲积攒 trait")
+			"R162 阿斯克勒庇厄斯卡面：12/88，程 2 速 2（R506 由 1/1 上调），带护甲积攒 trait")
 
 	var r162_lvl := _level_named("阿斯克勒庇厄斯的试炼")
 
@@ -37902,9 +37902,9 @@ func _part_052_r160(ctx: _TestContext) -> void:
 
 	engR162._hit_unit(pR162, 10, "测试伤害", false, false)
 
-	check(pR162.armor == 10 and pR162.health == 80,
+	check(pR162.armor == 10 and pR162.health == 88,
 
-			"R162 护甲吸收 10 点伤害：剩余护甲 10，生命仍为 80")
+			"R162 护甲吸收 10 点伤害：剩余护甲 10，生命仍为 88")
 
 	# 第 2 个敌方回合开始：已有护甲（当前剩余 10）→ 清零并造成 10 点伤害，然后力量 +1
 
@@ -37942,7 +37942,7 @@ func _part_052_r160(ctx: _TestContext) -> void:
 
 			and r936_ham.kind == "盟友" and r936_ham.group == "enemy"
 
-			and r936_ham.power == 14 and r936_ham.health == 80
+			and r936_ham.power == 14 and r936_ham.health == 88
 			and r936_ham.effect_text.find("最低降至 5") >= 0
 
 			and r936_ham.attack_range == 1 and r936_ham.move_speed == 1
@@ -37951,7 +37951,7 @@ func _part_052_r160(ctx: _TestContext) -> void:
 
 			and not r936_repo.reward_pool().has(r936_ham),
 
-			"R936 重锤守卫：盟友 14/80 程1 速1（R939 力量 15→14，卡面标注「最低降至 5」），trait「重锤」，敌方卡不进奖励池")
+			"R936 重锤守卫：盟友 14/88 程1 速1（R939 力量 15→14，卡面标注「最低降至 5」），trait「重锤」，敌方卡不进奖励池")
 
 	var r936_lvl: Dictionary = _level_named("重锤阵线")
 
@@ -38067,21 +38067,21 @@ func _part_052_r160(ctx: _TestContext) -> void:
 	check(GameEngine.HAMMER_MIN_POWER == 5,
 			"R939 重锤下限常量 = 5（与卡面「最低降至 5」同源）")
 	
-	# 机制②：生命严格低于一半才移速 +1（80 血 → 39 及以下）
+	# 机制②：生命严格低于一半才移速 +1（88 血 → 43 及以下）
 
 	check(r936_h.effective_speed() == 1, "R936 满血移速 1")
 
-	r936_h.health = 40
+	r936_h.health = 44
 
 	check(r936_h.effective_speed() == 1,
 
-			"R936 恰好一半（40/80）不算「低于一半」→ 移速仍 1")
+			"R936 恰好一半（44/88）不算「低于一半」→ 移速仍 1")
 
-	r936_h.health = 39
+	r936_h.health = 43
 
 	check(r936_h.effective_speed() == 2,
 
-			"R936 39/80 低于一半 → 移速 2")
+			"R936 43/88 低于一半 → 移速 2")
 
 	check(Placement._SAVE_FIELDS.has("hammer_loss"),
 
@@ -38093,13 +38093,13 @@ func _part_052_r160(ctx: _TestContext) -> void:
 	var r937_jet: CardData = r937_repo.get_card(9296)
 	check(r937_jet != null and r937_jet.card_name == "喷气机甲"
 			and r937_jet.kind == "盟友" and r937_jet.group == "enemy"
-			and r937_jet.power == 17 and r937_jet.health == 127
+			and r937_jet.power == 17 and r937_jet.health == 140
 			and r937_jet.effect_text.find("受到 15 点伤害") >= 0
 			and r937_jet.effect_text.find("力量") < 0
 			and r937_jet.attack_range == 1 and r937_jet.move_speed == 1
 			and r937_jet.rarity == 4 and r937_jet.traits.has(GameEngine.JET_MECH_TRAIT)
 			and not r937_repo.reward_pool().has(r937_jet),
-			"R937 喷气机甲：盟友 17/127 程1 速1（R952 力量 18→17 等比例换血；自损 15 由 R939 定），trait「喷气」，敌方卡不进奖励池")
+			"R937 喷气机甲：盟友 17/140 程1 速1（R952 力量 18→17 等比例换血；R1091 +10%；自损 15 由 R939 定），trait「喷气」，敌方卡不进奖励池")
 	var r937_lvl: Dictionary = _level_named("喷气突袭")
 	check(not r937_lvl.is_empty()
 			and int(r937_lvl["tier"]) == GameLevels.TIER_ELITE_EASY
@@ -38166,13 +38166,13 @@ func _part_052_r160(ctx: _TestContext) -> void:
 			"R937 攻击：击退之后照常结算 17 点伤害（30 → %d）" % r937_t3.health)
 	check(r937_t3.stun_left > 0,
 			"R937 攻击：目标被眩晕（stun_left=%d）" % r937_t3.stun_left)
-	check(r937_j3.health == 112 and r937_j3.effective_power() == 17,
-			"R939 攻击后：自损 15 点（127 → %d），力量不再衰减（仍 %d）"
+	check(r937_j3.health == 125 and r937_j3.effective_power() == 17,
+			"R939 攻击后：自损 15 点（140 → %d），力量不再衰减（仍 %d）"
 			% [r937_j3.health, r937_j3.effective_power()])
 	check(r937_repo.get_card(9296).power == 17
 
-			and r937_repo.get_card(9296).health == 127,
-			"R937 机制不写回卡库（实战一刀之后卡面仍是 17 攻 / 127 生命）")
+			and r937_repo.get_card(9296).health == 140,
+			"R937 机制不写回卡库（实战一刀之后卡面仍是 17 攻 / 140 生命）")
 	# 击退被挡住：推不动，但伤害 / 眩晕 / 力量衰减照常
 	var r937_e4 := _new_engine([], 30, 30)
 	var r937_j4 := r937_e4.state.place(CardData.from_dict(r937_jet.to_dict()),
@@ -38184,7 +38184,7 @@ func _part_052_r160(ctx: _TestContext) -> void:
 	r937_e4.start_game()
 	r937_e4.attack(Vector2i(2, 0), Vector2i(3, 0), GameEngine.SIDE_OPPONENT)
 	check(r937_e4.state.unit_at(Vector2i(3, 0)) == r937_t4 and r937_t4.stun_left > 0
-			and r937_t4.health == 13 and r937_j4.health == 112,
+			and r937_t4.health == 13 and r937_j4.health == 125,
 			"R938 被挡住的击退：推不动但仍造成伤害 + 眩晕 + 自身自损 15")
 	check(not Placement._SAVE_FIELDS.has("jet_loss"),
 			"R939 jet_loss 已移除（改自损后不再需要记账字段，旧档残留键会被忽略）")
@@ -38253,7 +38253,7 @@ func _part_053_r938(ctx: _TestContext) -> void:
 	r938_e4.attack(Vector2i(2, 1), Vector2i(1, 1), GameEngine.SIDE_OPPONENT)
 	check(r938_e4.state.unit_at(Vector2i(0, 1)) == null
 			and r938_e4.state.unit_at(Vector2i(1, 1)) == r938_t
-			and r938_t.health == 13 and r938_t.stun_left > 0 and r938_j.health == 112,
+			and r938_t.health == 13 and r938_t.stun_left > 0 and r938_j.health == 125,
 			"R938 喷气实战：击退撞上 HP 行就停住，伤害 / 眩晕 / 自损 15 照常")
 	# ⑤ 漩涡拉人：摆在己方后排 (5,1)（= 我方 HP 格）也不能把敌方单位拉上来
 	var r938_e5 := _new_engine([], 30, 30)
@@ -38279,7 +38279,7 @@ func _part_053_r938(ctx: _TestContext) -> void:
 
 			and r174_arg.kind == "盟友" and r174_arg.group == "enemy"
 
-			and r174_arg.power == 7 and r174_arg.health == 35
+			and r174_arg.power == 7 and r174_arg.health == 39
 
 			and r174_arg.attack_range == 2 and r174_arg.move_speed == 2
 
@@ -38287,7 +38287,7 @@ func _part_053_r938(ctx: _TestContext) -> void:
 
 			and not r174_repo.reward_pool().has(r174_arg),
 
-			"R174 阿尔戈斯：盟友 7/35 程2 速2（R219 攻击 4→7，R220 攻击距离 1→2），trait「百眼」，敌方卡不进奖励池")
+			"R174 阿尔戈斯：盟友 7/39 程2 速2（R219 攻击 4→7，R220 攻击距离 1→2），trait「百眼」，敌方卡不进奖励池")
 
 	var r174_lvl: Dictionary = _level_named("百眼动员")
 
@@ -42956,11 +42956,11 @@ func _part_059_r261() -> void:
 
 	check(r219_repo.get_card(9131).health == 45
 
-			and r219_repo.get_card(9137).health == 30
+			and r219_repo.get_card(9137).health == 33
 
 			and r219_repo.get_card(9142).power == 7,
 
-			"R219 加强：9131 生命 45 / 9137 生命 30 / 9142 攻击 7")
+			"R219 加强：9131 生命 45 / 9137 生命 33 / 9142 攻击 7")
 
 
 
@@ -43266,19 +43266,19 @@ func _part_060_r222() -> void:
 
 	var r223_scaled: CardData = RunState.scaled_enemy_card(r223_foe)
 
-	check(r223_scaled != r223_foe and r223_scaled.health == 44 and r223_scaled.power == 3
+	check(r223_scaled != r223_foe and r223_scaled.health == 49 and r223_scaled.power == 3
 
-			and r223_foe.health == 40,
+			and r223_foe.health == 44,
 
-			"R223 难度 3：3/40 敌人 → 生命 ceil(40×10%)=+4 → 3/44（原卡不动）")
+			"R223 难度 3：3/44 敌人 → 生命 ceil(44×10%)=+5 → 3/49（原卡不动）")
 
 	RunState.set_difficulty(7)
 
 	var r223_scaled2: CardData = RunState.scaled_enemy_card(r223_foe)
 
-	check(r223_scaled2.health == 44 and r223_scaled2.power == 4,
+	check(r223_scaled2.health == 49 and r223_scaled2.power == 4,
 
-			"R223 难度 7：敌血 +10% 与敌攻 +1 同时生效 → 4/44")
+			"R223 难度 7：敌血 +10% 与敌攻 +1 同时生效 → 4/49")
 
 	var r223_fort0: CardData = CardData.from_dict(r223_repo.get_card(8001).to_dict())  # 木栅栏 0/8 工事
 
@@ -43304,13 +43304,13 @@ func _part_060_r222() -> void:
 
 	var r325_scaled: CardData = RunState.scaled_enemy_card(r223_foe)
 
-	check(r325_scaled.diff_health == 4 and r325_scaled.diff_power == 1,
+	check(r325_scaled.diff_health == 5 and r325_scaled.diff_power == 1,
 
-			"R325 难度 7：+4 血 / +1 攻单独记账（diff_health=4 / diff_power=1）")
+			"R325 难度 7：+5 血 / +1 攻单独记账（diff_health=5 / diff_power=1）")
 
-	check(r325_scaled.health == 44 and r325_scaled.power == 4,
+	check(r325_scaled.health == 49 and r325_scaled.power == 4,
 
-			"R325 记账不影响结算：数值照旧 4/44（引擎读的仍是 power / health）")
+			"R325 记账不影响结算：数值照旧 4/49（引擎读的仍是 power / health）")
 
 	check(CardFace._delta_col(r325_scaled.power,
 
@@ -43332,7 +43332,7 @@ func _part_060_r222() -> void:
 
 	var r325_copy: CardData = CardData.from_dict(r325_scaled.to_dict())
 
-	check(r325_copy.diff_power == 1 and r325_copy.diff_health == 4,
+	check(r325_copy.diff_power == 1 and r325_copy.diff_health == 5,
 
 			"R325 记账随 to_dict / from_dict 走（复制 / 离场还原后染色不会又变绿）")
 
@@ -43352,15 +43352,15 @@ func _part_060_r222() -> void:
 
 	RunState.start_run([], GameLayers.LAYER_DEFAULT, PlayerClass.DRUID)
 
-	check(RunState.gold == 150 and RunState.chocolate == 12 and RunState.max_hp == 70,
+	check(RunState.gold == 150 and RunState.chocolate == 12 and RunState.max_hp == 90,
 
-			"R223 难度 0 开局：金钱 150 / 巧克力 12 / 森林精魄最大生命 70")
+			"R223 难度 0 开局：金钱 150 / 巧克力 12 / 森林精魄最大生命 90")
 
 	RunState.set_difficulty(11)
 
 	RunState.start_run([], GameLayers.LAYER_DEFAULT, PlayerClass.DRUID)
 
-	check(RunState.max_hp == 56, "R223 难度 11 开局：森林精魄 70×80% → 最大生命 56")
+	check(RunState.max_hp == 72, "R223 难度 11 开局：森林精魄 90×80% → 最大生命 72")
 
 	RunState.set_difficulty(8)
 
@@ -43661,17 +43661,17 @@ func _part_061_r260() -> void:
 
 	var r260_open: CardData = RunState.scaled_enemy_card(r260_repo.get_card(1011))   # 铁壁卫兵 3/40
 
-	check(r260_open.power == 4 and r260_open.health == 44,
+	check(r260_open.power == 4 and r260_open.health == 49,
 
-			"R260 开场口径：难度 7 下 1011 铁壁卫兵 → 4/44（敌攻 +1 且敌血 +10%）")
+			"R260 开场口径：难度 7 下 1011 铁壁卫兵 → 4/49（敌攻 +1 且敌血 +10%）")
 
 	var r260_late_e := _new_engine([], 40, 40, -1, false)
 
 	var r260_late := r260_late_e.state.place(r260_repo.get_card(1011), Vector2i(2, 1), GameEngine.SIDE_OPPONENT)
 
-	check(r260_late.card.power == 3 and r260_late.health == 40,
+	check(r260_late.card.power == 3 and r260_late.health == 44,
 
-			"R260 难度 6：开场后入场的敌人原值 3/40（不吃 +1 攻 / +10% 生命）")
+			"R260 难度 6：开场后入场的敌人原值 3/44（不吃 +1 攻 / +10% 生命）")
 
 	var r260_sk_power: int = r260_repo.get_card(9029).power
 
@@ -60323,13 +60323,13 @@ func _part_085_r356(ctx: _TestContext) -> void:
 
 	check(r356_units.size() == 1 and int(r356_units[0][0]) == GameEngine.REVELATOR_ID
 
-			and int(r356_units[0][2]) == 15 and int(r356_units[0][3]) == 300
+			and int(r356_units[0][2]) == 15 and int(r356_units[0][3]) == 390
 
 			and int(r356_units[0][4]) == 2 and int(r356_units[0][5]) == 2
 
 			and (r356_units[0][6] as Vector2i) == GameEngine.REVELATOR_HOME,
 
-			"R356 关卡：启示者 攻15 / 血300 / 程2 / 速2，开局站后排中间 (0,1)")
+			"R356 关卡：启示者 攻15 / 血390 / 程2 / 速2，开局站后排中间 (0,1)")
 
 
 
@@ -60339,11 +60339,11 @@ func _part_085_r356(ctx: _TestContext) -> void:
 
 	check(r356_boss_card != null and r356_boss_card.is_enemy_card()
 
-			and r356_boss_card.power == 15 and r356_boss_card.health == 300
+			and r356_boss_card.power == 15 and r356_boss_card.health == 390
 
 			and r356_boss_card.attack_range == 2 and r356_boss_card.move_speed == 2,
 
-			"R356 卡：启示者 9200 攻15 / 血300 / 程2 / 速2")
+			"R356 卡：启示者 9200 攻15 / 血390 / 程2 / 速2")
 
 	var r356_gun := repo.get_card(GameEngine.REVELATOR_NAVAL_GUN_ID)
 
@@ -64176,7 +64176,7 @@ func _part_090_r386(ctx: _TestContext) -> void:
 
 	# 用户口径「高难度会按百分比增加启示者血量，阶段转换逻辑改为 2/3、1/3」。
 
-	# 难度 3 起敌方生命 ×1.1（`RunState.scaled_enemy_card`）→ 300 变 330，
+	# 难度 3 起敌方生命 ×1.1（`RunState.scaled_enemy_card`）→ 390 变 429，
 
 	# 写死的 200 / 100 就变成「刚过 61% / 30%」就转阶，三段份量全歪。
 
@@ -64198,7 +64198,7 @@ func _part_090_r386(ctx: _TestContext) -> void:
 
 			"R402 除不尽时向下取整（301 → 200 / 100，不允许浮点截断成 199）")
 
-	# 难度 3 的真实缩放链路：把 9200 过一遍 `scaled_enemy_card`，血量确为 330，血线自动跟到 220 / 110
+	# 难度 3 的真实缩放链路：把 9200 过一遍 `scaled_enemy_card`，血量确为 429，血线自动跟到 286 / 143
 
 	var r402_diff_bak := RunState.difficulty
 
@@ -64206,13 +64206,13 @@ func _part_090_r386(ctx: _TestContext) -> void:
 
 	var r402_scaled: CardData = RunState.scaled_enemy_card(repo.get_card(GameEngine.REVELATOR_ID))
 
-	check(r402_scaled.health == 330
+	check(r402_scaled.health == 429
 
-			and r402_e.revelator_gate_hp(r402_scaled.health, 2) == 220
+			and r402_e.revelator_gate_hp(r402_scaled.health, 2) == 286
 
-			and r402_e.revelator_gate_hp(r402_scaled.health, 3) == 110,
+			and r402_e.revelator_gate_hp(r402_scaled.health, 3) == 143,
 
-			"R402 难度 3 实战链路：启示者 300 → %d 血，血线 %d / %d"
+			"R402 难度 3 实战链路：启示者 390 → %d 血，血线 %d / %d"
 
 			% [r402_scaled.health,
 
@@ -66430,9 +66430,9 @@ func _part_093_r390() -> void:
 
 		"R397 量产型赫菲斯托斯 9138 挂上「践踏」trait（与 Boss 版同一条 _trample_chain）")
 
-	check(r397_mh.power == 4 and r397_mh.health == 50 and r397_mh.traits.has("量产锻造"),
+	check(r397_mh.power == 4 and r397_mh.health == 55 and r397_mh.traits.has("量产锻造"),
 
-		"R397 量产型赫菲斯托斯其余不变（4/50，量产锻造仍在）")
+		"R397 量产型赫菲斯托斯其余不变（4/55，量产锻造仍在）")
 
 	check(not r397_mh.effect_text.contains("践踏"), "R724 卡面不再复述践踏（trait 角标已承载）")
 
@@ -66444,11 +66444,11 @@ func _part_093_r390() -> void:
 
 			and r397_carrier.kind == "盟友" and r397_carrier.group == "enemy"
 
-			and r397_carrier.power == 5 and r397_carrier.health == 55
+			and r397_carrier.power == 5 and r397_carrier.health == 61
 
 			and r397_carrier.attack_range == 1 and r397_carrier.move_speed == 1,
 
-		"R397 量产型赫尔墨斯 9188：敌方盟友 5/55 程1 速1（装甲运输车）")
+		"R397 量产型赫尔墨斯 9188：敌方盟友 5/61 程1 速1（装甲运输车）")
 
 	check(not r397_carrier.traits.has(GameEngine.ACTION_GROWTH_TRAIT)
 
@@ -66504,17 +66504,17 @@ func _part_093_r390() -> void:
 
 	var r397_hec: CardData = r397_repo.get_card(9136)
 
-	check(r397_hec.health == 91 and r397_hec.attack_range == 2,
+	check(r397_hec.health == 101 and r397_hec.attack_range == 2,
 
-		"R397 赫卡同克瑞斯卡面：7/91 程2（R952 力量 8→7 等比例换血）")
+		"R397 赫卡同克瑞斯卡面：7/101 程2（R952 力量 8→7；R1091 +10%）")
 
 	var r397_hec_u: Array = _level_named("百臂工场").get("enemy_units", [])
 
-	check(not r397_hec_u.is_empty() and int(r397_hec_u[0][3]) == 91
+	check(not r397_hec_u.is_empty() and int(r397_hec_u[0][3]) == 101
 
 			and int(r397_hec_u[0][4]) == 2,
 
-		"R397 百臂工场编成与卡面同源（91 血 / 程 2）")
+		"R397 百臂工场编成与卡面同源（101 血 / 程 2）")
 
 
 
@@ -68299,7 +68299,7 @@ func _part_096_卡牌奖励() -> void:
 
 	check(r451_ms != null and r451_ms.card_name == "量产型阿斯克勒庇厄斯"
 
-			and r451_ms.kind == "盟友" and r451_ms.power == 7 and r451_ms.health == 50
+			and r451_ms.kind == "盟友" and r451_ms.power == 7 and r451_ms.health == 55
 
 			and r451_ms.attack_range == 1 and r451_ms.move_speed == 1
 
@@ -68307,7 +68307,7 @@ func _part_096_卡牌奖励() -> void:
 
 			and r451_ms.group == "enemy",
 
-			"R451 量产型阿斯克勒庇厄斯 9207：盟友 7/50 程1 速1，trait「量产护甲」，value=10（护甲值）")
+			"R451 量产型阿斯克勒庇厄斯 9207：盟友 7/55 程1 速1，trait「量产护甲」，value=10（护甲值）")
 
 	var r451_ship_c: CardData = r451_repo.get_card(9208)
 
@@ -68315,7 +68315,7 @@ func _part_096_卡牌奖励() -> void:
 
 			and r451_ship_c.kind == "盟友" and r451_ship_c.power == 0
 
-			and r451_ship_c.health == 40 and r451_ship_c.attack_range == 0
+			and r451_ship_c.health == 44 and r451_ship_c.attack_range == 0
 
 			and r451_ship_c.move_speed == 0
 
@@ -68323,7 +68323,7 @@ func _part_096_卡牌奖励() -> void:
 
 			and r451_ship_c.value == GameEngine.MOTHERSHIP_LOSS,
 
-			"R483 母舰 9208：盟友 0/40 程0 速0（生命锁定 40），trait「母舰」，value=10（每死一个友方掉 10）")
+			"R483 母舰 9208：盟友 0/44 程0 速0（生命锁定 44），trait「母舰」，value=10（每死一个友方掉 10）")
 
 	var r451_air: CardData = r451_repo.get_card(9209)
 
@@ -68385,7 +68385,7 @@ func _part_096_卡牌奖励() -> void:
 
 				r483_ship_hp = int(r483_u[3])
 
-		if r483_ship_hp != 40 or r451_repo.get_card(GameEngine.MOTHERSHIP_ID).health != 40:
+		if r483_ship_hp != 44 or r451_repo.get_card(GameEngine.MOTHERSHIP_ID).health != 44:
 
 			r483_lock_ok = false
 
@@ -68393,7 +68393,7 @@ func _part_096_卡牌奖励() -> void:
 
 	check(r483_lock_ok,
 
-			"R483 母舰生命锁定 40：关卡元组与卡库都是 40，%d 个难度档逐个验过都不变" % RunState.DIFFICULTY_COUNT)
+			"R483 母舰生命锁定 44：关卡元组与卡库都是 44，%d 个难度档逐个验过都不变" % RunState.DIFFICULTY_COUNT)
 
 
 
@@ -68539,7 +68539,7 @@ func _part_096_卡牌奖励() -> void:
 
 			"R483 空袭：标记格上的我方单位吃 5 点（40 → 35，实际 %d）" % r451_ally.health)
 
-	check(r451_foe.health == 50,
+	check(r451_foe.health == 55,
 
 			"R451 空袭：标记格上的**敌方**单位不受伤（只打玩家单位，实际 %d）" % r451_foe.health)
 
@@ -68635,9 +68635,9 @@ func _part_096_卡牌奖励() -> void:
 
 	var r451_dealt: int = r451_ship._hit_unit(r451_ship_p, 40, "测试")
 
-	check(r451_dealt == 0 and r451_ship_p.health == 40,
+	check(r451_dealt == 0 and r451_ship_p.health == 44,
 
-			"R483 母舰：免疫所有伤害（40 点打不掉血，剩余 %d）" % r451_ship_p.health)
+			"R483 母舰：免疫所有伤害（44 点打不掉血，剩余 %d）" % r451_ship_p.health)
 
 	check(int(r451_ship.preview_hit_damage(r451_ship_p, 10).get("dmg", -2)) == 0,
 
@@ -68649,9 +68649,9 @@ func _part_096_卡牌奖励() -> void:
 
 	r451_ship._destroy(Vector2i(1, 0))
 
-	check(r451_ship_p.health == 30,
+	check(r451_ship_p.health == 34,
 
-			"R483 母舰：友方被破坏 → 自身生命 -10（40 → %d）" % r451_ship_p.health)
+			"R483 母舰：友方被破坏 → 自身生命 -10（44 → %d）" % r451_ship_p.health)
 
 	check(r451_ship.state.board.size() == r451_n0
 
@@ -69866,9 +69866,9 @@ func _part_098_r462() -> void:
 
 	check(r467_owl_data != null and r467_owl_data.power == 10
 
-			and r467_owl_data.health == 100 and r467_owl_data.attack_range == 0,
+			and r467_owl_data.health == 110 and r467_owl_data.attack_range == 0,
 
-			"R467 枭熊⑤：敌版 10 攻 / 100 血 / 程 0")
+			"R467 枭熊⑤：敌版 10 攻 / 110 血 / 程 0")
 
 	check(r467_owl_data != null and r467_owl_data.traits.has("跳跃")
 
@@ -71193,7 +71193,7 @@ func _part_100_r502(ctx: _TestContext) -> void:
 
 	check(r502_card != null and r502_card.card_name == "执法者"
 
-			and r502_card.power == 9 and r502_card.health == 89
+			and r502_card.power == 9 and r502_card.health == 98
 
 			and r502_card.attack_range == 2 and r502_card.move_speed == 1
 
@@ -71201,7 +71201,7 @@ func _part_100_r502(ctx: _TestContext) -> void:
 
 			and r502_card.traits.has("执法"),
 
-			"R502 执法者 9223：敌方盟友 9 攻 / 89 血 / 程 2 / 速 1，trait「执法」（R952 力量 10→9）")
+			"R502 执法者 9223：敌方盟友 9 攻 / 98 血 / 程 2 / 速 1，trait「执法」（R952 力量 10→9；R1091 +10%）")
 
 	var r502_lvl := _level_named("执法者的审判")
 
@@ -71233,7 +71233,7 @@ func _part_100_r502(ctx: _TestContext) -> void:
 
 		var r502_u2: Array = r502_units[2]
 
-		r502_ok = int(r502_u0[0]) == 9223 and int(r502_u0[2]) == 9 and int(r502_u0[3]) == 89 \
+		r502_ok = int(r502_u0[0]) == 9223 and int(r502_u0[2]) == 9 and int(r502_u0[3]) == 98 \
 
 				and int(r502_u0[4]) == 2 and int(r502_u0[5]) == 1 \
 
@@ -71247,7 +71247,7 @@ func _part_100_r502(ctx: _TestContext) -> void:
 
 	check(r502_ok,
 
-			"R502 站位：后排中央执法者 (0,1)（9/89 程2 速1）+ 前排两翼量产型俄倪厄 (2,0)/(2,2)")
+			"R502 站位：后排中央执法者 (0,1)（9/98 程2 速1）+ 前排两翼量产型俄倪厄 (2,0)/(2,2)")
 
 	# ① 有小弟在场 → 自身受到的伤害减半（不分攻击 / 技能）
 
@@ -72972,23 +72972,23 @@ func _part_103_r525(ctx: _TestContext) -> void:
 
 	var r525_wan: CardData = repo.get_card(9240)
 
-	check(r525_bal.card_name == "巴兰-α" and r525_bal.power == 5 and r525_bal.health == 250
+	check(r525_bal.card_name == "巴兰-α" and r525_bal.power == 5 and r525_bal.health == 275
 
 			and r525_bal.traits.has(GameEngine.DEFECTOR_DOUBLE_TRAIT),
 
-			"R525 巴兰-α 9237：5/250，带「阵亡双动」")
+			"R525 巴兰-α 9237：5/275，带「阵亡双动」")
 
-	check(r525_an.card_name == "安西-β" and r525_an.power == 8 and r525_an.health == 200
+	check(r525_an.card_name == "安西-β" and r525_an.power == 8 and r525_an.health == 220
 
 			and r525_an.traits.has(GameEngine.DEFECTOR_BOOST_TRAIT),
 
-			"R525 安西-β 9238：8/200，带「阵亡机动」")
+			"R525 安西-β 9238：8/220，带「阵亡机动」")
 
-	check(r525_tg.card_name == "塔基尼-γ" and r525_tg.power == 10 and r525_tg.health == 180
+	check(r525_tg.card_name == "塔基尼-γ" and r525_tg.power == 10 and r525_tg.health == 198
 
 			and r525_tg.traits.has(GameEngine.DEFECTOR_HUNT_TRAIT),
 
-			"R525 塔基尼-γ 9239：10/180，带「阵亡猎杀」")
+			"R525 塔基尼-γ 9239：10/198，带「阵亡猎杀」")
 
 	check(r525_wan.card_name == "通缉令" and r525_wan.is_level_effect()
 
@@ -73756,7 +73756,7 @@ func _part_104_r534(ctx: _TestContext) -> void:
 
 			and r539_laser.kind == "工事" and r539_laser.power == 6
 
-			and r539_laser.health == 400 and r539_laser.attack_range == 0
+			and r539_laser.health == 440 and r539_laser.attack_range == 0
 
 			and r539_laser.move_speed == 0 and r539_laser.group == "enemy"
 
@@ -73766,7 +73766,7 @@ func _part_104_r534(ctx: _TestContext) -> void:
 
 			and not r539_laser.traits.has("深眠"),
 
-			"R540 激光巨炮：工事 6/400 程0 速0，带「激光炮」+「沉睡」（R952 初始力量 5→6）")
+			"R540 激光巨炮：工事 6/440 程0 速0，带「激光炮」+「沉睡」（R952 初始力量 5→6；R1091 +10%）")
 
 
 
@@ -74188,13 +74188,13 @@ func _part_104_r534(ctx: _TestContext) -> void:
 
 	check(r541_boss != null and r541_boss.kind == "盟友" and r541_boss.power == 7
 
-			and r541_boss.health == 171 and r541_boss.attack_range == 1
+			and r541_boss.health == 189 and r541_boss.attack_range == 1
 
 			and r541_boss.move_speed == 1 and r541_boss.group == "enemy"
 
 			and r541_boss.traits.has(GameEngine.PRONOIA_TRAIT),
 
-			"R541 普罗诺亚之影：7 攻 / 171 血 / 程 1 / 速 1，带「普罗诺亚」trait（R952 力量 8→7）")
+			"R541 普罗诺亚之影：7 攻 / 189 血 / 程 1 / 速 1，带「普罗诺亚」trait（R952 力量 8→7；R1091 +10%）")
 
 	var r541_siege := repo.get_card(9243)
 
@@ -74202,7 +74202,7 @@ func _part_104_r534(ctx: _TestContext) -> void:
 
 	var r541_swift := repo.get_card(9245)
 
-	check(r541_siege != null and r541_siege.power == 15 and r541_siege.health == 50
+	check(r541_siege != null and r541_siege.power == 15 and r541_siege.health == 55
 
 			and r541_siege.attack_range == 2 and r541_siege.move_speed == 1
 
@@ -74210,23 +74210,23 @@ func _part_104_r534(ctx: _TestContext) -> void:
 
 			and r541_siege.traits.has(GameEngine.CONSTRUCT_TRAIT),
 
-			"R541 炮击构装体：15 攻 / 50 血 / 程 2 / 速 1，带「构装体」+「炮击」（R1012 程 3→2）")
+			"R541 炮击构装体：15 攻 / 55 血 / 程 2 / 速 1，带「构装体」+「炮击」（R1012 程 3→2）")
 
-	check(r541_shield != null and r541_shield.power == 10 and r541_shield.health == 50
+	check(r541_shield != null and r541_shield.power == 10 and r541_shield.health == 55
 
 			and r541_shield.attack_range == 1 and r541_shield.move_speed == 2
 
 			and r541_shield.traits.has(GameEngine.SHIELD_TRAIT),
 
-			"R541 护盾构装体：10 攻 / 50 血 / 程 1 / 速 2，带「护盾」（R1012 速 1→2）")
+			"R541 护盾构装体：10 攻 / 55 血 / 程 1 / 速 2，带「护盾」（R1012 速 1→2）")
 
-	check(r541_swift != null and r541_swift.power == 10 and r541_swift.health == 50
+	check(r541_swift != null and r541_swift.power == 10 and r541_swift.health == 55
 
 			and r541_swift.attack_range == 1 and r541_swift.move_speed == 2
 
 			and r541_swift.actions == 2 and r541_swift.traits.has(GameEngine.SWIFT_TRAIT),
 
-			"R541 迅捷构装体：10 攻 / 50 血 / 程 1 / 速 2 / actions = 2（一回合行动两次）")
+			"R541 迅捷构装体：10 攻 / 55 血 / 程 1 / 速 2 / actions = 2（一回合行动两次）")
 
 
 
@@ -74320,9 +74320,9 @@ func _part_105_关卡编成(ctx: _TestContext) -> void:
 
 	r541_e2._pronoia_morph(GameEngine.SIDE_OPPONENT)
 
-	check(r541_b2.health == 161,
+	check(r541_b2.health == 179,
 
-			"R541 召唤：场上只有它自己 → 损失 10 生命（171 → %d）" % r541_b2.health)
+			"R541 召唤：场上只有它自己 → 损失 10 生命（189 → %d）" % r541_b2.health)
 
 	var r541_found: Array = r541_e2._pronoia_find(GameEngine.SIDE_OPPONENT)
 
@@ -74354,7 +74354,7 @@ func _part_105_关卡编成(ctx: _TestContext) -> void:
 
 				"R541 变形：技能最多 → 炮击变护盾，保留已受伤害（50-20 = %d）" % r541_cons.health)
 
-		check(r541_b2.health == 161,
+		check(r541_b2.health == 179,
 
 				"R541 变形：已有构装体 → 不再扣自己的生命（仍 %d）" % r541_b2.health)
 
@@ -79363,7 +79363,7 @@ func _test_r679() -> void:
 
 			"R758 计量工坊：二层精英困难关卡（R778 由普通困难升档），三只单位")
 
-	check(int(r758_units[0][0]) == 9260 and int(r758_units[0][3]) == 80
+	check(int(r758_units[0][0]) == 9260 and int(r758_units[0][3]) == 88
 
 			and (r758_units[0][6] as Vector2i) == Vector2i(0, 1)
 
@@ -79375,7 +79375,7 @@ func _test_r679() -> void:
 
 			and (r758_units[2][6] as Vector2i) == Vector2i(2, 1),
 
-			"R758 计量工坊：后排 0/80 常数测量员 · 中排 6/80 速2 精密计算者 · 前排 4/80 负载增量员（R778 统一 60→80）")
+			"R758 计量工坊：后排 0/88 常数测量员 · 中排 6/88 速2 精密计算者 · 前排 4/88 负载增量员（R778 60→80；R1091 +10%）")
 
 	# ⑧ 三套机制一律按 trait 判（不认 id）：换了 id、trait 还在，机制照跑。
 
@@ -81256,7 +81256,7 @@ func _test_r792() -> void:
 	check(r792_p1 != null and r792_p1.effective_speed() == 1 and r792_p1.speed_cap == 1,
 			"R792 板甲：第一个盟友移速 5 → 1（实得 %d）" % (r792_p1.effective_speed() if r792_p1 != null else -1))
 
-	check(r792_p2 != null and r792_p2.health == 12 and r792_p2.speed_cap == 0 and r792_p2.relic_bonus_hp == 0,
+	check(r792_p2 != null and r792_p2.health == 14 and r792_p2.speed_cap == 0 and r792_p2.relic_bonus_hp == 0,
 			"R792 板甲：第二个盟友不受影响（生命 %d、无移速上限）" % (r792_p2.health if r792_p2 != null else -1))
 
 	# R828：第二层 2×3=6、第三层 3×3=9 —— 加值随层数放大，仍是「第一个盟友」同一额度
@@ -83825,7 +83825,7 @@ func _test_r826() -> void:
 	var re_f2 := e_re.state.place(CardData.from_dict(repo.get_card(1011).to_dict()),
 			Vector2i(1, 1), GameEngine.SIDE_OPPONENT)
 	e_re.use_spell(0)
-	check(re_f1.health == 36 and re_f2.health == 36,
+	check(re_f1.health == 40 and re_f2.health == 40,
 			"R826 Re：全体敌人各 4 伤（%d / %d）" % [re_f1.health, re_f2.health])
 
 	# ── ⑦ Mi：随机 2 个敌人本回合力量 -6 ──
@@ -83849,7 +83849,7 @@ func _test_r826() -> void:
 	var fa_f2 := e_fa.state.place(CardData.from_dict(repo.get_card(1011).to_dict()),
 			Vector2i(1, 1), GameEngine.SIDE_OPPONENT)
 	e_fa.use_spell(0, Vector2i(1, 0))
-	check(fa_f1.health == 22 and fa_f2.health == 35,
+	check(fa_f1.health == 26 and fa_f2.health == 39,
 			"R826 Fa：目标 18 + 其余 5（%d / %d）" % [fa_f1.health, fa_f2.health])
 
 	# ── ⑨ Sol：目标眩晕 + 全体 6 伤 ──
@@ -83861,7 +83861,7 @@ func _test_r826() -> void:
 	var sol_f2 := e_sol.state.place(CardData.from_dict(repo.get_card(1011).to_dict()),
 			Vector2i(1, 1), GameEngine.SIDE_OPPONENT)
 	e_sol.use_spell(0, Vector2i(1, 0))
-	check(sol_f1.stun_left > 0 and sol_f1.health == 34 and sol_f2.health == 34,
+	check(sol_f1.stun_left > 0 and sol_f1.health == 38 and sol_f2.health == 38,
 			"R826 Sol：目标眩晕 + 全体 6 伤（stun %d / %d / %d）"
 			% [sol_f1.stun_left, sol_f1.health, sol_f2.health])
 
@@ -85307,10 +85307,10 @@ func _test_r856() -> void:
 			"R856 两张新卡都在卡库里（9284 鸭蛋投手 / 9285 金鸭蛋）")
 	if r856_pit == null or r856_egg == null:
 		return
-	check(r856_pit.kind == "盟友" and r856_pit.power == 6 and r856_pit.health == 55
+	check(r856_pit.kind == "盟友" and r856_pit.power == 6 and r856_pit.health == 61
 			and r856_pit.attack_range == 1 and r856_pit.move_speed == 1
 			and r856_pit.group == "enemy",
-			"R856 鸭蛋投手：盟友 6 力 / 55 血 / 程 1 / 速 1（实际 %d/%d 程%d 速%d）" % [
+			"R856 鸭蛋投手：盟友 6 力 / 61 血 / 程 1 / 速 1（实际 %d/%d 程%d 速%d）" % [
 				r856_pit.power, r856_pit.health, r856_pit.attack_range, r856_pit.move_speed])
 	check(r856_egg.kind == "工事" and r856_egg.power == 0 and r856_egg.health == 3
 			and r856_egg.attack_range == 0 and r856_egg.move_speed == 0
@@ -87706,16 +87706,16 @@ func _test_r969() -> void:
 
 	# ---- ① 卡面数据 ----
 	var r969_boss: CardData = r969_repo.get_card(9124)
-	check(r969_boss != null and r969_boss.health == 136 and r969_boss.power == 8
+	check(r969_boss != null and r969_boss.health == 150 and r969_boss.power == 8
 			and r969_boss.effect_text.contains("被击破时玩家获得胜利"),
-			"R969/R992 鸭之暗面：136 血（113 × 1.2 取整）+ 卡面写「被击破时玩家获得胜利」（实际 %d 血）"
+			"R969/R992 鸭之暗面：150 血（113 × 1.2 取整 → 136；R1091 +10% → 150）+ 卡面写「被击破时玩家获得胜利」（实际 %d 血）"
 			% (r969_boss.health if r969_boss != null else -1))
 
 	var r969_helios: CardData = r969_repo.get_card(9130)
 	check(r969_helios != null and r969_helios.kind == "盟友" and r969_helios.power == 4
-			and r969_helios.health == 70 and r969_helios.attack_range == 1
+			and r969_helios.health == 77 and r969_helios.attack_range == 1
 			and r969_helios.move_speed == 1 and not r969_helios.traits.has("工事"),
-			"R969 赫利俄斯：改成盟友 4/70 程1 速1（trait 里不再挂「工事」）")
+			"R969 赫利俄斯：改成盟友 4/77 程1 速1（trait 里不再挂「工事」）")
 
 	var r969_tower: CardData = r969_repo.get_card(9137)
 	check(r969_tower != null and r969_tower.kind == "工事"
@@ -87725,8 +87725,8 @@ func _test_r969() -> void:
 	# 关卡元组与卡面同源（engines 读卡库，元组只作文档 —— 两边必须一起改）
 	var r969_lv: Dictionary = _level_named("鸭之暗面")
 	var r969_lvu: Array = r969_lv.get("enemy_units", [])
-	check(r969_lvu.size() == 1 and int(r969_lvu[0][3]) == 136,
-			"R969 鸭之暗面关卡元组同步 136 血")
+	check(r969_lvu.size() == 1 and int(r969_lvu[0][3]) == 150,
+			"R969 鸭之暗面关卡元组同步 150 血")
 	var r969_sun: Dictionary = _level_named("太阳熔炉")
 	var r969_sunu: Array = r969_sun.get("enemy_units", [])
 	check(r969_sunu.size() == 3 and int(r969_sunu[0][2]) == 4

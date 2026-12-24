@@ -22,7 +22,7 @@ func button_at(text: String, pos: Vector2, primary := false, disabled := false) 
 func _ready() -> void:
 	RunState.run_active = true
 	RunState.hp = 38
-	RunState.max_hp = 50
+	RunState.max_hp = 70
 	RunState.gold = 128
 	label_at("冒险手记 · 通用界面", Vector2(64, 70), 30)
 	label_at("操作按钮", Vector2(64, 128))

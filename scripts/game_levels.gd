@@ -145,7 +145,7 @@ static func cave_level() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9214, "枭熊", 10, 100, 0, 0, Vector2i(1, 1)],
+			[9214, "枭熊", 10, 110, 0, 0, Vector2i(1, 1)],
 		],
 		"enemy_effects": [9212],
 		"reward_cards": [9213],
@@ -345,8 +345,8 @@ static func _wizard() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9008, "鸭子巫师", 7, 57, 2, 1, Vector2i(1, 1)],
-			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(2, 1)],
+			[9008, "鸭子巫师", 7, 63, 2, 1, Vector2i(1, 1)],
+			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(2, 1)],
 		],
 		"enemy_effects": [9115],
 		"tutorial": [],
@@ -387,10 +387,10 @@ static func _frost_line() -> Dictionary:
 		"enemy_growth": LAYER2_GROWTH,
 		"starting_hand": 0,
 		"enemy_units": [
-			[1031, "冰冻术士", 4, 24, 3, 1, Vector2i(0, 1)],
-			[1011, "铁壁卫兵", 3, 40, 1, 1, Vector2i(2, 1)],
-			[1053, "骷髅兵", 2, 10, 1, 1, Vector2i(2, 0)],
-			[1054, "骷髅兵", 3, 14, 1, 1, Vector2i(2, 2)],
+			[1031, "冰冻术士", 4, 27, 3, 1, Vector2i(0, 1)],
+			[1011, "铁壁卫兵", 3, 44, 1, 1, Vector2i(2, 1)],
+			[1053, "骷髅兵", 2, 11, 1, 1, Vector2i(2, 0)],
+			[1054, "骷髅兵", 3, 16, 1, 1, Vector2i(2, 2)],
 		],
 		"enemy_effects": [9210],
 		"tutorial": [],
@@ -414,10 +414,10 @@ static func _undead_legion() -> Dictionary:
 		"enemy_growth": LAYER2_GROWTH,
 		"starting_hand": 0,
 		"enemy_units": [
-			[1051, "亡灵领主", 4, 55, 1, 2, Vector2i(0, 1)],
-			[1055, "骷髅兵", 2, 28, 1, 1, Vector2i(2, 0)],
-			[1050, "腐化尸鬼", 4, 18, 1, 2, Vector2i(2, 1)],
-			[1054, "骷髅兵", 3, 14, 1, 1, Vector2i(2, 2)],
+			[1051, "亡灵领主", 4, 61, 1, 2, Vector2i(0, 1)],
+			[1055, "骷髅兵", 2, 31, 1, 1, Vector2i(2, 0)],
+			[1050, "腐化尸鬼", 4, 20, 1, 2, Vector2i(2, 1)],
+			[1054, "骷髅兵", 3, 16, 1, 1, Vector2i(2, 2)],
 		],
 		"tutorial": [],
 	}
@@ -444,9 +444,9 @@ static func _dragon_nest() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[1013, "灰烬龙", 5, 45, 1, 2, Vector2i(0, 1)],
-			[1014, "幼龙", 5, 25, 2, 1, Vector2i(1, 0)],
-			[1014, "幼龙", 5, 25, 2, 1, Vector2i(1, 2)],
+			[1013, "灰烬龙", 5, 50, 1, 2, Vector2i(0, 1)],
+			[1014, "幼龙", 5, 28, 2, 1, Vector2i(1, 0)],
+			[1014, "幼龙", 5, 28, 2, 1, Vector2i(1, 2)],
 		],
 		"tutorial": [],
 	}
@@ -469,10 +469,10 @@ static func _mech_giant() -> Dictionary:
 		"enemy_growth": LAYER2_GROWTH,
 		"starting_hand": 0,
 		"enemy_units": [
-			[1071, "熔岩巨人", 7, 69, 1, 2, Vector2i(0, 1)],
-			[1061, "爆裂机甲", 4, 30, 2, 1, Vector2i(1, 0)],
-			[1061, "爆裂机甲", 4, 30, 2, 1, Vector2i(1, 2)],
-			[1011, "铁壁卫兵", 3, 40, 1, 1, Vector2i(2, 1)],
+			[1071, "熔岩巨人", 7, 76, 1, 2, Vector2i(0, 1)],
+			[1061, "爆裂机甲", 4, 33, 2, 1, Vector2i(1, 0)],
+			[1061, "爆裂机甲", 4, 33, 2, 1, Vector2i(1, 2)],
+			[1011, "铁壁卫兵", 3, 44, 1, 1, Vector2i(2, 1)],
 		],
 		"tutorial": [],
 	}
@@ -494,7 +494,7 @@ static func _boss_dragon() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9014, "远古虚骨龙", 6, 200, 2, 2, Vector2i(0, 1)],
+			[9014, "远古虚骨龙", 6, 220, 2, 2, Vector2i(0, 1)],
 		],
 		"enemy_effects": [9015],
 		"tutorial": [],
@@ -529,7 +529,7 @@ static func _boss_demon_duck() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9116, "恶魔鸭", 5, 100, 2, 1, Vector2i(0, 1)],
+			[9116, "恶魔鸭", 5, 110, 2, 1, Vector2i(0, 1)],
 		],
 		"enemy_effects": [9117],
 		"tutorial": [],
@@ -564,7 +564,7 @@ static func _boss_demon_duck_revenge() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9118, "恶魔鸭（复仇）", 5, 145, 2, 1, Vector2i(0, 1)],
+			[9118, "恶魔鸭（复仇）", 5, 160, 2, 1, Vector2i(0, 1)],
 		],
 		"enemy_effects": [9117],
 		"tutorial": [],
@@ -597,7 +597,7 @@ static func _mech_duck_boss() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9047, "机械巨鸭", 10, 150, 3, 1, Vector2i(0, 1)],
+			[9047, "机械巨鸭", 10, 165, 3, 1, Vector2i(0, 1)],
 		],
 		"enemy_effects": [9049],
 		"tutorial": [],
@@ -636,9 +636,9 @@ static func _defector_machine() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9237, "巴兰-α", 5, 250, 1, 2, Vector2i(2, 1)],
-			[9238, "安西-β", 8, 200, 1, 2, Vector2i(1, 0)],
-			[9239, "塔基尼-γ", 10, 180, 1, 2, Vector2i(0, 1)],
+			[9237, "巴兰-α", 5, 275, 1, 2, Vector2i(2, 1)],
+			[9238, "安西-β", 8, 220, 1, 2, Vector2i(1, 0)],
+			[9239, "塔基尼-γ", 10, 198, 1, 2, Vector2i(0, 1)],
 		],
 		"enemy_effects": [9240],
 		"tutorial": [],
@@ -672,7 +672,7 @@ static func _boss_duck_darkside() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9124, "鸭之暗面", 8, 136, 1, 1, Vector2i(0, 1)],
+			[9124, "鸭之暗面", 8, 150, 1, 1, Vector2i(0, 1)],
 		],
 		"enemy_effects": [9125],
 		"tutorial": [],
@@ -706,12 +706,12 @@ static func _hephaestus() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9135, "赫菲斯托斯", 5, 120, 1, 1, Vector2i(0, 1)],
+			[9135, "赫菲斯托斯", 5, 132, 1, 1, Vector2i(0, 1)],
 			# R397（用户口径「给赫菲斯托斯那关也加上两个量产型赫菲斯托斯在后排」）：
 			# 后排左右各一只（9138，4/50 程1 速1，带「量产锻造」+「践踏」）。
 			# ⚠️ 它们也吃「践踏」——三只都站在 row 0 时，前方同一列的溢出会一路传下去。
-			[9138, "量产型赫菲斯托斯", 4, 50, 1, 1, Vector2i(0, 0)],
-			[9138, "量产型赫菲斯托斯", 4, 50, 1, 1, Vector2i(0, 2)],
+			[9138, "量产型赫菲斯托斯", 4, 55, 1, 1, Vector2i(0, 0)],
+			[9138, "量产型赫菲斯托斯", 4, 55, 1, 1, Vector2i(0, 2)],
 		],
 		"tutorial": [],
 	}
@@ -745,7 +745,7 @@ static func _boss_revelator() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9200, "启示者", 15, 300, 2, 2, Vector2i(0, 1)],
+			[9200, "启示者", 15, 390, 2, 2, Vector2i(0, 1)],
 		],
 		"enemy_effects": [9201],
 		"tutorial": [],
@@ -778,11 +778,11 @@ static func _scrapyard() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9151, "拾荒者", 4, 35, 1, 1, Vector2i(0, 0)],
-			[9151, "拾荒者", 4, 35, 1, 1, Vector2i(0, 2)],
-			[9152, "废弃机器人", 5, 40, 1, 1, Vector2i(2, 0)],
-			[9152, "废弃机器人", 5, 40, 1, 1, Vector2i(2, 1)],
-			[9152, "废弃机器人", 5, 40, 1, 1, Vector2i(2, 2)],
+			[9151, "拾荒者", 4, 39, 1, 1, Vector2i(0, 0)],
+			[9151, "拾荒者", 4, 39, 1, 1, Vector2i(0, 2)],
+			[9152, "废弃机器人", 5, 44, 1, 1, Vector2i(2, 0)],
+			[9152, "废弃机器人", 5, 44, 1, 1, Vector2i(2, 1)],
+			[9152, "废弃机器人", 5, 44, 1, 1, Vector2i(2, 2)],
 		],
 		"enemy_effects": [],
 		"tutorial": [],
@@ -834,11 +834,11 @@ static func _familiars() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(2, 0)],
-			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(2, 1)],
-			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(2, 2)],
-			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(1, 0)],
-			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(1, 2)],
+			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(2, 0)],
+			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(2, 1)],
+			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(2, 2)],
+			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(1, 0)],
+			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(1, 2)],
 		],
 		"tutorial": [],
 	}
@@ -882,7 +882,7 @@ static func _egg_pitcher() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9284, "鸭蛋投手", 6, 55, 1, 1, Vector2i(0, 1)],
+			[9284, "鸭蛋投手", 6, 61, 1, 1, Vector2i(0, 1)],
 			[9285, "金鸭蛋", 0, 3, 0, 0, Vector2i(1, 1)],
 		],
 		"tutorial": [],
@@ -929,9 +929,9 @@ static func _captain_wizard() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9012, "鸭子队长", 6, 50, 1, 1, Vector2i(0, 1)],
-			[9008, "鸭子巫师", 7, 57, 2, 1, Vector2i(1, 1)],
-			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(2, 1)],
+			[9012, "鸭子队长", 6, 55, 1, 1, Vector2i(0, 1)],
+			[9008, "鸭子巫师", 7, 63, 2, 1, Vector2i(1, 1)],
+			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(2, 1)],
 		],
 		"enemy_effects": [9013],
 		"tutorial": [],
@@ -953,9 +953,9 @@ static func _archer_knight() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9017, "鸭子弓手", 3, 15, 2, 1, Vector2i(0, 0)],
+			[9017, "鸭子弓手", 3, 17, 2, 1, Vector2i(0, 0)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(0, 1)],
-			[9017, "鸭子弓手", 3, 15, 2, 1, Vector2i(0, 2)],
+			[9017, "鸭子弓手", 3, 17, 2, 1, Vector2i(0, 2)],
 		],
 		"tutorial": [],
 	}
@@ -979,10 +979,10 @@ static func _blaze_pack() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(0, 1)],
-			[9020, "爆炎鸭", 5, 3, 1, 1, Vector2i(2, 0)],
+			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(0, 1)],
+			[9020, "爆炎鸭", 5, 4, 1, 1, Vector2i(2, 0)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(2, 1)],
-			[9020, "爆炎鸭", 5, 3, 1, 1, Vector2i(2, 2)],
+			[9020, "爆炎鸭", 5, 4, 1, 1, Vector2i(2, 2)],
 		],
 		"tutorial": [],
 	}
@@ -1012,7 +1012,7 @@ static func _white_mage_guard() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9021, "白魔法鸭", 0, 30, 1, 1, Vector2i(0, 1)],
+			[9021, "白魔法鸭", 0, 33, 1, 1, Vector2i(0, 1)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(0, 0)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(0, 2)],
 		],
@@ -1037,9 +1037,9 @@ static func _night_ducks() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9027, "夜鸭", 5, 35, 2, 2, Vector2i(1, 0)],
-			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(2, 0)],
-			[9009, "使魔鸭子", 4, 15, 1, 1, Vector2i(2, 2)],
+			[9027, "夜鸭", 5, 39, 2, 2, Vector2i(1, 0)],
+			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(2, 0)],
+			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(2, 2)],
 		],
 		"tutorial": [],
 	}
@@ -1064,8 +1064,8 @@ static func _eternal_night() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9027, "夜鸭", 5, 35, 2, 2, Vector2i(1, 0)],
-			[9027, "夜鸭", 5, 35, 2, 2, Vector2i(1, 2)],
+			[9027, "夜鸭", 5, 39, 2, 2, Vector2i(1, 0)],
+			[9027, "夜鸭", 5, 39, 2, 2, Vector2i(1, 2)],
 		],
 		"enemy_effects": [9178],
 		"tutorial": [],
@@ -1092,8 +1092,8 @@ static func _breath_charge() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9017, "鸭子弓手", 3, 15, 2, 1, Vector2i(0, 0)],
-			[9017, "鸭子弓手", 3, 15, 2, 1, Vector2i(0, 2)],
+			[9017, "鸭子弓手", 3, 17, 2, 1, Vector2i(0, 0)],
+			[9017, "鸭子弓手", 3, 17, 2, 1, Vector2i(0, 2)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(2, 0)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(2, 1)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(2, 2)],
@@ -1124,8 +1124,8 @@ static func _hermes() -> Dictionary:
 		"starting_hand": 0,
 		"enemy_units": [
 			[9140, "赫尔墨斯", 7, 80, 1, 1, Vector2i(2, 1)],
-			[9188, "量产型赫尔墨斯", 5, 55, 1, 1, Vector2i(0, 0)],
-			[9188, "量产型赫尔墨斯", 5, 55, 1, 1, Vector2i(0, 2)],
+			[9188, "量产型赫尔墨斯", 5, 61, 1, 1, Vector2i(0, 0)],
+			[9188, "量产型赫尔墨斯", 5, 61, 1, 1, Vector2i(0, 2)],
 		],
 		"tutorial": [],
 	}
@@ -1168,10 +1168,10 @@ static func _mothership_air_raid() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9208, "母舰", 0, 40, 0, 0, Vector2i(0, 1)],
-			[9142, "量产型阿尔戈斯", 7, 35, 2, 2, Vector2i(1, 1)],
-			[9207, "量产型阿斯克勒庇厄斯", 7, 50, 1, 1, Vector2i(2, 0)],
-			[9207, "量产型阿斯克勒庇厄斯", 7, 50, 1, 1, Vector2i(2, 2)],
+			[9208, "母舰", 0, 44, 0, 0, Vector2i(0, 1)],
+			[9142, "量产型阿尔戈斯", 7, 39, 2, 2, Vector2i(1, 1)],
+			[9207, "量产型阿斯克勒庇厄斯", 7, 55, 1, 1, Vector2i(2, 0)],
+			[9207, "量产型阿斯克勒庇厄斯", 7, 55, 1, 1, Vector2i(2, 2)],
 		],
 		"enemy_effects": [9209],
 		"tutorial": [],
@@ -1207,7 +1207,7 @@ static func _enforcer_judgement() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9223, "执法者", 9, 89, 2, 1, Vector2i(0, 1)],
+			[9223, "执法者", 9, 98, 2, 1, Vector2i(0, 1)],
 			[9131, "量产型俄倪厄", 5, 45, 1, 1, Vector2i(2, 0)],
 			[9131, "量产型俄倪厄", 5, 45, 1, 1, Vector2i(2, 2)],
 		],
@@ -1238,7 +1238,7 @@ static func _asclepius() -> Dictionary:
 		"enemy_growth": LAYER2_GROWTH,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9141, "阿斯克勒庇厄斯", 12, 80, 2, 2, Vector2i(0, 1)],
+			[9141, "阿斯克勒庇厄斯", 12, 88, 2, 2, Vector2i(0, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1275,7 +1275,7 @@ static func _pronoia_shadow() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9242, "普罗诺亚之影", 7, 171, 1, 1, Vector2i(0, 1)],
+			[9242, "普罗诺亚之影", 7, 189, 1, 1, Vector2i(0, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1299,7 +1299,7 @@ static func _duck_kiln() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9025, "鸭子窑", 0, 100, 0, 0, Vector2i(0, 1)],
+			[9025, "鸭子窑", 0, 110, 0, 0, Vector2i(0, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1337,7 +1337,7 @@ static func _sun_forge() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9130, "赫利俄斯", 4, 70, 1, 1, Vector2i(0, 1)],
+			[9130, "赫利俄斯", 4, 77, 1, 1, Vector2i(0, 1)],
 			[9131, "量产型俄倪厄", 5, 45, 1, 1, Vector2i(2, 0)],
 			[9131, "量产型俄倪厄", 5, 45, 1, 1, Vector2i(2, 2)],
 		],
@@ -1385,9 +1385,9 @@ static func _hecaton() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9136, "赫卡同克瑞斯", 7, 91, 2, 1, Vector2i(0, 1)],
-			[9137, "量产型赫利俄斯", 6, 30, 2, 0, Vector2i(2, 0), {"range_bonus": 1}],
-			[9137, "量产型赫利俄斯", 6, 30, 2, 0, Vector2i(2, 2), {"range_bonus": 1}],
+			[9136, "赫卡同克瑞斯", 7, 101, 2, 1, Vector2i(0, 1)],
+			[9137, "量产型赫利俄斯", 6, 33, 2, 0, Vector2i(2, 0), {"range_bonus": 1}],
+			[9137, "量产型赫利俄斯", 6, 33, 2, 0, Vector2i(2, 2), {"range_bonus": 1}],
 		],
 		"tutorial": [],
 	}
@@ -1420,7 +1420,7 @@ static func _assembly_line() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9137, "量产型赫利俄斯", 6, 30, 1, 0, Vector2i(0, 1)],
+			[9137, "量产型赫利俄斯", 6, 33, 1, 0, Vector2i(0, 1)],
 			[9131, "量产型俄倪厄", 5, 45, 1, 1, Vector2i(2, 0)],
 			[9131, "量产型俄倪厄", 5, 45, 1, 1, Vector2i(2, 2)],
 		],
@@ -1457,9 +1457,9 @@ static func _mass_anvil() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9138, "量产型赫菲斯托斯", 4, 50, 1, 1, Vector2i(0, 0)],
-			[9138, "量产型赫菲斯托斯", 4, 50, 1, 1, Vector2i(0, 1)],
-			[9138, "量产型赫菲斯托斯", 4, 50, 1, 1, Vector2i(0, 2)],
+			[9138, "量产型赫菲斯托斯", 4, 55, 1, 1, Vector2i(0, 0)],
+			[9138, "量产型赫菲斯托斯", 4, 55, 1, 1, Vector2i(0, 1)],
+			[9138, "量产型赫菲斯托斯", 4, 55, 1, 1, Vector2i(0, 2)],
 		],
 		"tutorial": [],
 	}
@@ -1494,9 +1494,9 @@ static func _argos_mobilize() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-		[9142, "量产型阿尔戈斯", 7, 35, 2, 2, Vector2i(1, 0)],
-		[9142, "量产型阿尔戈斯", 7, 35, 2, 2, Vector2i(1, 2)],
-			[9137, "量产型赫利俄斯", 6, 30, 1, 0, Vector2i(0, 1)],
+		[9142, "量产型阿尔戈斯", 7, 39, 2, 2, Vector2i(1, 0)],
+		[9142, "量产型阿尔戈斯", 7, 39, 2, 2, Vector2i(1, 2)],
+			[9137, "量产型赫利俄斯", 6, 33, 1, 0, Vector2i(0, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1533,9 +1533,9 @@ static func _hammer_line() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-		[9295, "重锤守卫", 14, 80, 1, 1, Vector2i(1, 0)],
-		[9295, "重锤守卫", 14, 80, 1, 1, Vector2i(1, 2)],
-		[9188, "量产型赫尔墨斯", 5, 55, 1, 1, Vector2i(1, 1)],
+		[9295, "重锤守卫", 14, 88, 1, 1, Vector2i(1, 0)],
+		[9295, "重锤守卫", 14, 88, 1, 1, Vector2i(1, 2)],
+		[9188, "量产型赫尔墨斯", 5, 61, 1, 1, Vector2i(1, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1573,9 +1573,9 @@ static func _jet_raid() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9296, "喷气机甲", 17, 127, 1, 1, Vector2i(0, 0)],
-			[9296, "喷气机甲", 17, 127, 1, 1, Vector2i(0, 2)],
-			[9295, "重锤守卫", 14, 80, 1, 1, Vector2i(0, 1)],
+			[9296, "喷气机甲", 17, 140, 1, 1, Vector2i(0, 0)],
+			[9296, "喷气机甲", 17, 140, 1, 1, Vector2i(0, 2)],
+			[9295, "重锤守卫", 14, 88, 1, 1, Vector2i(0, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1639,9 +1639,9 @@ static func _metrology_works() -> Dictionary:
 		"enemy_growth": LAYER2_GROWTH,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9260, "常数测量员", 0, 80, 1, 1, Vector2i(0, 1)],
-			[9261, "精密计算者", 6, 80, 1, 2, Vector2i(1, 1)],
-			[9262, "负载增量员", 4, 80, 1, 1, Vector2i(2, 1)],
+			[9260, "常数测量员", 0, 88, 1, 1, Vector2i(0, 1)],
+			[9261, "精密计算者", 6, 88, 1, 2, Vector2i(1, 1)],
+			[9262, "负载增量员", 4, 88, 1, 1, Vector2i(2, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1693,7 +1693,7 @@ static func _laser_line() -> Dictionary:
 		"enemy_growth": LASER_GROWTH,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9241, "激光巨炮", 6, 400, 0, 0, Vector2i(1, 1)],
+			[9241, "激光巨炮", 6, 440, 0, 0, Vector2i(1, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1731,9 +1731,9 @@ static func _steel_fortress() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9137, "量产型赫利俄斯", 6, 30, 1, 0, Vector2i(0, 1)],
-			[9133, "量产型赫卡同克瑞斯", 3, 60, 1, 1, Vector2i(0, 0)],
-			[9132, "俄倪厄", 9, 111, 1, 3, Vector2i(2, 1)],
+			[9137, "量产型赫利俄斯", 6, 33, 1, 0, Vector2i(0, 1)],
+			[9133, "量产型赫卡同克瑞斯", 3, 66, 1, 1, Vector2i(0, 0)],
+			[9132, "俄倪厄", 9, 123, 1, 3, Vector2i(2, 1)],
 		],
 		"tutorial": [],
 	}
@@ -1756,7 +1756,7 @@ static func _captain() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9012, "鸭子队长", 6, 50, 1, 1, Vector2i(0, 1)],
+			[9012, "鸭子队长", 6, 55, 1, 1, Vector2i(0, 1)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(0, 0)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(0, 2)],
 		],

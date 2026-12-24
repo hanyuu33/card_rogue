@@ -82,8 +82,9 @@ static func is_hidden_class(cid: String) -> bool:
 
 
 ## 玩家初始最大生命的**基础值**（R182 起按职业加加成）。
+## R1091（用户口径「玩家基础HP增加20，以难度0考虑」）：50 → 70。
 ## 角色选择界面读 base_hp_of 展示，RunState.start_run 用它初始化玩家生命。
-const BASE_HP := 50
+const BASE_HP := 70
 
 ## **可见**角色（顺序 = 角色选择界面的展示顺序）。
 ## R761：隐藏职业**永远不在这里** —— 这一份是「玩家看得见的三个」，
@@ -255,7 +256,7 @@ static func start_deck_ids(cid: String) -> Array[int]:
 
 
 ## 各职业的**初始最大生命加成**（R182）：基础值 BASE_HP + 此加成。
-## 森林精魄 +20（厚血耐打）、暗影刺客 +10（容错低）、机械之心 +16。
+## 森林精魄 +20（90）、暗影刺客 +10（80）、机械之心 +16（86）—— R1091 基础 70。
 static func hp_bonus_of(cid: String) -> int:
 	match cid:
 		DRUID:
@@ -265,7 +266,7 @@ static func hp_bonus_of(cid: String) -> int:
 		MECH:
 			return 16
 		BARD:
-			## R761 起为 14（64 血）；**R957f 上调到 19（69 血）**。
+			## R761 起为 14；**R957f 上调到 19**（R1091 基础 70 → 89 血）。
 			## 隐藏职业的身板只有起手那两张杜鹃，64 血在一层普通战斗里两回合就被打穿，
 			## 往往还没等到「招募」把主力借出来就倒了 —— 这 5 点是给它撑到第一次借牌的时间。
 			return 19

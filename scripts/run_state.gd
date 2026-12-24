@@ -17,8 +17,8 @@ static var RECORDS_PATH := "user://battle_records.json"
 const TEST_RECORDS_PATH := "user://battle_records_test.json"
 const RECORDS_KEEP := 200          # 最多保留的记录条数
 
-static var max_hp: int = 50      # 玩家最大生命
-static var hp: int = 50          # 玩家当前生命（跨战斗保留）
+static var max_hp: int = 70      # 玩家最大生命（R1091 基础 50 → 70）
+static var hp: int = 70          # 玩家当前生命（跨战斗保留）
 
 # ---- run 进度 ----
 static var run_active := false               # 是否在肉鸽 run 中（false = 单关/演示模式）
@@ -729,7 +729,7 @@ static var match_charge := 0
 const DARK_POWER_RELIC_ID := 6054
 
 
-static func reset(new_max := 50) -> void:
+static func reset(new_max := 70) -> void:
 	## 重置生命（保留 run 进度——单测与旧流程兼容）。
 	max_hp = new_max
 	hp = new_max
@@ -1559,7 +1559,7 @@ static func start_run(map: Array, layer := GameLayers.LAYER_DEFAULT,
 	daily_fx = (dfx as Dictionary).duplicate(true) if daily_date != "" and dfx is Dictionary else {}
 	if daily_date != "":
 		set_difficulty(int(daily.get("difficulty", difficulty)))
-	# 初始生命按职业不同（R182）：基础 50 + 职业加成（森林精魄+20/暗影刺客+10/机械之心+16）。
+	# 初始生命按职业不同（R182）：基础 70(R1091：原 50) + 职业加成（森林精魄+20/暗影刺客+10/机械之心+16）。
 	# R223 难度 9「虚弱」：初始最大生命 ×80%（截断取整）—— 在 reset 之前算好基数。
 	var base_hp: int = PlayerClass.base_hp_of(cid if cid != "" else PlayerClass.default_id())
 	if max_hp_mul() < 1.0:
