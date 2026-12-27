@@ -16587,7 +16587,7 @@ func _revelator_cover_amount(p: Placement, amount: int) -> int:
 
 
 func preview_hit_damage(p: Placement, amount: int, is_attack := false,
-		in_spell := false) -> Dictionary:
+		in_spell := false, before_armor := false) -> Dictionary:
 	## 这一个单位**最终会掉多少血**（只读）。返回 `{"dmg": int, "tag": String}`：
 	##   `dmg == -1` = 给不出确数（界面不画数字）；`tag` = 为什么 / 被谁挡了。
 	## `is_attack` = 单位普通攻击（减伤链按「攻击」分流）；`in_spell` = **这一笔是技能卡
@@ -16696,6 +16696,9 @@ func preview_hit_damage(p: Placement, amount: int, is_attack := false,
 	if dmg > 0 and p.owner == SIDE_SELF:
 		dmg = _relic_damage_taken(dmg)
 	# ⑤ 护甲：**只算吸收掉多少**，绝不真的扣（`_unit_damage_taken` 里是会扣的）
+	if before_armor:
+		# AI 合击预估先合并两击，再由调用方统一计算护甲和回合伤害上限。
+		return {"dmg": dmg, "tag": ""}
 	if dmg > 0 and p.armor > 0:
 		dmg = maxi(0, dmg - p.armor)
 	# ⑤b R780 赫尔墨斯 / R780b 量产型赫尔墨斯：「每回合最多受到 20 点伤害」——
@@ -16707,7 +16710,7 @@ func preview_hit_damage(p: Placement, amount: int, is_attack := false,
 	return {"dmg": dmg, "tag": ""}
 
 
-func preview_attack_damage(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> Dictionary:
+func preview_attack_damage(src: Vector2i, dst: Vector2i, side:= SIDE_SELF, before_armor:= false) -> Dictionary:
 	## 单位普攻打这一个目标 → 最终掉多少血（只读）。攻击力口径逐条照抄 `attack()`。
 	var attacker:= state.unit_at(src)
 	var defender:= state.unit_at(dst)
@@ -16722,7 +16725,7 @@ func preview_attack_damage(src: Vector2i, dst: Vector2i, side:= SIDE_SELF) -> Di
 	# 判据与 `attack()` 逐字同源（同一个 `backstab_ok` / `backstab_mult`）。
 	if attacker.card.traits.has(BACKSTAB_TRAIT) and backstab_ok(src, dst, defender.owner):
 		power *= backstab_mult(attacker.card)
-	return preview_hit_damage(defender, power, true, false)
+	return preview_hit_damage(defender, power, true, false, before_armor)
 
 
 func preview_attack_hp(src: Vector2i, side:= SIDE_SELF) -> Dictionary:
@@ -22630,14 +22633,10 @@ func _ai_unblocks_ally_now(cell: Vector2i, p: Placement) -> bool:
 	var q := state.unit_at(behind)
 	if q == null or q.owner != p.owner or q.tapped or q.card.is_fort() or q.effective_speed() == 0:
 		return false
-	if p.effective_speed() == 0 or p.card.is_fort():
+	if p.effective_speed() == 0 or p.card.is_fort() or p.moved or p.rooted > 0 or q.rooted > 0:
 		return false
 	var front := Vector2i(cell.x + 1, cell.y)
-	if front.x >= FieldState.BOARD_ROWS:
-		return false
-	if state.board.has(front):
-		return false
-	return true
+	return unit_slot_allowed(front, p.owner) and not state.board.has(front) and not state.is_cell_sealed(front)
 
 
 func _ai_kill_reward(p: Placement) -> bool:
@@ -22654,10 +22653,11 @@ func _ai_can_press_hp(cell: Vector2i, p: Placement) -> bool:
 		return false
 	if gap <= 0 and not hp_targets(cell, SIDE_OPPONENT).is_empty():
 		return true
-	if p.moved or p.card.is_fort():
+	if p.moved or p.card.is_fort() or p.rooted > 0:
 		return false
+	var taunts:= _ai_player_taunts()
 	for dst in _reachable(cell, SIDE_OPPONENT):
-		if not hp_targets(dst, SIDE_OPPONENT, p.card).is_empty() and not taunt_in_range(dst, SIDE_OPPONENT, p.card):
+		if _ai_can_hit_from(dst, p, taunts):
 			return true
 	return false
 
@@ -22700,12 +22700,17 @@ func _ai_setup_target(cell: Vector2i, p: Placement) -> Variant:
 			var q:= state.unit_at(t)
 			if q.health <= 0 or q.card.has_affix(AFFIX_OVERLOAD):
 				continue
-			var last: int = preview_attack_damage(other, t, SIDE_OPPONENT).dmg
-			var hit: int = preview_attack_damage(cell, t, SIDE_OPPONENT).dmg
-			if hit <= 0 or hit >= q.health or last >= q.health or hit + last < q.health \
+			# 两次攻击共用一份护甲。上限不足、免疫或代受时不预约击杀。
+			var cap:= damage_cap_left(q)
+			if cap >= 0 and cap < q.health:
+				continue
+			var hit: int = preview_attack_damage(cell, t, SIDE_OPPONENT, true).dmg
+			var last: int = preview_attack_damage(other, t, SIDE_OPPONENT, true).dmg
+			var needed:= q.health + q.armor
+			if hit <= 0 or last <= 0 or hit >= needed or last >= needed or hit + last < needed \
 					or _ai_can_press_hp(other, ally):
 				continue
-			var key:= [-q.effective_power(), q.health - hit, t]
+			var key:= [-q.effective_power(), needed - hit, t]
 			if best == null or key < best_key:
 				best = t
 				best_key = key
@@ -22835,7 +22840,8 @@ func _ai_pick_card_target(targets: Array[Vector2i], p: Placement = null) -> Vect
 		var dmg: int = preview_attack_damage(src, t, SIDE_OPPONENT).dmg if p != null else 0
 		var kill:= q.health > 0 and dmg >= q.health and not q.card.has_affix(AFFIX_OVERLOAD)
 		var risk:= (kill and _death_adds_cards(q)) or (not kill and q.card.traits.has(REVENGE_TRAIT))
-		var key:= [0 if kill else 1, int(risk), _ai_role_threat(_ai_role(q.card)),
+		# 同等击杀条件下先打能造成实际伤害的目标。只剩护盾或护甲时仍可破防。
+		var key:= [0 if kill else 1, int(dmg <= 0), int(risk), _ai_role_threat(_ai_role(q.card)),
 				-q.effective_power(), abs(q.health - dmg), -t.x, t.y]
 		if best_key.is_empty() or key < best_key:
 			best = t
@@ -23031,7 +23037,7 @@ func _hp_cells_open(cell: Vector2i, p: Placement, cleared: Array = []) -> Array[
 		var t:= Vector2i(row, col)
 		if state.board.has(t) and not cleared.has(t):
 			continue
-		if attack_distance(cell, t, p.owner, c) <= eff_range(cell, c):
+		if attack_distance(cell, t, p.owner, c) <= p.effective_range():
 			out.append(t)
 	return out
 
@@ -23142,31 +23148,33 @@ func _clear_shot_target(cell: Vector2i, p: Placement) -> Variant:
 		var q:= state.unit_at(t)
 		if q == null or q.health <= 0 or q.card.has_affix(AFFIX_OVERLOAD):
 			continue
-		if _blocks_front_ally(t, cell) and preview_attack_damage(cell, t, SIDE_OPPONENT).dmg >= q.health:
+		if preview_attack_damage(cell, t, SIDE_OPPONENT).dmg >= q.health and _blocks_front_ally(t, cell):
 			killable.append(t)
 	if killable.is_empty():
 		return null
 	return _ai_pick_card_target(killable, p)
 
 
-func _ai_ranged_step(cell: Vector2i, p: Placement) -> Variant:
+func _ai_ranged_step(cell: Vector2i, p: Placement, distances: Dictionary = {}) -> Variant:
 	## R265（用户口径：**「恶魔鸭前进两格后被前顶单位单防」**）：
 	## **远程单位不该站在挡路者面前换血** —— 射程 2 的单位根本不需要跨过那个单位，
 	## 它只要侧移一格、把「到开火线的走位距离」缩短一步，就能继续压 HP。
 	## 三条判据（同时成立才让位，任何一条不成立就照旧打）：
 	##   ① 射程 ≥ `AI_RANGED_REPOSITION_RANGE`（近战没有绕行余地，啃掉挡路者才是正解）；
 	##   ② **现在打不到 HP**（打得到就直接开枪，`_ai_target_choice` 会先处理 HP，这里不该抢）；
-	##   ③ 存在可达格使 `_hp_pos_distance` **严格变小**（等距侧移 = 空走，不算优化）。
+	##   ③ 存在可达格使 `_ai_hp_distances` **严格变小**（等距侧移 = 空走，不算优化）。
 	## 返回要挪过去的格子；不需要 / 无处可让 → null。
-	## ⚠️ 只读 `_hp_pos_distance`（把被占格当墙的真实走位距离）—— 与 `_step_score` 里
+	## ⚠️ 只读 `_ai_hp_distances`（把被占格当墙的真实走位距离）—— 与 `_step_score` 里
 	##    那个被 `_engage_distance` 拉平的 `near` 不同，它在远程单位身上不会一落地就归零。
-	if p == null or p.card == null or p.card.is_fort() or p.effective_speed() == 0:
+	if p == null or p.card == null or p.moved or p.rooted > 0 or p.card.is_fort() or p.effective_speed() == 0:
 		return null
 	if p.effective_range() < AI_RANGED_REPOSITION_RANGE:
 		return null
 	if not hp_targets(cell, SIDE_OPPONENT, p.card).is_empty():
 		return null
-	var here:= _hp_pos_distance(cell, p)
+	if distances.is_empty():
+		distances = _ai_hp_distances(p)
+	var here: int = distances.get(cell, AI_NO_ROUTE)
 	if here <= 0 or here >= AI_NO_ROUTE:
 		return null
 	var best:= Vector2i(-1, -1)
@@ -23174,9 +23182,10 @@ func _ai_ranged_step(cell: Vector2i, p: Placement) -> Variant:
 	for dst: Vector2i in _reachable(cell, SIDE_OPPONENT):
 		if dst == cell:
 			continue
-		var d:= _hp_pos_distance(dst, p)
-		if d >= here:
-			continue   # 没变好（或更差）→ 空走
+		var d: int = distances.get(dst, AI_NO_ROUTE)
+		# 兜底侧移也要给后方队友留路，能在本次移动后直击时才优先占位。
+		if d >= here or (d > 0 and _ai_blocks_ally_path(dst, p) > 0):
+			continue
 		# 同样能缩短时偏好继续向前（敌方 +x 方向），避免在两翼来回摆
 		if d < best_d or (d == best_d and dst.x > best.x):
 			best = dst
@@ -23185,16 +23194,14 @@ func _ai_ranged_step(cell: Vector2i, p: Placement) -> Variant:
 
 
 func _ai_best_step(cell: Vector2i, p: Placement) -> Variant:
-
-
-
 	var reachable:= _reachable(cell, SIDE_OPPONENT)
 	if reachable.is_empty():
 		return null
+	var distances:= _ai_hp_distances(p)
 	var best: Vector2i = cell
-	var best_score:= _step_score(cell, cell, p)
+	var best_score:= _step_score(cell, cell, p, distances)
 	for dst in reachable:
-		var s:= _step_score(cell, dst, p)
+		var s:= _step_score(cell, dst, p, distances)
 		if s < best_score:
 			best = dst
 			best_score = s
@@ -23202,7 +23209,7 @@ func _ai_best_step(cell: Vector2i, p: Placement) -> Variant:
 		return best
 	# R265：分数打平（远程单位的距离项被 `_engage_distance` 拉平是常态）时，
 	# 仍然要肯为「缩短开火距离」侧移一格 —— 否则就是站在挡路者面前原地换血。
-	var reposition: Variant = _ai_ranged_step(cell, p)
+	var reposition: Variant = null if distances.is_empty() else _ai_ranged_step(cell, p, distances)
 	if reposition != null:
 		return reposition
 	if p.acts_left < 2 or p.card.is_fort() or p.effective_speed() == 0:
@@ -23221,7 +23228,7 @@ func _ai_best_step(cell: Vector2i, p: Placement) -> Variant:
 				1 if p.card.traits.has(PHASE_TRAIT) else 0):
 			if dst2 == cell or reachable.has(dst2):
 				continue
-			var s2:= _step_score(cell, dst2, p)
+			var s2:= _step_score(cell, dst2, p, distances)
 			if s2 < best2_score:
 				best2_score = s2
 				best2 = dst2
@@ -23270,38 +23277,52 @@ func _engage_distance(cell: Vector2i, p: Placement) -> int:
 	return AI_NO_ROUTE
 
 
-func _hp_pos_distance(cell: Vector2i, p: Placement) -> int:
+func _ai_player_taunts() -> Array[Vector2i]:
+	var taunts: Array[Vector2i] = []
+	for cell: Vector2i in state.board:
+		var unit: Placement = state.board[cell]
+		if unit.owner == SIDE_SELF and unit_has_taunt(unit):
+			taunts.append(cell)
+	return taunts
 
 
+func _ai_can_hit_from(cell: Vector2i, p: Placement, taunts: Array[Vector2i]) -> bool:
+	# 候选格还没有放入单位，直接拿行动者的有效射程，避免漏算锻造。
+	if _hp_cells_open(cell, p).is_empty():
+		return false
+	for t in taunts:
+		if attack_distance(cell, t, p.owner, p.card) <= p.effective_range():
+			return false
+	return true
 
+
+func _ai_hp_distances(p: Placement) -> Dictionary:
+	# 从能直击空后排、且不受嘲讽限制的格子反向搜索。一次算完所有候选落点，
+	# 只把自身所在格视为空地，不修改棋盘。实际落点仍由 _reachable 决定。
+	var distances:= {}
+	var queue: Array[Vector2i] = []
 	var row:= back_row(SIDE_SELF)
-	var atk_range:= p.effective_range()
-	var seen:= {cell: true}
-	var queue: Array = [[cell, 0]]
+	var reach:= p.effective_range()
+	var taunts:= _ai_player_taunts()
+	for x in range(maxi(0, row - reach), row):
+		for y in FieldState.BOARD_COLS:
+			var cell:= Vector2i(x, y)
+			if state.is_cell_sealed(cell) or (state.board.has(cell) and state.board[cell] != p):
+				continue
+			if _ai_can_hit_from(cell, p, taunts):
+				distances[cell] = 0
+				queue.append(cell)
 	while not queue.is_empty():
-		var item: Array = queue.pop_front()
-		var cur: Vector2i = item[0]
-		var dist: int = item[1]
-		for col in FieldState.BOARD_COLS:
-			if manhattan(cur, Vector2i(row, col)) <= atk_range:
-				return dist
-		for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
-			var nxt: Vector2i = cur + d
-			if nxt.x < 0 or nxt.x >= FieldState.BOARD_ROWS\
-			or nxt.y < 0 or nxt.y >= FieldState.BOARD_COLS:
+		var cur: Vector2i = queue.pop_front()
+		for dir in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var nxt: Vector2i = cur + dir
+			if distances.has(nxt) or not unit_slot_allowed(nxt, p.owner) or state.is_cell_sealed(nxt):
 				continue
-			# R839 大蒜：封锁格当墙 —— AI 的距离估算必须与真实走位同一口径，
-			# 否则它会算出「一步就到」然后卡在原地白掉一个行动。
-			if state.is_cell_sealed(nxt):
+			if state.board.has(nxt) and state.board[nxt] != p:
 				continue
-			if nxt.x == forbidden_row_for(SIDE_OPPONENT) or seen.has(nxt):
-				continue
-			# 被占用的格子当墙（真实走位距离）：单位才会绕开挡路者找空档推进
-			if state.board.has(nxt):
-				continue
-			seen[nxt] = true
-			queue.append([nxt, dist + 1])
-	return AI_NO_ROUTE
+			distances[nxt] = int(distances[cur]) + 1
+			queue.append(nxt)
+	return distances
 
 
 func _ai_blocks_ally_path(dst: Vector2i, p: Placement) -> int:
@@ -23315,25 +23336,16 @@ func _ai_blocks_ally_path(dst: Vector2i, p: Placement) -> int:
 	var q:= state.unit_at(behind)
 	if q == null or q == p or q.owner != p.owner or q.tapped:
 		return 0
-	if q.card.is_fort() or q.effective_speed() == 0:
+	if q.card.is_fort() or q.effective_speed() == 0 or q.rooted > 0:
 		return 0
 	return 12   # 相当于 1 格多一点的距离惩罚，足够让 AI 选择绕开
 
 
-func _step_score(src: Vector2i, dst: Vector2i, p: Placement) -> Array:
-
-
-
-
-
-
-
-
-	var can_hit:= 0 if not hp_targets(dst, SIDE_OPPONENT, p.card).is_empty() \
-			and not taunt_in_range(dst, SIDE_OPPONENT, p.card) else 1
-	var wall:= _wall_depth(dst, p, [dst])
-	# 远程优先缩短开火距离，近战或无路时贴身破局。
-	var face:= _hp_pos_distance(dst, p)
+func _step_score(src: Vector2i, dst: Vector2i, p: Placement, distances: Dictionary) -> Array:
+	var face: int = distances.get(dst, AI_NO_ROUTE)
+	var can_hit:= 0 if face == 0 else 1
+	# 有无阻挡路径时破墙代价一定为 0，避免对每个候选格重复搜索整盘。
+	var wall:= 0 if face < AI_NO_ROUTE else _wall_depth(dst, p, [dst])
 	var near:= face if face < AI_NO_ROUTE and p.effective_range() >= 2 else mini(face, _engage_distance(dst, p))
 	# 同级距离里偏好向前（敌方 +x 方向），避免原地踏步：距离差 1 档 = 10 分，
 	# 棋盘只有 6 行，前进 1 格最多 -5，永远压不过距离档，但同档内必然击败原地不动。
@@ -23419,8 +23431,7 @@ func _ai_act(cell: Vector2i, p: Placement) -> void :
 			return
 		_tap(p, "AI：本轮已推进")
 		return
-	if p.card.is_fort() or p.effective_speed() == 0:
-
+	if p.card.is_fort() or p.effective_speed() == 0 or p.rooted > 0:
 		if _ai_attack_if_any(cell, p):
 			return
 		_tap(p, "AI：不能移动且没有目标")
@@ -23433,43 +23444,22 @@ func _ai_act(cell: Vector2i, p: Placement) -> void :
 		_tap(p, "AI：原地待命")
 		return
 	move(cell, dst, SIDE_OPPONENT)
-	if over:
+	# 河豚可能把它弹回原格，火墙也可能让它离场。move 已在无目标时消耗本次行动，
+	# 多动单位此时 moved 被清零，不能再抢下一次行动或额外横置一次。
+	if over or p.health <= 0 or p.tapped or not p.moved:
 		return
-	var moved:= state.unit_at(dst)
-	if moved == null:
-		_tap(p, "AI：推进失败")
+	var landed:= _cell_of(p)
+	if landed == Vector2i(-1, -1):
 		return
-	if moved.tapped:
-		return
-	var choice2 = _ai_target_choice(dst, moved)
+	var choice2 = _ai_target_choice(landed, p)
 	if choice2 != null:
 		if choice2[0] == "hp":
-			attack_hp(dst, choice2[1], SIDE_OPPONENT)
+			attack_hp(landed, choice2[1], SIDE_OPPONENT)
 		else:
-			attack(dst, choice2[1], SIDE_OPPONENT)
-		return
-	# R61 修复：移动后「挑剔」逻辑落空时的兜底 —— 射程内有敌人就打。
-	# 根因：_ai_target_choice 只打嘲讽/穿透/挡路目标，路已通（wall_depth<=0）时
-	# 对旁边的敌人视而不见返回 null → 单位移动后既不攻击也不横置，白白放弃攻击权
-	# （横向移动 / 穿越双方场地后空站）。原地未动的单位早有 _ai_attack_if_any 兜底，
-	# 唯独移动后这条分支漏了。（R503 起「只剩陷阱可打就放弃」那条豁免已随陷阱卡删除。）
-	# 注意只在「刚移动、待攻击」状态（moved 仍为 true）才兜底：若引擎在 move() 里
-	# 已按「无目标」消耗掉一次行动（多动单位的 moved 会被 _tap 重置成 false），
-	# 说明它进入新一轮行动、还有后续轮次可走，这里不能抢。
-	if not moved.moved:
-		return
-	if _ai_attack_if_any(dst, moved):
-		return
-	_tap(moved, "AI：移动后无合适目标，放弃攻击")
+			attack(landed, choice2[1], SIDE_OPPONENT)
+	elif not _ai_attack_if_any(landed, p):
+		_tap(p, "AI：移动后无合适目标，放弃攻击")
 
-
-
-
-	var atk_targets:= attack_targets(dst, SIDE_OPPONENT, moved.card)
-	if not atk_targets.is_empty():
-
-		attack(dst, _ai_pick_card_target(atk_targets, moved), SIDE_OPPONENT)
-	return
 
 # ================= R856：鸭蛋投手专属 AI（「作为行动的代替」）=================
 
