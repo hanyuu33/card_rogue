@@ -1,3 +1,14 @@
+## R1097 · 地图水彩迷雾、界面整理、敌方决策（2026-12-27 至 28）
+
+- 目标是让未探索房间融入浅色纸面，保留桥和路线的可读性，减少敌方在挡路、合击与陷阱场景中的误判。基线 `e9f6fba6`，本地 `main`，未推送。
+- 界面和素材提交 `3aa12915`。新生成的透明水彩云雾落在 `assets/ui/map_fog.png`，冒险地图与战斗总览共用 `map_visual.gd`。按格号轻微变化，不泄露房间类型，不改探索规则。统一工具槽、战斗牌堆与商店价签，修复切语言后工具和道具名称缓存、六套商店译文串位与窄屏按钮挤压。
+- 生成记录、原图和采用清单在本机 `art_src/2026-12-27_R1097_地图水彩迷雾_codex/`，旧图备份在 `E:/work/tmp/r1097_backup_20261227/assets/ui/map_fog.png`。已执行 `python tools/art_index.py build` 和 `python tools/art_index.py find map_fog`，交付件已标为采用。实机截图见 `art_src/_shots/r1097_{map,battle,shop}_check_zh_*.png`（1280×720、1920×1080）、`r1097_battle_overview_zh_1280x720.png` 和 `r1097_*_fullfinal_{ru,pt}_1024x576.png`。归档与截图按仓库规则仅保留在本地。
+- 敌方 AI 提交 `7dc34cf9`。从可直击的空后排反向搜索，计入嘲讽、封锁和锻造射程，侧移为可行动队友留路。合击按共享护甲和剩余伤害上限预估，优先有效伤害。处理定身、河豚弹回后的实际落点和多动单位重复消耗问题。保持现有伤害结算与单位数值。
+- 验证使用 Godot 4.3、独立 APPDATA 和 `python _verify.py` 的同一入口（仅重定向日志），3 项门禁和 16 套测试全通过。引擎 8143、界面 183、AI 协调 19、多语言 67、烟测 83 均零失败。日志及复测脚本归档于 `E:/work/tmp/r1097_review_20261227/`，详见 `verify.log`。针对性复测可运行 `godot --headless --path . --script res://scripts/test_ai_coordination.gd` 和 `godot --headless --path . --script res://scripts/test_i18n.gd`。
+- 对照用同一简化德鲁伊出牌脚本，44 关 × 10 固定种子，两版各复跑两轮，见 `fin_old`、`fin_live`、`repeatfin_old`、`repeatfin_live` 下的 `runs.csv`。每轮玩家均胜 47/440，逐局胜负一致，卡死和超限均为零。两轮每步队列与结算耗时从 447/432 微秒降至 318/322 微秒。该样本不能推断真人难度。
+- 已知取舍与下一步。熔炉关的敌方更早结束战斗（十局合计 45 → 40 回合），锻造事件 29 → 15，全样本原地未造成血量或单位数变化的记录 403 → 415（其中 311 次来自固定单位，增量集中在熔炉关）。下一轮可用不同职业和更长的对局检查该关的锻造节奏。窄屏超长说明保留省略处理。
+- 原有 `HANDOFF.md` 内容、`affix_save.png`、`curtain_scene.gd`、`run_state.gd`、`tools/sim/` 和未跟踪工作均保留，未随本轮提交。
+
 ## 2026-12-13 战斗命中与单关构筑修复
 
 本地提交 fix(battle): synchronize damage feedback with impact and preserve standalone decks。仅包含本节、battle_scene.gd、game_engine.gd 和 test_impact_timing.gd。原工作区已有的 deckjson 入口、关卡调整和其他修改未纳入。
