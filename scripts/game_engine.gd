@@ -1293,6 +1293,9 @@ const ENCHANT_OPENING:= "opening"
 # 挂点 = `_note_card_played()`（出牌**唯一**收尾口）→ 单位 / 工事 / 场地 / 技能 / 效果 /
 # 两段式技能全部自动吃到，不必去 8 个 `cast_*` 各补一遍。
 const ENCHANT_DRAW:= "draw"
+# R1093：商店附魔「费用 -1」的 id —— 带这个附魔的卡**本场被打出过**后，附魔图标变灰
+# （减费已兑现的纯视觉标记）。挂点同样在 `_note_card_played()`，不参与任何机制结算。
+const ENCHANT_COSTDOWN:= "costdown"
 
 
 
@@ -11133,8 +11136,9 @@ func _free_effect_play(card: CardData, reason: String) -> bool:
 			maxi(1, card.value), _stoneskin_left])
 		action.emit("stoneskin", {"left": _stoneskin_left, "add": maxi(1, card.value)})
 
-	if card.traits.has(DUCK_NEST_TRAIT):
-		_egg_to_hand("鸭窝")
+	# R1094（店长口径）：鸭窝**去掉**「使用时获得鸭蛋」—— 打出鸭窝本身不再加蛋，
+	# 蛋只由「每回合前 X 次使用效果牌」那条产出（`_on_effect_card_played` 里的
+	# `nest_n > 0 and plays <= nest_n` 分支）。费用 2 → 3。
 
 	# R581 致命 9226：若无标记，随机标一个格子（引擎排除己方 HP 行，卡面不写这条限定）；
 	# R504 恐惧化身 9230：若无标记，仍随机标一个敌人所在格（口径一字未改）。
@@ -11294,6 +11298,12 @@ func _note_card_played(side: String, played: CardData = null) -> void:
 	if side == SIDE_SELF and played != null and played.enchant == ENCHANT_DRAW:
 		var ed_n := _draw_many(1)
 		_log("附魔「抽牌 +1」：打出 %s 后抽 %d 张" % [played.card_name, ed_n])
+	# R1093：附魔「费用 -1」本场已打出的视觉标记 —— 减费是永久烤进 cost 的，这里不碰数值，
+	# 只把 `costdown_used` 置位，卡面附魔图标据此变灰（见 `CardFace._draw_enchant_mark`）。
+	# ⚠️ 只认我方（敌方卡不存在商店附魔）；`played` 已经是独立副本（own_copy），
+	#    置位会跟着这个实例在弃牌→牌库→再抽回的整场循环里保持。
+	if side == SIDE_SELF and played != null and played.enchant == ENCHANT_COSTDOWN:
+		played.costdown_used = true
 	# R458 咒缚（6058）：「第一张卡 -3 费」在这里**兑现成账** —— 额度用掉就完事。
 	# R756：那张卡**不再涨价**（代价已改成签契约时塞进卡组的一张「代偿」），这里不记账。
 	# ⚠️ 只看 `state.curse_free`，**不判** `turn_number == 1`：额度跨回合有效，

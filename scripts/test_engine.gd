@@ -7796,15 +7796,15 @@ func _part_011_大树守卫(ctx: _TestContext) -> void:
 			"R733 陷阱：炼金炸弹致死 → 单位离场")
 
 
-	# ---- 鸭窝（9069）：2 费稀有效果；给鸭蛋；每回合前 X 次用效果牌（X=张数）再给一张 ----
+	# ---- 鸭窝（9069）：3 费稀有效果；每回合前 X 次用效果牌（X=张数）给鸭蛋；打出不再给 ----
 
 	var nc_dn := repo.get_card(9069)
 
-	check(nc_dn.card_name == "鸭窝" and nc_dn.is_effect() and nc_dn.cost == 2
+	check(nc_dn.card_name == "鸭窝" and nc_dn.is_effect() and nc_dn.cost == 3
 
 			and nc_dn.rarity == 1 and nc_dn.traits.has("鸭窝"),
 
-			"鸭窝：稀有 2 费效果卡，trait 鸭窝")
+			"鸭窝：稀有 3 费效果卡，trait 鸭窝")
 
 	var r1047_egg := repo.get_card(9022)
 
@@ -7812,7 +7812,7 @@ func _part_011_大树守卫(ctx: _TestContext) -> void:
 
 			and r1047_egg.traits.has("离场消失"),
 
-			"R1047 鸭蛋：0 费 → 1 费（鸭窝仍是 2 费，两张不再同费）")
+			"R1047 鸭蛋：0 费 → 1 费（鸭窝 3 费，两张不再同费）")
 
 	var dn_e := _new_engine([], 20, 20, -1, false)
 
@@ -7824,11 +7824,9 @@ func _part_011_大树守卫(ctx: _TestContext) -> void:
 
 	dn_e.use_effect(0)
 
-	check(dn_e.state.hand.size() == 1 and dn_e.state.hand[0].id == 9022
+	check(dn_e.state.hand.is_empty(),
 
-			and dn_e.state.hand[0].traits.has("离场消失"),
-
-			"鸭窝：使用后立刻将一张鸭蛋加入手卡")
+			"R1094 鸭窝：使用后不再立刻给鸭蛋（打出只进效果区，蛋由每回合前 X 次使用效果牌产出）")
 
 	dn_e.end_turn()
 
@@ -7904,11 +7902,12 @@ func _part_011_大树守卫(ctx: _TestContext) -> void:
 
 	# R619：鸭窝 9069 正文里的「鸭蛋」必须能关联到 9022。
 	# 原文是裸卡名（没带「」），R168 Mention 只认带标记的名字 → 选卡界面里那两个字点不出鸭蛋卡面。
+	# R1094：鸭窝去掉「使用时给蛋」后，正文只剩**一处**「鸭蛋」（每回合前 X 次那条）。
 	var r619_nest := repo.get_card(9069)
 
 	check(r619_nest.effect_text.contains("「鸭蛋」") and not r619_nest.effect_text.contains("一张鸭蛋"),
 
-			"R619 数据层：鸭窝两处「鸭蛋」都要带「」（否则选卡界面关联不到 9022）")
+			"R619 数据层：鸭窝正文的「鸭蛋」要带「」（否则选卡界面关联不到 9022）")
 
 	var r619_ref := Mention.resolve("鸭蛋")
 
@@ -7925,9 +7924,9 @@ func _part_011_大树守卫(ctx: _TestContext) -> void:
 		if str(men.get("name", "")) == "鸭蛋" and int(men.get("id", -1)) == 9022:
 			r619_hits += 1
 
-	check(r619_hits == 2,
+	check(r619_hits == 1,
 
-			"R619 显示层：鸭窝正文两处「鸭蛋」都要生成指向 9022 的提及片段")
+			"R619 显示层：鸭窝正文一处「鸭蛋」生成指向 9022 的提及片段")
 
 	# R708：**裸名兜底** —— 文案里提到另一张卡却没加「」也要能关联（幽光 → 荧光草）。
 	# R619 当初是逐条补文案（只修好鸭窝一处），所以漏写一出现就又坏一次；

@@ -628,7 +628,7 @@
   },
   "9069": {
    "name": "Nido de Patos",
-   "effect_text": "Añade un «Huevo de Pato» a la mano. Por cada una de las primeras X cartas de Efecto usadas cada turno, añade un «Huevo de Pato» a la mano. X es el número de copias de esta carta en la zona de Efectos."
+   "effect_text": "Por cada una de las primeras X cartas de Efecto usadas cada turno, añade un «Huevo de Pato» a la mano. X es el número de copias de esta carta en la zona de Efectos."
   },
   "9070": {
    "name": "Asalto Colectivo",

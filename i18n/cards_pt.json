@@ -338,7 +338,7 @@
   },
   "9069": {
    "name": "Ninho de Patos",
-   "effect_text": "Adicione um Ovo de Pato à Mão. Nas primeiras X vezes por turno que jogar uma carta de Efeito, adicione um Ovo de Pato à Mão. X é o número de cópias desta carta na área de Efeito."
+   "effect_text": "Nas primeiras X vezes por turno que jogar uma carta de Efeito, adicione um Ovo de Pato à Mão. X é o número de cópias desta carta na área de Efeito."
   },
   "9070": {
    "name": "Ataque em Bando",

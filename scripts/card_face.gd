@@ -747,6 +747,12 @@ static func _draw_enchant_mark(canvas: CanvasItem, card: CardData, rect: Rect2,
 	if r < 3.0:
 		return
 	var col: Color = CardData.enchant_color(card.enchant)
+	# R1093：costdown（费用 -1）这张卡**本场已打出过** → 附魔图标整体变灰，
+	# 表示「这个 -1 已经兑现过了」。灰色沿用道具「已耗尽」的中性灰（battle_scene 同款），
+	# 描边环 / 底圆盘 / 图标三处一起压灰，别再保留那枚亮蓝（否则玩家会以为还能再减）。
+	var used := card.enchant == "costdown" and card.costdown_used
+	if used:
+		col = Color("8a8f98")
 	# 底圆盘用**该附魔色的深色调**（不是统一黑）：远处也能凭底色区分「蓝=费用 / 橙=伤害 /
 	# 紫=次元之力 / 绿=保存」，近处再看图标细节 —— 双通道。
 	var disc: Color = col.darkened(0.74)
@@ -756,7 +762,10 @@ static func _draw_enchant_mark(canvas: CanvasItem, card: CardData, rect: Rect2,
 	var icon: Texture2D = UiAssets.enchant_icon(card.enchant)
 	if icon != null:
 		var ir: float = r * 0.86
-		canvas.draw_texture_rect(icon, Rect2(c - Vector2(ir, ir), Vector2(ir, ir) * 2.0), false)
+		# R1093：已打出 → 图标也压灰（modulate 灰），否则圆盘环都灰了图标还亮着很违和。
+		var icon_mod := Color(0.55, 0.57, 0.60) if used else Color.WHITE
+		canvas.draw_texture_rect(icon, Rect2(c - Vector2(ir, ir), Vector2(ir, ir) * 2.0),
+				false, icon_mod)
 	else:
 		var fs: int = maxi(6, roundi(10.0 * ui_scale_of(rect)))
 		_draw_center_outlined(canvas, font_bold, fs,

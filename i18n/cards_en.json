@@ -628,7 +628,7 @@
   },
   "9069": {
    "name": "Duck Nest",
-   "effect_text": "Add a \"Duck Egg\" to your Hand. For each of the first X Effect cards used each turn, add a \"Duck Egg\" to your Hand. X is the number of copies of this card in the Effect Zone."
+   "effect_text": "For each of the first X Effect cards used each turn, add a \"Duck Egg\" to your Hand. X is the number of copies of this card in the Effect Zone."
   },
   "9070": {
    "name": "Swarm Assault",
