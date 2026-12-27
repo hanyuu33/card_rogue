@@ -98,6 +98,20 @@ func _draw_card_detail(cands: Array) -> void:
 
 
 func _draw_entry_icon(e: Dictionary, center: Vector2) -> void:
+	# R1095（店长：道具奖励直接用道具图标、工具奖励直接用工具图标）：
+	# 这两类之前只贴通用类别图（reward_icons/relic、reward_icons/tool），
+	# 现在优先取**那件道具/工具自己的**图标（与详情标题、商店格同一个取图口），
+	# 取得到就直接贴；取不到才退回原来的通用类别图 / 色盾。
+	if str(e.get("kind", "")) == "relic":
+		var rtex := UiAssets.relic_icon(int(e.get("id", 0)))
+		if rtex != null:
+			_root.draw_texture_rect(rtex, Rect2(center - Vector2(32, 32), Vector2(64, 64)), false)
+			return
+	if str(e.get("kind", "")) == "tool":
+		var ttex := UiAssets.trap_icon(int(e.get("id", 0)))
+		if ttex != null:
+			_root.draw_texture_rect(ttex, Rect2(center - Vector2(32, 32), Vector2(64, 64)), false)
+			return
 	var key := str(e.get("kind", "cards"))
 	if key == "cards" and bool(e.get("legendary", false)):
 		key = "legendary"

@@ -929,7 +929,7 @@ static func _captain_wizard() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9012, "鸭子队长", 6, 55, 1, 1, Vector2i(0, 1)],
+			[9012, "鸭子队长", 5, 55, 1, 1, Vector2i(0, 1)],
 			[9008, "鸭子巫师", 7, 63, 2, 1, Vector2i(1, 1)],
 			[9009, "使魔鸭子", 4, 17, 1, 1, Vector2i(2, 1)],
 		],
@@ -1756,7 +1756,7 @@ static func _captain() -> Dictionary:
 		"enemy_ai": true,
 		"starting_hand": 0,
 		"enemy_units": [
-			[9012, "鸭子队长", 6, 55, 1, 1, Vector2i(0, 1)],
+			[9012, "鸭子队长", 5, 55, 1, 1, Vector2i(0, 1)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(0, 0)],
 			[9001, "鸭子骑士", 3, 30, 1, 2, Vector2i(0, 2)],
 		],

@@ -12865,17 +12865,17 @@ func _part_017_r159(ctx: _TestContext) -> void:
 
 
 
-	# ---- 鸭子队长：6/55 程1 速1，一回合行动两次（R175 8→7 攻；R449 7→6 攻 / 50→55 血） ----
+	# ---- 鸭子队长：5/55 程1 速1，一回合行动两次（R175 8→7 攻；R449 7→6 攻 / 50→55 血；R1095 6→5 攻） ----
 
 	var cap := repo.get_card(9012)
 
-	check(cap != null and cap.card_name == "鸭子队长" and cap.power == 6
+	check(cap != null and cap.card_name == "鸭子队长" and cap.power == 5
 
 			and cap.health == 55 and cap.attack_range == 1 and cap.move_speed == 1
 
 			and cap.actions == 2 and cap.rarity == 4,
 
-			"鸭子队长：怪物 6/55 程1 速1 行动2次（R449 攻 −1 / 血 +5；R778 55→50；R1091 +10%）")
+			"鸭子队长：怪物 5/55 程1 速1 行动2次（R449 攻 −1 / 血 +5；R778 55→50；R1091 +10%；R1095 攻 6→5）")
 
 	var lvl3: Dictionary = _level_named("鸭子队长登场")
 
