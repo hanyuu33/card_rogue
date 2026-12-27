@@ -955,6 +955,14 @@
         "source": "scripts/reward_panel.gd:1190",
         "zh": "这两张卡被贴上了附魔（数值已经生效）"
       },
+      "REWARD_PALETTE_TITLE": {
+        "source": "scripts/ui_palette_reveal.gd:153",
+        "zh": "颜料盘 —— 随机奖励"
+      },
+      "REWARD_PALETTE_SUBTITLE": {
+        "source": "scripts/ui_palette_reveal.gd:154",
+        "zh": "随机到一张本职业奖励卡，并贴上了随机附魔（数值已经生效）"
+      },
       "REWARD_ENCHANT_CONTINUE": {
         "source": "scripts/reward_panel.gd:1242",
         "zh": "继 续"
@@ -1880,6 +1888,10 @@
       "DECK_VIEWER_DETAIL_FOOTER": {
         "source": "scripts/deck_viewer.gd:415",
         "zh": "左键点空白返回 · 右键关闭"
+      },
+      "DECK_VIEWER_ENCHANT": {
+        "source": "scripts/deck_viewer.gd:389",
+        "zh": "商店附魔　%s"
       },
       "PICK_CLOSE": {
         "source": "scripts/pick_overlay.gd:321",
@@ -3876,7 +3888,7 @@
   },
   "expected_counts": {"shop": 85,
     "reward": 125,
-    "map": 245,
+    "map": 246,
     "battle": 80,
     "shell": 229,
     "shared": 94

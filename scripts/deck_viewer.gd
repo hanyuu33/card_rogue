@@ -382,6 +382,25 @@ func _draw_detail(merged: Array, L: Dictionary) -> void:
 			UiTheme.fit_font_size(_font, meta_txt, w, 30.0, UiTheme.FS_LABEL, 10),
 			UiTheme.INK_600)
 	y += 30.0
+	# R1092：商店附魔 —— 详情页也要看得到「这张卡吃了哪种附魔 + 是什么意思」。
+	# 附魔效果本身早烤进数值 / 字段，这里只负责点明来源，颜色用附魔种类色（与卡面标记环同源）。
+	if c.has_enchant():
+		var enc := CardData.enchant_color(c.enchant)
+		var etitle := GameI18n.ui("map", "DECK_VIEWER_ENCHANT", "商店附魔　%s") % CardData.enchant_title(c)
+		_panel.draw_rect(Rect2(x, y - 20.0, w, 30.0), Color(enc.r, enc.g, enc.b, 0.12), true)
+		_panel.draw_rect(Rect2(x, y - 20.0, 3.0, 30.0), enc, true)
+		_panel.draw_string(_font_bold, Vector2(x + 12.0, y + 2.0), etitle,
+				HORIZONTAL_ALIGNMENT_LEFT, w - 20.0,
+				UiTheme.fit_font_size(_font_bold, etitle, w - 20.0, 22.0,
+						UiTheme.FS_LABEL, 10), enc)
+		y += 34.0
+		var edesc := CardData.enchant_desc(c.enchant)
+		if edesc != "":
+			_panel.draw_string(_font, Vector2(x + 12.0, y - 4.0), edesc,
+					HORIZONTAL_ALIGNMENT_LEFT, w - 20.0,
+					UiTheme.fit_font_size(_font, edesc, w - 20.0, 22.0,
+							UiTheme.FS_CAPTION, 9), UiTheme.INK_600)
+			y += 26.0
 	# 数值行：`stats_line()` 对技能卡只说「直接使用」→ 这里把伤害写出来，
 	# 否则「猎杀 25 伤害（长到 31）」的成长在详情页会没有落点。
 	var st := CardFace.stats_line(c)

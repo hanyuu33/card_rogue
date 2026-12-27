@@ -2175,6 +2175,18 @@ static func affix_index_items(card: CardData, font: Font, box_w := AFFIX_INDEX_W
 			lines = wrap_text(font, desc, body_w, AFFIX_INDEX_BODY_FS)
 		var h: float = AFFIX_INDEX_PAD * 2.0 + 18.0 + float(lines.size()) * AFFIX_INDEX_LINE_H
 		out.append({"affix": a, "label": CardData.affix_label(a), "lines": lines, "h": h})
+	# R1092：商店附魔也是「悬停要能查到解释」的词条 —— 与字段同框同流，但取的是
+	# 附魔自己的名字 / 解释 / 种类色（`enchant_title` 逐卡可变名优先，`enchant_desc` 一句话
+	# 解释，`enchant_color` 描边环色）。不写进 `names` 是因为它**不是字段**（`affix_desc` 查不到），
+	# 单独追加一个条目、带 `col` 覆盖默认的字段取色。
+	if card.has_enchant():
+		var edesc := CardData.enchant_desc(card.enchant)
+		var elines: Array[String] = []
+		if edesc != "":
+			elines = wrap_text(font, edesc, body_w, AFFIX_INDEX_BODY_FS)
+		var eh: float = AFFIX_INDEX_PAD * 2.0 + 18.0 + float(elines.size()) * AFFIX_INDEX_LINE_H
+		out.append({"affix": card.enchant, "label": CardData.enchant_title(card),
+				"lines": elines, "h": eh, "col": CardData.enchant_color(card.enchant)})
 	return out
 
 
@@ -2231,8 +2243,8 @@ static func draw_affix_index(canvas: CanvasItem, card: CardData, card_rect: Rect
 static func _draw_affix_index_box(canvas: CanvasItem, rect: Rect2, item: Dictionary,
 		side: int, font: Font, font_bold: Font) -> void:
 	var a := str(item.get("affix", ""))
-	var ac := CardData.affix_colors(a)
-	var accent: Color = ac[1]
+	# R1092：附魔条目自带 `col`（种类色），直接用它；字段条目仍走 `affix_colors` 取字色。
+	var accent: Color = item.get("col") if item.has("col") else CardData.affix_colors(a)[1]
 	# 深底 + 字段色描边：两张页面底色一深（商店）一浅（羊皮卷）—— 深底在两边都读得清，
 	# 也正好与战斗内那套「字段解释框」的印象对齐。
 	canvas.draw_rect(rect, Color(0.06, 0.065, 0.08, 0.94), true)
