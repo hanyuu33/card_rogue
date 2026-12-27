@@ -173,7 +173,6 @@ const DECK_PULSE_MS := 640      # 落库脉冲时长（飞行 320ms 结束后仍
 ## R697：同一次效果塞多张（生产订单 2 / 集束炮台 2 / 组合 N）时，逐张错开的间隔。
 ## 三个演出（卡背飞行 / 金环 / 「+1」飘字）共用这个 lag，否则同帧完全重合 = 只看到 1 张。
 const DECK_FLY_GAP_MS := 70
-const ZONE_ICON := 62.0     # 区域内图标的绘制边长（正方形素材等比缩进这个方框）
 const ZONE_NAME_H := 18.0   # 区域名压条的厚度（压在方块下沿；R393 14 → 18 配 13px 字）
 # ---- R667 陷阱栏：右侧资源列**正上方**，与卡组/弃牌/消耗同列（同一中轴 x=1200）----
 ## 位置账：关卡铭牌 y50~84、消耗区张数徽章 y309.6 起；中间 y96~308 是真空带。
@@ -1255,6 +1254,7 @@ func _setup_battle_controls() -> void:
 	deck_btn.pressed.connect(_toggle_deck_panel)
 	log_btn.text = GameI18n.ui("battle", "BATTLE_LOG", "记录")
 	deck_btn.text = GameI18n.ui("battle", "BATTLE_FULL_DECK", "完整卡组")
+	UiTheme.fit_toolbar_chip(deck_btn, map_btn.position.x - deck_btn.position.x - 6)
 	deck_btn.tooltip_text = GameI18n.ui("battle", "BATTLE_FULL_DECK_HINT", "查看本局完整卡组（包括已抽到、弃牌和消耗的构筑卡）")
 	map_btn.text = GameI18n.ui("battle", "BATTLE_MAP", "地图")
 	end_turn_btn.text = GameI18n.ui("battle", "BATTLE_END_TURN", "回合结束")
@@ -9744,8 +9744,8 @@ func _draw_map_fog() -> void:
 		_draw_map_fog_cell(_mapview_cell_rect(cell), id)
 
 
-func _draw_map_fog_cell(r: Rect2, _id: int) -> void:
-	preload("res://scripts/map_visual.gd").draw_fog(self, r)
+func _draw_map_fog_cell(r: Rect2, id: int) -> void:
+	preload("res://scripts/map_visual.gd").draw_fog(self, r, id)
 
 
 func _draw_map_tiles() -> void:
@@ -10947,11 +10947,8 @@ func _draw_trap_bar() -> void:
 		var id := RunState.trap_at(i)
 		if id > 0:
 			filled += 1
-		draw_rect(r, Color(0.06, 0.07, 0.10, 0.82), true)
-		TrapArt.draw_slot_frame(self, r)
 		var dragging := _trap_drag_slot == i
-		var col := TrapArt.color_of(id) if id > 0 else Color(0.45, 0.45, 0.48)
-		draw_rect(r, col, false, 3.0 if dragging else 2.0)
+		TrapArt.draw_slot_frame(self, r, id, dragging)
 		if id > 0 and not dragging:
 			TrapArt.draw(self, r.grow(-5.0), id, false)
 			# R754：栏开着的那一格加一圈金边 —— 「你正在操作的是它」。
@@ -10972,14 +10969,10 @@ func _draw_trap_bar() -> void:
 			draw_line(cc - dd, cc + dd, lc, 2.0, true)
 			draw_line(Vector2(cc.x - dd.x, cc.y + dd.y), Vector2(cc.x + dd.x, cc.y - dd.y),
 					lc, 2.0, true)
-		elif id < 0:
-			draw_line(r.position + Vector2(12, r.size.y * 0.5),
-					r.position + Vector2(r.size.x - 12, r.size.y * 0.5),
-					Color(0.55, 0.55, 0.58, 0.35), 1.5, true)
-	_draw_string_center(_font_bold, 12, "%d/%d" % [filled, RunState.TRAP_SLOTS],
-			Vector2(TRAP_BAR_X + TRAP_BAR_SIZE * 0.5,
-					TRAP_BAR_Y + 3.0 * (TRAP_BAR_SIZE + TRAP_BAR_GAP) + 10.0),
-			Color("e4bd62"), -1)
+	var count_box := Rect2(bar.get_center().x - 22, bar.end.y - 2, 44, 18)
+	UiTheme.draw_action(self, count_box)
+	_draw_string_center(_font_bold, UiTheme.FS_CAPTION, "%d/%d" % [filled, RunState.TRAP_SLOTS],
+			count_box.get_center(), UiTheme.PAGE_INK, -1)
 	# R754：按钮栏画在最后 —— 必须压在槽之上（它探到槽左侧的棋盘上）。
 	_draw_tool_bar()
 
@@ -19118,7 +19111,7 @@ func _draw_grid_mask() -> void:
 
 func _draw_level_plate() -> void:
 	## R138：关卡名从「棋盘下沿 10px 灰字」挪到**右上角**的独立铭牌 ——
-	## 深底 + 金边 + 更大字号，压在当层地图底图上也一眼可见。
+	## 与生命条共用纸质铭牌。
 	## ⚠️ 新手指引条（`_tut_bar`，横跨 y 36~82）会盖住这里 → 它开着时不画，少一层重复文字。
 	if engine == null or engine.state == null or engine.state.level_name == "":
 		return
@@ -19131,15 +19124,8 @@ func _draw_level_plate() -> void:
 	var pad_x := 18.0
 	var ph := 34.0
 	var rect := Rect2(WINDOW_W - 18.0 - (tw + pad_x * 2.0), 50.0, tw + pad_x * 2.0, ph)
-	draw_rect(rect.grow(2.0), Color(0, 0, 0, 0.22), true)          # 投影：把铭牌从底图上托出来
-	UiTheme.draw_info_card(self, rect)          # 深色铭牌底
-	draw_rect(rect, UiTheme.ACCENT_GOLD, false, 1.5)               # 金边
-	var dm := rect.position + Vector2(pad_x * 0.42, ph * 0.5)       # 左侧小菱形（与角花呼应）
-	draw_colored_polygon(PackedVector2Array([dm + Vector2(0, -5), dm + Vector2(5, 0),
-			dm + Vector2(0, 5), dm + Vector2(-5, 0)]), UiTheme.ACCENT_GOLD)
-	_draw_string_center(_font_bold, px, txt,
-			rect.position + Vector2(rect.size.x / 2.0 + 6.0, ph * 0.5),
-			UiTheme.PAGE_INK, -1)
+	BattleHudMaterial.draw(self, rect)
+	_draw_string_center(_font_bold, px, txt, rect.get_center(), UiTheme.PAGE_INK, -1)
 
 
 func _draw_grid_frame() -> void:
@@ -20024,66 +20010,34 @@ func _draw_deck_and_discard() -> void:
 	## 用户口径：① 弃牌区只把「顶牌卡面」换成 图标 + 张数；② 卡组张数骑在卡背顶边上；
 	##          ③ 消耗区（本局消失的卡）摆在弃牌区**正上方**。
 	var state := engine.state
-	# ---- 卡组（抽牌堆）：卡背 + 顶边张数徽章 ----
 	var drect := _zone_rect("deck")
-	if state.deck.is_empty():
-		draw_rect(drect, Color(0, 0, 0, 0.28), true)
-		draw_rect(drect, UiTheme.INK_300, false, 1.0)
-	else:
-		_draw_card_back(drect)
-	_draw_zone_name(drect, GameI18n.ui("battle", "BATTLE_DRAW_PILE", "抽牌库"))
-	_draw_zone_count(drect, state.deck.size())
-	_draw_deck_pulse(drect)   # R696：落库金环画在卡背之上（纯外扩，不遮卡面）
-	# ---- 弃牌区：图标 + 张数（不再显示卡面）----
-	var crect := _zone_rect("discard")
-	_draw_zone_icon(_discard_tex, crect, Color("a08a52"))
-	_draw_zone_name(crect, GameI18n.ui("battle", "BATTLE_DISCARD_PILE", "弃牌"))
-	_draw_zone_count(crect, state.discard.size())
-	# ---- 消耗区：次元图标 + 本局消失张数 ----
-	var vrect := _zone_rect("void")
-	_draw_zone_icon(_void_tex, vrect, Color("b06ae0"))
-	_draw_zone_name(vrect, GameI18n.ui("battle", "BATTLE_VOID", "消耗"))
-	_draw_zone_count(vrect, state.void_count)
+	_draw_zone(drect, null if state.deck.is_empty() else _back_tex,
+			GameI18n.ui("battle", "BATTLE_DRAW_PILE", "抽牌库"), state.deck.size())
+	_draw_deck_pulse(drect)
+	_draw_discard_zone()
+	_draw_zone(_zone_rect("void"), _void_tex, GameI18n.ui("battle", "BATTLE_VOID", "消耗"), state.void_count)
 
 
-func _draw_zone_icon(tex: Texture2D, rect: Rect2, frame_col: Color) -> void:
-	## R140：区域图标底板 —— 深色方块 + 主题色边 + 居中图标（无素材时退化成带边框的空方块）。
-	var plate := rect.grow(-3.0)
-	draw_rect(rect.grow(1.5), Color(0, 0, 0, 0.35), true)
-	draw_rect(plate, Color(0.07, 0.06, 0.05, 0.74), true)
-	draw_rect(plate, frame_col, false, 1.6)
+func _draw_discard_zone() -> void:
+	_draw_zone(_zone_rect("discard"), _discard_tex,
+			GameI18n.ui("battle", "BATTLE_DISCARD_PILE", "弃牌"), engine.state.discard.size())
+
+
+func _draw_zone(rect: Rect2, tex: Texture2D, label: String, count: int) -> void:
+	# 名签与计数独立留边。弃牌飞入时也用完整的槽位重绘，避免卡片大小的黑块闪现。
+	BattleHudMaterial.draw(self, rect)
 	if tex != null:
-		# 图标略微上移：给方块下沿的区域名压条让位
-		var ic := Rect2(plate.get_center() + Vector2(0, -ZONE_NAME_H * 0.5)
-				- Vector2(ZONE_ICON, ZONE_ICON) * 0.5, Vector2(ZONE_ICON, ZONE_ICON))
-		draw_texture_rect(tex, ic, false)
-
-
-func _draw_zone_name(rect: Rect2, label: String) -> void:
-	## R140：区域名（小字）—— 压在方块**下沿**上，让「图标 + 数字」一眼知道是哪个区。
-	var plate := rect.grow(-3.0)
-	var strip := Rect2(plate.position.x, plate.end.y - ZONE_NAME_H, plate.size.x, ZONE_NAME_H)
-	draw_rect(strip, Color(0.04, 0.035, 0.03, 0.82), true)
-	var label_size := UiTheme.fit_font_size(_font_bold, label, strip.size.x - 4.0,
+		var area := Rect2(rect.position + Vector2(8, 12), Vector2(rect.size.x - 16, rect.size.y - ZONE_NAME_H - 20))
+		draw_texture_rect(tex, CardFace.fit_rect(tex.get_size(), area), false)
+	var label_size := UiTheme.fit_font_size(_font_bold, label, rect.size.x - 12,
 			ZONE_NAME_H, UI_FS_MICRO, 8)
 	_draw_string_center(_font_bold, label_size, label,
-			strip.get_center(), Color("e8dcc0"), -1)
-
-
-func _draw_zone_count(rect: Rect2, count: int) -> void:
-	## R140：区域张数徽章 —— **骑在方块顶边**上的小金牌（张数直接贴在区域上方）。
-	## 卡组、弃牌区、消耗区三块共用这一个口，样式一致。
+			Vector2(rect.get_center().x, rect.end.y - 8 - ZONE_NAME_H * 0.5), UiTheme.PAGE_INK, -1)
 	var txt := str(count)
-	var px := UI_FS_CAPTION
-	var tw := _font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var bw := maxf(34.0, tw + 20.0)
-	var bh := 24.0
-	var r := Rect2(rect.position.x + rect.size.x * 0.5 - bw * 0.5,
-			rect.position.y - bh * 0.6, bw, bh)
-	draw_rect(r.grow(1.5), Color(0, 0, 0, 0.45), true)
-	draw_rect(r, Color(0.12, 0.10, 0.07, 0.94), true)
-	draw_rect(r, UiTheme.ACCENT_GOLD, false, 1.5)
-	_draw_string_center(_font_bold, px, txt, r.get_center(), Color("f6e6bc"), -1)
+	var bw := maxf(36, _font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UI_FS_CAPTION).x + 16)
+	var badge := Rect2(rect.get_center().x - bw * 0.5, rect.position.y - 12, bw, 24)
+	UiTheme.draw_action(self, badge, true)
+	_draw_string_center(_font_bold, UI_FS_CAPTION, txt, badge.get_center(), UiTheme.ADVENTURE_LIGHT, -1)
 
 
 func _draw_hand_base() -> void:
@@ -20405,8 +20359,7 @@ func _draw_hand_fly() -> void:
 					card.health, false, false, engine.cost_of(card))
 			if mode == "out_d" and t > 0.8:
 				# 终段：把弃牌区板盖回飞来卡的上面 →「滑进牌堆」而不是「停在牌堆上」
-				_draw_zone_icon(_discard_tex, Rect2(DISCARD_X, DISCARD_Y, CARD_W, CARD_H),
-						Color("a08a52"))
+				_draw_discard_zone()
 
 
 

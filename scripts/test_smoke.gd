@@ -2065,9 +2065,13 @@ func _check_r1019_shop_trap_bar(scene: Variant) -> void:
 	if RunState.trap_free_slots() != 1:
 		_smoke_fail("R1019 丢弃后栏位没空出来（free=%d）" % RunState.trap_free_slots())
 		return
-	# 丢掉之后是**空槽**（不是留一个残影）—— 空槽那条分支与地图页同款
-	if not src.contains("draw_line(r.position + Vector2(8.0, r.size.y * 0.5)"):
-		_smoke_fail("R1019 空槽没有画灰框 + 短横（和地图页不是同款）")
+	# 空槽移入共用绘制口，核对两个场景都传入槽内实际 id，并保留空槽短横。
+	var map_src := FileAccess.get_file_as_string("res://scripts/map_scene.gd")
+	var art_src := FileAccess.get_file_as_string("res://scripts/trap_art.gd")
+	var draw_slot := "TrapArt.draw_slot_frame(self, r, id)"
+	if not src.contains(draw_slot) or not map_src.contains(draw_slot) \
+			or not art_src.contains("if empty:") or not art_src.contains("ci.draw_line(rect.get_center() - half_dash"):
+		_smoke_fail("R1019 商店与地图没有共用带短横的空槽")
 		return
 
 	# ④ 满栏提示必须指向工具栏 —— 否则玩家不知道商店里就能腾位

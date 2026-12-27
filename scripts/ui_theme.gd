@@ -1179,6 +1179,16 @@ static func draw_scroll_bg(canvas: CanvasItem, rect: Rect2) -> void:
 	draw_panel_bg(canvas, rect)
 
 
+## 固定宽度的顶栏不能让长译文撑开按钮，留出描边与内边距后再量字。
+static func fit_toolbar_chip(btn: Button, width: float) -> void:
+	var style := btn.get_theme_stylebox("normal")
+	var available := width - style.get_minimum_size().x
+	btn.clip_text = true
+	btn.add_theme_font_size_override("font_size", fit_font_size(font(), btn.text, available, btn.size.y,
+			FS_LABEL, FS_MICRO))
+	btn.size.x = width
+
+
 static func apply_chip(btn: Button, solid := false, compact := false) -> void:
 	if btn == null:
 		return

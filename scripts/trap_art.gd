@@ -10,6 +10,9 @@ extends RefCounted
 ## 一律「有图贴图、缺图返回 false 让调用方继续程序化绘制」。
 
 
+const UiTheme = preload("res://scripts/ui_theme.gd")
+
+
 static func color_of(id: int) -> Color:
 	match id:
 		7001: return Color(0.93, 0.44, 0.20)   # 炼金炸弹 · 橙红
@@ -40,16 +43,22 @@ static func draw_bar_bg(ci: CanvasItem, rect: Rect2) -> bool:
 	var tex: Texture2D = UiAssets.trap_bar_bg()
 	if tex == null:
 		return false
-	ci.draw_texture_rect(tex, rect, false, Color(1, 1, 1, 0.92))
+	ci.draw_texture_rect(tex, rect, false, Color(UiTheme.ADVENTURE_LIGHT, 0.42))
 	return true
 
 
-static func draw_slot_frame(ci: CanvasItem, rect: Rect2) -> bool:
-	var tex: Texture2D = UiAssets.trap_slot_frame()
-	if tex == null:
-		return false
-	ci.draw_texture_rect(tex, rect, false)
-	return true
+## 同一套纸面嵌槽用于地图、战斗和商店。空槽降低对比，拖拽中的槽保留颜色。
+static func draw_slot_frame(ci: CanvasItem, rect: Rect2, id: int, dragging := false) -> void:
+	var empty := id <= 0
+	var line := UiTheme.ADVENTURE_BRASS if empty else color_of(id)
+	var paper := UiTheme.ADVENTURE_INPUT if empty or dragging else UiTheme.PAGE_PAPER
+	ci.draw_style_box(UiTheme._chip_box(paper, line, 1 if empty else (3 if dragging else 2), 0, 0), rect)
+	var tex := UiAssets.trap_slot_frame()
+	if tex != null:
+		ci.draw_texture_rect(tex, rect.grow(-2.0), false, Color.WHITE if empty else UiTheme.ADVENTURE_LIGHT)
+	if empty:
+		var half_dash := Vector2.RIGHT * rect.size.x * 0.18
+		ci.draw_line(rect.get_center() - half_dash, rect.get_center() + half_dash, UiTheme.ADVENTURE_BRASS, 2.0, true)
 
 
 ## R965：题签贴图 256x64 的**端头宽 47px**（含燕尾尖角 + 内框线 + 上下两枚铜星）。

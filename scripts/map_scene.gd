@@ -76,18 +76,6 @@ const COL_CHOCO_SEG := Color("8c5a2e")                      # 兜底：小方格
 const COL_CHOCO_SEG_HI := Color(0.86, 0.65, 0.40, 0.45)     # 兜底：小方格上沿高光
 const COL_CHOCO_EDGE := Color(0.20, 0.12, 0.07, 0.90)       # 兜底：外描边
 
-# ---- 迷雾（R145）----
-## 「还看不清里面是什么」的格子：**只盖内容，不盖通路**。小桥画在两格之间的墙上、
-## 本来就不在格子里 —— 所以「路线可见 / 内容不可见」这两件事互不打扰，
-## 不需要任何裁剪或遮挡技巧。
-const COL_CELL_FOG_FILL := Color(0.13, 0.16, 0.22, 0.60)    # 迷雾格的格子底
-                                                            # ⚠️ **中性色，不按类型染色** ——
-                                                            # 类型色一染就等于把内容漏了
-const COL_FOG_BASE := Color(0.15, 0.18, 0.25, 0.85)         # 云雾底色（青灰，别太黑）
-const COL_FOG_HI := Color(0.42, 0.49, 0.62, 0.13)           # 云团高光（低透明度 → 融成一片）
-const COL_FOG_LO := Color(0.05, 0.06, 0.10, 0.16)           # 云团阴影
-const FOG_PUFFS := 10       # 每格画几团云（位置/大小按格子 id 抖动，见 _fog_rand）
-
 # ---- 进场过场（R131）----
 ## 走进**没去过的**房间时先播一段过场：那一格的图标一边放大一边飞到屏幕中心，
 ## 亮出房间类型文字，同时在右侧巧克力计数旁亮出「巧克力 -1」。播完才真的进入房间。
@@ -397,6 +385,7 @@ func _ready() -> void:
 	# R155：右上「卡组」按钮；R407 挪到**右上角最右端**（道具那一行的第一格）——
 	# 旧位置贴在巧克力面板左边（y≈54），正好压住悬停道具时从 46 起展开的描述浮窗。
 	_deck_btn = Button.new()
+	_deck_btn.clip_text = true
 	_deck_btn.text = GameI18n.ui("map", "MAP_FULL_DECK_BUTTON", "完整卡组")
 	var dbr := _deck_btn_rect()
 	_deck_btn.position = dbr.position
@@ -404,7 +393,8 @@ func _ready() -> void:
 	_deck_btn.tooltip_text = ""
 	_deck_btn.pressed.connect(_toggle_deck)
 	_deck_btn.pressed.connect(func(): sfx.play("click"))
-	UiTheme.apply_chip(_deck_btn, true)
+	UiTheme.apply_chip(_deck_btn, true, true)
+	UiTheme.fit_toolbar_chip(_deck_btn, dbr.size.x)
 	add_child(_deck_btn)
 	# R554b：右上那排（巧克力 / 完整卡组 / 齿轮）统一「收拢」在舞台右缘（不再贴屏幕右缘），
 	# 宽屏下随舞台居中、左右对称。size_changed 回调保留但已变成 no-op（重摆到固定位置）。
@@ -1081,7 +1071,7 @@ func _start_boss_battle() -> void:
 
 func _boss_label() -> String:
 	if _boss_name == "":
-		_boss_name = str(RunState.boss_level().get("name", ""))
+		_boss_name = GameLevels.display_name(RunState.boss_level())
 	return _boss_name
 
 
@@ -1202,16 +1192,8 @@ func _draw_fog() -> void:
 		_draw_fog_cell(_cell_rect(cell), id)
 
 
-func _fog_rand(id: int, i: int, salt: int) -> float:
-	## 迷雾专用的**确定性伪随机**（0..1）：同一格、同一索引永远同一个值 ——
-	## 所以雾的形状稳定（不会逐帧乱跳），而**相邻格的雾长得不一样**。
-	## ⚠️ 不能用 `randf()`：那会让迷雾每帧换一个形状（看起来像在闪雪花）。
-	var v := sin(float(id) * 12.9898 + float(i) * 78.233 + float(salt) * 37.719) * 43758.5453
-	return v - floor(v)
-
-
-func _draw_fog_cell(r: Rect2, _id: int) -> void:
-	MapVisual.draw_fog(self, r)
+func _draw_fog_cell(r: Rect2, id: int) -> void:
+	MapVisual.draw_fog(self, r, id)
 
 
 func _bridge_kind(cell: Dictionary, nb: Dictionary) -> int:
@@ -1280,12 +1262,12 @@ func _draw_states() -> void:
 			# 「下一步」：绿脉动框（原样，最醒目）
 			var pulse := 0.5 + 0.5 * sin(_t * 4.0)
 			draw_rect(r.grow(2.0),
-					Color(0.45, 0.90, 0.50, 0.42 + 0.42 * pulse), false, 2.6)
+					Color(UiTheme.PAGE_GREEN, 0.72 + 0.28 * pulse), false, 2.6)
 		elif _is_available(cell) and not _flint_pick and not _fly_pick:
 			# R322：隔着一间走过的空房也能去（或那格本身走过）→ **虚线**细框。
 			# 用虚线不是随手选的：实线框是「下一步」（上面那档、会呼吸），
 			# 虚线是「走得到但不是下一步」—— 形状上一眼可分，满图绿框也不会抢指向性。
-			var rc := Color(0.45, 0.90, 0.50, 0.62)
+			var rc := Color(UiTheme.PAGE_GREEN, 0.72)
 			var g := r.grow(1.0)
 			draw_dashed_line(g.position, Vector2(g.end.x, g.position.y), rc, 1.8, 7.0)
 			draw_dashed_line(Vector2(g.end.x, g.position.y), g.end, rc, 1.8, 7.0)
@@ -1515,8 +1497,14 @@ func _draw_player_marker(r: Rect2) -> void:
 func _draw_hud() -> void:
 	var title := Rect2(MAP_X0 + MAP_W / 2 - 150, 8, 300, 54)
 	MapMaterial.draw(self, title)
-	draw_string(_font_bold, title.position + Vector2(0, 33), GameI18n.ui("map", "MAP_HUD_TITLE", "冒险地图"), HORIZONTAL_ALIGNMENT_CENTER, title.size.x, 26, UiTheme.PAGE_INK)
-	draw_string(_font, Vector2(title.position.x, 80), GameLayers.layer_name(RunState.current_layer), HORIZONTAL_ALIGNMENT_CENTER, title.size.x, 15, Color("f6edcf"))
+	var text := GameI18n.ui("map", "MAP_HUD_TITLE", "冒险地图")
+	var inner := title.grow_individual(-UiTheme.SP_5, 0, -UiTheme.SP_5, 0)
+	var fs := UiTheme.fit_font_size(_font_bold, text, inner.size.x, title.size.y, UiTheme.FS_HEADING, UiTheme.FS_LABEL)
+	draw_string(_font_bold, inner.position + Vector2(0, 34), text,
+			HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, fs, UiTheme.PAGE_INK)
+	var layer := GameLayers.layer_name(RunState.current_layer)
+	draw_string(_font_bold, Vector2(title.position.x, 82), layer,
+			HORIZONTAL_ALIGNMENT_CENTER, title.size.x, UiTheme.FS_BODY, UiTheme.ADVENTURE_FOREST)
 	_draw_boss_chip()
 	if RunState.current_layer != GameLayers.LAYER_THREE:
 		_draw_chocolate()
@@ -1745,7 +1733,7 @@ func _draw_sidebar() -> void:
 	var items := [[GameI18n.ui("map", "MAP_LEGEND_START", "起点"), "start"], [GameI18n.ui("map", "MAP_LEGEND_BATTLE", "战斗"), "battle"], [GameI18n.ui("map", "MAP_LEGEND_ELITE", "精英"), "elite"], [GameI18n.ui("map", "MAP_LEGEND_REST", "休息"), "rest"],
 			[GameI18n.ui("map", "MAP_LEGEND_EVENT", "事件"), "event"], [GameI18n.ui("map", "MAP_LEGEND_CHEST", "宝箱"), "chest"], [GameI18n.ui("map", "MAP_LEGEND_BIGCHEST", "大宝箱"), "bigchest"], [GameI18n.ui("map", "MAP_LEGEND_UNKNOWN", "未知"), "unknown"]]
 	var x := 14.0
-	var y := size.y - 30.0
+	var y := bar.get_center().y - 9
 	for it: Array in items:
 		var ty := str(it[1])
 		var icon := UiAssets.node_icon(ty)
@@ -1756,9 +1744,11 @@ func _draw_sidebar() -> void:
 			draw_rect(Rect2(x + 1, y + 2, 14, 14),
 					UiTheme.MAP_NODE_COLORS.get(ty, UiTheme.INK_500), true)
 			draw_rect(Rect2(x + 1, y + 2, 14, 14), Color(0, 0, 0, 0.5), false, 1.0)
-		draw_string(_font, Vector2(x + 20, y + 14), str(it[0]),
-				HORIZONTAL_ALIGNMENT_LEFT, 64, UiTheme.FS_CAPTION, UiTheme.SAND)
-		x += 84.0
+		var label := str(it[0])
+		var tw := minf(100, ceilf(_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.FS_CAPTION).x))
+		draw_string(_font, Vector2(x + 20, y + 14), _ellipsis(label, tw, UiTheme.FS_CAPTION),
+				HORIZONTAL_ALIGNMENT_LEFT, tw, UiTheme.FS_CAPTION, UiTheme.ADVENTURE_LIGHT)
+		x += 36.0 + tw
 	# 右下提示
 	# R357：第三层是一条直道、不吃巧克力 —— 提示换成「走到首领格就开打」。
 	var hint := GameI18n.ui("map", "MAP_HINT_DEFAULT", "小桥＝通路，全图可见 · 迷雾遮住房间内容，只看得清「下一步」的几间 · 走过的房间可免费返回 · 巧克力用完即打 Boss")
@@ -1768,9 +1758,9 @@ func _draw_sidebar() -> void:
 		hint = GameI18n.ui("map", "MAP_HINT_WHISPER", "【鸭之低语】前路已被命运选定，你无法自主选择……")
 	elif RunState.has_relic(RunState.EAGLE_WHISTLE_RELIC_ID):
 		hint = GameI18n.ui("map", "MAP_HINT_EAGLE_WHISTLE", "鹰哨：全图迷雾已散，每一格都看得见 · 小桥＝通路 · 巧克力用完即打 Boss")
-	draw_string(_font, Vector2(size.x - 600.0, size.y - 30.0 + 14.0),
-			_ellipsis(hint, 586.0, UiTheme.FS_CAPTION),
-			HORIZONTAL_ALIGNMENT_RIGHT, 586.0, UiTheme.FS_CAPTION, Color("efe9db"))
+	var available := size.x - x - 14.0
+	draw_string(_font, Vector2(x, y + 14), _ellipsis(hint, available, UiTheme.FS_CAPTION),
+			HORIZONTAL_ALIGNMENT_RIGHT, available, UiTheme.FS_CAPTION, UiTheme.ADVENTURE_LIGHT)
 
 
 # ------------------------------------------------------------ R177 地图标记
@@ -1928,9 +1918,10 @@ func _draw_mark_buttons() -> void:
 			MARK_ERASE:
 				_draw_mark_icon_erase(c, on)
 		var label: String = [GameI18n.ui("map", "MAP_MARK_PEN", "画图"), GameI18n.ui("map", "MAP_MARK_FLAG", "标记"), GameI18n.ui("map", "MAP_MARK_ERASE", "擦除")][i]
-		draw_string(_font, Vector2(r.position.x + 42.0, c.y + 5.0), label,
-				HORIZONTAL_ALIGNMENT_LEFT, 48.0, UiTheme.FS_LABEL,
-				UiTheme.ACCENT_LIT if on else UiTheme.INK_300)
+		var width := r.size.x - 46.0
+		var fs := UiTheme.fit_font_size(_font, label, width, r.size.y, UiTheme.FS_LABEL, UiTheme.FS_MICRO)
+		draw_string(_font, Vector2(r.position.x + 38.0, c.y + fs * 0.36), label,
+				HORIZONTAL_ALIGNMENT_LEFT, width, fs, UiTheme.ACCENT_LIT if on else UiTheme.ADVENTURE_LIGHT)
 
 
 func _draw_mark_icon_pen(c: Vector2, on: bool) -> void:
@@ -2209,43 +2200,30 @@ func _draw_trap_slots() -> void:
 	## 栏位满了就先去战斗里用掉，避免误触白丢一个消耗品。
 	if not RunState.run_active:
 		return
-	# R663：整条竖栏底图（缺图时下面每个槽仍各自画程序化深色底）。
-	var bar := Rect2(TRAP_BADGE_X - 8.0, TRAP_BADGE_Y - 8.0,
-			TRAP_BADGE_SIZE + 16.0,
-			3.0 * (TRAP_BADGE_SIZE + TRAP_BADGE_GAP) - TRAP_BADGE_GAP + 16.0)
+	var bar := Rect2(TRAP_BADGE_X - 8.0, TRAP_BADGE_Y - 8.0, TRAP_BADGE_SIZE + 16.0,
+			RunState.TRAP_SLOTS * (TRAP_BADGE_SIZE + TRAP_BADGE_GAP) - TRAP_BADGE_GAP + 16.0)
 	TrapArt.draw_bar_bg(self, bar)
-	# R696c（店长口径）：标题只写「工具」，宽度对齐下方工具框，不再拖一条 176 宽的横条。
-	# 为什么删掉「0/3」：槽位本来就画在下面，一格一眼数得出来；那个计数还把标题拉长到
-	# 三倍宽 —— 右边一大截空黑条压在地图上，看着像另一件东西。
-	# ⚠️ 宽度 / x 必须跟 `bar` 同口径（`TRAP_BADGE_X - 8` 起、`TRAP_BADGE_SIZE + 16` 宽），
-	#    否则上下两条边错开 8px，比变短之前更难看。
-	var head := Rect2(bar.position.x, TRAP_BADGE_Y - 20.0, bar.size.x, 18.0)
-	draw_rect(head, Color(0.03, 0.04, 0.06, 0.60), true)
-	draw_string(_font, head.position + Vector2(0, 14), "工具",
-			HORIZONTAL_ALIGNMENT_CENTER, head.size.x, 13, Color("e4bd62"))
+	var head := Rect2(bar.position.x, TRAP_BADGE_Y - 28.0, bar.size.x, 22.0)
+	UiTheme.draw_action(self, head, true)
+	var title := GameI18n.ui("shop", "SHOP_TAG_TOOL", "工具")
+	var fs := UiTheme.fit_font_size(_font_bold, title, head.size.x - 8, 18, UiTheme.FS_LABEL, UiTheme.FS_MICRO)
+	draw_string(_font_bold, head.position + Vector2(0, 11 + fs * 0.36), title,
+			HORIZONTAL_ALIGNMENT_CENTER, head.size.x, fs, UiTheme.ADVENTURE_LIGHT)
 	var trap_repo := TrapRepo.shared()   # R746：循环外取一次，别每槽解析一遍
 	for i in RunState.TRAP_SLOTS:
 		var r := Rect2(TRAP_BADGE_X, TRAP_BADGE_Y + float(i) * (TRAP_BADGE_SIZE + TRAP_BADGE_GAP),
 				TRAP_BADGE_SIZE, TRAP_BADGE_SIZE)
 		var id := RunState.trap_at(i)
-		draw_rect(r, Color(0.06, 0.07, 0.10, 0.82), true)
-		TrapArt.draw_slot_frame(self, r)
+		TrapArt.draw_slot_frame(self, r, id)
 		if id > 0:
-			var col := TrapArt.color_of(id)
-			draw_rect(r, col, false, 2.0)
 			TrapArt.draw(self, r.grow(-5.0), id, false)
 			var td: TrapData = trap_repo.get_trap(id)
 			var nm := td.trap_name if td != null else ""
-			var tx := r.end.x + 6.0
-			draw_rect(Rect2(tx, r.position.y + 4.0, 120.0, TRAP_BADGE_SIZE - 8.0),
-					Color(0.03, 0.04, 0.06, 0.55), true)
-			draw_string(_font, Vector2(tx + 6.0, r.get_center().y + 5.0), nm,
-					HORIZONTAL_ALIGNMENT_LEFT, 108.0, 13, Color("f2e6c8"))
-		else:
-			draw_rect(r, Color(0.45, 0.45, 0.48, 0.55), false, 2.0)
-			draw_line(r.position + Vector2(12, r.size.y * 0.5),
-					r.position + Vector2(r.size.x - 12, r.size.y * 0.5),
-					Color(0.55, 0.55, 0.58, 0.35), 1.5, true)
+			var name_box := Rect2(r.end.x + UiTheme.SP_1, r.position.y + UiTheme.SP_1, 120, r.size.y - 8)
+			UiTheme.draw_info_card(self, name_box)
+			var name_fs := UiTheme.fit_font_size(_font, nm, 104, name_box.size.y, UiTheme.FS_LABEL, UiTheme.FS_MICRO)
+			draw_string(_font, name_box.position + Vector2(8, name_box.size.y * 0.5 + name_fs * 0.36),
+					_ellipsis(nm, 104, name_fs), HORIZONTAL_ALIGNMENT_LEFT, 104, name_fs, UiTheme.PAGE_INK)
 
 
 func _draw_key_relics() -> void:

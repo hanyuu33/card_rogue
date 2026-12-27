@@ -239,6 +239,22 @@ func _initialize() -> void:
 	var ru_discard_hint := GameI18n.source("已丢弃「炼金炸弹」，栏位空出来了")
 	_check("商店新提示键反查（丢弃提示）", not GameI18n._has_cjk(ru_discard_hint), ru_discard_hint)
 
+	# 只比较当前语言文件会漏掉整段译文放错语言的情况，检查两个真实题签。
+	for pair in [["zh_hant", "附魔", "工具"], ["en", "Enchant", "Tool"], ["ja", "付呪", "ツール"],
+			["es", "Encantamiento", "Herramienta"], ["ru", "Зачарование", "Инструмент"],
+			["pt", "Encantamento", "Ferramenta"]]:
+		GameSettings.language = str(pair[0])
+		GameI18n.reset_cache()
+		_check("商店题签语种 %s" % pair[0], GameI18n.ui("shop", "SHOP_TAG_ENCHANT", "附魔") == pair[1]
+				and GameI18n.ui("shop", "SHOP_TAG_TOOL", "工具") == pair[2])
+		var tool := TrapRepo.shared().get_trap(7001)
+		var relic := RelicRepo.shared().get_relic(6001)
+		_check("切换语言后地图工具和道具题签 %s" % pair[0],
+				tool.trap_name == GameI18n.trap_name(7001, "炼金炸弹")
+				and relic.relic_name == GameI18n.relic_name(6001, "类固醇"))
+	GameSettings.language = "ru"
+	GameI18n.reset_cache()
+
 	# ── R1077：TextWrap 识别西里尔 / 重音拉丁，不在词中断开 ──
 	_check("西里尔/重音字符按词字符处理", TextWrap._is_word_char("ц") and TextWrap._is_word_char("é")
 			and TextWrap._is_word_char("ã") and TextWrap._is_word_char("1")

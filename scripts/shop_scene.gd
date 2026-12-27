@@ -76,8 +76,8 @@ const MENU_BTN_RIGHT_GAP := 248.0
 const TRAP_BAR_W := 114.0
 const TRAP_CELL := 34.0
 const TRAP_CELL_GAP := 6.0
-const TRAP_BAR_Y := 44.0
-const TRAP_HEAD_H := 14.0
+const TRAP_BAR_Y := 40.0
+const TRAP_HEAD_H := 18.0
 ## R695 口径沿用战斗（`battle_scene._try_discard_tool`）：同一点击点两次才真丢，
 ## 两次之间要在这个窗口内 —— 丢工具不可逆，纯单击太容易误触。
 const TRAP_DISCARD_MS := 1600
@@ -88,10 +88,9 @@ const TRAP_GROUP_LEFT := 3       # 左组固定 3 个附魔
 const TRAP_SHOP_COUNT := 2       # 右组固定 2 个陷阱
 # R965：中行题签（附魔 / 工具）的框按**文字实际宽**收，不再写死「格宽 62%，上限 132」。
 # 原写死的框有 89px，而两个字只有 28px —— 字贴在左尖角上、右边空 58px，与框完全不成比例。
-const TAG_FS := 15               # 题签字号
+const TAG_FS := UiTheme.FS_LABEL               # 题签字号
 const TAG_H := 24.0              # 题签框高（与 R663 原值一致）
 const TAG_PAD := 7.0             # 文字到缎带内框线的左右留白
-const TAG_INK := Color("e4bd62") # 题签金
 
 # 附魔定义（id → 元数据）
 const ENCHANTS := [
@@ -755,8 +754,8 @@ func _top_h() -> float:
 	## 顶部标题带高度（R481 起不再含金币行 —— 金币交给头像框 HUD，别在这里再画一份）。
 	## R508：124 → 100。124 是上一轮为了躲开标题框临时顶上去的，代价是三行整体下压、
 	## 第三行几乎贴到「离开商店」。100 的实测余量：标题框底 = 58（`_draw_header`），
-	## 第一行卡顶 = 100，卡顶价签最高点 = 100 - 12 = 88，稀有度缎带探出约 20 → 80。
-	## 三者都还在 58 以下留 20px 以上，任何窗口比例下都不会压到标题框。
+	## 第一行卡顶 = 100，稀有度缎带探出约 20 → 80。价签在下方的层板上。
+	## 卡顶距标题框还留 20px 以上，任何窗口比例下都不会压到标题框。
 	return 100.0
 
 
@@ -876,6 +875,7 @@ func _draw() -> void:
 	_draw_row2()
 	_draw_row3()
 	_draw_shelf_boards()  # 层板压在商品底部
+	_draw_shelf_prices()
 	_draw_buy_buttons()   # R390：安卓专用（桌面端单击卡面即成交，不画按钮）—— 骑在层板上
 	_draw_goods_popup()
 	_draw_pick_overlay()
@@ -1049,15 +1049,10 @@ func _draw_row1() -> void:
 		if not sold:
 			_draw_card_stats(card, rr)
 		var off := bool(e.get("off", false))
-		var price := _row1_price(e)
-		_draw_price(rr, price, sold, off)
 		if off and not sold:
 			_draw_off_tag(rr)
 		if sold:
-			draw_rect(rr, Color(0, 0, 0, 0.55), true)
-			draw_string(_font_bold, rr.position + Vector2(0, rr.size.y / 2),
-					GameI18n.ui("shop", "SHOP_SOLD_OUT", "已售罄"), HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, UiTheme.FS_SUBHEAD,
-					UiTheme.PAGE_INK)
+			_draw_sold_mask(rr)
 
 
 func _row23_item_rect(row_index: int, i: int) -> Rect2:
@@ -1094,27 +1089,10 @@ func _draw_row2() -> void:
 		var sold: bool = e["sold"]
 		var rr := _row23_item_rect(1, i)
 		var is_trap := str(e.get("kind", "enchant")) == "trap"
-		var icon_name := "shop_icon_damage"
-		var nm := ""
-		var desc := ""
-		var price := 0
-		var trap_id := -1
-		if is_trap:
-			var t: TrapData = e["trap"]
-			nm = t.trap_name
-			desc = t.desc
-			price = _shelf_price(t.price)                     # R794b：难度加价
-			trap_id = t.id
-		else:
-			var ench: Dictionary = e["ench"]
-			icon_name = str(ench["icon"])
-			nm = _ench_name(ench)
-			desc = GameI18n.source(str(ench["desc"]))
-			price = _shelf_price(int(ench["price"]))          # R794b：难度加价
+		var icon_name := "" if is_trap else str(e["ench"]["icon"])
+		var trap_id := int(e["trap"].id) if is_trap else -1
 		var hovered := (_sel_goods if _is_touch() else _hover) == _row2_base + i
-		_draw_goods_box(rr, icon_name, nm, desc, price, sold, hovered,
-				_enchanting == i and not sold and not is_trap,
-				"trap" if is_trap else "enchant", trap_id)
+		_draw_goods_box(rr, icon_name, sold, hovered, _enchanting == i and not sold and not is_trap, trap_id)
 		# R663：栏位满了就把陷阱商品置灰（与「已售罄」两套文案，点了给解释）。
 		if is_trap and not sold and RunState.trap_free_slots() <= 0:
 			_draw_block_mask(rr, GameI18n.ui("shop", "SHOP_BLOCK_SLOTS_FULL", "栏位已满"))
@@ -1123,21 +1101,18 @@ func _draw_row2() -> void:
 	_draw_row2_group_labels()
 
 
-func _group_tag_rect(x: float, top: float, text: String) -> Rect2:
+func _draw_group_tag(group: Rect2, text: String) -> void:
 	## R965：题签几何唯一口 —— 框宽由**文字实际宽度**决定，绘制与文字定位都走这里。
 	## 端头宽取 `TrapArt.TAG_CAP_RATIO`（贴图 47/64），与三宫格的切片口径同一个来源。
 	var tw: float = _font_bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_FS).x
 	var cap: float = TAG_H * TrapArt.TAG_CAP_RATIO
-	return Rect2(x, top, tw + 2.0 * (cap + TAG_PAD), TAG_H)
-
-
-func _draw_tag_text(tr: Rect2, text: String) -> void:
-	## R965：题签字**水平居中 + 垂直居中**。原来左对齐固定 +4、基线固定 +18，
-	## 结果字贴在缎带左尖角里、底部还压到铜边（实测字底 332 / 缎带底 331）。
-	var sz: Vector2 = _font_bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_FS)
-	var base_y: float = tr.position.y + (tr.size.y - sz.y) * 0.5 + _font_bold.get_ascent(TAG_FS)
-	draw_string(_font_bold, Vector2(tr.position.x, base_y), text,
-			HORIZONTAL_ALIGNMENT_CENTER, tr.size.x, TAG_FS, TAG_INK)
+	var width := minf(group.size.x, tw + 2.0 * (cap + TAG_PAD))
+	var tr := Rect2(group.get_center().x - width * 0.5, group.position.y + UiTheme.SP_2, width, TAG_H)
+	UiTheme.draw_action(self, tr)
+	TrapArt.draw_group_tag(self, tr)
+	var baseline := tr.get_center().y + TAG_FS * 0.36
+	draw_string(_font_bold, Vector2(tr.position.x, baseline), text,
+			HORIZONTAL_ALIGNMENT_CENTER, tr.size.x, TAG_FS, UiTheme.PAGE_INK)
 
 
 func _draw_row2_group_labels() -> void:
@@ -1145,22 +1120,13 @@ func _draw_row2_group_labels() -> void:
 	## 得有一条明确的缝；标签画在图标上方那截空带（图标是底对齐的）。
 	if _row2.size() <= TRAP_GROUP_LEFT:
 		return
-	var l := _row23_item_rect(1, 0)
-	var r := _row23_item_rect(1, TRAP_GROUP_LEFT)
-	var tag_enchant := GameI18n.ui("shop", "SHOP_TAG_ENCHANT", "附魔")
-	var tag_tool := GameI18n.ui("shop", "SHOP_TAG_TOOL", "工具")
-	var lt := _group_tag_rect(l.position.x, l.position.y - 1.0, tag_enchant)
-	var rt := _group_tag_rect(r.position.x, r.position.y - 1.0, tag_tool)
-	# R663：题签底图垫在文字下面（缺图时只剩金字，分组仍读得出来）。
-	TrapArt.draw_group_tag(self, lt)
-	TrapArt.draw_group_tag(self, rt)
-	_draw_tag_text(lt, tag_enchant)
-	_draw_tag_text(rt, tag_tool)
-	var left_last := _row23_item_rect(1, TRAP_GROUP_LEFT - 1)
-	var right_first := _row23_item_rect(1, TRAP_GROUP_LEFT)
-	var gx := left_last.end.x + (right_first.position.x - left_last.end.x) * 0.5
-	var top := l.position.y + 6.0
-	draw_line(Vector2(gx, top), Vector2(gx, l.end.y - 6.0), Color(0.85, 0.74, 0.42, 0.35), 1.5, true)
+	var left := _row2_rect(0).merge(_row2_rect(TRAP_GROUP_LEFT - 1))
+	var right := _row2_rect(TRAP_GROUP_LEFT).merge(_row2_rect(_row2.size() - 1))
+	_draw_group_tag(left, GameI18n.ui("shop", "SHOP_TAG_ENCHANT", "附魔"))
+	_draw_group_tag(right, GameI18n.ui("shop", "SHOP_TAG_TOOL", "工具"))
+	var gx := (left.end.x + right.position.x) * 0.5
+	draw_line(Vector2(gx, left.position.y + UiTheme.SP_3), Vector2(gx, left.end.y - UiTheme.SP_3),
+			Color(UiTheme.PAGE_INK, 0.32), 1.5, true)
 
 
 func _draw_row3() -> void:
@@ -1171,9 +1137,8 @@ func _draw_row3() -> void:
 		# R440 暗动力（6054）：商店的「删除一张卡」被封掉 → 画封禁遮罩（与售罄两套文案）。
 		var blocked := str(e["key"]) == "delete" and not RunState.shop_delete_allowed()
 		var rr := _row23_item_rect(2, i)
-		_draw_goods_box(rr, str(e["icon"]), str(e["name"]), str(e["desc"]),
-				_shelf_price(int(e["price"]), str(e["key"]) == "dagger"), sold,
-				(_sel_goods if _is_touch() else _hover) == _row3_base + i, false, "service")
+		_draw_goods_box(rr, str(e["icon"]), sold,
+				(_sel_goods if _is_touch() else _hover) == _row3_base + i, false)
 		if blocked:
 			_draw_block_mask(rr, GameI18n.ui("shop", "SHOP_BLOCK_DARK_POWER", "暗动力"))
 		elif sold:
@@ -1194,8 +1159,7 @@ func _goods_icon_box(rr: Rect2) -> Rect2:
 			rr.end.y - side + side * 0.06), Vector2(side, side))
 
 
-func _draw_goods_box(rr: Rect2, icon_name: String, name: String, desc: String,
-		price: int, sold: bool, hovered: bool, active: bool, category: String = "service",
+func _draw_goods_box(rr: Rect2, icon_name: String, sold: bool, hovered: bool, active: bool,
 		trap_id: int = -1) -> void:
 	var box := _goods_icon_box(rr)
 	var side := box.size.x
@@ -1235,16 +1199,15 @@ func _draw_goods_popup() -> void:
 			var rt: TrapData = re["trap"]
 			entry = {"desc": rt.desc, "price": rt.price}
 			title = rt.trap_name
-			price = _shelf_price(int(rt.price))
 		else:
 			entry = re["ench"]
 			title = _ench_name(entry)
-			price = _shelf_price(int(entry["price"]))
+		price = _row2_price(re)
 	elif hit >= _row3_base and hit < _row3_base + _row3.size():
 		entry = _row3[hit - _row3_base]
 		anchor = _row3_rect(hit - _row3_base)
 		title = str(entry["name"])
-		price = _shelf_price(int(entry["price"]), str(entry.get("key", "")) == "dagger")
+		price = _row3_price(entry)
 	else:
 		return
 	var width := minf(320.0, _vs().x - 24.0)
@@ -1269,30 +1232,55 @@ func _draw_plate(rr: Rect2, _wood: bool, lit: bool) -> void:
 
 
 func _draw_sold_mask(rr: Rect2) -> void:
-	draw_rect(rr, Color(0, 0, 0, 0.55), true)
-	draw_string(_font_bold, rr.position + Vector2(0, rr.size.y / 2),
-			"已售罄", HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, UiTheme.FS_SUBHEAD, UiTheme.PAGE_INK)
+	_draw_block_mask(rr, GameI18n.ui("shop", "SHOP_SOLD_OUT", "已售罄"))
 
 
 func _draw_block_mask(rr: Rect2, why: String) -> void:
-	## R440：被道具封掉的货位（暗动力 6054 → 商店不能删卡）。与「已售罄」同一层遮罩，
-	## 只是文案换成封禁原因；点下去仍然会有一句 `_set_hint` 的解释。
-	draw_rect(rr, Color(0, 0, 0, 0.55), true)
-	draw_string(_font_bold, rr.position + Vector2(0, rr.size.y / 2),
-			why, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, UiTheme.FS_SUBHEAD, Color("c9a6f0"))
+	draw_rect(rr, Color(UiTheme.ADVENTURE_FOREST, 0.52))
+	var band := Rect2(rr.position.x, rr.get_center().y - 14, rr.size.x, 28)
+	UiTheme.draw_action(self, band, true)
+	var fs := UiTheme.fit_font_size(_font_bold, why, band.size.x - 12, 24, UiTheme.FS_BODY, UiTheme.FS_MICRO)
+	draw_string(_font_bold, Vector2(band.position.x, band.get_center().y + fs * 0.36), why,
+			HORIZONTAL_ALIGNMENT_CENTER, band.size.x, fs, UiTheme.ADVENTURE_LIGHT)
 
 
-func _draw_price(rr: Rect2, price: int, sold: bool, off := false) -> void:
-	## 第一行价签。`off = true` → 五折：底色转暗红（与卡面那张「-50%」贴纸同色系，
-	## 视线一次就能把两者连起来），**金额转绿色**（R435 用户口径：折扣价用绿色读）。
-	## ⚠️ 只有价签这一个口转绿。触摸端「购买 · N」按钮本来就是绿底，
-	##    金额再转绿会直接糊在底色里 —— 那边保持深绿字，别顺手一起改。
-	var chip := Rect2(rr.end.x - 40, rr.position.y - 12, 40, 26)
-	draw_rect(chip, UiTheme.ADVENTURE_INPUT if off else UiTheme.PAGE_PAPER, true)
-	draw_rect(chip, Color("e0634a") if off else Color("c8951c"), false, 1.5)
-	draw_string(_font_bold, chip.position + Vector2(0, 18), "%d" % price,
-			HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 12,
-			UiTheme.ADVENTURE_FOREST if off else UiTheme.PAGE_INK)
+func _row2_price(e: Dictionary) -> int:
+	return _shelf_price(int(e["trap"].price) if e.get("kind") == "trap" else int(e["ench"]["price"]))
+
+
+func _row3_price(e: Dictionary) -> int:
+	return _shelf_price(int(e["price"]), str(e["key"]) == "dagger")
+
+
+func _draw_shelf_prices() -> void:
+	# 贴在层板上，避开卡名、商品和分类题签。触屏第一排由购买按钮直接报价。
+	if not _is_touch():
+		for i in mini(_visible_row1_count(), _row1.size()):
+			var e: Dictionary = _row1[i]
+			if not e["sold"]:
+				_draw_price(_row1_rect(i), _row1_price(e), bool(e.get("off", false)))
+	for i in _row2.size():
+		if not _row2[i]["sold"]:
+			_draw_price(_row2_rect(i), _row2_price(_row2[i]))
+	for i in _row3.size():
+		if not _row3[i]["sold"]:
+			_draw_price(_row3_rect(i), _row3_price(_row3[i]))
+
+
+func _draw_price(rr: Rect2, price: int, off := false) -> void:
+	var coin := UiAssets.get_tex("icon_gold")
+	var amount := str(price)
+	var fs := UiTheme.FS_LABEL
+	var tw := _font_bold.get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var width := maxf(32, tw + 16) + (20 if coin else 0)
+	var chip := Rect2(rr.get_center().x - width * 0.5, rr.end.y + 3, width, 24)
+	var line := UiTheme.STAT_UP if off else UiTheme.ADVENTURE_BRASS
+	draw_style_box(UiTheme._chip_box(UiTheme.PAGE_PAPER, line, 1, 0, 0), chip)
+	if coin:
+		draw_texture_rect(coin, Rect2(chip.position + Vector2(6, 4), Vector2(18, 16)), false)
+		chip = chip.grow_individual(-20, 0, 0, 0)
+	draw_string(_font_bold, chip.position + Vector2(0, 17), amount,
+			HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, fs, UiTheme.ADVENTURE_FOREST if off else UiTheme.PAGE_INK)
 
 
 func _draw_off_tag(rr: Rect2) -> void:
@@ -1373,8 +1361,10 @@ func _draw_leave() -> void:
 	var rr := _leave_rect()
 	var hovered := _hover == 100
 	UiTheme.draw_action(self, rr, false, false, hovered)
-	draw_string(_font_bold, rr.position + Vector2(0, 29), GameI18n.ui("shop", "SHOP_LEAVE", "离开商店"),
-			HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, UiTheme.FS_BODY, Color("1a1c22"))
+	var label := GameI18n.ui("shop", "SHOP_LEAVE", "离开商店")
+	var fs := UiTheme.fit_font_size(_font_bold, label, rr.size.x - 16, rr.size.y, UiTheme.FS_BODY, UiTheme.FS_MICRO)
+	draw_string(_font_bold, rr.position + Vector2(0, rr.size.y * 0.5 + fs * 0.36), label,
+			HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, fs, UiTheme.PAGE_INK)
 
 
 func _draw_hint() -> void:
@@ -1474,46 +1464,37 @@ func _draw_trap_bar() -> void:
 	if not RunState.run_active or _enchanting >= 0 or _deleting:
 		return
 	var head := _trap_head_rect()
-	draw_string(_font, Vector2(head.position.x, head.position.y + 12),
-			GameI18n.ui("shop", "SHOP_TAG_TOOL", "工具"), HORIZONTAL_ALIGNMENT_CENTER, head.size.x, 13, Color("e4bd62"))
+	UiTheme.draw_action(self, head, true)
+	draw_string(_font_bold, head.position + Vector2(0, 13),
+			GameI18n.ui("shop", "SHOP_TAG_TOOL", "工具"), HORIZONTAL_ALIGNMENT_CENTER,
+			head.size.x, UiTheme.FS_CAPTION, UiTheme.ADVENTURE_LIGHT)
 	var repo := TrapRepo.shared()   # R746：循环外取一次，别每槽解析一遍
 	var armed := _trap_armed()
 	for i in RunState.TRAP_SLOTS:
 		var r := _trap_cell_rect(i)
 		var id := RunState.trap_at(i)
-		draw_rect(r, Color(0.06, 0.07, 0.10, 0.82), true)
-		TrapArt.draw_slot_frame(self, r)
+		TrapArt.draw_slot_frame(self, r, id)
 		if id <= 0:
-			# 与地图页同款空槽：灰框 + 一道短横
-			draw_rect(r, Color(0.45, 0.45, 0.48, 0.55), false, 2.0)
-			draw_line(r.position + Vector2(8.0, r.size.y * 0.5),
-					r.position + Vector2(r.size.x - 8.0, r.size.y * 0.5),
-					Color(0.55, 0.55, 0.58, 0.35), 1.5, true)
 			continue
-		var col := TrapArt.color_of(id)
 		TrapArt.draw(self, r.grow(-4.0), id, false)
 		if armed == i:
 			draw_rect(r.grow(-1.0), Color(0.88, 0.35, 0.29, 0.34), true)
 			draw_rect(r, Color("e05a4a"), false, 2.0)
-			draw_string(_font_bold, Vector2(r.position.x, r.get_center().y + 4.0),
-					GameI18n.ui("shop", "SHOP_TOOL_DISCARD_ASK", "丢弃？"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 11, Color("fff1e6"))
-		else:
-			draw_rect(r, col, false, 2.0)
-			if _trap_hover == i:
-				draw_rect(r.grow(-1.0), Color(1.0, 1.0, 1.0, 0.14), true)
+		elif _trap_hover == i:
+			draw_rect(r.grow(-1.0), Color(Color.WHITE, 0.14), true)
 	# 名字条：只在「正在看某一格」时才出（悬停 / 已上膛），不做常驻黑带压老板头顶。
 	var focus := armed if armed >= 0 else _trap_hover
 	if focus >= 0 and RunState.trap_at(focus) > 0:
 		var td: TrapData = repo.get_trap(RunState.trap_at(focus))
 		var nm := td.trap_name if td != null else ""
-		var nr := Rect2(_trap_bar_x(), _trap_cell_rect(0).end.y + 4.0, TRAP_BAR_W, 18.0)
-		draw_rect(nr, Color(0.03, 0.04, 0.06, 0.82), true)
-		draw_string(_font, Vector2(nr.position.x, nr.position.y + 13.0), nm,
-				HORIZONTAL_ALIGNMENT_CENTER, nr.size.x, 12,
-				Color("fff1e6") if armed >= 0 else Color("f2e6c8"))
+		var nr := Rect2(_trap_bar_x(), _trap_cell_rect(0).end.y + UiTheme.SP_1, TRAP_BAR_W, 22)
+		# 确认文案使用完整工具栏宽度，避免长译名挤进 34px 的槽里。
+		var message := GameI18n.ui("shop", "SHOP_TOOL_DISCARD_ASK", "丢弃？") if armed >= 0 else nm
+		var fs := UiTheme.fit_font_size(_font_bold, message, nr.size.x - 8, nr.size.y, UiTheme.FS_CAPTION, UiTheme.FS_MICRO)
+		UiTheme.draw_action(self, nr, true)
+		draw_string(_font_bold, nr.position + Vector2(0, 11 + fs * 0.36), message,
+				HORIZONTAL_ALIGNMENT_CENTER, nr.size.x, fs, UiTheme.ADVENTURE_LIGHT)
 
-
-# ------------------------------------------------------------ 悬停/选中描述板（R203）
 
 func _hover_card() -> CardData:
 	## 当前应该显示描述的卡：附魔/删除选卡列表优先，其次第一行「选中查看」的卡，

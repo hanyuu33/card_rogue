@@ -8,11 +8,15 @@ var _relics := {}  # id -> RelicData
 ## 每次重绘都拿这份数据 —— 每次 `load_json()` 都是一次读盘 + JSON 解析 + 61 个 RelicData
 ## 构造（模拟器上实测占单帧绘制耗时的 25%）。绘制路径一律走这里。
 static var _shared = null          # 无类型注解：写成自身 class_name 会触发解析器自引用错误
+static var _shared_language := ""
 
 
 static func shared() -> RelicRepo:
-	if _shared == null:
+	# 名称和描述在 from_dict 时翻译，切换语言后重新加载一次。
+	var language := GameI18n.language()
+	if _shared == null or _shared_language != language:
 		_shared = load_json()
+		_shared_language = language
 	return _shared
 
 

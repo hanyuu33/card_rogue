@@ -6,11 +6,15 @@ var _traps := {}  # id -> TrapData
 
 ## R746：同 `RelicRepo.shared()` —— 绘制路径不许反复读盘 + 解析 traps.json。
 static var _shared = null          # 无类型注解：写成自身 class_name 会触发解析器自引用错误
+static var _shared_language := ""
 
 
 static func shared() -> TrapRepo:
-	if _shared == null:
+	# 名称和描述在 from_dict 时翻译，切换语言后重新加载一次。
+	var language := GameI18n.language()
+	if _shared == null or _shared_language != language:
 		_shared = load_json()
+		_shared_language = language
 	return _shared
 
 
