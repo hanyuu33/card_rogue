@@ -32,6 +32,7 @@ extends Control
 
 const UiTheme = preload("res://scripts/ui_theme.gd")
 const TextWrap = preload("res://scripts/text_wrap.gd")
+const UiPaletteReveal = preload("res://scripts/ui_palette_reveal.gd")
 
 # ---- 几何（按窗口尺寸算，1280×720 下的取值写在注释里）----
 const BOX_PAD_X := 58.0          # 对话框左右外边距
@@ -74,6 +75,11 @@ var _desc: Label = null
 var _opts: Array[Button] = []
 var _skip: Button = null
 var _tip: Control = null
+# R1087: palette reveal overlay (6106)
+var _reveal: Control = null
+var _reveal_pick_id := -1
+var _palette_demo := false
+var _palette_pin := -1.0
 
 
 func _ready() -> void:
@@ -124,6 +130,8 @@ func _ready() -> void:
 		var pi: int = _picked
 		_picked = -1
 		_pick(pi)
+	if _palette_demo:
+		_open_palette_reveal_demo()
 	if "--screenshot" in OS.get_cmdline_user_args():
 		_instant = true
 		_desc.visible_characters = -1
@@ -193,6 +201,11 @@ func _apply_demo_args() -> void:
 			"--curtaintip":
 				if i + 1 < args.size():
 					_tip_demo = clampi(int(args[i + 1]), 0, 2)
+			"--palettedemo":
+				_palette_demo = true
+			"--palettepin":
+				if i + 1 < args.size():
+					_palette_pin = float(int(args[i + 1]))
 
 
 func _build_nodes() -> void:
@@ -437,6 +450,14 @@ func _pick(i: int) -> void:
 	_stage = 2
 	_show_options(false)
 	RunState.choose_start_relic(id)
+	# R1087: palette (6106) -> play reveal first, then continue the dialogue.
+	if id == RunState.PALETTE_RELIC_ID and not RunState.palette_anim.is_empty():
+		_open_palette_reveal(id)
+		return
+	_after_pick_say(id)
+
+
+func _after_pick_say(id: int) -> void:
 	var name: String = RunState.relic_display_name(id)
 	if CurtainLines.has_reply(_layer, _host):
 		# 二层起：角色回一句（R310 修订：只换名称牌，不再出立绘 —— 用户口径）
@@ -448,6 +469,38 @@ func _pick(i: int) -> void:
 		_skip.text = GameI18n.ui("shell", "CURTAIN_LEAVE", "离开")
 	else:
 		_end_stage()
+
+
+func _ensure_reveal() -> void:
+	if _reveal == null:
+		_reveal = UiPaletteReveal.new()
+		add_child(_reveal)
+
+
+func _open_palette_reveal(id: int) -> void:
+	var d: Dictionary = RunState.palette_anim[0]
+	_reveal_pick_id = id
+	_open_reveal_shot(int(d.get("card_id", 0)), str(d.get("ench", "")),
+			_on_palette_reveal_closed)
+
+
+func _open_reveal_shot(card_id: int, ench: String, on_close: Callable) -> void:
+	_ensure_reveal()
+	_reveal.pin_ms = _palette_pin
+	_reveal.open(card_id, ench, on_close)
+
+
+func _open_palette_reveal_demo() -> void:
+	_open_reveal_shot(8003, "damage", Callable())
+
+
+func _on_palette_reveal_closed() -> void:
+	RunState.palette_anim = []
+	var id := _reveal_pick_id
+	_reveal_pick_id = -1
+	if id >= 0:
+		sfx.play("click")
+		_after_pick_say(id)
 
 
 func _end_stage() -> void:
@@ -507,6 +560,11 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# R1087: while the palette reveal is open, it owns keyboard input (any key dismisses).
+	if _reveal != null and _reveal.is_open():
+		if _reveal.handle_key(event):
+			return
+		return
 	if _menu != null and _menu.handle_esc(event):
 		return
 	# R320：菜单开着时一律不响应 —— 别让「任意键」顺手把菜单连同本场景一起关掉

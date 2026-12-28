@@ -44,6 +44,9 @@ static var card_growth: Dictionary = {}
 ## R323：牛奶（6028）这次附了哪两张卡 —— 界面拿它播「把附魔标志贴上去」的动画。
 ## [{card_id, ench}]，界面读一次就清空；`_apply_milk()` 每次重写。
 static var milk_anim: Array = []
+## R1087：颜料盘（6106）这次随机到的卡 + 贴上的附魔 —— 起点界面拿它播演出动画。
+## [{card_id, ench}]；`_grant_palette_reward()` 每次重写，界面收起时清空。
+static var palette_anim: Array = []
 ## R323：「我正停在一场没打完的战斗里」—— {"node": 房间格, "level": 关卡}。
 ## 进战斗时写、战斗结束清；随存档走。没有它，「在战斗里返回标题 → 继续游戏」
 ## 会回到地图，而那一格早在进战斗时就被标成「已走过」→ 这场战斗永远打不到。
@@ -1666,6 +1669,7 @@ static func start_run(map: Array, layer := GameLayers.LAYER_DEFAULT,
 	lake_victim = -1              # R488：新开一局 → 湖中仙女没摇过「要失去的那张」
 	card_growth = {}             # R393：新开一局 → 击杀成长清零
 	milk_anim = []                # R323：牛奶的演示数据也清掉
+	palette_anim = []             # R1087：颜料盘的演示数据也清掉
 	resume_battle = {}            # R323：清掉「正在打的这场」（下面按需重写）
 	ensure_deck_mods()            # R204：立刻对齐成等长（否则附魔必越界，见函数注释）
 	sync_fatigue()                # R223 难度 5：开局巧克力满 → 先入/出一次（<6 才生效）
@@ -1780,6 +1784,7 @@ static func end_run(clear_save: bool = true) -> void:
 	deck_mods = []                # R181：本局结束 → 附魔清掉
 	card_growth = {}             # R393：本局结束 → 击杀成长随之消失
 	milk_anim = []                # R323：牛奶的演示数据也清掉
+	palette_anim = []             # R1087：颜料盘的演示数据也清掉
 	resume_battle = {}            # R323：清掉「正在打的这场」（下面按需重写）
 	map_cells = []
 	current_layer = GameLayers.LAYER_DEFAULT
@@ -2290,6 +2295,8 @@ static func _grant_palette_reward() -> Dictionary:
 	## 附魔：只从 `CardData.shop_enchant_ids()`（R1067 店长口径：**只有商店里出售的品种**）里挑，
 	##     合法性唯一口 = `enchant_ok()`；每张卡只会拿到自己吃得到的附魔。
 	## 随机源统一走 run_rng → 同种子必然同一张卡 + 同一个附魔。返回 {ok, idx, card_id, card, ench}。
+	## R1087：每次结算把结果写进 `palette_anim`，供起点界面播「抽到什么卡 + 什么附魔」演出。
+	palette_anim = []
 	var repo := CardRepo.load_json()
 	var rolled := CardReward.roll(repo, "normal", 1, run_rng)
 	if rolled.is_empty():
@@ -2297,6 +2304,7 @@ static func _grant_palette_reward() -> Dictionary:
 	var c: CardData = rolled[0]
 	add_card(c.id)
 	var idx: int = deck_ids.size() - 1
+	palette_anim = [{"card_id": c.id, "ench": ""}]
 	var legal: Array[String] = []
 	for eid: String in CardData.shop_enchant_ids():
 		if enchant_ok(eid, c, idx):
@@ -2307,6 +2315,7 @@ static func _grant_palette_reward() -> Dictionary:
 	var eid2: String = legal[run_rng.randi() % legal.size()]
 	if enchant_deck_card(idx, enchant_mod(eid2)):
 		out["ench"] = eid2
+		palette_anim[0]["ench"] = eid2
 	return out
 
 

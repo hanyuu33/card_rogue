@@ -76513,6 +76513,7 @@ func _part_107_r584(ctx: _TestContext) -> void:
 	_test_r1072()
 	_test_r1073()
 	_test_r1084()
+	_test_r1087()
 
 
 
@@ -89075,6 +89076,68 @@ func _test_r1065() -> void:
 	RunState.deck_mods = r1065_sv_mods
 	RunState.player_class = r1065_sv_cls
 	RunState.run_rng = r1065_sv_rng
+
+
+func _test_r1087() -> void:
+	## R1087: palette (6106) start-reveal overlay -- _grant_palette_reward writes the
+	## rolled card + stamped enchant into RunState.palette_anim ([{card_id, ench}]),
+	## curtain_scene reads it to play the reveal first, then continues the dialogue.
+	var r1087_repo := CardRepo.load_json()
+	var r1087_sv_relics: Array = RunState.relics.duplicate()
+	var r1087_sv_spent: Array = RunState.spent_relics.duplicate()
+	var r1087_sv_deck: Array = RunState.deck_ids.duplicate()
+	var r1087_sv_mods: Array = RunState.deck_mods.duplicate()
+	var r1087_sv_cls: String = RunState.player_class
+	var r1087_sv_rng := RunState.run_rng
+
+	# -- after gaining the palette, palette_anim == [{card_id, ench}] matching the deck result --
+	RunState.relics = []
+	RunState.spent_relics = []
+	RunState.deck_ids = [8001, 8002]
+	RunState.deck_mods = []
+	RunState.ensure_deck_mods()
+	RunState.player_class = PlayerClass.DRUID
+	RunState.run_rng = RandomNumberGenerator.new()
+	RunState.run_rng.seed = 20261222
+	RunState.gain_relic(6106)
+	var r1087_cid: int = int(RunState.deck_ids[RunState.deck_ids.size() - 1])
+	var r1087_eid: String = str(RunState.deck_mods[RunState.deck_mods.size() - 1].get("id", ""))
+	check(RunState.palette_anim.size() == 1
+			and int(RunState.palette_anim[0].get("card_id", 0)) == r1087_cid
+			and str(RunState.palette_anim[0].get("ench", "")) == r1087_eid
+			and r1087_eid != "",
+			"R1087 settle: palette_anim = [{card_id=%d, ench=%s}] matches deck result"
+			% [r1087_cid, r1087_eid])
+
+	# -- start_run / end_run clear palette_anim --
+	RunState.palette_anim = [{"card_id": 8003, "ench": "damage"}]
+	RunState.start_run([], GameLayers.LAYER_DEFAULT, PlayerClass.DRUID)
+	check(RunState.palette_anim.is_empty(), "R1087 clear: palette_anim empty after start_run")
+	RunState.palette_anim = [{"card_id": 8003, "ench": "damage"}]
+	RunState.end_run(true)
+	check(RunState.palette_anim.is_empty(), "R1087 clear: palette_anim empty after end_run")
+
+	# -- source locks: curtain_scene plays reveal + run_state writes palette_anim --
+	var r1087_curtain := FileAccess.get_file_as_string("res://scripts/curtain_scene.gd")
+	check_src(r1087_curtain.contains("_open_palette_reveal")
+			and r1087_curtain.contains("PALETTE_RELIC_ID")
+			and r1087_curtain.contains("palette_anim.is_empty()")
+			and r1087_curtain.contains("ui_palette_reveal.gd"),
+			"R1087 src lock: curtain_scene detects palette + non-empty palette_anim -> reveal first")
+	var r1087_rs := FileAccess.get_file_as_string("res://scripts/run_state.gd")
+	check_src(r1087_rs.contains("palette_anim = [{\"card_id\": c.id, \"ench\": \"\"}]")
+			and r1087_rs.contains("palette_anim[0][\"ench\"] = eid2"),
+			"R1087 src lock: run_state writes palette_anim (card_id + ench) on settle")
+	check(ResourceLoader.exists("res://scripts/ui_palette_reveal.gd"),
+			"R1087 asset: ui_palette_reveal.gd in pack (curtain_scene preloads it)")
+
+	# restore
+	RunState.relics = r1087_sv_relics
+	RunState.spent_relics = r1087_sv_spent
+	RunState.deck_ids = r1087_sv_deck
+	RunState.deck_mods = r1087_sv_mods
+	RunState.player_class = r1087_sv_cls
+	RunState.run_rng = r1087_sv_rng
 
 
 func _test_r1066() -> void:
